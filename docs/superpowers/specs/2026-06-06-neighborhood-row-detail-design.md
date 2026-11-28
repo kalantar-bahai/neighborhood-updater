@@ -9,19 +9,19 @@ A web application that lets authorized users view and edit one neighborhood row 
 ## Data Sources
 
 ### Master spreadsheet
-Google Sheets ID: `1FwM4TLET45DibGyAljN-jyj6CJsXK-4rZuokliCwA44`
+Google Sheets ID: `<SPREADSHEET_ID>`
 Sheet: `Neighborhoods`
 Header spans rows 1–3; data starts at row 4. The app reads and writes this sheet.
 
 ### SRP cache spreadsheet
-Google Sheets ID: `1w8eRljld_O4vkSPNwRuKWO6YL7uJIJXZ3AtqWUPi5Eo`
+Google Sheets ID: `<SPREADSHEET_ID>`
 Sheet: `Sheet1`
 Contains activity counts (CCs, JYGs, SCs, Devotionals) synced periodically from the SRP portal by a scheduled script. The app reads this sheet but never writes to it. SRP data is used to pre-fill activity fields; it does not overwrite user-entered values.
 
 The master sheet header spans 3 rows and contains duplicate column names (multiple `#`, `%`, `Act.`, `Part.`, `FOF`). Column mapping must be done by **position** (column index), not by name.
 
 ### Service account credentials
-`~/.google-service-account.json` — same service account used by the `registrations` project. Both sheets must be shared with `michael-kalantar-sheets@my-project-1482849892581.iam.gserviceaccount.com`.
+`~/.google-service-account.json` — same service account used by the `registrations` project. Both sheets must be shared with `<service-account>@<project>.iam.gserviceaccount.com`.
 
 ---
 

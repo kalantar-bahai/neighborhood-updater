@@ -296,7 +296,7 @@ requirement. Revisit if that turns out to matter in practice.
   the pattern established in the Clerk auth swap — this isn't a gap this
   design introduces).
 - Manual verification: sign in as an account with a real, non-administrator
-  cluster-notebook role (e.g. Michael's ABM-Assistant grant) and confirm
+  cluster-notebook role and confirm
   read-only rendering matches what `myPermissions` actually returns, no
   round-trip through a failed save needed to discover it.
 

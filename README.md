@@ -36,10 +36,6 @@ To run cluster-notebook locally, check it out next to this repository and start 
 
 Merge a pull request into `main`. CI runs the tests and type check, and Vercel deploys to production. Production settings are managed in the Vercel dashboard.
 
-## `srp-cache/` (legacy)
-
-Python scrapers from the earlier version of the app, which read data straight from SRP into Google Sheets. The app no longer uses them, because SRP data now comes through cluster-notebook. See [`srp-cache/README.md`](srp-cache/README.md).
-
 ## History
 
 The first version was a Google Apps Script app backed by Google Sheets. It was replaced by this Next.js app (see [`docs/migration-vercel.md`](docs/migration-vercel.md)), and the Apps Script code was removed.

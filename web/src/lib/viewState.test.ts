@@ -13,7 +13,7 @@ describe('parseViewState', () => {
     expect(parseViewState('null')).toEqual(empty);
   });
   test('round trip', () => {
-    const s = { open: { '': { 'g__c': true }, 'Rocky Brook': { children: true, identity: false } }, scroll: { '': 420, 'Rocky Brook': 0 } };
+    const s = { open: { '': { 'g__c': true }, 'Pebble Brook': { children: true, identity: false } }, scroll: { '': 420, 'Pebble Brook': 0 } };
     expect(parseViewState(JSON.stringify(s))).toEqual(s);
   });
   test('wrong shapes are dropped', () => {

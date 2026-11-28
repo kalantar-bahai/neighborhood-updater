@@ -37,7 +37,7 @@ export const AGE_LABELS: Record<AgeCategory, string> = {
   CHILD: 'Child', JUNIOR_YOUTH: 'Junior Youth', YOUTH: 'Youth', ADULT: 'Adult',
 };
 
-// Names like "Parkside" repeat across localities, so search results show the whole path.
+// Names like "Hazelside" repeat across localities, so search results show the whole path.
 export function placePath(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster' | 'locality'> | null): string {
   if (!place) return '';
   return [place.cluster, place.locality, place.name].filter(Boolean).join(' › ');
@@ -329,7 +329,7 @@ export function detailsView(d: PersonDetails, today: string): DetailsView {
 }
 
 // One line pair per entry in the Activities section. Current entries first, then the rest, each in the server's
-// newest-first order. title: "Facilitator · Junior youth group, Lloyd Farm"; detail: study item, its title and dates.
+// newest-first order. title: "Facilitator · Junior youth group, Clover Farm"; detail: study item, its title and dates.
 export type ActivityLine = { key: string; icon: string; title: string; detail: string };
 // The one-line Activities summary shown before the list is opened (owner, 2026-11-23), counting entries:
 // "🎓 Facilitating 1 · 📖 Participating 2 · 5 past". Current facilitating and participating come first.

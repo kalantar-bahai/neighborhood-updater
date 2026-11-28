@@ -60,7 +60,7 @@ A search box like the People card's "+ Add" ("Find a person in this cluster…")
 same-named people apart:
 
 ```
-Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Northside   [has access]
+Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Larkside   [has access]
 Ana Lopez · Youth · NC-215 Triangle › Carrboro                   [invited]
 ```
 
@@ -74,7 +74,7 @@ Pick a person; their current roles are listed, each with where it applies and a 
 ```
 Ana Lopez
   CSO · NC-215 Triangle            🗑
-  Contact ★ · Northside            🗑
+  Contact ★ · Larkside            🗑
   [+ role]
 ```
 

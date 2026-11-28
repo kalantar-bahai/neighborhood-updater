@@ -58,7 +58,7 @@ their name down, we are probably in conversation with them.
 - Members/residents as above. Overview numbers stay numbers. "(n)" beside In conversation.
 - **The home nucleus moves to the Setting** (`Setting.home_nucleus_id`), so an unlinked Setting can have one too.
 - **Every Neighborhood nucleus has its own Setting.** Existing Neighborhood nuclei at a Locality are migrated once,
-  for example Royal Park and its parent. The invariant: a Neighborhood nucleus is at a Setting, and a nucleus at a
+  for example Heron Park and its parent. The invariant: a Neighborhood nucleus is at a Setting, and a nucleus at a
   Setting is a Neighborhood.
 - **Type changes** follow the rules in Type changes below (owner approved the addendum).
 - **Members SRP refuses on "Move them in"** (any non-Neighborhood type → Neighborhood): the type change applies

@@ -7,7 +7,7 @@
 
 Automate pulling the SRP Locality Summary report for each of the 19 NC-215 Triangle localities and writing the results into a per-locality-tab Google Sheet. Runs are expected roughly every 3 months; multiple runs within the same SRP reporting period overwrite the latest row, while a run in a new reporting period appends a new row.
 
-**Target sheet:** `1wV1kZZd-vkxfIEqU-PlEl5aMPr6Bk2c7VOvKiyxxv5k`
+**Target sheet:** `<SPREADSHEET_ID>`
 
 ---
 

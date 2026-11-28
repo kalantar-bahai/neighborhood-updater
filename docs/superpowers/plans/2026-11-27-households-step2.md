@@ -153,7 +153,7 @@
   - On success or a 409, it re-reads the list (the same fetch as the refresh) and calls `onChanged()`.
   - On failure, it shows `data.error` in red under that family.
 - [ ] **Step 5: Run `npx tsc --noEmit && npm test && npx eslint` on the changed files.** Expected: exit 0.
-- [ ] **Step 6: Check in the browser** against local cluster-notebook, on Whispering Hills.
+- [ ] **Step 6: Check in the browser** against local cluster-notebook, on Murmuring Pines.
   - Start a family.
   - Add someone.
   - Move someone between families.

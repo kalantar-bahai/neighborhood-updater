@@ -156,28 +156,28 @@ describe('createNucleus', () => {
       },
     }));
 
-    const result = await createNucleus('Airport Gardens', 'NC-215 Triangle');
+    const result = await createNucleus('Juniper Gardens', 'NC-215 Triangle');
 
     expect(result?.cluster.name).toBe('NC-215 Triangle');
     expect(result?.stage).toBeNull();
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ name: 'Airport Gardens', clusterName: 'NC-215 Triangle' });
+    expect(body.variables).toEqual({ name: 'Juniper Gardens', clusterName: 'NC-215 Triangle' });
   });
 
   test('returns null when the cluster name is not found', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { createNucleus: null } }));
 
-    const result = await createNucleus('Airport Gardens', 'Nonexistent Cluster');
+    const result = await createNucleus('Juniper Gardens', 'Nonexistent Cluster');
 
     expect(result).toBeNull();
   });
 
   test('throws (does not return null) when the name is already taken', async () => {
     mockFetch.mockResolvedValue(jsonResponse({
-      errors: [{ message: "A nucleus named 'Airport Gardens' already exists." }],
+      errors: [{ message: "A nucleus named 'Juniper Gardens' already exists." }],
     }));
 
-    await expect(createNucleus('Airport Gardens', 'NC-215 Triangle')).rejects.toThrow('already exists');
+    await expect(createNucleus('Juniper Gardens', 'NC-215 Triangle')).rejects.toThrow('already exists');
   });
 });
 
@@ -831,10 +831,10 @@ describe('getNucleusHouseholds', () => {
 describe('getNucleusPeople', () => {
   test('returns the people connected to the nucleus', async () => {
     const person: NucleusPerson = {
-      individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Parkside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
+      individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
       address: null, roles: ['promoter'], isResident: true, ageCategory: null, devotionalHost: null,
       participates: true, inSpaces: false, facilitates: false, hidden: false, hide: null,
-      participation: [{ activityId: 'A1', activityType: 'sc', heldAt: 'Parkside', role: 'PARTICIPANT', studyItem: 'Book 1', studyItemTitle: 'Reflections on the Life of the Spirit', startDate: '2026-01-05', endDate: null, completed: false, current: true, studyItemShortName: 'B1', personCompleted: null }],
+      participation: [{ activityId: 'A1', activityType: 'sc', heldAt: 'Hazelside', role: 'PARTICIPANT', studyItem: 'Book 1', studyItemTitle: 'Reflections on the Life of the Spirit', startDate: '2026-01-05', endDate: null, completed: false, current: true, studyItemShortName: 'B1', personCompleted: null }],
     };
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { people: [person] } } }));
 
@@ -906,7 +906,7 @@ describe('moveIndividuals', () => {
 describe('getMoveContext', () => {
   test('reads the nucleus place and its parent', async () => {
     const ctx: MoveContext = {
-      location: { id: 'S1', name: 'Parkside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' },
+      location: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' },
       parent: { inSrp: true, location: null },
       isHome: true, inSrp: false, srpPlace: null,
     };
@@ -1326,7 +1326,7 @@ describe('admin client', () => {
   });
 
   test('grantRole returns the holding', async () => {
-    const holding = { id: 'R2', role: 'contact', entity: { id: 'P1', name: 'Northside', type: 'nucleus' }, start: '2026-11-24' };
+    const holding = { id: 'R2', role: 'contact', entity: { id: 'P1', name: 'Larkside', type: 'nucleus' }, start: '2026-11-24' };
     mockFetch.mockResolvedValue(jsonResponse({ data: { grantRole: holding } }));
     expect(await grantRole('7', 'contact', 'P1')).toEqual(holding);
     const { vars, q } = norm(0);
@@ -1363,8 +1363,8 @@ describe('admin client', () => {
 
   test('getPersonDetails with a nucleus name still sends it', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
-    await getPersonDetails('I1', 'Northside');
-    expect(norm(0).vars).toEqual({ individualId: 'I1', nucleusName: 'Northside' });
+    await getPersonDetails('I1', 'Larkside');
+    expect(norm(0).vars).toEqual({ individualId: 'I1', nucleusName: 'Larkside' });
   });
 });
 

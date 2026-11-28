@@ -323,10 +323,10 @@ describe('getNucleusPermissions', () => {
     const permissions = { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] };
     mockGetMyPermissions.mockResolvedValue(permissions);
 
-    const result = await getNucleusPermissions('South Estes');
+    const result = await getNucleusPermissions('South Larch');
 
     expect(result).toEqual(permissions);
-    expect(mockGetMyPermissions).toHaveBeenCalledWith('South Estes');
+    expect(mockGetMyPermissions).toHaveBeenCalledWith('South Larch');
   });
 
   test('returns an all-false PermissionSet when cluster-notebook returns null', async () => {
@@ -1515,7 +1515,7 @@ Expected: all clean (same pre-existing-lint caveat as Task 11 applies).
 
 - [ ] **Step 2: Manual check — read-only role**
 
-Sign in as an account with a real, non-administrator cluster-notebook role at some nucleus (e.g. Michael's ABM-Assistant grant at South Estes). Confirm:
+Sign in as an account with a real, non-administrator cluster-notebook role at some nucleus. Confirm:
 - That nucleus's fields render read-only immediately (no failed-save round trip needed to discover it) — this is the core UX improvement this plan exists to deliver.
 - Type/Stage show as plain text, not dropdowns.
 - No "Manage Access" or "Danger Zone" card appears for that nucleus.
