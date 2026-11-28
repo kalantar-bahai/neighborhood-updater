@@ -30,3 +30,40 @@ jobs:
 
       - name: Type check
         run: npx tsc --noEmit
+
+  # Credentials and personal data in what a PR adds: changed lines and commit messages (this repo is public).
+  vetting:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+      GITLEAKS_VERSION: 8.27.2
+      GITLEAKS_SHA256: 141c3b2dede46d8b3a53b47116da756bd223decc0374797559a6b50ecba5590c
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Test the PII check
+        run: python3 -m unittest discover -s scripts
+
+      - name: Install gitleaks
+        run: |
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          echo "${GITLEAKS_SHA256}  ${file}" | sha256sum -c -
+          tar -xzf "$file" -C "$RUNNER_TEMP" gitleaks
+
+      - name: gitleaks (changed lines)
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --verbose --log-opts="$RANGE"'
+
+      - name: gitleaks (commit messages)
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          git log --format=%B "$RANGE" | "$RUNNER_TEMP/gitleaks" stdin --redact --no-banner --verbose
+
+      - name: Personal data
+        if: success() || failure()
+        run: python3 scripts/pii_check.py --range "$RANGE"
