@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
-import type { Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
   canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true,
@@ -604,5 +604,30 @@ describe('toFoundIndividual', () => {
     expect(toFoundIndividual({ ...base, place: null })).toEqual({
       id: 'i1', name: 'Ana Lopez', place: '', homeNucleus: null, placeId: null, household: null,
     });
+  });
+});
+
+describe('pickMoveResult', () => {
+  const person = (id: string) => ({ id } as MoveResult['individual']);
+  const moved = (id: string) => ({ individual: person(id), moved: true, code: null });
+  const refused = (id: string | null, code = 'FORBIDDEN') => ({ individual: id ? person(id) : null, moved: false, code });
+
+  test('takes the picked person, not whoever is first', () => {
+    const results = [refused('b'), moved('a')];
+    expect(pickMoveResult(results, 'a')).toBe(results[1]);
+  });
+  test('takes the picked person when their own move was refused', () => {
+    const results = [moved('b'), refused('a')];
+    expect(pickMoveResult(results, 'a')).toBe(results[1]);
+  });
+  test('a refusal with no person is theirs when it is the only one without a person', () => {
+    const results = [moved('b'), refused(null, 'NOT_FOUND')];
+    expect(pickMoveResult(results, 'a')).toBe(results[1]);
+  });
+  test('a single result for someone else is not the picked person\'s', () => {
+    expect(pickMoveResult([moved('b')], 'a')).toBeUndefined();
+  });
+  test('no results gives nothing', () => {
+    expect(pickMoveResult([], 'a')).toBeUndefined();
   });
 });

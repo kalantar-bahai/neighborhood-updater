@@ -41,6 +41,8 @@ export default function AppClient() {
   const [detailVersion, setDetailVersion] = useState(0);
   // A one-shot status for the DetailView a reload mounts (e.g. "3 moved in; SRP is being updated").
   const [reloadNotice, setReloadNotice] = useState<string | null>(null);
+  // True when the notice reports something that did not save, so it shows as an error.
+  const [noticeFailed, setNoticeFailed] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   // The new-nucleus form, when open: `preset` is what its "+ Add" already knew (none from the corner button).
   const [creating, setCreating] = useState<{ preset?: CreatePreset } | null>(null);
@@ -99,14 +101,14 @@ export default function AppClient() {
   // openAfter: a nucleus to open once the fresh data (and its permissions) is in.
   // Used after creating a nucleus -- the permissions map loaded at startup has no
   // entry for it, so opening it straight away fell back to NO_ACCESS (read-only).
-  function loadInitialData(openAfter?: string, mode: 'push' | 'replace' = 'replace') {
+  function loadInitialData(openAfter?: string, mode: 'push' | 'replace' = 'replace', notice?: string) {
     fetch('/api/initial-data')
       .then(r => r.json())
       .then((data: InitialData & { error?: string }) => {
         if (data.error) { setError(data.error); return; }
         setInitialData(data);
         rowsRef.current = data.rows;
-        if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter); return; }
+        if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter, null, notice); return; }
         const fromUrl = nucleusFromUrl(window.location.search, data.rows);
         if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, spaceIdFromSearch(window.location.search)); return; }
         if (fromUrl.kind === 'missing') {
@@ -155,14 +157,16 @@ export default function AppClient() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  function loadNucleus(name: string, space: string | null = null) {
+  function loadNucleus(name: string, space: string | null = null, notice?: string) {
     goToView(viewKey({ nucleus: name, space }));
     setUrlNote('');
     setLoadingDetail(true);
     setSelectedNucleus(name);
     setSelectedSpace(space);
     setDetail(null);
-    setReloadNotice(null);
+    setReloadNotice(notice ?? null);
+    // Only a create passes a notice in here, and only when part of it failed.
+    setNoticeFailed(notice !== undefined);
     fetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
       .then(r => r.json())
       .then(data => {
@@ -183,6 +187,7 @@ export default function AppClient() {
         const data = await r.json();
         if (outcome === 'error' || data.error) { setError(data.error || 'Failed to load nucleus.'); return; }
         setReloadNotice(notice ?? null);
+        setNoticeFailed(false);
         setDetail(data);
         setDetailVersion(v => v + 1);
       })
@@ -248,7 +253,7 @@ export default function AppClient() {
       clusterNames={initialData.clusterNames}
       preset={creating.preset}
       onClose={() => setCreating(null)}
-      onCreated={(name) => { setCreating(null); loadInitialData(name, 'push'); }}
+      onCreated={(name, notice) => { setCreating(null); loadInitialData(name, 'push', notice); }}
     />
   );
   // "+ Add" under a parent: only when the user can create in the parent's cluster and edit the parent itself
@@ -287,6 +292,7 @@ export default function AppClient() {
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
         initialNotice={reloadNotice}
+        initialNoticeFailed={noticeFailed}
         onRenamed={(newName) => { setDetail(null); setSelectedNucleus(newName); setLoadingDetail(true); loadInitialData(newName); }}
         onOpenNucleus={(name) => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
         canCreateInCluster={initialData.clusterNames.includes(detail.row.cluster)}

@@ -1170,6 +1170,21 @@ describe('createRowData', () => {
     expect(mockUpdateNucleus).toHaveBeenCalledWith('Alpha', { localityId: 'loc-1', nucleusType: 'Neighborhood' });
   });
 
+  test('when the follow-up write fails, the nucleus still counts as created and says what was not saved', async () => {
+    mockCreateNucleus.mockResolvedValue({ lastUpdated: { at: '2026-10-04T10:00:00-04:00', by: 'Ana Test' } } as never);
+    mockUpdateNucleus.mockRejectedValue(new Error('boom'));
+
+    const result = await createRowData({ identity: { nucleus: 'Alpha', cluster: 'NC-1 Test', localityId: 'loc-1', nucleusType: 'Neighborhood' } });
+
+    expect(result.success).toBe(true);
+    expect(result.notice).toBe('Alpha was created, but the place and type were not saved. Set them below.');
+  });
+
+  test('a failure creating the nucleus itself still throws', async () => {
+    mockCreateNucleus.mockRejectedValue(new Error('boom'));
+    await expect(createRowData({ identity: { nucleus: 'Alpha', cluster: 'NC-1 Test' } })).rejects.toThrow('boom');
+  });
+
   test('without SRP, sends location and nucleusType Neighborhood in the follow-up patch', async () => {
     mockCreateNucleus.mockResolvedValue({ lastUpdated: null } as never);
     mockUpdateNucleus.mockResolvedValue(null);

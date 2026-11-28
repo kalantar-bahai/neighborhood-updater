@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getNucleusPermissions } from '@/lib/access';
 import { moveIndividuals } from '@/lib/clusterNotebook';
+import { pickMoveResult } from '@/lib/people';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 
 // Move one person into or out of a nucleus's place (People card, phase 2). cluster-notebook decides
@@ -22,7 +23,8 @@ export async function POST(req: NextRequest) {
     const permissions = await getNucleusPermissions(nucleus);
     if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
 
-    const [result] = await moveIndividuals([String(individualId)], String(locationId), true);
+    const results = await moveIndividuals([String(individualId)], String(locationId), true);
+    const result = pickMoveResult(results, String(individualId));
     if (!result) return NextResponse.json({ error: 'No result from the move' }, { status: 502 });
     return NextResponse.json({ result });
   } catch (e: unknown) {
