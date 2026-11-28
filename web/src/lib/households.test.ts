@@ -53,6 +53,8 @@ describe('familyTitle', () => {
     expect(familyTitle(hh('h', [mem('a', 'Ada', 'Okoro'), mem('b', 'Bo', 'Lind')], 2, null))).toBe('Okoro household'));
   it('falls back to Household', () => expect(familyTitle(hh('h', [], 3, null))).toBe('Household'));
   it('uses the full name for size 1', () => expect(familyTitle(lind)).toBe('Cleo Lind'));
+  it('uses the one visible member\'s name when the hidden contact leaves one person', () =>
+    expect(familyTitle(hh('h', [mem('b', 'Bo', 'Lind')], 1, null))).toBe('Bo Lind'));
 });
 
 describe('filterFamilies', () => {
