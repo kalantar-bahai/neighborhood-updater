@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import type { Worker } from '@/types';
+import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 
 interface Props {
   title: string;
@@ -28,9 +29,9 @@ const IcoTrash = () => (
   </svg>
 );
 
-function iconBtn(onClick: () => void, title: string, color: string, children: React.ReactNode) {
+function iconBtn(onClick: () => void, title: string, color: string, children: React.ReactNode, disabled = false) {
   return (
-    <button onClick={onClick} title={title} style={{ background: 'none', border: 'none', cursor: 'pointer', color, padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}>
+    <button onClick={onClick} title={title} disabled={disabled} style={{ background: 'none', border: 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1, color, padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}>
       {children}
     </button>
   );
@@ -49,6 +50,17 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   const [highlighted, setHighlighted] = useState(0);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The trimmed query whose search has finished (success or failure); null after
+  // any keystroke. Enter is ignored until it matches the input.
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
+  // Every save posts the full list, so only one may be in flight; the gate (a
+  // plain object, not rendered) also rejects a second click in the same tick. It is released in an
+  // effect once `saving` is false, i.e. after the new list has been committed,
+  // so the next save is never built from the pre-save list.
+  const [gate] = useState(createSaveGate);
+  useEffect(() => {
+    if (!saving) gate.release();
+  }, [saving, gate]);
   const [error, setError] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchSeq = useRef(0);
@@ -75,7 +87,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
       } catch (e: unknown) {
         if (seq === searchSeq.current) setError(e instanceof Error ? e.message : String(e));
       } finally {
-        if (seq === searchSeq.current) setSearching(false);
+        if (seq === searchSeq.current) { setSearching(false); setSettledQuery(query); }
       }
     }, 250);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
@@ -89,11 +101,13 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     // silently added/re-added the wrong (often already-present) person.
     setSuggestions([]);
     setMore(false);
+    setSettledQuery(null);
     if (!value.trim()) {
       setSearching(false);
     }
   }
 
+  // Caller must hold the gate; it is released here when the save settles.
   async function saveWorkers(personIds: string[]) {
     setSaving(true);
     setError('');
@@ -118,12 +132,14 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   }
 
   function addWorker(worker: Worker) {
+    if (!gate.tryAcquire()) return;
     setInput('');
     setSuggestions([]);
     void saveWorkers(single ? [worker.id] : [...list.map(w => w.id), worker.id]);
   }
 
   async function createAndAdd(name: string) {
+    if (!gate.tryAcquire()) return;
     setSaving(true);
     setError('');
     try {
@@ -136,7 +152,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
       if (!res.ok) throw new Error(data.error || 'Create failed');
       setInput('');
       setSuggestions([]);
-      setSaving(false);
+      // Keep the gate held straight through the role save (no gap for a click).
       await saveWorkers(single ? [data.id] : [...list.map(w => w.id), data.id]);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -147,6 +163,9 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter') {
       e.preventDefault();
+      // Suggestions are cleared on each keystroke; until this input's search has
+      // returned, "no suggestions" means "unknown", not "nobody by that name".
+      if (saving || isSearchPending(input, settledQuery)) return;
       if (suggestions.length > 0) {
         addWorker(suggestions[highlighted]);
       } else if (input.trim()) {
@@ -164,18 +183,19 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   }
 
   function remove(id: string) {
+    if (!gate.tryAcquire()) return;
     void saveWorkers(list.filter(w => w.id !== id).map(w => w.id));
   }
 
   function moveUp(i: number) {
-    if (i === 0) return;
+    if (i === 0 || !gate.tryAcquire()) return;
     const ids = list.map(w => w.id);
     [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
     void saveWorkers(ids);
   }
 
   function moveDown(i: number) {
-    if (i === list.length - 1) return;
+    if (i === list.length - 1 || !gate.tryAcquire()) return;
     const ids = list.map(w => w.id);
     [ids[i], ids[i + 1]] = [ids[i + 1], ids[i]];
     void saveWorkers(ids);
@@ -185,7 +205,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     if (!importWorkers) return;
     const existing = new Set(list.map(w => w.id));
     const toAdd = importWorkers.filter(w => !existing.has(w.id));
-    if (toAdd.length === 0) return;
+    if (toAdd.length === 0 || !gate.tryAcquire()) return;
     void saveWorkers([...list.map(w => w.id), ...toAdd.map(w => w.id)]);
   }
 
@@ -208,8 +228,9 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
         {importWorkers && importWorkers.length > 0 && (
           <button
             onClick={importFromList}
+            disabled={saving}
             title="Import accompaniers"
-            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', padding: '4px 8px', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: 6, cursor: 'pointer', color: '#2b6cb0', marginBottom: 8 }}
+            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', padding: '4px 8px', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: 6, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1, color: '#2b6cb0', marginBottom: 8 }}
           >
             <IcoImport />
           </button>
@@ -225,14 +246,14 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
             <div key={worker.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
               {!single && (
                 <>
-                  <button onClick={() => moveUp(i)} disabled={i === 0}
-                    style={{ background: 'none', border: 'none', cursor: i === 0 ? 'default' : 'pointer', color: i === 0 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↑</button>
-                  <button onClick={() => moveDown(i)} disabled={i === list.length - 1}
-                    style={{ background: 'none', border: 'none', cursor: i === list.length - 1 ? 'default' : 'pointer', color: i === list.length - 1 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↓</button>
+                  <button onClick={() => moveUp(i)} disabled={i === 0 || saving}
+                    style={{ background: 'none', border: 'none', cursor: i === 0 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== 0 ? 0.4 : 1, color: i === 0 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↑</button>
+                  <button onClick={() => moveDown(i)} disabled={i === list.length - 1 || saving}
+                    style={{ background: 'none', border: 'none', cursor: i === list.length - 1 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== list.length - 1 ? 0.4 : 1, color: i === list.length - 1 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↓</button>
                 </>
               )}
               <span style={{ flex: 1, fontSize: 14 }}>{worker.name}</span>
-              {iconBtn(() => remove(worker.id), 'Remove', '#e53e3e', <IcoTrash />)}
+              {iconBtn(() => remove(worker.id), 'Remove', '#e53e3e', <IcoTrash />, saving)}
             </div>
           ))}
         </div>
@@ -243,6 +264,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
             value={input}
             onChange={e => handleInputChange(e.target.value)}
             onKeyDown={handleInputKeyDown}
+            disabled={saving}
             placeholder="Search or type a new name..."
             style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
           />

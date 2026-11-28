@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { RoleGrant } from '@/lib/clusterNotebook';
 import type { Worker } from '@/types';
+import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 
 interface Props {
   nucleus: string;
@@ -27,9 +28,9 @@ const IcoTrash = () => (
   </svg>
 );
 
-function iconBtn(onClick: () => void, title: string, color: string, children: React.ReactNode) {
+function iconBtn(onClick: () => void, title: string, color: string, children: React.ReactNode, disabled = false) {
   return (
-    <button onClick={onClick} title={title} style={{ background: 'none', border: 'none', cursor: 'pointer', color, padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}>
+    <button onClick={onClick} title={title} disabled={disabled} style={{ background: 'none', border: 'none', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.4 : 1, color, padding: '2px 4px', display: 'inline-flex', alignItems: 'center' }}>
       {children}
     </button>
   );
@@ -55,6 +56,17 @@ export default function ManageAccessCard({ nucleus }: Props) {
   const [suggestions, setSuggestions] = useState<Worker[]>([]);
   const [highlighted, setHighlighted] = useState(0);
   const [searching, setSearching] = useState(false);
+  // The trimmed query whose search has finished (success or failure); null after
+  // any keystroke. Enter/Add are ignored until it matches the input.
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
+  // Every save posts the full role list, so only one may be in flight; the gate
+  // (a plain object, not rendered) also rejects a second click in the same tick. It is released in an
+  // effect once `saving` is false, i.e. after the new list has been committed,
+  // so the next save is never built from the pre-save list.
+  const [gate] = useState(createSaveGate);
+  useEffect(() => {
+    if (!saving) gate.release();
+  }, [saving, gate]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchSeq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +129,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
       } catch (e: unknown) {
         if (seq === searchSeq.current) setActionError(e instanceof Error ? e.message : String(e));
       } finally {
-        if (seq === searchSeq.current) setSearching(false);
+        if (seq === searchSeq.current) { setSearching(false); setSettledQuery(query); }
       }
     }, 250);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
@@ -126,6 +138,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
   function handleInputChange(value: string) {
     setInput(value);
     setSuggestions([]);
+    setSettledQuery(null);
     if (!value.trim()) { setSearching(false); setDropdownPos(null); }
   }
 
@@ -144,7 +157,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
     return (entries ?? []).filter(e => e.role === role).map(e => e.id);
   }
 
-  async function saveRole(role: string, personIds: string[]) {
+  // Caller must hold the gate; it is released here when the save settles.
+  async function runSave(role: string, personIds: string[]) {
     setSaving(true);
     setActionError(null);
     try {
@@ -165,13 +179,15 @@ export default function ManageAccessCard({ nucleus }: Props) {
   }
 
   function addPerson(worker: Worker) {
+    if (!gate.tryAcquire()) return;
     setInput('');
     setSuggestions([]);
     setDropdownPos(null);
-    void saveRole(newRole, [...idsForRole(newRole), worker.id]);
+    void runSave(newRole, [...idsForRole(newRole), worker.id]);
   }
 
   async function createAndAdd(name: string) {
+    if (!gate.tryAcquire()) return;
     setSaving(true);
     setActionError(null);
     try {
@@ -185,8 +201,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
       setInput('');
       setSuggestions([]);
       setDropdownPos(null);
-      setSaving(false);
-      await saveRole(newRole, [...idsForRole(newRole), data.id]);
+      // Keep the gate held straight through the role save (no gap for a click).
+      await runSave(newRole, [...idsForRole(newRole), data.id]);
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : String(e));
       setSaving(false);
@@ -198,6 +214,9 @@ export default function ManageAccessCard({ nucleus }: Props) {
   // an existing person's name (without pressing Enter or clicking the
   // suggestion) doesn't silently create a duplicate.
   function commitInput() {
+    // Suggestions are cleared on each keystroke; until this input's search has
+    // returned, "no suggestions" means "unknown", not "nobody by that name".
+    if (saving || isSearchPending(input, settledQuery)) return;
     if (suggestions.length > 0) {
       addPerson(suggestions[highlighted]);
     } else if (input.trim()) {
@@ -219,7 +238,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
   }
 
   function removeEntry(entry: Entry) {
-    void saveRole(entry.role, idsForRole(entry.role).filter(id => id !== entry.id));
+    if (!gate.tryAcquire()) return;
+    void runSave(entry.role, idsForRole(entry.role).filter(id => id !== entry.id));
   }
 
   if (loadError) return <div style={{ fontSize: 13, color: '#e53e3e', padding: '8px 0' }}>{loadError}</div>;
@@ -244,7 +264,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
               {entries.map(entry => (
                 <tr key={`${entry.role}-${entry.id}`} style={{ borderBottom: '1px solid #f7fafc' }}>
                   <td style={{ padding: '4px 8px' }}>
-                    {iconBtn(() => removeEntry(entry), 'Remove', '#e53e3e', <IcoTrash />)}
+                    {iconBtn(() => removeEntry(entry), 'Remove', '#e53e3e', <IcoTrash />, saving)}
                   </td>
                   <td style={{ padding: '4px 8px' }}>{entry.name}</td>
                   <td style={{ padding: '4px 8px', color: '#718096' }}>{entry.role}</td>
@@ -295,8 +315,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
         </div>
         <button
           onClick={commitInput}
-          disabled={saving || !input.trim()}
-          style={{ fontSize: 13, color: 'white', background: '#3182ce', border: 'none', borderRadius: 6, padding: '7px 14px', cursor: 'pointer', alignSelf: 'flex-end', marginBottom: 1 }}
+          disabled={saving || !input.trim() || isSearchPending(input, settledQuery)}
+          style={{ fontSize: 13, color: 'white', background: '#3182ce', border: 'none', borderRadius: 6, padding: '7px 14px', cursor: saving || !input.trim() || isSearchPending(input, settledQuery) ? 'not-allowed' : 'pointer', opacity: saving || !input.trim() || isSearchPending(input, settledQuery) ? 0.5 : 1, alignSelf: 'flex-end', marginBottom: 1 }}
         >
           Add
         </button>
