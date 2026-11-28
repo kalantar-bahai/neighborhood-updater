@@ -1,5 +1,22 @@
+# `pre-commit install` sets up both hook types. Re-run it in a clone that only has the pre-commit hook.
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
 repos:
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.27.2
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: pii-check
+        name: Detect personal data in staged lines
+        entry: python3 scripts/pii_check.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: pii-check-message
+        name: Detect personal data in the commit message
+        entry: python3 scripts/pii_check.py --message
+        language: system
+        stages: [commit-msg]
