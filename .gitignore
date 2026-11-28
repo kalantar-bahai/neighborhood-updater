@@ -1,10 +1,8 @@
 tmp/
 node_modules/
 .worktrees/
-srp-cache/.env
-srp-cache/session.json
-srp-cache/exports/
-srp-cache/.venv/
+# Removed legacy scrapers: local leftovers can hold credentials and must never be committed.
+srp-cache/
 .superpowers/
 *.swp
 __pycache__/

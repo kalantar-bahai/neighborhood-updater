@@ -34,11 +34,11 @@ neighborhood/
 
 ## Spreadsheet Setup
 
-**Master sheet** (`1FwM4TLET45DibGyAljN-jyj6CJsXK-4rZuokliCwA44`):
+**Master sheet** (`<SPREADSHEET_ID>`):
 - Tab `Neighborhoods`: 3-row header, data from row 4. Column mapping by index (see Config.gs).
 - Tab `GlobalAccess` (to be created): single column of email addresses, one per row, no header.
 
-**SRP cache sheet** (`1w8eRljld_O4vkSPNwRuKWO6YL7uJIJXZ3AtqWUPi5Eo`):
+**SRP cache sheet** (`<SPREADSHEET_ID>`):
 - Tab `Sheet1`: 3-row header, data from row 4. Column 0 = neighborhood name (matches `Neighborhood & Pockets` in master sheet).
 
 ---
@@ -179,7 +179,7 @@ npm install
 
 - [ ] **Step 8: Add GlobalAccess tab to master sheet**
 
-Open https://docs.google.com/spreadsheets/d/1FwM4TLET45DibGyAljN-jyj6CJsXK-4rZuokliCwA44
+Open https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>
 Click the `+` to add a new tab. Name it `GlobalAccess`.
 In cell A1, enter your own email address (for testing).
 Leave no header row — just emails, one per row.
@@ -202,8 +202,8 @@ git commit -m "chore: initialize Apps Script project with clasp"
 - [ ] **Step 1: Create Config.gs**
 
 ```javascript
-var MASTER_SHEET_ID = '1FwM4TLET45DibGyAljN-jyj6CJsXK-4rZuokliCwA44';
-var SRP_SHEET_ID    = '1w8eRljld_O4vkSPNwRuKWO6YL7uJIJXZ3AtqWUPi5Eo';
+var MASTER_SHEET_ID = '<SPREADSHEET_ID>';
+var SRP_SHEET_ID    = '<SPREADSHEET_ID>';
 
 var MASTER_TAB      = 'Neighborhoods';
 var ACCESS_TAB      = 'GlobalAccess';
@@ -452,19 +452,19 @@ function makeRow(overrides) {
 
 describe('parseRow', () => {
   test('maps identity fields correctly', () => {
-    var row = makeRow({ 0: 'NC Piedmont', 1: 'Charlotte Area', 5: 'Albemarle Corridor', 8: 'mike@x.com' });
+    var row = makeRow({ 0: 'NC Piedmont', 1: 'Charlotte Area', 5: 'Willow Corridor', 8: 'pat@example.com' });
     var result = parseRow(row);
     expect(result.grouping).toBe('NC Piedmont');
     expect(result.cluster).toBe('Charlotte Area');
-    expect(result.neighborhood).toBe('Albemarle Corridor');
-    expect(result.email).toBe('mike@x.com');
+    expect(result.neighborhood).toBe('Willow Corridor');
+    expect(result.email).toBe('pat@example.com');
   });
 
   test('maps activity fields into nested object', () => {
-    var row = makeRow({ 17: '3', 18: '28', 19: '24', 29: '98', 30: '163', 31: '148' });
+    var row = makeRow({ 17: '1', 18: '2', 19: '3', 29: '4', 30: '5', 31: '6' });
     var result = parseRow(row);
-    expect(result.activities.ccs).toEqual({ act: '3', part: '28', fof: '24' });
-    expect(result.activities.devotionals).toEqual({ act: '98', part: '163', fof: '148' });
+    expect(result.activities.ccs).toEqual({ act: '1', part: '2', fof: '3' });
+    expect(result.activities.devotionals).toEqual({ act: '4', part: '5', fof: '6' });
   });
 
   test('maps assessment fields', () => {
@@ -478,16 +478,16 @@ describe('parseRow', () => {
 
 describe('findSrpRow', () => {
   var srpRows = [
-    ['Alabama', '1', '3', '3', '1', '8', '8', '1', '8', '1', '4', '3', '19', '12', '1', '3', '3'],
-    ['Albemarle Corridor', '3', '28', '24', '5', '28', '27', '9', '26', '23', '18', '17', '82', '74', '3', '28', '24']
+    ['Aspen Flats', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1'],
+    ['Willow Corridor', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16']
   ];
 
   test('finds row by exact name', () => {
-    expect(findSrpRow('Albemarle Corridor', srpRows)[0]).toBe('Albemarle Corridor');
+    expect(findSrpRow('Willow Corridor', srpRows)[0]).toBe('Willow Corridor');
   });
 
   test('is case-insensitive', () => {
-    expect(findSrpRow('albemarle corridor', srpRows)[0]).toBe('Albemarle Corridor');
+    expect(findSrpRow('willow corridor', srpRows)[0]).toBe('Willow Corridor');
   });
 
   test('returns null when not found', () => {
@@ -496,15 +496,15 @@ describe('findSrpRow', () => {
 });
 
 describe('parseSrpRow', () => {
-  var row = ['Albemarle Corridor', '3', '28', '24', '5', '28', '27', '9', '26', '23', '18', '17', '82', '74', '3', '28', '24'];
+  var row = ['Willow Corridor', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16'];
 
   test('parses activity counts', () => {
     var result = parseSrpRow(row);
-    expect(result.ccs).toEqual({ act: '3', part: '28', fof: '24' });
-    expect(result.jygs).toEqual({ act: '5', part: '28', fof: '27' });
-    expect(result.scs).toEqual({ act: '9', part: '26', fof: '23' });
-    expect(result.devotionals).toEqual({ act: '3', part: '28', fof: '24' });
-    expect(result.facilitators).toBe('18');
+    expect(result.ccs).toEqual({ act: '1', part: '2', fof: '3' });
+    expect(result.jygs).toEqual({ act: '4', part: '5', fof: '6' });
+    expect(result.scs).toEqual({ act: '7', part: '8', fof: '9' });
+    expect(result.devotionals).toEqual({ act: '14', part: '15', fof: '16' });
+    expect(result.facilitators).toBe('10');
   });
 
   test('returns null for null input', () => {
@@ -676,12 +676,12 @@ Open the script at https://script.google.com → open `Data.gs` → run `getRowD
 Add a temporary test function, run it, check logs:
 ```javascript
 function _testGetRowData() {
-  var result = getRowData('Albemarle Corridor');
+  var result = getRowData('Willow Corridor');
   Logger.log(JSON.stringify(result));
 }
 ```
 
-Run `_testGetRowData`. Expected: log shows parsed row with `neighborhood: "Albemarle Corridor"` and SRP data with `ccs: {act: "3", ...}`.
+Run `_testGetRowData`. Expected: log shows parsed row with `neighborhood: "Willow Corridor"` and SRP data with `ccs: {act: "3", ...}`.
 
 - [ ] **Step 4: Remove test function, push, commit**
 
@@ -1283,7 +1283,7 @@ npm run push
 - [ ] **Step 3: Manual test — open the web app**
 
 In the Apps Script editor: Deploy → Test deployments → open the web app URL.
-Expected: Identity and Population sections render with Albemarle Corridor data (if your email is in GlobalAccess or is the Contact Email for that row).
+Expected: Identity and Population sections render with Willow Corridor data (if your email is in GlobalAccess or is the Contact Email for that row).
 
 - [ ] **Step 4: Commit**
 
@@ -1653,7 +1653,7 @@ npm run push
 
 - [ ] **Step 3: Manual test — full save flow**
 
-Open the web app → load Albemarle Corridor → change a value (e.g., edit the Notes field) → click "Save to spreadsheet".
+Open the web app → load Willow Corridor → change a value (e.g., edit the Notes field) → click "Save to spreadsheet".
 Expected: status shows "Saving..." then "Saved successfully". Open the master sheet and confirm the value changed in the correct row/column.
 
 - [ ] **Step 4: Commit**
@@ -1712,7 +1712,7 @@ Click Deploy. Copy the web app URL.
 - [ ] **Step 2: Share sheets with users**
 
 For each person who will use the app:
-- Share the master sheet (`1FwM4TLET45DibGyAljN-jyj6CJsXK-4rZuokliCwA44`) as **Viewer** (not Editor — the app handles writes via the service account's credentials through Apps Script)
+- Share the master sheet (`<SPREADSHEET_ID>`) as **Viewer** (not Editor — the app handles writes via the service account's credentials through Apps Script)
 - OR: grant access through the Apps Script project itself
 
 Note: Because `executeAs: USER_ACCESSING`, the script runs as each user. Each user must have at least Viewer access to both spreadsheets, or the sheets must be accessible to anyone with the link. Simplest setup: share both sheets as "Anyone with the link can view" and manage edit permissions through the GlobalAccess tab and Contact Email column.

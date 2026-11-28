@@ -245,7 +245,7 @@ writing Next.js code.
   - `logRefusal(e: LogEntry): string | null` gives "SRP refused the move: {refusalText(reason)}. Back at {names[new location_id] ?? new location_id}." when `e.mutation === 'srpRefusedMove'`, and null otherwise.
 
 - [ ] **Step 1: Write failing tests**
-  - `logChanges` with `changes:{location_id:{old:'a1',new:'b2'}}` and `names:{a1:'Royal Park',b2:'Carrboro'}` gives `old:'Royal Park', new:'Carrboro'`.
+  - `logChanges` with `changes:{location_id:{old:'a1',new:'b2'}}` and `names:{a1:'Heron Park',b2:'Carrboro'}` gives `old:'Heron Park', new:'Carrboro'`.
   - The same with `names:{}` gives `old:'a1', new:'b2'`.
   - `logRefusal` for `srpRefusedMove`, `reason:'HOUSEHOLD_MOVES_TOGETHER'`, `names:{b2:'Carrboro'}` gives "SRP refused the move: Households move together. Back at Carrboro." It is null for `mutation:'moveIndividuals'`.
   - `logHeadline` for a null actor still says "System".

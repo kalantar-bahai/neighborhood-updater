@@ -75,7 +75,7 @@
 - `isMoving(rows: PersonRow[]): boolean` — any pending/in_flight.
 
 - [ ] **Step 1: Tests:**
-  - `moveTargets`: here Setting Parkside (localityId `LOC1`) with parent `inSrp` Setting in the same locality → `out.id` is the parent's; parent not inSrp → `out.id === 'LOC1'` and `out.path === 'Chapel Hill › Chapelboro'`; parent in another locality → `LOC1`; no parent → `LOC1`; here a LOCALITY → `here: null`.
+  - `moveTargets`: here Setting Hazelside (localityId `LOC1`) with parent `inSrp` Setting in the same locality → `out.id` is the parent's; parent not inSrp → `out.id === 'LOC1'` and `out.path === 'Chapel Hill › Chapelboro'`; parent in another locality → `LOC1`; no parent → `LOC1`; here a LOCALITY → `here: null`.
   - `syncNote`: pending → `{tone:'wait', text:'On its way to SRP'}`; refused `FN_NOT_IN_LOCALITY` → `That neighbourhood isn't in their locality`; refused `XYZ` → `SRP refused the move (XYZ)`; failed `O026` → `Couldn't reach SRP: O026`; household size 4 with contact Ben Okafor → `Ana Lopez lives with 3 others in SRP. Move them all? (Ben Okafor is the contact)`; synced and null → null.
   - `moveResultError`: FORBIDDEN, OTHER_CLUSTER, NOT_FOUND copy; ALREADY_THERE and moved → null.
   - `rolesToClear(['promoter','accompanier'], r => r === 'promoter', false)` → `['promoter']`; keep → `[]`; `([], …, false)` → `[]`.

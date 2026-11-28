@@ -31,7 +31,7 @@ not this card, and not part of this phase.
 inline confirm:
 
 ```
-Hide Ana Lopez from Lloyd Farm?
+Hide Ana Lopez from Clover Farm?
   Stays in SRP; a CSO can review and archive.
   Ana Lopez is Promoting 📣 here; hiding keeps the role.
   Reason (optional): [                                   ]

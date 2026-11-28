@@ -2,7 +2,7 @@
 
 ## Intent
 
-The owner wants to build families on a phone, starting with "Chapelboro - T107.08BG2 - Whispering Hills": "mostly phone. keep it that way". Editing comes before SRP household writes exist (owner, via cluster-notebook). Edited households wait for SRP.
+The owner wants to build families on a phone, starting with "Chapelboro - T900.01BG1 - Murmuring Pines": "mostly phone. keep it that way". Editing comes before SRP household writes exist (owner, via cluster-notebook). Edited households wait for SRP.
 
 ## Decisions
 
@@ -55,7 +55,7 @@ Editing shows only to callers with `canWrite` on the nucleus. The server's FORBI
 ## Non-goals (step 2)
 
 - **No drag and drop.**
-- **No in-card "Move here first".** For now `DIFFERENT_PLACE` points to the People card. This never arises in Whispering Hills, where everyone is at the same place.
+- **No in-card "Move here first".** For now `DIFFERENT_PLACE` points to the People card. This never arises in Murmuring Pines, where everyone is at the same place.
 - **No SRP household writes,** and no conflict resolution when SRP's own screens change a household. That's later.
 - **No building or street grouping.**
 

@@ -12,7 +12,7 @@ A nucleus added in Nucleus Assistant exists only in cluster-notebook. To get it 
 1. **Create dialog** (`+ Add`): choose a cluster, then optionally a locality from that cluster. Once a locality is chosen, a **"Create in SRP"** checkbox becomes available.
 2. **SRP status badge** on every nucleus. It appears in the "My Nuclei" list (Picker) and next to Location on the nucleus page (DetailView).
 3. **Fix after a refusal by renaming or moving.** On the nucleus page, a nucleus that is not in SRP can be renamed. Renaming (or moving to another locality) a nucleus whose SRP create was refused automatically queues a fresh SRP create; there is no "push again" step. Owner, 2026-11-16.
-4. **"Push to SRP"** on the nucleus page, only for an existing nucleus that was never sent to SRP (such as Royal Park).
+4. **"Push to SRP"** on the nucleus page, only for an existing nucleus that was never sent to SRP (such as Heron Park).
 5. **Queued delete:** once `fn-lifecycle` deploys, deleting a nucleus that is in SRP is queued and can be refused. The UI must show the pending delete and any refusal, including the counts of people and activities still assigned in SRP.
 
 ## Non-goals

@@ -11,7 +11,7 @@ const row = (name: string, roles: string[], isResident = false): PersonRow => ({
 
 describe('placePath', () => {
   test('a Setting shows cluster, locality and setting', () => {
-    expect(placePath({ name: 'Parkside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill' })).toBe('Chapel Hill › Chapelboro › Parkside');
+    expect(placePath({ name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill' })).toBe('Chapel Hill › Chapelboro › Hazelside');
   });
   test('a Locality shows cluster and locality', () => {
     expect(placePath({ name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill' })).toBe('Chapel Hill › Chapelboro');
@@ -267,18 +267,18 @@ const setting = (id: string, name: string, localityId: string, locality = 'Chape
   ({ id, name, type: 'SETTING', locality, cluster: 'Chapel Hill', localityId, homeNucleus: null });
 
 describe('moveTargets', () => {
-  const here = setting('S1', 'Parkside', 'LOC1');
+  const here = setting('S1', 'Hazelside', 'LOC1');
   const ctx = (parent: MoveContext['parent'], location: PlaceSummary | null = here): MoveContext => ({ location, parent, isHome: true, inSrp: true, srpPlace: null });
   test('here is this nucleus\'s Setting', () => {
-    expect(moveTargets(ctx(null)).here).toEqual({ id: 'S1', name: 'Parkside', path: 'Chapel Hill › Chapelboro › Parkside' });
+    expect(moveTargets(ctx(null)).here).toEqual({ id: 'S1', name: 'Hazelside', path: 'Chapel Hill › Chapelboro › Hazelside' });
   });
   test('out goes to a home parent\'s Setting in the same locality', () => {
-    expect(moveTargets(ctx({ inSrp: true, location: setting('S2', 'Northside', 'LOC1') })).out?.id).toBe('S2');
+    expect(moveTargets(ctx({ inSrp: true, location: setting('S2', 'Larkside', 'LOC1') })).out?.id).toBe('S2');
   });
   test('out goes to the Locality otherwise', () => {
     const toLocality = { id: 'LOC1', name: 'Chapelboro', path: 'Chapel Hill › Chapelboro' };
-    expect(moveTargets(ctx({ inSrp: false, location: setting('S2', 'Northside', 'LOC1') })).out).toEqual(toLocality);
-    expect(moveTargets(ctx({ inSrp: true, location: setting('S3', 'Eastside', 'LOC2', 'Carrboro') })).out).toEqual(toLocality);
+    expect(moveTargets(ctx({ inSrp: false, location: setting('S2', 'Larkside', 'LOC1') })).out).toEqual(toLocality);
+    expect(moveTargets(ctx({ inSrp: true, location: setting('S3', 'Wrenside', 'LOC2', 'Carrboro') })).out).toEqual(toLocality);
     expect(moveTargets(ctx(null)).out).toEqual(toLocality);
   });
   test('no targets when this nucleus is not at a Setting', () => {
@@ -409,7 +409,7 @@ describe('namedToShow', () => {
 });
 
 function act(over: Partial<Participation>): Participation {
-  return { activityId: 'A1', activityType: 'jyg', heldAt: 'Lloyd Farm', role: 'PARTICIPANT', studyItem: null, studyItemTitle: null,
+  return { activityId: 'A1', activityType: 'jyg', heldAt: 'Clover Farm', role: 'PARTICIPANT', studyItem: null, studyItemTitle: null,
     startDate: '2025-09-01', endDate: null, completed: false, current: true, studyItemShortName: null, personCompleted: null, ...over };
 }
 
@@ -439,7 +439,7 @@ describe('participating filter', () => {
 describe('activityLines', () => {
   test('a current facilitator with no study item', () => {
     expect(activityLines([act({ role: 'FACILITATOR' })])).toEqual([
-      { key: 'A1:FACILITATOR::0', icon: '🎓', title: 'Facilitator · Junior youth group, Lloyd Farm', detail: '2025-09-01 → now' },
+      { key: 'A1:FACILITATOR::0', icon: '🎓', title: 'Facilitator · Junior youth group, Clover Farm', detail: '2025-09-01 → now' },
     ]);
   });
   test('a study item the person completed shows book, title and dates', () => {
@@ -457,7 +457,7 @@ describe('activityLines', () => {
   });
   test('children\'s class label, unknown type code as given, missing place and dates', () => {
     expect(activityLines([act({ activityType: 'cc', heldAt: null })])[0].title).toBe('Participant · Children\'s class');
-    expect(activityLines([act({ activityType: 'xx' })])[0].title).toBe('Participant · xx, Lloyd Farm');
+    expect(activityLines([act({ activityType: 'xx' })])[0].title).toBe('Participant · xx, Clover Farm');
     expect(activityLines([act({ startDate: null, endDate: null, current: false })])[0].detail).toBe('');
     expect(activityLines([act({ startDate: null, endDate: '2024-06-02', current: false })])[0].detail).toBe('? → 2024-06-02');
   });
@@ -552,8 +552,8 @@ describe('courseGroups', () => {
     ]);
   });
   test('an activity with no study item is one chip named for where it is held', () => {
-    const [g] = courseGroups([act({ activityType: 'jyg', studyItem: null, activityId: 'J1', heldAt: 'Lloyd Farm' })]);
-    expect(g.chips.map(c => [c.label, c.title])).toEqual([['Lloyd Farm', null]]);
+    const [g] = courseGroups([act({ activityType: 'jyg', studyItem: null, activityId: 'J1', heldAt: 'Clover Farm' })]);
+    expect(g.chips.map(c => [c.label, c.title])).toEqual([['Clover Farm', null]]);
   });
   test('states: facilitating now, in it now, done, ended, not completed; the item\'s completed flag is not the person\'s', () => {
     const state = (ps: Participation[]) => courseGroups(ps)[0].chips[0].state;

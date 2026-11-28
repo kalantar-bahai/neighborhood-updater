@@ -33,9 +33,9 @@ from the People card. SRP follows automatically.
 
 ```
 Move Ana Lopez here?
-  Lives in: Chapel Hill › Carrboro › Lloyd Farm
-  Ana Lopez is Promoting 📣 at Lloyd Farm.
-  [✓] Keep roles at Lloyd Farm (still working there)
+  Lives in: Chapel Hill › Carrboro › Clover Farm
+  Ana Lopez is Promoting 📣 at Clover Farm.
+  [✓] Keep roles at Clover Farm (still working there)
                                         [Cancel] [Move]
 ```
 
@@ -48,7 +48,7 @@ Move Ana Lopez here?
 nucleus in the same Locality; otherwise the Locality.
 
 ```
-Move Ana Lopez out of Lloyd Farm?
+Move Ana Lopez out of Clover Farm?
   To: Chapel Hill › Carrboro
   Ana Lopez is Promoting 📣 here.
   [✓] Keep roles here (still working in this nucleus)

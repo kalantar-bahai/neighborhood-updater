@@ -16,14 +16,14 @@ const place = (id: string, name: string, type: AdminPlace['type'], parentId: str
 const places = [
   place('c', 'NC-215 Triangle', 'cluster', null),
   place('l1', 'Chapel Hill', 'locality', 'c'),
-  place('s1', 'Northside', 'setting', 'l1'),
+  place('s1', 'Larkside', 'setting', 'l1'),
   place('l2', 'Carrboro', 'locality', 'c'),
   place('n1', 'Elm Nucleus', 'nucleus', 's1'),
 ];
 
 describe('adminPersonLine', () => {
   test('name, age and place path', () => {
-    expect(adminPersonLine(person('ADULT', ['NC-215 Triangle', 'Chapel Hill', 'Northside']))).toBe('Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Northside');
+    expect(adminPersonLine(person('ADULT', ['NC-215 Triangle', 'Chapel Hill', 'Larkside']))).toBe('Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Larkside');
   });
   test('skips a missing age', () => {
     expect(adminPersonLine(person(null, ['NC-215 Triangle', 'Carrboro']))).toBe('Ana Lopez · NC-215 Triangle › Carrboro');
@@ -35,12 +35,12 @@ describe('adminPersonLine', () => {
 
 describe('holdingLabel', () => {
   test('role without an icon', () => expect(holdingLabel(holding('CSO', 'NC-215 Triangle'))).toBe('CSO'));
-  test('role with an icon', () => expect(holdingLabel(holding('contact', 'Northside'))).toBe('Contact ★'));
+  test('role with an icon', () => expect(holdingLabel(holding('contact', 'Larkside'))).toBe('Contact ★'));
 });
 
 describe('roleHoldingLine', () => {
   test('role without an icon', () => expect(roleHoldingLine(holding('CSO', 'NC-215 Triangle'))).toBe('CSO · NC-215 Triangle'));
-  test('role with an icon', () => expect(roleHoldingLine(holding('contact', 'Northside'))).toBe('Contact ★ · Northside'));
+  test('role with an icon', () => expect(roleHoldingLine(holding('contact', 'Larkside'))).toBe('Contact ★ · Larkside'));
   test('Administrator has no entity', () => expect(roleHoldingLine(holding('Administrator', null))).toBe('Administrator'));
 });
 
@@ -57,7 +57,7 @@ describe('placeTree', () => {
     expect(placeTree([place('x', 'Orphan', 'locality', 'gone')], '')).toEqual([{ place: place('x', 'Orphan', 'locality', 'gone'), depth: 0 }]);
   });
   test('filter keeps matches and their ancestors', () => {
-    expect(placeTree(places, 'north').map(t => t.place.id)).toEqual(['c', 'l1', 's1']);
+    expect(placeTree(places, 'lark').map(t => t.place.id)).toEqual(['c', 'l1', 's1']);
   });
   test('filter ignores case', () => {
     expect(placeTree(places, 'CARR').map(t => t.place.id)).toEqual(['c', 'l2']);
@@ -366,8 +366,8 @@ describe('logChanges and changeValueText', () => {
 describe('logChanges names and logRefusal', () => {
   const moved = { location_id: { old: 'a1', new: 'b2' } };
   test('ids that have a name are shown as the name', () => {
-    expect(logChanges(entry({ changes: moved, names: { a1: 'Royal Park', b2: 'Carrboro' } })))
-      .toEqual([{ field: 'location_id', old: 'Royal Park', new: 'Carrboro' }]);
+    expect(logChanges(entry({ changes: moved, names: { a1: 'Heron Park', b2: 'Carrboro' } })))
+      .toEqual([{ field: 'location_id', old: 'Heron Park', new: 'Carrboro' }]);
   });
   test('ids without a name stay as written', () => {
     expect(logChanges(entry({ changes: moved, names: {} }))).toEqual([{ field: 'location_id', old: 'a1', new: 'b2' }]);

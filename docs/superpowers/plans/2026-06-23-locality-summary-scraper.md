@@ -13,8 +13,8 @@
 - All scripts run from `srp-cache/` with `.venv` activated: `source .venv/bin/activate`
 - Credentials in `.env` (gitignored); service account at `~/.google-service-account.json`
 - SRP site requires non-headless Chromium — the Angular UI does not render headless
-- Target sheet ID: `1wV1kZZd-vkxfIEqU-PlEl5aMPr6Bk2c7VOvKiyxxv5k`
-- SRP cache sheet ID (used by `scrape.py`): `1w8eRljld_O4vkSPNwRuKWO6YL7uJIJXZ3AtqWUPi5Eo`
+- Target sheet ID: `<SPREADSHEET_ID>`
+- SRP cache sheet ID (used by `scrape.py`): `<SPREADSHEET_ID>`
 - Target sheet: data rows start at row 4 (rows 1–3 are headers); "Date as of" is column E (0-indexed: 4)
 - Column validation failure → abort entire run, write nothing to the sheet
 
@@ -543,7 +543,7 @@ from srp_lib.auth import load_credentials, authenticate, totp_watchdog
 from srp_lib.browser import launch_browser, download_excel
 from srp_lib.sheets import open_sheet
 
-SHEET_ID    = '1wV1kZZd-vkxfIEqU-PlEl5aMPr6Bk2c7VOvKiyxxv5k'
+SHEET_ID    = '<SPREADSHEET_ID>'
 EXPORTS_DIR = Path(__file__).parent / 'exports'
 TIMEOUT     = 60_000
 HEADER_ROWS = 3    # rows 1–3 are headers; data starts at row 4

@@ -6,7 +6,7 @@ Backend counterpart: cluster-notebook issue #39 ("step one").
 ## Intent
 
 SRP is flat: a Locality holds a list of Focus Neighbourhoods (FNs), and nesting is shown only in names
-("Chapelboro - BG3 - Bolinwood" inside "Chapelboro - BG3"). The owner plans to rename most in-SRP
+("Chapelboro - BG9 - Bramblewood" inside "Chapelboro - BG9"). The owner plans to rename most in-SRP
 neighbourhoods to express that nesting, and people also rename to fix mistakes. Today only nuclei that are
 not in SRP can be renamed here, and a nucleus that merely shares an SRP-linked Setting is wrongly locked.
 

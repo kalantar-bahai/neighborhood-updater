@@ -58,7 +58,7 @@
 
 - [ ] **Step 1: Tests**
   - clusterNotebook: `getNucleusPeople` sends `{ name }`, selection contains `people { individual { id firstName middleNames familyName nickname place { name type locality cluster } } roles isResident }`, returns the list; returns null when `nucleus` is null. `searchIndividuals('Alpha','Ali',21)` sends `{ nucleusName:'Alpha', search:'Ali', limit:21 }`; omitted limit sends `limit: null`; selection is exactly the five name fields plus `place { name type locality cluster }` (update the existing selection test).
-  - people: `placePath` for SETTING `{name:'Parkside',type:'SETTING',locality:'Chapelboro',cluster:'Chapel Hill'}` → `Chapel Hill › Chapelboro › Parkside`; LOCALITY → `Chapel Hill › Chapelboro`; CLUSTER `{name:'Chapel Hill',cluster:null}` → `Chapel Hill`; null → `''`.
+  - people: `placePath` for SETTING `{name:'Hazelside',type:'SETTING',locality:'Chapelboro',cluster:'Chapel Hill'}` → `Chapel Hill › Chapelboro › Hazelside`; LOCALITY → `Chapel Hill › Chapelboro`; CLUSTER `{name:'Chapel Hill',cluster:null}` → `Chapel Hill`; null → `''`.
   - `roleLabel('promoter')` → `{label:'Promoting',icon:'📣'}`; `roleLabel('cso')` → `{label:'cso',icon:null}`.
   - `canEditRole`: promoter true with canAssignRoles and empty assignableRoles; accompanier false without it in assignableRoles; anything false when canAssignRoles is false.
   - `peopleFilters`: home with roles contact+promoter → keys `['all','resident','promoter','contact']`; non-home → no `resident`.

@@ -20,10 +20,10 @@ describe('getNucleusPermissions', () => {
     const permissions = { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] };
     mockGetMyPermissions.mockResolvedValue(permissions);
 
-    const result = await getNucleusPermissions('South Estes');
+    const result = await getNucleusPermissions('South Larch');
 
     expect(result).toEqual(permissions);
-    expect(mockGetMyPermissions).toHaveBeenCalledWith('South Estes');
+    expect(mockGetMyPermissions).toHaveBeenCalledWith('South Larch');
   });
 
   test('returns an all-false PermissionSet when cluster-notebook returns null', async () => {

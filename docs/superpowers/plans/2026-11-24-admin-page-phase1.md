@@ -14,7 +14,7 @@
 
 - **Do not merge (or deploy) until cluster-notebook says its Phase 1 fields are in production:** `adminClusters`, `searchPeople`, `individualRoles`, `personDetails` without `nucleusName`, `adminPlaces`, `assignableRolesAt`, `grantRole`, `endRole`, `id` on Cluster/Locality/Setting/Nucleus. `initial-data` asks for `adminClusters`, so merging early takes the home page down for everyone (as #59 did to the People card on 2026-11-23). Build and test against mocks; the branch waits.
 - Who: Administrator (every cluster) or CSO for clusters in `adminClusters`. The Admin link shows when `adminClusters` is non-empty.
-- Copy, verbatim: link "Admin"; page title "Admin"; search placeholder "Find a person in this cluster…"; result line "Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Northside" with tag "has access"; role line "CSO · NC-215 Triangle", "Contact ★ · Northside", "Administrator"; "+ role"; confirm "End Ana Lopez's CSO role at NC-215 Triangle?"; hide note as the People card's `hideNote`; buttons "Unhide", "Move…", "Archive" (disabled, title "Coming later"); "My account"; non-admin page: "Access denied" and a link "Home".
+- Copy, verbatim: link "Admin"; page title "Admin"; search placeholder "Find a person in this cluster…"; result line "Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Larkside" with tag "has access"; role line "CSO · NC-215 Triangle", "Contact ★ · Larkside", "Administrator"; "+ role"; confirm "End Ana Lopez's CSO role at NC-215 Triangle?"; hide note as the People card's `hideNote`; buttons "Unhide", "Move…", "Archive" (disabled, title "Coming later"); "My account"; non-admin page: "Access denied" and a link "Home".
 - `SELF_LOCKOUT` → 409 "You can't end your own last admin role here." `FORBIDDEN` → 403 (existing mapping).
 - Roles and places are chosen by **id**; nuclei stay keyed by name everywhere else.
 - Every route: Clerk `auth()` → 401; admin check → 403; catch through `clusterNotebookErrorResponse`.
@@ -43,7 +43,7 @@
 - `HiddenPerson { individual: PersonSummary; nucleusName: string; roles: string[]; isResident: boolean; hide: PersonHide }`; `getHiddenPeople(clusterName): Promise<HiddenPerson[]>`.
 - `getPersonDetails(individualId: string, nucleusName: string | null)`: sends `nucleusName` only when non-null (query variable `String` not `String!`).
 
-- [ ] Tests (mock `fetch` as the file's existing tests do): each function's query text contains its field and selection, and sends exactly its variables; `getPersonDetails('I1', null)` sends `{ individualId: 'I1' }` with no `nucleusName` key and its query declares `$nucleusName: String`; `getPersonDetails('I1', 'Northside')` unchanged; `grantRole` returns the holding; `CODED_ERRORS.SELF_LOCKOUT` maps to `{ status: 409, message: "You can't end your own last admin role here." }`.
+- [ ] Tests (mock `fetch` as the file's existing tests do): each function's query text contains its field and selection, and sends exactly its variables; `getPersonDetails('I1', null)` sends `{ individualId: 'I1' }` with no `nucleusName` key and its query declares `$nucleusName: String`; `getPersonDetails('I1', 'Larkside')` unchanged; `grantRole` returns the holding; `CODED_ERRORS.SELF_LOCKOUT` maps to `{ status: 409, message: "You can't end your own last admin role here." }`.
 - [ ] Run `npx vitest run src/lib/clusterNotebook.test.ts src/lib/clusterNotebookError.test.ts`: FAIL.
 - [ ] Implement, with a dated comment "Confirmed with cluster-notebook 2026-11-24: …" over each new call (gates and meanings from the spec's "What we need" notes). Update existing `getPersonDetails` callers to pass the nucleus name (unchanged behaviour).
 - [ ] Run tests: PASS; `npx tsc --noEmit`: clean.
@@ -61,7 +61,7 @@
 - `moveTargets(places: AdminPlace[]): AdminPlace[]` — only `locality` and `setting` (moveIndividuals takes a Location id).
 - `isAdminOf(clusters: AdminCluster[], clusterName: string): boolean`.
 
-- [ ] Tests with made-up people: `adminPersonLine` → "Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Northside"; no age → "Ana Lopez · NC-215 Triangle › Carrboro"; `roleHoldingLine` → "CSO · NC-215 Triangle", "Contact ★ · Northside", "Administrator"; `endRoleConfirm('Ana Lopez', cso)` → "End Ana Lopez's CSO role at NC-215 Triangle?"; `placeTree` depths 0/1/2 for cluster › locality › setting, and filter "north" keeps cluster, its locality and "Northside" only; `moveTargets` drops cluster and nucleus; `isAdminOf` true/false.
+- [ ] Tests with made-up people: `adminPersonLine` → "Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Larkside"; no age → "Ana Lopez · NC-215 Triangle › Carrboro"; `roleHoldingLine` → "CSO · NC-215 Triangle", "Contact ★ · Larkside", "Administrator"; `endRoleConfirm('Ana Lopez', cso)` → "End Ana Lopez's CSO role at NC-215 Triangle?"; `placeTree` depths 0/1/2 for cluster › locality › setting, and filter "north" keeps cluster, its locality and "Larkside" only; `moveTargets` drops cluster and nucleus; `isAdminOf` true/false.
 - [ ] Run `npx vitest run src/lib/admin.test.ts`: FAIL. Implement. Run: PASS.
 - [ ] Commit `feat: admin page decisions`.
 

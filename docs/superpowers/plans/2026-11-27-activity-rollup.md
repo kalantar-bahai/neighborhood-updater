@@ -112,7 +112,7 @@
 - [ ] **Step 4: Add the own-figures note.**
   - It shows in "This nucleus" view only when `label` is non-null. It goes beneath the sync note, in the same style: "These are this nucleus's own numbers. Don't enter the group's totals here — they're under “With N under it”."
 - [ ] **Step 5: Run `npx tsc --noEmit && npm test && npx eslint src/components/DetailView.tsx src/lib/activityTotals.ts`.** Expected: exit 0 (apart from the 2 known `no-explicit-any` errors in data.ts, which are not in these files).
-- [ ] **Step 6: Check in the browser** against local cluster-notebook, on "Chapelboro - T107.08BG2" (it has children) and on a nucleus without children.
+- [ ] **Step 6: Check in the browser** against local cluster-notebook, on "Chapelboro - T900.01BG1" (it has children) and on a nucleus without children.
   - The switch shows only on the first.
   - The group values match cluster-notebook's.
   - Editing a cell in "This nucleus" updates the group view without a reload.

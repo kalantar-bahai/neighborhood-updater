@@ -36,8 +36,8 @@ everyone connected to the nucleus in one place.
 - **Change roles from the card:** the same rules as today, per role. `canAssignRoles`; non-informal roles also need
   the role in `assignableRoles` (so ticking Accompanying still needs the `accompanier` grant).
 - **"+ Add" search:** searches **every person in the nucleus's cluster** (today: only people holding some role).
-  Each result shows the name and the full place path, e.g. "Ana Lopez · Chapel Hill › Chapelboro - Parkside" or
-  "Ana Lopez · Carrboro (locality)", because names like Parkside repeat across localities. **New exposure**, accepted
+  Each result shows the name and the full place path, e.g. "Ana Lopez · Chapel Hill › Chapelboro - Hazelside" or
+  "Ana Lopez · Carrboro (locality)", because names like Hazelside repeat across localities. **New exposure**, accepted
   by the owner. Gate: as today's search (`canWrite` on the nucleus).
 - **Move a person (phase 2):** allowed if the caller can edit **either** the old place's home nucleus **or** the new
   one (owner, 2026-11-18: assume collaboration; tighten later if needed). For a Locality or Cluster with no home
@@ -86,7 +86,7 @@ People                                         [+ Add]
 ## Phase 2 sketch (for cluster-notebook planning)
 
 - Ticking Resident on X moves the person's place to X's Setting. Confirm first, naming the old place with its path:
-  "Ana Lopez lives in Chapel Hill › Chapelboro - Parkside. Move her here?"
+  "Ana Lopez lives in Chapel Hill › Chapelboro - Hazelside. Move her here?"
 - Unticking Resident, or removing a resident, offers the destination: the parent nucleus's home Setting by default
   (if the parent is a home nucleus in the same locality), otherwise the Locality, or any place the caller picks.
 - A pending move shows until SRP has it; a refusal shows SRP's reason.

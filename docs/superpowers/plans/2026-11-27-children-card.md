@@ -74,7 +74,7 @@ row. `ChildrenCard` renders the tree; DetailView places it after Identity; AppCl
 - [ ] **Step 3:** DetailView: new card key `children` (default open) through the existing `card()` helper, rendered
   right after the Identity card.
 - [ ] **Step 4: Run** `npm test`, `npx tsc --noEmit`, `npx eslint` on the changed files → all exit 0.
-- [ ] **Step 5:** Check in the browser on local data: Chapelboro - T107.08BG2 shows three children; tapping one opens
+- [ ] **Step 5:** Check in the browser on local data: Chapelboro - T900.01BG1 shows three children; tapping one opens
   it; Back returns. Home page rows look unchanged.
 - [ ] **Step 6: Commit** `feat: Children card on the nucleus page`.
 

@@ -27,11 +27,10 @@ have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the
 | `web/src/components/` | `AppClient` (shell), `Picker` ("My Nuclei" hierarchy + rollup cards), `DetailView` (the big per-nucleus page, ~1400 lines), `ManageAccessCard`, `WorkerListModal`, `CreateNucleusModal`, `ConcentricRainbow` (the 9-figure diagram). |
 | `web/src/proxy.ts` | Clerk middleware. Next 16 uses `proxy.ts`, not `middleware.ts`. |
 | `web/src/app/privacy`, `terms` | Pages required for Google OAuth verification. The sign-in page links to both. |
-| `srp-cache/` | **Legacy** Python + Playwright scrapers for onlinesrp.org that write to Google Sheets. The web app no longer reads them. |
 | `docs/` | `cluster-notebook-api-requirements.md` is the living contract with the backend. `docs/superpowers/{specs,plans}/` hold design specs and implementation plans. |
 
 **Retired, do not revive:** the original Google Apps Script app (`*.gs`, `Index.html`, `appsscript.json`, removed in
-`d0ffcdb`), NextAuth, and every Google Sheets dependency in `web/` (master sheet, `Access` tab, SRP-cache tabs, `googleapis`).
+`d0ffcdb`), NextAuth, the `srp-cache/` Python scrapers (SRP data now reaches the app through cluster-notebook), and every Google Sheets dependency in `web/` (master sheet, `Access` tab, SRP-cache tabs, `googleapis`).
 **Never run `clasp`**: the old Apps Script project still exists, and a push would overwrite it.
 
 ## Architecture in one paragraph
@@ -74,13 +73,6 @@ npm run lint                   # or: npx eslint <changed files>
 - Check real exit codes. Don't pipe `tsc` or `vitest` through `grep` and then read the pipe's status.
 - **Phone testing via cloudflared quick tunnel:** run `cloudflared tunnel --url http://localhost:3000`. Next blocks cross-origin dev resources such as HMR, which leaves the page stuck on "Loading...". Fix it by temporarily adding `allowedDevOrigins: ['*.trycloudflare.com']` to `web/next.config.ts`. **Don't commit that line.** The owner discards it afterward, and the committed file holds only `devIndicators: false`. CSP errors about inline scripts in Firefox came from a browser extension, not from the app.
 
-## srp-cache (legacy)
-
-`cd srp-cache && source .venv/bin/activate && pytest -q` runs the `locality_summary` tests. The scrapers
-(`scrape.py`, `locality_summary.py`, `auth.py`) open a **visible** Chromium because the SRP SPA won't render headless.
-They log in with TOTP from `srp-cache/.env` and write through a service account key in the home directory.
-**Don't run them unless asked.** They hit a real external system with real credentials. SRP data now reaches the app through cluster-notebook.
-
 ## Deploy and release
 
 - Vercel's GitHub integration auto-deploys `main` to production and builds preview deploys for branches and PRs. Merging to `main` therefore *is* the deploy. **Never merge or tag without explicit approval.** Pushing a feature branch and opening a PR is pre-approved for an issue the coordinator assigned you (see "Coordinator" below); the coordinator merges.
@@ -111,8 +103,8 @@ A coordinator session (`coordinator`) is the owner's single point of contact for
 
 Never commit or paste secrets, Clerk keys, service-account JSON, OAuth client secrets, spreadsheet or script IDs, or
 names, emails and phone numbers of real people, including in test fixtures, docs and commit messages. Use made-up names
-in tests. Don't open `web/.env.local`, `srp-cache/.env`, `srp-cache/session.json`, or the credential files in the
-gitignored `tmp/`.
+in tests. Don't open `web/.env.local`, anything left over in an untracked `srp-cache/` folder (it can hold credentials), or the
+credential files in the gitignored `tmp/`.
 
 ## Open threads
 
