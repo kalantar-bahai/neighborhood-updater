@@ -27,7 +27,7 @@ have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the
 | `web/src/components/` | `AppClient` (shell), `Picker` ("My Nuclei" hierarchy + rollup cards), `DetailView` (the big per-nucleus page, ~1400 lines), `ManageAccessCard`, `WorkerListModal`, `CreateNucleusModal`, `ConcentricRainbow` (the 9-figure diagram). |
 | `web/src/proxy.ts` | Clerk middleware. Next 16 uses `proxy.ts`, not `middleware.ts`. |
 | `web/src/app/privacy`, `terms` | Pages required for Google OAuth verification. The sign-in page links to both. |
-| `docs/` | `cluster-notebook-api-requirements.md` is the living contract with the backend. `docs/superpowers/{specs,plans}/` hold design specs and implementation plans. |
+| `docs/` | `cluster-notebook-api-requirements.md` is the living contract with the backend. Design specs and plans are kept locally under `docs/superpowers/` (gitignored), never committed. |
 
 **Retired, do not revive:** the original Google Apps Script app (`*.gs`, `Index.html`, `appsscript.json`, removed in
 `d0ffcdb`), NextAuth, the `srp-cache/` Python scrapers (SRP data now reaches the app through cluster-notebook), and every Google Sheets dependency in `web/` (master sheet, `Access` tab, SRP-cache tabs, `googleapis`).
@@ -96,7 +96,7 @@ A coordinator session (`coordinator`) is the owner's single point of contact for
 - Use `createPortal` for popovers and dropdowns inside `.card`, because cards have `overflow: hidden`. ESLint enforces `react-hooks/set-state-in-effect`, so compute state in the event or callback instead of in a `useEffect`.
 - Remove dead code and dead tests when a dependency goes away. Don't leave compatibility shims.
 - Commits use conventional prefixes (`feat:`, `fix:`, `chore:`, `docs:`, `perf:`, `style:`, `copy:`/`content:`). Write a body that explains *why*. End with the `Claude-Session:` and `Co-authored-by: Claude` trailers. **Commit only when asked**, or per task when working on an issue the coordinator assigned you.
-- For non-trivial features, follow the superpowers flow: brainstorm, write a spec in `docs/superpowers/specs/`, write a plan in `docs/superpowers/plans/`, then implement. To save tokens, implement small plans in-session; use subagent-driven development (a subagent per task) only for large plans or several independent tasks. Decide yourself; don't ask. The SDD ledgers live in the gitignored `.superpowers/`. For a decision with real trade-offs, give a concrete example. Don't present an abstract option list.
+- For non-trivial features, follow the superpowers flow: brainstorm, write a spec in `docs/superpowers/specs/`, write a plan in `docs/superpowers/plans/` (both stay local and are never committed), then implement. To save tokens, implement small plans in-session; use subagent-driven development (a subagent per task) only for large plans or several independent tasks. Decide yourself; don't ask. The SDD ledgers live in the gitignored `.superpowers/`. For a decision with real trade-offs, give a concrete example. Don't present an abstract option list.
 - `pre-commit` runs **gitleaks**. Set it up with `pre-commit install`. Never bypass it with `--no-verify`.
 
 ## Never commit or paste (public repo)

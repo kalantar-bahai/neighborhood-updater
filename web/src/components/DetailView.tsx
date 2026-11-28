@@ -710,8 +710,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // Sends one small formData fragment to the same /api/nucleus POST saveRowData always
   // used -- every field this app writes is already a partial update on cluster-notebook's
   // side (undefined = leave alone), so autosave needed no new or smaller APIs, just
-  // smaller/more frequent calls to the ones that already existed (2026-09-15, see
-  // docs/superpowers/specs/2026-09-15-detailview-autosave-design.md).
+  // smaller/more frequent calls to the ones that already existed (2026-09-15).
   async function saveField(fragment: Record<string, unknown>, label: string) {
     setSaving(true);
     setSaveStatus({ msg: 'Saving…', type: 'idle' });
@@ -1418,7 +1417,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         </div>
 
         {/* People (2026-11-18): everyone connected to this nucleus -- role holders here, plus
-            residents on a home nucleus. Spec: docs/superpowers/specs/2026-11-18-people-card-design.md */}
+            residents on a home nucleus. */}
         <div className="card">
           <div
             className="card-header"

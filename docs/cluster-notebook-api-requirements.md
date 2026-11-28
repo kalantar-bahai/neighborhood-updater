@@ -1,6 +1,6 @@
 # nucleus-assistant → cluster-notebook: target read/write requirements
 
-Written from nucleus-assistant's side, for the cluster-notebook session, per the incremental migration described in `docs/superpowers/specs/2026-09-13-cluster-notebook-integration-design.md`. This documents nucleus-assistant's **full target surface** — everything the app will eventually need from cluster-notebook — so the schema can be designed toward the whole shape. We are implementing against it incrementally; today only the devotional-gathering slice (already built) is wired up.
+Written from nucleus-assistant's side, for the cluster-notebook session, for the incremental migration to cluster-notebook. This documents nucleus-assistant's **full target surface** — everything the app will eventually need from cluster-notebook — so the schema can be designed toward the whole shape. We are implementing against it incrementally; today only the devotional-gathering slice (already built) is wired up.
 
 Source of truth for current field shapes: `web/src/types.ts` (`NucleusRow`, `NucleusSummary`, `NucleusDetail`, `InitialData`), `web/src/lib/config.ts` (`COL`), `web/src/lib/data.ts`.
 
@@ -69,7 +69,7 @@ This is additive to what your own `docs/data-model.md` ("Nucleus Assistant" sect
 
 We didn't ask for anything further here — this fully covers what we needed. Our own UI already has a type-the-name-to-confirm step before calling this.
 
-**Create in SRP, SRP status, queued delete — confirmed with cluster-notebook 2026-11-16, not yet deployed** (their issue #32, branch `fn-lifecycle`). Our design is `docs/superpowers/specs/2026-11-16-create-in-srp-design.md`.
+**Create in SRP, SRP status, queued delete — confirmed with cluster-notebook 2026-11-16, not yet deployed** (their issue #32, branch `fn-lifecycle`).
 
 - **Create:** `createNucleus(name, clusterName, srpLocalityName: String)`. With `srpLocalityName`, the nucleus is created at that Locality, immediately and editable, and an SRP create is queued in the same transaction. The worker makes the SRP call. On success it creates and links a Setting and moves the nucleus onto it.
   - The server refuses up front if another Setting or nucleus in that locality has the same name ignoring case.
@@ -161,8 +161,6 @@ Recognized roles (gated by `assignableRoles` membership when assigning): `accomp
 
 Role assignment (both kinds) goes through the same `updateNucleusWorkers`/`workers(role)` you already exposed for §5's worker lists — no separate mutation needed. Permission denials carry `extensions.code: "FORBIDDEN"` on the GraphQL error, which we detect specifically and surface as a real "you don't have permission" message rather than a generic failure.
 
-Full design: `docs/superpowers/specs/2026-09-24-real-authorization-design.md`.
-
 ## 7. SRP-sourced comparison data — fully retired, 2026-09-14
 
 The Devotionals/Education report aggregates (scraped into our own Sheet by the since-removed `srp-cache` scripts) were used as a read-only cross-check against the hand-entered activity rollups in §2 — retired when all four rollups moved onto your `ActivitySummary.isOverridden` flag directly (§2). The one field that outlived that migration, `facilitators` (a per-nucleus name list, sourced from the Education tab), is also done now: you added `ActivitySummary.facilitators` (Int, count) and `.facilitatorNames` (String) — human-entered only on your side too, no real SRP source for either, but now readable/writable through you instead of our sheet. Our UI only shows one combined line per nucleus, not per activity type, so we dedupe/join the four `facilitatorNames` values client-side. We're not yet writing to `facilitators`/`facilitatorNames` (still read-only in our UI) — flagging that as the natural next micro-slice if useful, otherwise no urgency. With this, our Education sheet tab is no longer read anywhere in the app. **Update, 2026-09-14:** the `srpNames` picker-badge feature (§1) that was the Devotionals tab's last remaining use has been dropped outright (the badge itself is retired, not just its data source) — `srp-cache`'s entire spreadsheet is now unread anywhere in this app.
@@ -180,8 +178,6 @@ Given devotionals (§2/§3, one of four activity rollups) is done, natural next 
 No response needed by any deadline — this is context for whatever schema-design work you're already doing. Happy to answer follow-up questions about any field's exact current semantics.
 
 ## People card, confirmed with cluster-notebook 2026-11-18 (phase 1, main eb96f9d)
-
-Design: `docs/superpowers/specs/2026-11-18-people-card-design.md`.
 
 ```graphql
 type PersonSummary { id: String! firstName: String middleNames: String familyName: String nickname: String place: Location }
@@ -205,7 +201,7 @@ Query.individuals(nucleusName: String!, search: String = null, limit: Int = null
 
 ## People card moves, confirmed with cluster-notebook 2026-11-19
 
-Phase 2 of the People card (spec `docs/superpowers/specs/2026-11-19-people-card-moves-design.md`). Built on
+Phase 2 of the People card. Built on
 cluster-notebook branch `move-individuals`; SRP follows through srp-client `set_place`.
 
 - `Location.id: String!` on every Location (`PersonSummary.place`, `Nucleus.location`, ...). Moves always use it,
@@ -240,7 +236,7 @@ cluster-notebook branch `move-individuals`; SRP follows through srp-client `set_
 
 ## People card details, confirmed with cluster-notebook 2026-11-20
 
-Phase A (cluster-notebook PR #46). Spec: `docs/superpowers/specs/2026-11-20-people-card-details-design.md`.
+Phase A (cluster-notebook PR #46).
 
 - `NucleusPerson.ageCategory: AgeCategory` (`CHILD | JUNIOR_YOUTH | YOUTH | ADULT`; null when SRP hasn't given us the
   person) and `NucleusPerson.devotionalHost: DevotionalHostRole` (`HOST | CO_HOST`; null = not a host, or not known).
@@ -282,7 +278,7 @@ Phase A (cluster-notebook PR #46). Spec: `docs/superpowers/specs/2026-11-20-peop
 
 ## Hiding people, confirmed with cluster-notebook 2026-11-23
 
-Phase 4, cluster-notebook PR #54 (27ac384, live in production). Spec: `docs/superpowers/specs/2026-11-23-hide-people-design.md`.
+Phase 4, cluster-notebook PR #54 (27ac384, live in production).
 
 - `PersonHide { hiddenAt: DateTime!  hiddenBy: PersonSummary  reason: String }`. A hide is per person, per nucleus.
   `hiddenBy` is null only for a hide not made by a signed-in person.
@@ -324,8 +320,7 @@ How this app uses it:
 
 ## Admin page, Phase 1, confirmed with cluster-notebook 2026-11-24
 
-Spec: `docs/superpowers/specs/2026-11-24-admin-page-design.md`. cluster-notebook's final shape below supersedes the
-spec where they differ. Status: in production (2026-11-24).
+cluster-notebook's final shape. Status: in production (2026-11-24).
 
 ```graphql
 type Query {
@@ -495,7 +490,7 @@ type LogEntry { ...existing...  entityName: String }
 
 ## Members of a nucleus, confirmed with cluster-notebook 2026-11-26
 
-Design: `docs/superpowers/specs/2026-11-26-nucleus-members-design.md`. Not yet deployed. Selecting these fields before
+Not yet deployed. Selecting these fields before
 deploy breaks every read, so the app merges only after cluster-notebook confirms they are live.
 
 ```graphql

@@ -15,7 +15,7 @@ type Form = { value: PlaceRole | null; saving: boolean };
 const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
 const NEW_FORM: Form = { value: null, saving: false };
 
-// Roles on one person at a time (spec: docs/superpowers/specs/, admin page). The card is keyed by cluster in
+// Roles on one person at a time. The card is keyed by cluster in
 // AdminClient, so switching cluster remounts it and clears the pick and any open form.
 export default function RolesCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(true);
