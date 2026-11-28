@@ -18,10 +18,10 @@ export async function GET(req: NextRequest) {
   const search = req.nextUrl.searchParams.get('search') || undefined;
   if (!nucleus) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(nucleus);
-  if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
   try {
+    const permissions = await getNucleusPermissions(nucleus);
+    if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     const { items, more } = limitResults(await searchIndividuals(nucleus, search, SEARCH_LIMIT + 1));
     return NextResponse.json({
       individuals: items.map(toFoundIndividual),
@@ -42,10 +42,10 @@ export async function POST(req: NextRequest) {
   if (!nucleus) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
   if (!name || !String(name).trim()) return NextResponse.json({ error: 'Missing name' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(nucleus);
-  if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
   try {
+    const permissions = await getNucleusPermissions(nucleus);
+    if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     const individual = await createIndividual(String(name).trim(), nucleus);
     return NextResponse.json({ id: individual.id, name: individualDisplayName(individual) });
   } catch (e: unknown) {
