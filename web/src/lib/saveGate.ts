@@ -1,6 +1,6 @@
 // Single-flight lock for list saves. Each save posts the FULL list, so a second
 // save started before the first returns would be built from stale state and
-// undo it. A plain object (held in a ref) so a second click in the same tick,
+// undo it. A plain object (held in state, never replaced) so a second click in the same tick,
 // before React re-renders the disabled state, is still rejected.
 export function createSaveGate() {
   let busy = false;
