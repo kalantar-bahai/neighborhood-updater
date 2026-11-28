@@ -32,6 +32,7 @@ interface Props {
   // notice: a one-shot status shown by the reloaded view (it remounts, losing this one's state).
   onReload: (notice?: string) => void;
   initialNotice: string | null;
+  initialNoticeFailed?: boolean;
   // Called after a successful rename with the new name, so the shell reloads under it.
   onRenamed: (newName: string) => void;
   // Opens another nucleus the way the home list does (Back returns here).
@@ -596,7 +597,7 @@ function ParentOptions({ choices, query, current, onPick }: { choices: string[];
   );
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onSaved, onReload, initialNotice, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   // Baseline to diff a blur-triggered field's current value against, so clicking into
@@ -606,7 +607,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [saving, setSaving] = useState(false);
   const [pushing, setPushing] = useState(false);
   const [saveStatus, setSaveStatus] = useState<{ msg: string; type: 'idle' | 'success' | 'error' }>(
-    () => initialNotice ? { msg: initialNotice, type: 'success' } : { msg: '', type: 'idle' });
+    () => initialNotice ? { msg: initialNotice, type: initialNoticeFailed ? 'error' : 'success' } : { msg: '', type: 'idle' });
   // The most recent failed field save, so the status bar can offer a one-click Retry
   // instead of requiring the user to re-edit the field to re-trigger a blur.
   const [retry, setRetry] = useState<{ label: string; run: () => void } | null>(null);

@@ -41,6 +41,8 @@ export default function AppClient() {
   const [detailVersion, setDetailVersion] = useState(0);
   // A one-shot status for the DetailView a reload mounts (e.g. "3 moved in; SRP is being updated").
   const [reloadNotice, setReloadNotice] = useState<string | null>(null);
+  // True when the notice reports something that did not save, so it shows as an error.
+  const [noticeFailed, setNoticeFailed] = useState(false);
   const [loadingDetail, setLoadingDetail] = useState(false);
   // The new-nucleus form, when open: `preset` is what its "+ Add" already knew (none from the corner button).
   const [creating, setCreating] = useState<{ preset?: CreatePreset } | null>(null);
@@ -163,6 +165,8 @@ export default function AppClient() {
     setSelectedSpace(space);
     setDetail(null);
     setReloadNotice(notice ?? null);
+    // Only a create passes a notice in here, and only when part of it failed.
+    setNoticeFailed(notice !== undefined);
     fetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
       .then(r => r.json())
       .then(data => {
@@ -183,6 +187,7 @@ export default function AppClient() {
         const data = await r.json();
         if (outcome === 'error' || data.error) { setError(data.error || 'Failed to load nucleus.'); return; }
         setReloadNotice(notice ?? null);
+        setNoticeFailed(false);
         setDetail(data);
         setDetailVersion(v => v + 1);
       })
@@ -287,6 +292,7 @@ export default function AppClient() {
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
         initialNotice={reloadNotice}
+        initialNoticeFailed={noticeFailed}
         onRenamed={(newName) => { setDetail(null); setSelectedNucleus(newName); setLoadingDetail(true); loadInitialData(newName); }}
         onOpenNucleus={(name) => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
         canCreateInCluster={initialData.clusterNames.includes(detail.row.cluster)}
