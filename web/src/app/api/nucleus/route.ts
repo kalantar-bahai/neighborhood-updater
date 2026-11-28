@@ -14,10 +14,10 @@ export async function GET(req: NextRequest) {
   const name = req.nextUrl.searchParams.get('name');
   if (!name) return NextResponse.json({ error: 'Missing name' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(name);
-  if (!permissions.canRead) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
   try {
+    const permissions = await getNucleusPermissions(name);
+    if (!permissions.canRead) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     const data = await getRowData(name);
     if (!data) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
     return NextResponse.json(data);
@@ -38,18 +38,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing formData' }, { status: 400 });
   }
 
-  const permissions = await getNucleusPermissions(name);
-  if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
-  // Strip identity-changing fields unless caller has canChangeIdentity (defense-in-depth)
-  if (!permissions.canChangeIdentity) {
-    delete formData.identity;
-    delete formData.locality;
-    delete formData.stage;
-    delete formData.auxBoard;
-  }
-
   try {
+    const permissions = await getNucleusPermissions(name);
+    if (!permissions.canWrite) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
+    // Strip identity-changing fields unless caller has canChangeIdentity (defense-in-depth)
+    if (!permissions.canChangeIdentity) {
+      delete formData.identity;
+      delete formData.locality;
+      delete formData.stage;
+      delete formData.auxBoard;
+    }
+
     const result = await saveRowData(name, formData);
     return NextResponse.json(result);
   } catch (e: unknown) {
@@ -66,12 +66,12 @@ export async function DELETE(req: NextRequest) {
   const name = req.nextUrl.searchParams.get('name');
   if (!name) return NextResponse.json({ error: 'Missing name' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(name);
-  if (!permissions.canDelete) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-  }
-
   try {
+    const permissions = await getNucleusPermissions(name);
+    if (!permissions.canDelete) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
     const deleted = await deleteRowData(name);
     if (!deleted) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
     // Confirmed with cluster-notebook 2026-11-16: deleteNucleus on a nucleus in SRP is queued
@@ -94,12 +94,12 @@ export async function PUT(req: NextRequest) {
   const clusterName = (d?.identity?.cluster || '').trim();
   if (!clusterName) return NextResponse.json({ error: 'Missing cluster' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(clusterName);
-  if (!permissions.createableEntityTypes.includes('nucleus')) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-  }
-
   try {
+    const permissions = await getNucleusPermissions(clusterName);
+    if (!permissions.createableEntityTypes.includes('nucleus')) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
     const result = await createRowData(formData);
     return NextResponse.json(result);
   } catch (e: unknown) {

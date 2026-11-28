@@ -22,10 +22,10 @@ export async function GET(req: NextRequest) {
   if (!name) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
   if (!type) return NextResponse.json({ error: 'Missing type' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(name);
-  if (!permissions.canRead) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
   try {
+    const permissions = await getNucleusPermissions(name);
+    if (!permissions.canRead) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     const workers = await getNucleusWorkers(name, type, req.nextUrl.searchParams.get('includeHidden') === '1');
     return NextResponse.json({ workers: toWorkers(workers) });
   } catch (e: unknown) {
@@ -44,15 +44,15 @@ export async function POST(req: NextRequest) {
   if (!type) return NextResponse.json({ error: 'Missing type' }, { status: 400 });
   if (!Array.isArray(personIds)) return NextResponse.json({ error: 'personIds must be an array' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(nucleus);
-  if (!permissions.canAssignRoles) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
-  const isInformal = (INFORMAL_WORKER_TYPES as readonly string[]).includes(type);
-  if (!isInformal && !permissions.assignableRoles.includes(type)) {
-    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-  }
-
   try {
+    const permissions = await getNucleusPermissions(nucleus);
+    if (!permissions.canAssignRoles) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
+    const isInformal = (INFORMAL_WORKER_TYPES as readonly string[]).includes(type);
+    if (!isInformal && !permissions.assignableRoles.includes(type)) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
     const workers = await updateNucleusWorkers(nucleus, type, personIds, includesHidden === true);
     return NextResponse.json({ workers: toWorkers(workers) });
   } catch (e: unknown) {

@@ -16,10 +16,10 @@ export async function GET(req: NextRequest) {
   const nucleus = req.nextUrl.searchParams.get('nucleus');
   if (!nucleus) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
 
-  const permissions = await getNucleusPermissions(nucleus);
-  if (!permissions.canAssignRoles) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
   try {
+    const permissions = await getNucleusPermissions(nucleus);
+    if (!permissions.canAssignRoles) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+
     const roles = await getAssignableRoleDetails(nucleus);
     return NextResponse.json({ roles });
   } catch (e: unknown) {
