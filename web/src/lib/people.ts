@@ -239,6 +239,12 @@ export function moveResultError(r: MoveResult): string | null {
   return MOVE_ERRORS[r.code ?? ''] ?? `The move didn't happen (${r.code ?? 'no reason given'})`;
 }
 
+// The result for the person picked. With the household, results come one per person moved, in no promised order,
+// so match by id. A refusal can carry no person; it is the picked person's only when no result names them.
+export function pickMoveResult(results: MoveResult[], individualId: string): MoveResult | undefined {
+  return results.find(r => r.individual?.id === individualId) ?? results.find(r => r.individual === null);
+}
+
 // Roles to clear at the nucleus someone is leaving: none if they keep them, else those the caller may change.
 export function rolesToClear(held: string[], editable: (role: string) => boolean, keep: boolean): string[] {
   return keep ? [] : held.filter(editable);
