@@ -1,5 +1,4 @@
 // Admin page: pure decisions, tested in admin.test.ts.
-// Spec: docs/superpowers/specs/ (admin page design); plan: docs/superpowers/plans/2026-11-24-admin-page-phase1.md
 import type { AccountInfo, AdminCluster, AdminPerson, AdminPlace, HiddenPerson, Invitation, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
 import { AGE_LABELS, formatDate, refusalText, roleLabel } from './people';
 import { individualDisplayName } from './personName';

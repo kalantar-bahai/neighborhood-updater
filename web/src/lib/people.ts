@@ -1,6 +1,5 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
-// Spec: docs/superpowers/specs/2026-11-18-people-card-design.md
-// Age, devotional host, details (phase A) and activities (phase B): docs/superpowers/specs/2026-11-20-people-card-details-design.md.
+// Also age, devotional host, personal details and activities.
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync } from './clusterNotebook';
 import { individualDisplayName } from './personName';
 import { INFORMAL_WORKER_TYPES } from './config';
@@ -169,7 +168,7 @@ export function sortPeople(rows: PersonRow[], by: PeopleSort): PersonRow[] {
   return [...rows].sort((a, b) => key(a).localeCompare(key(b), undefined, { sensitivity: 'base' }));
 }
 
-// ---- Phase 2: moves (spec: docs/superpowers/specs/2026-11-19-people-card-moves-design.md) ----
+// ---- Moves ----
 
 export type MoveTarget = { id: string; name: string; path: string };
 

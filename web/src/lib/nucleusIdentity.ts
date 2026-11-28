@@ -1,4 +1,4 @@
-// Identity card rules for a nucleus's place and type (spec: docs/superpowers/specs/2026-11-26-nucleus-members-design.md).
+// Identity card rules for a nucleus's place and type.
 // Confirmed with cluster-notebook 2026-11-26: a Neighborhood is always at its own Setting, so it picks a
 // Locality (localityId) instead of a Location, until it is in SRP; Neighborhood needs a Locality.
 

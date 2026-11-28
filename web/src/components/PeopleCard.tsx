@@ -14,10 +14,9 @@ import {
   type ChipState, type PersonRow,
 } from '@/lib/people';
 
-// People card (specs: docs/superpowers/specs/2026-11-18-people-card-design.md, phase 1, and
-// 2026-11-19-people-card-moves-design.md, phase 2). Everyone connected to the nucleus: role holders
+// People card. Everyone connected to the nucleus: role holders
 // here, plus residents on a home nucleus. Ticking Resident moves someone here; unticking moves them out.
-// Phases A and B (2026-11-20-people-card-details-design.md): activity, devotional host and age marks, and a panel
+// It also shows activity, devotional host and age marks, and a panel
 // any reader can open: the person's activities, then their details when cluster-notebook lets the caller see them.
 
 interface Props {
@@ -81,8 +80,7 @@ function RoleMarks({ row, isHome }: { row: PersonRow; isHome: boolean }) {
 
 // Set one person on or off a role's list at a nucleus (full-list replace, as /api/workers expects).
 // Reads and writes include hidden holders so that unticking a hidden person's role actually removes
-// them (a default write keeps hidden holders missing from the list). See
-// docs/superpowers/specs/2026-11-23-hide-people-design.md, "Calls made by the builder".
+// them (a default write keeps hidden holders missing from the list).
 async function writeRole(nucleus: string, role: string, personId: string, on: boolean) {
   const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}&includeHidden=1`);
   const data = await res.json();
@@ -98,7 +96,7 @@ async function writeRole(nucleus: string, role: string, personId: string, on: bo
   if (!post.ok) throw new Error(postData.error || `Failed to save ${roleLabel(role).label}`);
 }
 
-// Hide or unhide one person at a nucleus (spec: 2026-11-23-hide-people-design.md).
+// Hide or unhide one person at a nucleus.
 async function postHide(nucleus: string, individualId: string, hidden: boolean, reason?: string) {
   const res = await fetch('/api/hide', {
     method: 'POST',

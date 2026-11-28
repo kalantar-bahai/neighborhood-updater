@@ -7,3 +7,6 @@ srp-cache/
 *.swp
 __pycache__/
 *.pyc
+
+# Specs and plans are kept locally only.
+docs/superpowers/
