@@ -20,6 +20,7 @@ import ConcentricRainbow, { formatValue, type AlignedLabel } from './ConcentricR
 import { groupCountsNote, namedToShow } from '@/lib/people';
 import { identityControls, matchParentChoices, resolveParentInput, typeChangePrompt, typeLabel } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
+import { activityKey, SaveQueue, type SaveJob, type SaveView } from '@/lib/autosave';
 
 interface Props {
   detail: NucleusDetail;
@@ -600,17 +601,18 @@ function ParentOptions({ choices, query, current, onPick }: { choices: string[];
 export default function DetailView({ detail, permissions, email, showBack, onBack, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
-  // Baseline to diff a blur-triggered field's current value against, so clicking into
-  // a field and back out without editing it sends nothing. Advanced only on a
-  // successful save of that specific field -- see saveField/commitField/setAndSave.
-  const committedRef = useRef<FormState>(rowToForm(row));
-  const [saving, setSaving] = useState(false);
   const [pushing, setPushing] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<{ msg: string; type: 'idle' | 'success' | 'error' }>(
+  const [saveStatus, setSaveStatus] = useState<{ msg: string; type: SaveView['type'] }>(
     () => initialNotice ? { msg: initialNotice, type: initialNoticeFailed ? 'error' : 'success' } : { msg: '', type: 'idle' });
-  // The most recent failed field save, so the status bar can offer a one-click Retry
+  // True while some field's save has failed, so the status bar can offer a one-click Retry
   // instead of requiring the user to re-edit the field to re-trigger a blur.
-  const [retry, setRetry] = useState<{ label: string; run: () => void } | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+  // Queues each field's saves and remembers what was last sent and what failed (lib/autosave). A field
+  // that was never sent compares against `row`, so clicking into it and back out sends nothing.
+  const [saves] = useState(() => new SaveQueue(({ msg, type, canRetry }) => {
+    setSaveStatus({ msg, type });
+    setCanRetry(canRetry);
+  }));
   // Real, persisted data from cluster-notebook's audit log (confirmed 2026-10-04) --
   // not fabricated client-side state. Initialized from the detail we loaded, kept
   // fresh after each save from that save's own response. Always one of three shapes:
@@ -705,53 +707,41 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   }, []);
 
   const setAct = useCallback((actKey: keyof FormState['activities'], field: ActivityNumericField, val: string) => {
+    saves.edited(activityKey(actKey, field));
     setForm(f => ({ ...f, activities: { ...f.activities, [actKey]: { ...f.activities[actKey], [field]: val } } }));
-  }, []);
+  }, [saves]);
 
   // Sends one small formData fragment to the same /api/nucleus POST saveRowData always
   // used -- every field this app writes is already a partial update on cluster-notebook's
   // side (undefined = leave alone), so autosave needed no new or smaller APIs, just
   // smaller/more frequent calls to the ones that already existed (2026-09-15).
-  async function saveField(fragment: Record<string, unknown>, label: string) {
-    setSaving(true);
-    setSaveStatus({ msg: 'Saving…', type: 'idle' });
-    try {
-      const res = await fetch('/api/nucleus', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: row.nucleus, formData: fragment }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
+  function saveField(fragment: Record<string, unknown>, job: Omit<SaveJob<FormState['activities'] | undefined>, 'send'>) {
+    saves.submit({ ...job, send: () => postFragment(fragment) });
+  }
 
-      setSaveStatus({ msg: 'Saved', type: 'success' });
-      setRetry(null);
-      // Server-recomputed isOverridden (and current act/part/fof) for whichever activity
-      // types this fragment touched -- without this the amber highlight wouldn't appear
-      // until reload. Only present when the fragment included `activities`.
-      if (data.activities) {
-        setForm(f => ({ ...f, activities: data.activities }));
-      }
-      // data.lastUpdated is always present on a successful save (saveRowData reads it
-      // fresh after writing) -- undefined would only mean an old server response
-      // shape, so `!== undefined` (not a truthiness check) is what actually guards
-      // against that, while still accepting a legitimate null.
-      if (data.lastUpdated !== undefined) setLastUpdated(data.lastUpdated as LastUpdated | null);
-      onSaved(data.lastUpdated?.by ?? email, data.lastUpdated?.at ?? new Date().toISOString());
-      return { ok: true as const, activities: data.activities as FormState['activities'] | undefined };
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      setSaveStatus({ msg: `Failed to save ${label}: ${message}`, type: 'error' });
-      return { ok: false as const };
-    } finally {
-      setSaving(false);
-    }
+  async function postFragment(fragment: Record<string, unknown>) {
+    const res = await fetch('/api/nucleus', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: row.nucleus, formData: fragment }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Save failed');
+
+    // data.lastUpdated is always present on a successful save (saveRowData reads it
+    // fresh after writing) -- undefined would only mean an old server response
+    // shape, so `!== undefined` (not a truthiness check) is what actually guards
+    // against that, while still accepting a legitimate null.
+    if (data.lastUpdated !== undefined) setLastUpdated(data.lastUpdated as LastUpdated | null);
+    onSaved(data.lastUpdated?.by ?? email, data.lastUpdated?.at ?? new Date().toISOString());
+    // Only present when the fragment included `activities`.
+    return data.activities as FormState['activities'] | undefined;
   }
 
   // Blur/Enter-triggered fields: totalPop, totalHH, hhNum, makeup,
   // notesPresence, notesGatherings, narrative, and the Overview card's eight new
-  // fields. Skips the request entirely if the value hasn't changed since the last
-  // successful save, or (for integer fields) is invalid -- an invalid number is
+  // fields. Skips the request entirely if the value hasn't changed since it was
+  // last sent (and that send didn't fail), or (for integer fields) is invalid -- an invalid number is
   // never sent, and doesn't block saving any other field. (indNum removed 2026-10-08
   // along with the Individuals Connected field itself -- see the Families card.)
   type TextFieldKey = 'totalPop' | 'totalHH' | 'hhNum' | 'makeup' | 'notesPresence' | 'notesGatherings' | 'narrative'
@@ -759,20 +749,12 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     | 'inEducationalActivities' | 'educationalFacilitators' | 'helpingOthers' | 'accompanying';
   function commitField(key: TextFieldKey, label: string, integer?: boolean) {
     const value = form[key];
-    if (value === committedRef.current[key]) return;
+    if (!saves.needsSend(key, value, row[key])) return;
     if (integer && !isValidInt(value)) {
       setSaveStatus({ msg: `${label} must be a number`, type: 'error' });
       return;
     }
-    const attempt = async () => {
-      const result = await saveField({ [key]: value }, label);
-      if (result.ok) {
-        committedRef.current = { ...committedRef.current, [key]: value };
-      } else {
-        setRetry({ label, run: () => void attempt() });
-      }
-    };
-    void attempt();
+    saveField({ [key]: value }, { key, label, value });
   }
 
   // Clicking a diagram label edits that estimate's number (owner, 2026-11-23); it used to open the
@@ -794,7 +776,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     const label = ESTIMATE_LABELS[key];
     if (!isValidInt(value)) { setEstimateEdit({ ...estimateEdit, error: `${label} must be a number` }); return; }
     setEstimateEdit(null);
-    if (value === committedRef.current[key]) { setForm(f => ({ ...f, [key]: value })); return; }
+    if (!saves.needsSend(key, value, row[key])) { setForm(f => ({ ...f, [key]: value })); return; }
     setAndSave(key, value, { [key]: value }, label);
   }
 
@@ -802,17 +784,8 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // (toggles) -- the change event itself is the complete, discrete action, no blur needed.
   function setAndSave<K extends keyof FormState>(key: K, value: FormState[K], fragment: Record<string, unknown>, label: string, reloadAfter = false) {
     setForm(f => ({ ...f, [key]: value }));
-    const attempt = async () => {
-      const result = await saveField(fragment, label);
-      if (result.ok) {
-        committedRef.current = { ...committedRef.current, [key]: value };
-        // Moving changes SRP state, permissions and the Push gate; refresh them.
-        if (reloadAfter) onReload();
-      } else {
-        setRetry({ label, run: () => void attempt() });
-      }
-    };
-    void attempt();
+    // Moving changes SRP state, permissions and the Push gate; refresh them.
+    saveField(fragment, { key, label, value, reload: reloadAfter ? () => onReload() : undefined });
   }
 
   // Type: changes to or from Neighborhood ask about members first (spec 2026-11-26, nucleus members).
@@ -834,18 +807,18 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     if (prompt.kind === 'residentsOut' && !window.confirm(prompt.text)) return;
     setAndSave('nucleusType', to, { identity: { nucleusType: to } }, 'Type', from === 'Neighborhood' || to === 'Neighborhood');
   }
-  async function membersOnTypeChange(choice: 'MOVE_IN' | 'END') {
+  function membersOnTypeChange(choice: 'MOVE_IN' | 'END') {
     setMembersIn(null);
     const moved = memberCount;
     setForm(f => ({ ...f, nucleusType: 'Neighborhood' }));
-    const result = await saveField({ identity: { nucleusType: 'Neighborhood', membersOnTypeChange: choice } }, 'Type');
-    if (!result.ok) {
+    saveField({ identity: { nucleusType: 'Neighborhood', membersOnTypeChange: choice } }, {
+      key: 'nucleusType', label: 'Type', value: 'Neighborhood', retryable: false,
       // Refused as a whole (e.g. MOVE_REFUSED): nothing changed, so neither does Type.
-      setForm(f => ({ ...f, nucleusType: committedRef.current.nucleusType }));
-      return;
-    }
-    committedRef.current = { ...committedRef.current, nucleusType: 'Neighborhood' };
-    onReload(choice === 'MOVE_IN' ? `${moved} moved in; SRP is being updated` : 'Memberships ended');
+      onError: ({ latest, confirmed }) => {
+        if (latest) setForm(f => ({ ...f, nucleusType: (confirmed as string | undefined) ?? row.nucleusType }));
+      },
+      reload: () => onReload(choice === 'MOVE_IN' ? `${moved} moved in; SRP is being updated` : 'Memberships ended'),
+    });
   }
 
   // Rename: sends ONLY the name (saveRowData re-reads by the old name, so it must never be
@@ -853,9 +826,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // this view; on failure the field reverts and the error shows in the save-status bar.
   const canRename = canRenameNucleus(permissions.canChangeIdentity, detail.srp.state);
   const pendingLocks = pendingIdentityLocks(detail.srp.state, detail.srp.action?.action);
-  async function commitName() {
+  function commitName() {
     const value = form.nucleus.trim();
-    if (saving && value !== row.nucleus) {
+    if (saves.saving() && value !== row.nucleus) {
       set('nucleus', row.nucleus);
       setSaveStatus({ msg: 'Wait for the current save to finish, then rename.', type: 'error' });
       return;
@@ -865,31 +838,25 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       return;
     }
     if (!value) { set('nucleus', row.nucleus); return; }
-    const result = await saveField({ identity: { name: value } }, 'Nucleus');
-    if (result.ok) onRenamed(nextNameAfterRename(row.nucleus, value, true));
-    else set('nucleus', row.nucleus);
+    saveField({ identity: { name: value } }, {
+      key: 'name', label: 'Nucleus', value, retryable: false,
+      onSuccess: () => onRenamed(nextNameAfterRename(row.nucleus, value, true)),
+      onError: () => set('nucleus', row.nucleus),
+    });
   }
 
   // Parent Nucleus: blur/Enter-triggered like commitField, but (like nucleusType/
   // location) its patch fragment is nested under identity -- commitField only
   // builds flat top-level fragments, so this gets its own small commit function
   // rather than trying to make that one handle both shapes.
-  // Typed text that names no choice goes back to the saved parent; a match in any case saves its real name.
+  // Typed text that names no choice goes back to the parent last sent; a match in any case saves its real name.
   function commitParentNucleus(label: string, typed: string = form.parentNucleus) {
-    if (typed === committedRef.current.parentNucleus) return;
+    if (!saves.needsSend('parentNucleus', typed, row.parentNucleus)) return;
     const value = resolveParentInput(parentChoices, typed);
-    if (value === null) { set('parentNucleus', committedRef.current.parentNucleus); return; }
+    if (value === null) { set('parentNucleus', saves.latest('parentNucleus', row.parentNucleus)); return; }
     if (value !== typed) set('parentNucleus', value);
-    if (value === committedRef.current.parentNucleus) return;
-    const attempt = async () => {
-      const result = await saveField({ identity: { parentNucleus: value } }, label);
-      if (result.ok) {
-        committedRef.current = { ...committedRef.current, parentNucleus: value };
-      } else {
-        setRetry({ label, run: () => void attempt() });
-      }
-    };
-    void attempt();
+    if (!saves.needsSend('parentNucleus', value, row.parentNucleus)) return;
+    saveField({ identity: { parentNucleus: value } }, { key: 'parentNucleus', label, value });
   }
 
   // The Parent Nucleus options list (owner, 2026-11-28): open while the box has focus, filtered by what's typed.
@@ -926,39 +893,35 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // one, so a blur on just "Number" can safely send only {act: value} again.
   const ACT_FIELD_LABEL: Record<ActivityNumericField, string> = { act: 'Number', part: 'Participants', fof: 'Friends of the Faith' };
   function commitActField(actKey: keyof FormState['activities'], field: ActivityNumericField, rowLabel: string) {
+    const key = activityKey(actKey, field);
     const value = form.activities[actKey][field];
-    const committedVal = committedRef.current.activities[actKey][field];
-    if (value === committedVal) return;
+    if (!saves.needsSend(key, value, row.activities[actKey][field])) { saves.unchanged(key); return; }
     const label = `${rowLabel} ${ACT_FIELD_LABEL[field]}`;
     if (!isValidInt(String(value ?? ''))) {
       setSaveStatus({ msg: `${label} must be a number`, type: 'error' });
       return;
     }
-    const attempt = async () => {
-      const result = await saveField({ activities: { [actKey]: { [field]: value } } }, label);
-      if (result.ok) {
+    // One lane for all activity cells: each reply carries every cell, so they must arrive in order.
+    saveField({ activities: { [actKey]: { [field]: value } } }, {
+      key, lane: 'activities', label, value,
+      onSuccess: (server, { stamp }) => {
         void refreshCounts();
-        committedRef.current = {
-          ...committedRef.current,
-          activities: result.activities ?? {
-            ...committedRef.current.activities,
-            [actKey]: { ...committedRef.current.activities[actKey], [field]: value },
-          },
-        };
-      } else {
-        setRetry({ label, run: () => void attempt() });
-      }
-    };
-    void attempt();
+        // Server-recomputed isOverridden (and current act/part/fof) -- without this the amber
+        // highlight wouldn't appear until reload. Cells being edited or not yet saved are kept.
+        if (!server) return;
+        const merge = saves.takeActivities(server, stamp);
+        setForm(f => ({ ...f, activities: merge(f.activities) }));
+      },
+    });
   }
 
   function handleBack() {
-    if (saving && !confirm('A save is still in progress. Leave anyway?')) return;
+    if (saves.saving() && !confirm('A save is still in progress. Leave anyway?')) return;
     onBack();
   }
 
   function handleSignOut() {
-    if (saving && !confirm('A save is still in progress. Leave anyway?')) return;
+    if (saves.saving() && !confirm('A save is still in progress. Leave anyway?')) return;
     window.location.href = '/signout';
   }
 
@@ -1796,7 +1759,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <span className={`save-status${saveStatus.type !== 'idle' ? ` ${saveStatus.type}` : ''}`}>
           {saveStatus.msg}
         </span>
-        {retry && <button className="btn-cancel" onClick={() => retry.run()}>Retry</button>}
+        {canRetry && <button className="btn-cancel" onClick={() => saves.retry()}>Retry</button>}
       </div>
     </>
   );
