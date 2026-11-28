@@ -11,7 +11,8 @@ const FIXED: React.CSSProperties = { padding: '6px 0', fontSize: 14, color: '#2d
 interface Props {
   clusterNames: string[];
   onClose: () => void;
-  onCreated: (name: string) => void;
+  // notice: set when the nucleus was created but something after that did not save.
+  onCreated: (name: string, notice?: string) => void;
   // From a "+ Add" on a cluster, locality or parent: those parts are filled in and shown fixed (owner, 2026-11-27).
   preset?: CreatePreset;
 }
@@ -96,7 +97,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Create failed');
-      onCreated(nucleus.trim());
+      onCreated(nucleus.trim(), data.notice ?? undefined);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
       setCreating(false);

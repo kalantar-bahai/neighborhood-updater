@@ -99,14 +99,14 @@ export default function AppClient() {
   // openAfter: a nucleus to open once the fresh data (and its permissions) is in.
   // Used after creating a nucleus -- the permissions map loaded at startup has no
   // entry for it, so opening it straight away fell back to NO_ACCESS (read-only).
-  function loadInitialData(openAfter?: string, mode: 'push' | 'replace' = 'replace') {
+  function loadInitialData(openAfter?: string, mode: 'push' | 'replace' = 'replace', notice?: string) {
     fetch('/api/initial-data')
       .then(r => r.json())
       .then((data: InitialData & { error?: string }) => {
         if (data.error) { setError(data.error); return; }
         setInitialData(data);
         rowsRef.current = data.rows;
-        if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter); return; }
+        if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter, null, notice); return; }
         const fromUrl = nucleusFromUrl(window.location.search, data.rows);
         if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, spaceIdFromSearch(window.location.search)); return; }
         if (fromUrl.kind === 'missing') {
@@ -155,14 +155,14 @@ export default function AppClient() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  function loadNucleus(name: string, space: string | null = null) {
+  function loadNucleus(name: string, space: string | null = null, notice?: string) {
     goToView(viewKey({ nucleus: name, space }));
     setUrlNote('');
     setLoadingDetail(true);
     setSelectedNucleus(name);
     setSelectedSpace(space);
     setDetail(null);
-    setReloadNotice(null);
+    setReloadNotice(notice ?? null);
     fetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
       .then(r => r.json())
       .then(data => {
@@ -248,7 +248,7 @@ export default function AppClient() {
       clusterNames={initialData.clusterNames}
       preset={creating.preset}
       onClose={() => setCreating(null)}
-      onCreated={(name) => { setCreating(null); loadInitialData(name, 'push'); }}
+      onCreated={(name, notice) => { setCreating(null); loadInitialData(name, 'push', notice); }}
     />
   );
   // "+ Add" under a parent: only when the user can create in the parent's cluster and edit the parent itself

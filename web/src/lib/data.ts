@@ -364,24 +364,38 @@ export async function createRowData(formData: Record<string, unknown>) {
   }
 
   const nucleusPatch = nucleusPatchFromFormData(srpLocality ? { ...d, identity: { ...d.identity, location: undefined } } : d);
-  const nucleusWrite = Object.keys(nucleusPatch).length > 0 ? updateNucleus(newNucleus, nucleusPatch) : null;
-  await Promise.all([...activityUpdateWrites(newNucleus, d), nucleusWrite]);
-  const updatedFields = nucleusWrite ? await nucleusWrite : null;
+  // Only these follow-up writes are caught: the nucleus exists by now, so a failure here must not read as a
+  // failed create (the list would not refresh and a retry would find the name taken). Nothing is deleted.
+  let updatedFields: { lastUpdated: unknown } | null;
+  try {
+    const nucleusWrite = Object.keys(nucleusPatch).length > 0 ? updateNucleus(newNucleus, nucleusPatch) : null;
+    await Promise.all([...activityUpdateWrites(newNucleus, d), nucleusWrite]);
+    updatedFields = nucleusWrite ? await nucleusWrite : null;
+  } catch (e: unknown) {
+    console.error('create: follow-up write failed', e);
+    return {
+      success: true,
+      lastUpdated: created.lastUpdated,
+      notice: `${newNucleus} was created, but the place and type were not saved. Set them below.`,
+    };
+  }
+  return { success: true, lastUpdated: await lastUpdatedAfterCreate(newNucleus, d, created, updatedFields), notice: null as string | null };
+}
 
-  // lastUpdated: confirmed with cluster-notebook 2026-10-04 that updateNucleus's own
-  // response already carries an accurate value (its audit row commits in the same
-  // transaction the mutation resolves against) -- reuse it when it's the only write
-  // that ran after creation. updateActivitySummary's response has no lastUpdated at
-  // all (it returns ActivitySummary, not Nucleus), and even alongside a concurrent
-  // nucleus-patch write, that write's own response reflects only ITS OWN transaction,
-  // not an activity write that might settle a moment later -- so activities touched
-  // always means a fresh aggregate read instead. Neither write happening at all (a
-  // bare identity-only create) means createNucleus's own response, above, is already
-  // the freshest thing we have.
-  const lastUpdated = d.activities
+// lastUpdated: confirmed with cluster-notebook 2026-10-04 that updateNucleus's own
+// response already carries an accurate value (its audit row commits in the same
+// transaction the mutation resolves against) -- reuse it when it's the only write
+// that ran after creation. updateActivitySummary's response has no lastUpdated at
+// all (it returns ActivitySummary, not Nucleus), and even alongside a concurrent
+// nucleus-patch write, that write's own response reflects only ITS OWN transaction,
+// not an activity write that might settle a moment later -- so activities touched
+// always means a fresh aggregate read instead. Neither write happening at all (a
+// bare identity-only create) means createNucleus's own response, above, is already
+// the freshest thing we have.
+async function lastUpdatedAfterCreate(newNucleus: string, d: FormDataInput, created: { lastUpdated: unknown }, updatedFields: { lastUpdated: unknown } | null) {
+  return d.activities
     ? (await getNucleusFields(newNucleus))?.lastUpdated ?? null
     : (updatedFields ?? created).lastUpdated;
-  return { success: true, lastUpdated };
 }
 
 // nucleus/grouping/cluster/pg/clusterCode are deliberately absent from nucleusPatch below —
