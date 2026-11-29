@@ -34,6 +34,7 @@ async function htmlOf(page) {
   return html
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
     .replace(/\d{1,2}\/\d{1,2}\/\d{4}, \d{1,2}:\d{2}:\d{2}\s?[AP]M/g, 'WHEN')
+    .replace(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s?[AP]M/g, 'WHEN')
     .replace(/></g, '>\n<');
 }
 
@@ -101,6 +102,15 @@ const VIEWS = {
   'people-add': page => page.locator('.card', { hasText: 'People' }).getByRole('button', { name: '+ Add', exact: true }).last().click(),
   'people-hidden': page => page.getByRole('combobox', { name: 'Filter people' }).selectOption('hidden'),
   'person-with-courses': page => page.getByText('Ada Example', { exact: true }).last().click(),
+  'add-space': page => page.getByRole('button', { name: '+ Add a space' }).click(),
+  'record-modal': async page => {
+    await page.getByText(RICH.space).first().click();
+    await page.getByRole('button', { name: /^\+ (Record a gathering|Add to the count)$/ }).click();
+  },
+  'edit-space': async page => {
+    await page.getByText(RICH.space).first().click();
+    await page.getByRole('button', { name: 'Edit space' }).click();
+  },
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
 };
 
@@ -123,6 +133,24 @@ try {
     const closed = page.locator('.cluster-arrow:not(.open)');
     while (await closed.count() > 0) await closed.first().click();
     await record(page, size, 'home-open');
+
+    // The admin page with its one cluster and every card open, then the new-nucleus box from home.
+    try {
+      await page.goto(`${APP_URL}/admin`);
+      await settle(page);
+      const cluster = page.locator('.cluster-arrow:not(.open)');
+      while (await cluster.count() > 0) await cluster.first().click();
+      await settle(page);
+      await openAllCards(page);
+      await record(page, size, 'admin');
+      await page.goto(APP_URL);
+      await settle(page);
+      await page.getByRole('button', { name: '+ Add', exact: true }).first().click();
+      await settle(page);
+      await record(page, size, 'new-nucleus');
+    } catch (e) {
+      errors.push(`${size} admin or new nucleus: ${e.message.split('\n')[0]}`);
+    }
 
     // Every nucleus the test user can see, so new made-up data needs no change here.
     const names = await page.evaluate(async () => (await (await fetch('/api/initial-data')).json()).rows.map(r => r.nucleus));
