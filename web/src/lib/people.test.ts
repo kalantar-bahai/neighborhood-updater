@@ -268,36 +268,33 @@ const setting = (id: string, name: string, localityId: string, locality = 'Chape
 
 describe('moveTargets', () => {
   const here = setting('S1', 'Hazelside', 'LOC1');
-  const ctx = (parent: MoveContext['parent'], location: PlaceSummary | null = here): MoveContext => ({ location, parent, isHome: true, inSrp: true, srpPlace: null });
+  const locality: PlaceSummary = { id: 'LOC1', name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null };
+  const ctx = (over: Partial<MoveContext> = {}): MoveContext => ({ location: here, moveOutPlace: locality, isHome: true, inSrp: true, srpPlace: null, ...over });
   test('here is this nucleus\'s Setting', () => {
-    expect(moveTargets(ctx(null)).here).toEqual({ id: 'S1', name: 'Hazelside', path: 'Chapel Hill › Chapelboro › Hazelside' });
+    expect(moveTargets(ctx()).here).toEqual({ id: 'S1', name: 'Hazelside', path: 'Chapel Hill › Chapelboro › Hazelside' });
   });
-  test('out goes to a home parent\'s Setting in the same locality', () => {
-    expect(moveTargets(ctx({ inSrp: true, location: setting('S2', 'Larkside', 'LOC1') })).out?.id).toBe('S2');
+  test('out is the place cluster-notebook gives, a Locality or another Setting', () => {
+    expect(moveTargets(ctx()).out).toEqual({ id: 'LOC1', name: 'Chapelboro', path: 'Chapel Hill › Chapelboro' });
+    expect(moveTargets(ctx({ moveOutPlace: setting('S2', 'Larkside', 'LOC1') })).out)
+      .toEqual({ id: 'S2', name: 'Larkside', path: 'Chapel Hill › Chapelboro › Larkside' });
   });
-  test('out goes to the Locality otherwise', () => {
-    const toLocality = { id: 'LOC1', name: 'Chapelboro', path: 'Chapel Hill › Chapelboro' };
-    expect(moveTargets(ctx({ inSrp: false, location: setting('S2', 'Larkside', 'LOC1') })).out).toEqual(toLocality);
-    expect(moveTargets(ctx({ inSrp: true, location: setting('S3', 'Wrenside', 'LOC2', 'Carrboro') })).out).toEqual(toLocality);
-    expect(moveTargets(ctx(null)).out).toEqual(toLocality);
+  test('no out target when cluster-notebook gives none', () => {
+    expect(moveTargets(ctx({ moveOutPlace: null })).out).toBeNull();
+    expect(moveTargets(ctx({ moveOutPlace: null })).here?.id).toBe('S1');
   });
   test('no targets when this nucleus is not at a Setting', () => {
-    const loc: PlaceSummary = { id: 'LOC1', name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null };
-    expect(moveTargets(ctx(null, loc))).toEqual({ here: null, out: null, srpAt: null });
-    expect(moveTargets(ctx(null, null))).toEqual({ here: null, out: null, srpAt: null });
-  });
-  test('no out target when the Setting has no locality id', () => {
-    expect(moveTargets(ctx(null, { ...here, localityId: null })).out).toBeNull();
+    expect(moveTargets(ctx({ location: locality }))).toEqual({ here: null, out: null, srpAt: null });
+    expect(moveTargets(ctx({ location: null }))).toEqual({ here: null, out: null, srpAt: null });
   });
   test('a non-home nucleus has no targets', () => {
-    expect(moveTargets({ ...ctx(null), isHome: false })).toEqual({ here: null, out: null, srpAt: null });
+    expect(moveTargets(ctx({ isHome: false }))).toEqual({ here: null, out: null, srpAt: null });
   });
-  test('an SRP home has no srpAt', () => {
-    expect(moveTargets(ctx(null)).srpAt).toBeNull();
+  test('an SRP home has no srpAt, even with an srpPlace', () => {
+    expect(moveTargets(ctx({ srpPlace: locality })).srpAt).toBeNull();
   });
-  test('a home not in SRP moves out to the SRP neighbourhood it stands in', () => {
-    const carrboro: PlaceSummary = { id: 'loc-c', name: 'Carrboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null };
-    const r = moveTargets({ ...ctx(null), inSrp: false, srpPlace: carrboro });
+  test('a home not in SRP names the SRP neighbourhood it stands in', () => {
+    const carrboro: PlaceSummary = { ...locality, id: 'loc-c', name: 'Carrboro' };
+    const r = moveTargets(ctx({ inSrp: false, srpPlace: carrboro, moveOutPlace: carrboro }));
     expect(r.here?.id).toBe('S1');
     expect(r.out?.id).toBe('loc-c');
     expect(r.srpAt).toBe('Carrboro');

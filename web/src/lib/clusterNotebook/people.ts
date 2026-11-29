@@ -116,9 +116,12 @@ export async function moveIndividuals(individualIds: string[], locationId: strin
   return data.moveIndividuals;
 }
 
-// Where a nucleus is, and its parent, to work out where "move out" goes. null when not found.
+// Where a nucleus is, and where "move out" goes. null when not found.
+// Users must be able to move a person out of a neighbourhood (owner, 2026-11-29). cluster-notebook
+// works out the destination (`moveOutPlace`, their #114), so it is there for someone who can read
+// this nucleus but not its parent.
 export interface MoveContext {
-  location: PlaceSummary | null; parent: { inSrp: boolean; location: PlaceSummary | null } | null;
+  location: PlaceSummary | null; moveOutPlace: PlaceSummary | null;
   isHome: boolean; inSrp: boolean; srpPlace: PlaceSummary | null;
 }
 
@@ -127,15 +130,13 @@ export async function getMoveContext(nucleusName: string): Promise<MoveContext |
     query GetMoveContext($name: String!) {
       nucleus(name: $name) {
         location { ${PLACE_SELECTION} }
-        parentNucleus { inSrp location { ${PLACE_SELECTION} } }
+        moveOutPlace { ${PLACE_SELECTION} }
         isHome inSrp srpPlace { ${PLACE_SELECTION} }
       }
     }
   `;
-  const data = await request<{ nucleus: (Omit<MoveContext, 'parent'> & { parentNucleus: MoveContext['parent'] }) | null }>(query, { name: nucleusName });
-  if (!data.nucleus) return null;
-  const n = data.nucleus;
-  return { location: n.location, parent: n.parentNucleus, isHome: n.isHome, inSrp: n.inSrp, srpPlace: n.srpPlace };
+  const data = await request<{ nucleus: MoveContext | null }>(query, { name: nucleusName });
+  return data.nucleus;
 }
 
 // Intentionally dumb on cluster-notebook's side: `name` becomes the entire

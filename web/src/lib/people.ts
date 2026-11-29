@@ -175,24 +175,16 @@ export type MoveTarget = { id: string; name: string; path: string };
 const target = (p: PlaceSummary): MoveTarget => ({ id: p.id, name: p.name, path: placePath(p) });
 
 // Only a nucleus with its own Setting (isHome: any Neighborhood; inSrp = linked to SRP) has people to move; any other nucleus has members instead.
-// here: this nucleus's own Setting (move in). out: where moving out goes, by id, never name:
-//  - in SRP: the parent's Setting when the parent is a home nucleus in the same Locality, else this Setting's Locality;
-//  - not in SRP (a Neighborhood whose Setting SRP doesn't know): the SRP neighbourhood it stands in (srpPlace), named in srpAt.
+// here: this nucleus's own Setting (move in). out: where moving out goes, by id, never name, as
+// cluster-notebook gives it. srpAt: for a nucleus not in SRP, the SRP neighbourhood it stands in.
 export function moveTargets(ctx: MoveContext): { here: MoveTarget | null; out: MoveTarget | null; srpAt: string | null } {
-  const none = { here: null, out: null, srpAt: null };
   const loc = ctx.location;
-  if (!ctx.isHome || !loc || loc.type !== 'SETTING') return none;
-  if (!ctx.inSrp) {
-    return { here: target(loc), out: ctx.srpPlace ? target(ctx.srpPlace) : null, srpAt: ctx.srpPlace?.name ?? null };
-  }
-  const parent = ctx.parent?.location;
-  let out: MoveTarget | null = null;
-  if (ctx.parent?.inSrp && parent?.type === 'SETTING' && parent.localityId && parent.localityId === loc.localityId) {
-    out = target(parent);
-  } else if (loc.localityId && loc.locality) {
-    out = { id: loc.localityId, name: loc.locality, path: [loc.cluster, loc.locality].filter(Boolean).join(' › ') };
-  }
-  return { here: target(loc), out, srpAt: null };
+  if (!ctx.isHome || !loc || loc.type !== 'SETTING') return { here: null, out: null, srpAt: null };
+  return {
+    here: target(loc),
+    out: ctx.moveOutPlace ? target(ctx.moveOutPlace) : null,
+    srpAt: ctx.inSrp ? null : ctx.srpPlace?.name ?? null,
+  };
 }
 
 // Shown when moving someone in to a Neighborhood SRP doesn't know yet: SRP keeps them at srpAt meanwhile.
