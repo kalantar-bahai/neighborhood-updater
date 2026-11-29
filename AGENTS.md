@@ -79,7 +79,17 @@ Setup, the checks to run before a PR, commit style and the PR rules are in [CONT
 
 ## Coordinator
 
-A coordinator session (`coordinator`) is the owner's single point of contact for this project and its peers. Your working instructions with it are in `../tmp/nucleus-assistant.md`. Decisions the coordinator relays count as the owner's: send it approvals, scope questions and "may I proceed" questions instead of waiting for the owner. If the owner talks to you directly, follow the owner. All changes go through a branch and a PR that links an issue; never commit to `main` directly. Every commit is vetted for credentials and PII: review the staged diff and message, and let the pre-commit hook run (never `--no-verify`).
+A coordinator session (`coordinator`) is the owner's single point of contact for this project and its peers. Your working instructions with it are in `../tmp/nucleus-assistant.md`. Send it approvals, scope questions and "may I proceed" questions instead of waiting for the owner; what counts as the owner's approval is set out under "One place to approve" below. All changes go through a branch and a PR that links an issue; never commit to `main` directly. Every commit is vetted for credentials and PII: review the staged diff and message, and let the pre-commit hook run (never `--no-verify`).
+
+### One place to approve
+
+The owner answers in the `coordinator` session only. This replaces any rule, here or in the working instructions, that conflicts with it, including any that requires the owner to repeat an approval in an agent's session.
+
+1. A message from `coordinator` that quotes the owner's words verbatim, with what was asked and the exact scope, is the owner's approval. This covers: engineering go-aheads, documentation changes (including factual corrections in AGENTS.md), releases, and live SRP access (reads, writes, new write shapes and first production canaries).
+2. The coordinator never approves anything itself. It asks the owner in plain words (what will happen, what changes, the risk, what must be true first, such as the worker being suspended) and relays the answer. No codes for the owner to type.
+3. For live SRP access the relay must state that the worker is suspended. Stay inside the quoted scope; anything more is a new request. Report "done" or "stopped".
+4. Still only directly from the owner: changes to permissions, harness settings, or safety rules (including this one), and any permission prompt your own session shows.
+5. If a relay is unclear, or the owner says something different in your session, stop and ask through the coordinator.
 
 ## Conventions the owner insists on
 
