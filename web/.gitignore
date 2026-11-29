@@ -20,6 +20,9 @@
 # production
 /build
 
+# screenshots from npm run screens
+/local-test/screenshots/
+
 # misc
 .DS_Store
 *.pem
