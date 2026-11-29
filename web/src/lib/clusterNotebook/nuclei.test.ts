@@ -23,14 +23,14 @@ describe('getAllNuclei', () => {
             name: 'Alpha', stage: 'Initial/2', locality: 'Durham', populationMakeup: 'Mixed', nucleusType: 'Neighborhood',
             devotionalGathering: alphaActivities, childrensClasses: alphaActivities, juniorYouthGroups: alphaActivities, studyCircles: alphaActivities,
             cluster: { name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null },
-            parentNucleus: { name: 'Chapelboro' },
+            parentName: 'Chapelboro',
             myPermissions: { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] },
           },
           {
             name: 'Beta', stage: null, locality: null, populationMakeup: null, nucleusType: null,
             devotionalGathering: null, childrensClasses: null, juniorYouthGroups: null, studyCircles: null,
             cluster: { name: 'NC-330 Foothills', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
-            parentNucleus: null,
+            parentName: null,
             myPermissions: { canRead: true, canWrite: false, canChangeIdentity: false, canDelete: false, canAssignRoles: false, assignableRoles: [], createableEntityTypes: [] },
           },
         ],
@@ -43,10 +43,10 @@ describe('getAllNuclei', () => {
     expect(result[0].juniorYouthGroups).toEqual(alphaActivities);
     expect(result[0].studyCircles).toEqual(alphaActivities);
     expect(result[0].cluster).toEqual({ name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null });
-    expect(result[0].parentNucleus).toEqual({ name: 'Chapelboro' });
+    expect(result[0].parentName).toBe('Chapelboro');
     expect(result[1].childrensClasses).toBeNull();
     expect(result[1].cluster.groupOfClusters).toBeNull();
-    expect(result[1].parentNucleus).toBeNull();
+    expect(result[1].parentName).toBeNull();
     expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] });
     expect(result[1].myPermissions.canWrite).toBe(false);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
@@ -55,7 +55,8 @@ describe('getAllNuclei', () => {
     expect(body.query).toContain('juniorYouthGroups');
     expect(body.query).toContain('studyCircles');
     expect(body.query).toContain('cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers }');
-    expect(body.query).toContain('parentNucleus { name }');
+    expect(body.query).toMatch(/\bparentName\b/);
+    expect(body.query).not.toContain('parentNucleus');
     expect(body.query).toContain('myPermissions');
     // The list leaves out the Overview estimates: nothing on the home page reads them.
     expect(body.query).not.toContain('inConversation');
@@ -239,21 +240,22 @@ describe('getNucleusFields', () => {
     });
   });
 
-  test('requests and returns the parentNucleus field (pocket grouping, null when unset)', async () => {
+  test('requests and returns the parentName field (pocket grouping, null when unset)', async () => {
     mockFetch.mockResolvedValue(jsonResponse({
       data: {
         nucleus: {
           stage: null, locality: null, populationMakeup: null,
-          parentNucleus: { name: 'Chapelboro' },
+          parentName: 'Chapelboro',
         },
       },
     }));
 
     const result = await getNucleusFields('Alpha');
 
-    expect(result?.parentNucleus).toEqual({ name: 'Chapelboro' });
+    expect(result?.parentName).toBe('Chapelboro');
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.query).toContain('parentNucleus { name }');
+    expect(body.query).toMatch(/\bparentName\b/);
+    expect(body.query).not.toContain('parentNucleus');
   });
 
   test('requests and returns the lastUpdated field (aggregated across the nucleus and its activity summaries)', async () => {
@@ -545,7 +547,7 @@ describe('updateNucleus', () => {
           stage: null, locality: null, populationMakeup: null,
           population: null, households: null, connectedPopulation: null, connectedHouseholds: null,
           hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
-          narrative: null, nucleusType: null, parentNucleus: null,
+          narrative: null, nucleusType: null, parentName: null,
         },
       },
     }));

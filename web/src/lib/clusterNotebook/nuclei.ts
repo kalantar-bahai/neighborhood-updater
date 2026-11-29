@@ -147,9 +147,12 @@ export interface NucleusFields {
   // used for the Setting->Locality->Cluster geographic chain, now also applied to
   // Nucleus->Nucleus for our "pocket" grouping (e.g. distinct population-specific
   // nuclei nested under a shared parent neighborhood). One-hop lookup, null if
-  // unset. Write side is updateNucleus's `parentNucleusName` patch field (a plain
-  // string, not nested) -- no cycle-guard on their side, human-entered data.
-  parentNucleus: { name: string } | null;
+  // unset. Write side is updateNucleus's `parentNucleusName` patch field -- no
+  // cycle-guard on their side, human-entered data.
+  // Confirmed with cluster-notebook 2026-11-29: `parentName` is null when there is no
+  // parent, it is archived, or it isn't a Nucleus; whoever can read the child gets it,
+  // including someone who can't read the parent itself.
+  parentName: string | null;
   // The raw value `locationName` sets -- distinct from locality/cluster above,
   // which are both DERIVED by walking up from this. Every nucleus has one (at
   // minimum its own Cluster) -- cluster-notebook commit c40fb54, 2026-10-08,
@@ -194,8 +197,8 @@ export interface NucleusSummary {
   studyCircles: ActivitySummary | null;
   // Added 2026-09-14 so the picker's grouping/cluster display comes from cluster-notebook.
   cluster: ClusterFields;
-  // Added 2026-09-14 for the same reason -- see NucleusFields.parentNucleus.
-  parentNucleus: { name: string } | null;
+  // Added 2026-09-14 for the same reason -- see NucleusFields.parentName.
+  parentName: string | null;
   // Only `type` is requested here; srpStateFor uses it to show a given-up (moved to Cluster) nucleus as local-only.
   location?: { type: PlaceType } | null;
   // Added 2026-09-24 for real per-nucleus authorization -- fetched in the same
@@ -343,7 +346,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
         juniorYouthGroups { ${ACTIVITY_SUMMARY_SELECTION} }
         studyCircles { ${ACTIVITY_SUMMARY_SELECTION} }
         cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers }
-        parentNucleus { name }
+        parentName
         location { type }
         myPermissions { ${PERMISSION_SET_SELECTION} }
         ${SRP_SELECTION}
@@ -357,7 +360,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
 const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population households connectedPopulation connectedHouseholds '
   + 'inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities educationalFacilitators helpingOthers accompanying '
   + 'hasSocialAction socialActionDescription hasCommunityGatherings communityGatheringDescription narrative nucleusType '
-  + 'cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers } parentNucleus { name } lastUpdated { at by } '
+  + 'cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers } parentName lastUpdated { at by } '
   + 'location { name type } isHome memberCount ' + NAMED_COUNTS_SELECTION + ' ' + ACTIVITY_TOTALS_SELECTION + ' ' + SRP_SELECTION;
 
 export async function getNucleusFields(nucleusName: string): Promise<NucleusFields | null> {
@@ -397,9 +400,8 @@ export async function updateNucleus(
     // (HAS_MEMBERS when omitted and there are some).
     localityId?: string;
     membersOnTypeChange?: 'MOVE_IN' | 'END';
-    // Added 2026-09-14 -- a plain string (unlike the `parentNucleus { name }` query
-    // field), not nested. null clears the parent; an unknown name throws a real
-    // error rather than silently no-opping.
+    // Added 2026-09-14 -- the parent's name (read back as `parentName`). null clears
+    // the parent; an unknown name throws a real error rather than silently no-opping.
     parentNucleusName?: string | null;
     // Added 2026-10-08 -- any Cluster/Locality/Setting name (never a Nucleus --
     // cluster-notebook rejects that, pointing at parentNucleusName instead, as of

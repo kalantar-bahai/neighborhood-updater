@@ -107,8 +107,8 @@ function nucleusFieldsFromClusterNotebook(fields: NucleusFields | null) {
     narrative: fields?.narrative ?? '',
     // "Pocket" grouping (2026-09-14) -- one nucleus nested under another in the
     // picker, unrelated to the cluster/grouping hierarchy. Now cluster-notebook's
-    // own field (parentNucleus { name }).
-    parentNucleus: fields?.parentNucleus?.name ?? '',
+    // own field (parentName).
+    parentNucleus: fields?.parentName ?? '',
     // Added 2026-10-08 -- the raw value `locationName` sets (any Cluster/Locality/
     // Setting name), distinct from the derived locality/cluster above. The save
     // path only ever needs the name (cluster-notebook resolves which tier it's at
