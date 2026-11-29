@@ -83,6 +83,13 @@ const VIEWS = {
   'person-open': page => page.getByText(RICH.person).first().click(),
   'family-open': page => page.getByText(RICH.family).first().click(),
   'space-open': page => page.getByText(RICH.space).first().click(),
+  'help-bubble': page => page.getByRole('button', { name: 'Field description' }).first().click(),
+  'parent-choices': async page => {
+    const box = page.getByPlaceholder('Search nuclei…');
+    await box.click();
+    await box.pressSequentially('a');
+  },
+  'activities-group': page => page.getByRole('switch').click(),
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
 };
 
