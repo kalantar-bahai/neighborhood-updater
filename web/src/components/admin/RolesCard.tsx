@@ -2,18 +2,19 @@
 
 import { useRef, useState } from 'react';
 import type { AdminPerson, PersonDetails, RoleHolding } from '@/lib/clusterNotebook';
+import { adminRead, adminWrite } from '@/lib/apiClient';
 import { endRoleConfirm, holdingLabel } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonPanel, personDetailsView } from '../PersonPanel';
 import CollapsibleCard from '../CollapsibleCard';
+import { BLUE, BTN } from './styles';
 
 type Loaded = { details: PersonDetails | null; roles: RoleHolding[] };
 // The "+ role" form: the picker's current choice (null until place and role are both chosen) and the save flag.
 type Form = { value: PlaceRole | null; saving: boolean };
 
-const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
 const NEW_FORM: Form = { value: null, saving: false };
 
 // Roles on one person at a time. The card is keyed by cluster in
@@ -38,18 +39,11 @@ export default function RolesCard({ cluster }: { cluster: string }) {
 
   // Reads by id, never by name. Returns whether it worked.
   const read = async (id: string): Promise<boolean> => {
-    try {
-      const res = await fetch(`/api/admin/person?id=${encodeURIComponent(id)}`);
-      const data = await res.json();
-      if (pickedId.current !== id) return false;
-      if (!res.ok || data.error) { setError(data.error || "Couldn't load this person."); return false; }
-      setLoaded({ details: data.details, roles: data.roles });
-      return true;
-    } catch {
-      if (pickedId.current !== id) return false;
-      setError("Couldn't load this person. Please try again.");
-      return false;
-    }
+    const { data, error } = await adminRead(`/api/admin/person?id=${encodeURIComponent(id)}`, "Couldn't load this person");
+    if (pickedId.current !== id) return false;
+    if (error) { setError(error); return false; }
+    setLoaded({ details: data.details, roles: data.roles });
+    return true;
   };
 
   const pick = async (p: AdminPerson) => {
@@ -66,17 +60,9 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     if (ending) return;
     const id = person.individual.id;
     setError(''); setEnding(h.id);
-    try {
-      const res = await fetch('/api/admin/roles', {
-        method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roleId: h.id }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (pickedId.current !== id) return;
-      if (!res.ok || data.error) { setError(data.error || "Couldn't end the role."); setEnding(null); return; }
-    } catch {
-      if (pickedId.current === id) { setError("Couldn't end the role. Please try again."); setEnding(null); }
-      return;
-    }
+    const { error } = await adminWrite('/api/admin/roles', 'DELETE', { roleId: h.id }, "Couldn't end the role");
+    if (pickedId.current !== id) return;
+    if (error) { setError(error); setEnding(null); return; }
     await read(id);
     if (pickedId.current === id) setEnding(null);
   };
@@ -88,18 +74,10 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     const id = person.individual.id;
     setError('');
     setForm(f => f && { ...f, saving: true });
-    try {
-      const res = await fetch('/api/admin/roles', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ individualId: id, role: form.value.role, entityId: form.value.entityId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (pickedId.current !== id) return;
-      if (!res.ok || data.error) { setError(data.error || "Couldn't add the role."); setForm(f => f && { ...f, saving: false }); return; }
-    } catch {
-      if (pickedId.current === id) { setError("Couldn't add the role. Please try again."); setForm(f => f && { ...f, saving: false }); }
-      return;
-    }
+    const { error } = await adminWrite('/api/admin/roles', 'POST',
+      { individualId: id, role: form.value.role, entityId: form.value.entityId }, "Couldn't add the role");
+    if (pickedId.current !== id) return;
+    if (error) { setError(error); setForm(f => f && { ...f, saving: false }); return; }
     setForm(null);
     await read(id);
   };
@@ -109,7 +87,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
       <PlaceRolePicker cluster={cluster} onChange={v => setForm(x => x && { ...x, value: v && v !== 'none' ? v : null })} />
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" disabled={!f.value || f.saving} onClick={saveRole}
-          style={{ ...BTN, background: '#3182ce', color: 'white', border: '1px solid #3182ce', opacity: !f.value || f.saving ? 0.5 : 1 }}>
+          style={{ ...BTN, ...BLUE, opacity: !f.value || f.saving ? 0.5 : 1 }}>
           {f.saving ? 'Saving…' : 'Save'}
         </button>
         <button type="button" disabled={f.saving} onClick={() => { setForm(null); setError(''); }} style={BTN}>Cancel</button>

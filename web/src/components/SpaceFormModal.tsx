@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { ParticipationSpace, SpaceKind, SpaceMode } from '@/lib/clusterNotebook';
 import { availableSuggestions } from '@/lib/participation';
+import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
 interface Props {
@@ -36,9 +37,8 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/participation/spaces', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nucleus, ...body }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not save that.');
+      const res = await sendJson('/api/participation/spaces', method, { nucleus, ...body });
+      const data = await readJsonLenient(res, 'Could not save that.');
       onSaved(data.space);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));

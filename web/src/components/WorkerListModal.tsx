@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { workersWriteBody } from '@/lib/savePayloads';
+import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
+import { useDebouncedSearch } from './useDebouncedSearch';
 import Modal from './Modal';
 
 interface Props {
@@ -64,36 +66,17 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     if (!saving) gate.release();
   }, [saving, gate]);
   const [error, setError] = useState('');
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchSeq = useRef(0);
 
   // Clearing suggestions when the input goes empty happens directly in the
-  // input's onChange (handleInputChange below), not here -- a useEffect body
+  // input's onChange (handleInputChange below), not in an effect -- a useEffect body
   // should react to committed state, not synchronously set more state on
   // every render (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    const query = input.trim();
-    if (!query) return;
-    const seq = ++searchSeq.current;
-    debounceRef.current = setTimeout(async () => {
-      if (seq !== searchSeq.current) return; // a newer search superseded this one
-      setSearching(true);
-      try {
-        const res = await fetch(`/api/individuals?nucleus=${encodeURIComponent(nucleus)}&search=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        if (seq !== searchSeq.current) return;
-        if (!res.ok) throw new Error(data.error || 'Search failed');
-        setSuggestions(data.individuals);
-        setMore(Boolean(data.more));
-        setHighlighted(0);
-      } catch (e: unknown) {
-        if (seq === searchSeq.current) setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (seq === searchSeq.current) { setSearching(false); setSettledQuery(query); }
-      }
-    }, 250);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [input, nucleus]);
+  useDebouncedSearch<Worker & { place?: string }>(input, nucleus, {
+    start: () => setSearching(true),
+    found: (people, more) => { setSuggestions(people); setMore(more); setHighlighted(0); },
+    failed: setError,
+    settled: query => { setSearching(false); setSettledQuery(query); },
+  });
 
   function handleInputChange(value: string) {
     setInput(value);
@@ -114,16 +97,11 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     setSaving(true);
     setError('');
     try {
-      const res = await fetch('/api/workers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // A single-person role (contact) means "the contact is now X": authoritative for people hidden here
-        // too, so a hidden former contact loses the role instead of staying alongside X. Lists keep the
-        // default, which never drops hidden holders the modal can't see (cluster-notebook, 2026-11-23).
-        body: workersWriteBody(nucleus, role, personIds, !!single),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
+      // A single-person role (contact) means "the contact is now X": authoritative for people hidden here
+      // too, so a hidden former contact loses the role instead of staying alongside X. Lists keep the
+      // default, which never drops hidden holders the modal can't see (cluster-notebook, 2026-11-23).
+      const res = await sendJson('/api/workers', 'POST', workersWriteBody(nucleus, role, personIds, !!single));
+      const data = await readJsonStrict(res, 'Save failed');
       setList(data.workers);
       onChange(data.workers);
     } catch (e: unknown) {
@@ -145,13 +123,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     setSaving(true);
     setError('');
     try {
-      const res = await fetch('/api/individuals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nucleus, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
+      const data = await createIndividual(nucleus, name);
       setInput('');
       setSuggestions([]);
       // Keep the gate held straight through the role save (no gap for a click).

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { PersonSrpDot } from './SrpBadge';
 import FamilyPicker from './FamilyPicker';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, srpBadge, srpProblemText, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
@@ -31,13 +32,8 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
     setSavingKey(key);
     setErrors(prev => ({ ...prev, [key]: '' }));
     try {
-      const res = await fetch('/api/families', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nucleus, ...(personName ? { personName } : {}), ...body }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) setErrors(prev => ({ ...prev, [key]: data.error || 'Could not save that change.' }));
+      const res = await sendJson('/api/families', 'POST', { nucleus, ...(personName ? { personName } : {}), ...body });
+      await readJsonLenient(res, 'Could not save that change.');
       onChanged();
     } catch (e: unknown) {
       setErrors(prev => ({ ...prev, [key]: e instanceof Error ? e.message : String(e) }));
@@ -62,8 +58,7 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
     let live = true;
     fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}`)
       .then(async res => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to load families');
+        const data = await readJsonStrict(res, 'Failed to load families');
         if (live) { setFamilies(data.families); setLoadError(''); setSavingKey(null); onCount?.(data.families.length); }
       })
       .catch((e: unknown) => { if (live) { setLoadError(e instanceof Error ? e.message : String(e)); setSavingKey(null); } });

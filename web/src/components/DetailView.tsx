@@ -16,6 +16,7 @@ import { groupCountsNote } from '@/lib/people';
 import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
 import { activityKey, SaveQueue, type SaveJob, type SaveView } from '@/lib/autosave';
+import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment, renameFragment, typeFragment, typeWithMembersFragment } from '@/lib/savePayloads';
 import ActivitiesCard from './detail/ActivitiesCard';
 import ChildNucleiCard from './detail/ChildNucleiCard';
@@ -197,13 +198,8 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   }
 
   async function postFragment(fragment: Record<string, unknown>) {
-    const res = await fetch('/api/nucleus', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: nucleusSaveBody(row.nucleus, fragment),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Save failed');
+    const res = await sendJson('/api/nucleus', 'POST', nucleusSaveBody(row.nucleus, fragment));
+    const data = await readJsonStrict(res, 'Save failed');
 
     // data.lastUpdated is always present on a successful save (saveRowData reads it
     // fresh after writing) -- undefined would only mean an old server response
@@ -417,8 +413,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     setDeleteError(null);
     try {
       const res = await fetch(`/api/nucleus?name=${encodeURIComponent(row.nucleus)}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      const data = await readJsonStrict(res, 'Delete failed');
       // Queued in SRP: the nucleus stays, shown as "Deleting in SRP".
       // Otherwise it is gone, and the permission-less GET would 403, so go back.
       if (data.queued) onReload(); else onBack();
@@ -561,11 +556,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       && !window.confirm(`This creates a new neighbourhood in SRP named “${row.nucleus}” and moves this nucleus there.`)) return;
     setPushing(true);
     try {
-      const res = await fetch('/api/nucleus/push-srp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: row.nucleus }),
-      });
+      const res = await sendJson('/api/nucleus/push-srp', 'POST', { name: row.nucleus });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSaveStatus({ msg: body.error ?? 'Failed to push to SRP', type: 'error' });

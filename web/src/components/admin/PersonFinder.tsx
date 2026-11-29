@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
+import { adminRead } from '@/lib/apiClient';
 import { adminPersonLine, adminPersonTags } from '@/lib/admin';
+import { INPUT, TAG } from './styles';
 
 const DEBOUNCE_MS = 300;
-const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' };
 
 // Search people in one cluster. Every result shows age and place path so same-named people can be told
 // apart; the caller gets the whole AdminPerson and must use its individual id from then on, never the name.
@@ -21,17 +22,11 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const search = async (q: string, n: number) => {
-    try {
-      const res = await fetch(`/api/admin/people?cluster=${encodeURIComponent(cluster)}&q=${encodeURIComponent(q)}`);
-      const data = await res.json();
-      if (n !== seq.current) return;
-      if (!res.ok || data.error) { setError(data.error || 'Search failed.'); setResults(null); }
-      else { setError(''); setResults(data.people); }
-    } catch {
-      if (n !== seq.current) return;
-      setError('Search failed. Please try again.'); setResults(null);
-    }
-    if (n === seq.current) setSearching(false);
+    const { data, error } = await adminRead(`/api/admin/people?cluster=${encodeURIComponent(cluster)}&q=${encodeURIComponent(q)}`, 'Search failed');
+    if (n !== seq.current) return;
+    if (error) { setError(error); setResults(null); }
+    else { setError(''); setResults(data.people); }
+    setSearching(false);
   };
 
   const onChange = (value: string) => {
@@ -52,7 +47,7 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
         onChange={e => onChange(e.target.value)}
         placeholder="Find a person in this cluster…"
         aria-label="Find a person in this cluster"
-        style={{ width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 }}
+        style={INPUT}
       />
       {error && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{error}</div>}
       {searching && <div style={{ fontSize: 12, color: '#718096', marginTop: 6 }}>Searching…</div>}

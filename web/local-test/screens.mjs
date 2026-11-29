@@ -113,6 +113,20 @@ const VIEWS = {
     await page.getByText(RICH.space).first().click();
     await page.getByRole('button', { name: 'Edit space' }).click();
   },
+  'list-search': async page => {
+    await nameList('Promoting')(page);
+    await page.getByPlaceholder('Search or type a new name...').last().pressSequentially('Exa');
+    await page.waitForTimeout(1000);
+  },
+  'access-search': async page => {
+    await page.getByPlaceholder('Search or type a new name...').last().pressSequentially('Exa');
+    await page.waitForTimeout(1000);
+  },
+  'people-add-search': async page => {
+    await page.locator('.card', { hasText: 'People' }).getByRole('button', { name: '+ Add', exact: true }).last().click();
+    await page.keyboard.type('Exa');
+    await page.waitForTimeout(1000);
+  },
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
 };
 
@@ -145,6 +159,10 @@ try {
       await settle(page);
       await openAllCards(page);
       await record(page, size, 'admin');
+      for (const box of await page.getByPlaceholder('Find a person in this cluster…').all()) await box.pressSequentially('Exa');
+      await page.waitForTimeout(1000);
+      await settle(page);
+      await record(page, size, 'admin-search');
       await page.goto(APP_URL);
       await settle(page);
       await page.getByRole('button', { name: '+ Add', exact: true }).first().click();

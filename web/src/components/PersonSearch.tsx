@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Household } from '@/lib/clusterNotebook';
+import { createIndividual } from '@/lib/apiClient';
+import { useDebouncedSearch } from './useDebouncedSearch';
 
 type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null };
 
@@ -12,38 +14,16 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder =
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const seq = useRef(0);
 
-  useEffect(() => {
-    const query = input.trim();
-    if (!query) return;
-    const mine = ++seq.current;
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/individuals?nucleus=${encodeURIComponent(nucleus)}&search=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        if (mine !== seq.current) return;
-        if (!res.ok) throw new Error(data.error || 'Search failed');
-        setResults(data.individuals);
-        setMore(Boolean(data.more));
-        setError('');
-      } catch (e: unknown) {
-        if (mine === seq.current) setError(e instanceof Error ? e.message : String(e));
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [input, nucleus]);
+  useDebouncedSearch<Found>(input, nucleus, {
+    found: (people, more) => { setResults(people); setMore(more); setError(''); },
+    failed: setError,
+  });
 
   async function create(name: string) {
     setBusy(true);
     try {
-      const res = await fetch('/api/individuals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nucleus, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
+      const data = await createIndividual(nucleus, name);
       setInput('');
       setResults([]);
       onPick({ id: data.id, name: data.name, place: '', homeNucleus: null });

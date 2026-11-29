@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import type { AdminPerson, Invitation, RoleHolding } from '@/lib/clusterNotebook';
+import { adminRead, adminWrite } from '@/lib/apiClient';
 import { adminPersonLine, adminPersonTags, currentRolesLine, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import CollapsibleCard from '../CollapsibleCard';
+import { useClusterList } from './useClusterList';
+import { BLUE, INPUT, TAG, TALL_BTN as BTN } from './styles';
 
-const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
-const PRIMARY: React.CSSProperties = { ...BTN, background: '#3182ce', color: 'white', border: '1px solid #3182ce' };
-const INPUT: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
+const PRIMARY: React.CSSProperties = { ...BTN, ...BLUE };
 const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#4a5568', display: 'flex', flexDirection: 'column', gap: 4 };
-const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' };
 
 // The invite form for one picked person. `seq` changes on every pick and keys the PlaceRolePicker so it resets.
 // `roles` is what the person already holds (null until loaded); an invitation never removes them.
@@ -39,8 +39,8 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
   // "Invitation sent to {email}." Kept after the form closes, until the next pick.
   const [sent, setSent] = useState('');
 
-  const [invitations, setInvitations] = useState<Invitation[] | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const { list: invitations, loadError, reload } = useClusterList<Invitation>(
+    `/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`, 'invitations', "Couldn't load invitations");
   const [busy, setBusy] = useState<Record<string, 'resend' | 'cancel'>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   // "Past invitations" (accepted, expired, cancelled) starts collapsed.
@@ -50,35 +50,6 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
   const pickSeq = useRef(0);
   // Whether the admin has typed in Email since this pick; the prefill then never overwrites their text.
   const emailTyped = useRef(false);
-  // Latest list read; an older read never overwrites a newer one.
-  const readSeq = useRef(0);
-
-  const loadInvitations = async (seq: number) => {
-    try {
-      const res = await fetch(`/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`);
-      const data = await res.json();
-      if (seq !== readSeq.current) return;
-      if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load invitations."); return; }
-      setLoadError(''); setInvitations(data.invitations);
-    } catch {
-      if (seq === readSeq.current) setLoadError("Couldn't load invitations. Please try again.");
-    }
-  };
-  const reload = () => loadInvitations(++readSeq.current);
-
-  useEffect(() => {
-    let live = true;
-    const seq = ++readSeq.current;
-    fetch(`/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`)
-      .then(async res => {
-        const data = await res.json();
-        if (!live || seq !== readSeq.current) return;
-        if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load invitations."); return; }
-        setInvitations(data.invitations);
-      })
-      .catch(() => { if (live && seq === readSeq.current) setLoadError("Couldn't load invitations. Please try again."); });
-    return () => { live = false; };
-  }, [cluster]);
 
   const pick = async (p: AdminPerson) => {
     const seq = ++pickSeq.current;
@@ -86,18 +57,14 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
     // The email is replaced on every pick: empty now, then the person's first SRP email if they have one.
     setForm({ person: p, seq, email: '', value: 'none', days: '30', roles: null });
     setOutcome(null); setSent(''); setSendingBoth(false);
-    try {
-      const res = await fetch(`/api/admin/person?id=${encodeURIComponent(p.individual.id)}`);
-      const data = await res.json();
-      if (pickSeq.current !== seq || !res.ok || data.error) return;
-      const roles: RoleHolding[] = data.roles ?? [];
-      // The prefill never overwrites what the admin has typed since this pick.
-      setForm(f => f && f.seq === seq
-        ? { ...f, roles, email: emailTyped.current ? f.email : prefillEmail(data.details) }
-        : f);
-    } catch {
-      // No prefill and no roles line; the field stays empty and editable.
-    }
+    const { data, error } = await adminRead(`/api/admin/person?id=${encodeURIComponent(p.individual.id)}`, "Couldn't load this person");
+    // On a failure: no prefill and no roles line; the field stays empty and editable.
+    if (pickSeq.current !== seq || error) return;
+    const roles: RoleHolding[] = data.roles ?? [];
+    // The prefill never overwrites what the admin has typed since this pick.
+    setForm(f => f && f.seq === seq
+      ? { ...f, roles, email: emailTyped.current ? f.email : prefillEmail(data.details) }
+      : f);
   };
 
   // Invite… on another card: open this card, replace any half-filled form with that person (as Change person would), show it.
@@ -119,21 +86,10 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
     if (!form || form.value === null || sending) return;
     const { seq, email } = form;
     setSendingBoth(true); setOutcome(null); setSent('');
-    let failure: Outcome = null;
-    try {
-      const res = await fetch('/api/admin/invitations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(inviteRequestBody({
-          cluster, individualId: form.person.individual.id, email, value: form.value, expiresInDays: form.days, replaceExisting,
-        })),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        failure = { text: data.error || "Couldn't send the invitation.", offerReplace: data.code === 'ALREADY_HAS_ACCESS' };
-      }
-    } catch {
-      failure = { text: "Couldn't send the invitation. Please try again.", offerReplace: false };
-    }
+    const { data, error } = await adminWrite('/api/admin/invitations', 'POST', inviteRequestBody({
+      cluster, individualId: form.person.individual.id, email, value: form.value, expiresInDays: form.days, replaceExisting,
+    }), "Couldn't send the invitation");
+    const failure: Outcome = error ? { text: error, offerReplace: data.code === 'ALREADY_HAS_ACCESS' } : null;
     // Sent, but the admin has since picked someone else: the form is theirs now, yet the lists must still re-read.
     if (pickSeq.current !== seq) { if (!failure) { void reload(); onInvitationsChanged?.(); } return; }
     setSendingBoth(false);
@@ -153,25 +109,11 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
     if (busy[i.id]) return;
     if (action === 'cancel' && !window.confirm(cancelInvitationConfirm(i.email))) return;
     setBusyFor(i.id, action); setErrorFor(i.id, '');
-    let failure = '';
-    let reread = true;
-    let changed = action === 'cancel';
-    try {
-      const res = await fetch('/api/admin/invitations', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cluster, id: i.id, action }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) {
-        failure = data.error || (action === 'resend' ? "Couldn't resend the invitation." : "Couldn't cancel the invitation.");
-        // NOT_PENDING: it was accepted or expired meanwhile, so the list is out of date; re-read it.
-        reread = data.code === 'NOT_PENDING';
-        changed = reread;
-      }
-    } catch {
-      failure = action === 'resend' ? "Couldn't resend the invitation. Please try again." : "Couldn't cancel the invitation. Please try again.";
-      reread = false; changed = false;
-    }
+    const { data, error: failure } = await adminWrite('/api/admin/invitations', 'PATCH', { cluster, id: i.id, action },
+      action === 'resend' ? "Couldn't resend the invitation" : "Couldn't cancel the invitation");
+    // NOT_PENDING: it was accepted or expired meanwhile, so the list is out of date; re-read it.
+    const reread = !failure || data.code === 'NOT_PENDING';
+    const changed = failure ? data.code === 'NOT_PENDING' : action === 'cancel';
     if (failure) setErrorFor(i.id, failure);
     if (reread) await reload();
     if (changed) onInvitationsChanged?.();

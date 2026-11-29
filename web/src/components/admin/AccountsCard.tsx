@@ -1,14 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AccountInfo } from '@/lib/clusterNotebook';
+import { adminWrite } from '@/lib/apiClient';
 import { accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
 import CollapsibleCard from '../CollapsibleCard';
+import { useClusterList } from './useClusterList';
+import { INPUT, ROW_BTN as BTN } from './styles';
 
-// Row buttons are 44px tall so they are easy to hit on a phone.
-const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 12px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
-const INPUT: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
 const DANGER: React.CSSProperties = { ...BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' };
 
 const SHOWN = 20;
@@ -21,44 +21,14 @@ type Confirm = { id: string; endRoles: boolean };
 // removed. The login email is shown only on these rows; it is never written anywhere else.
 export default function AccountsCard({ cluster, me }: { cluster: string; me: { id: string } | null }) {
   const [open, setOpen] = useState(true);
-  const [accounts, setAccounts] = useState<AccountInfo[] | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const { list: accounts, loadError, reload } = useClusterList<AccountInfo>(
+    `/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`, 'accounts', "Couldn't load accounts");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   // Busy and error are per row (keyed by person id), so a reply always reports on its own row.
   const [busy, setBusy] = useState<Record<string, 'remove' | 'restore'>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   // Name or email search; the list shows at most SHOWN rows so it never grows without end.
   const [search, setSearch] = useState('');
-
-  // Latest list read; an older read never overwrites a newer one.
-  const readSeq = useRef(0);
-
-  const reload = async () => {
-    const seq = ++readSeq.current;
-    try {
-      const res = await fetch(`/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`);
-      const data = await res.json();
-      if (seq !== readSeq.current) return;
-      if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load accounts."); return; }
-      setLoadError(''); setAccounts(data.accounts);
-    } catch {
-      if (seq === readSeq.current) setLoadError("Couldn't load accounts. Please try again.");
-    }
-  };
-
-  useEffect(() => {
-    let live = true;
-    const seq = ++readSeq.current;
-    fetch(`/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`)
-      .then(async res => {
-        const data = await res.json();
-        if (!live || seq !== readSeq.current) return;
-        if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load accounts."); return; }
-        setAccounts(data.accounts);
-      })
-      .catch(() => { if (live && seq === readSeq.current) setLoadError("Couldn't load accounts. Please try again."); });
-    return () => { live = false; };
-  }, [cluster]);
 
   const setBusyFor = (id: string, what: 'remove' | 'restore' | null) =>
     setBusy(b => { const n = { ...b }; if (what) n[id] = what; else delete n[id]; return n; });
@@ -69,21 +39,10 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
     const id = a.individual.id;
     if (busy[id]) return;
     setBusyFor(id, 'remove'); setErrorFor(id, '');
-    let failure = '';
-    let reread = true;
-    try {
-      const res = await fetch('/api/admin/accounts', {
-        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cluster, individualId: id, endRoles }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) { failure = data.error || "Couldn't remove access."; reread = false; }
-      // false: the person has no enabled account any more (removed meanwhile); the list is out of date.
-      else if (data.removed === false) failure = 'No active login to remove.';
-    } catch {
-      failure = "Couldn't remove access. Please try again.";
-      reread = false;
-    }
+    const { data, error } = await adminWrite('/api/admin/accounts', 'DELETE', { cluster, individualId: id, endRoles }, "Couldn't remove access");
+    // false: the person has no enabled account any more (removed meanwhile); the list is out of date.
+    const failure = error || (data.removed === false ? 'No active login to remove.' : '');
+    const reread = !error;
     if (failure) setErrorFor(id, failure);
     if (reread) { setConfirm(c => (c?.id === id ? null : c)); await reload(); }
     setBusyFor(id, null);
@@ -93,21 +52,10 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
     const id = a.individual.id;
     if (busy[id]) return;
     setBusyFor(id, 'restore'); setErrorFor(id, '');
-    let failure = '';
-    let reread = true;
-    try {
-      const res = await fetch('/api/admin/accounts', {
-        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cluster, individualId: id, action: 'restore' }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) { failure = data.error || "Couldn't restore access."; reread = false; }
-      // false: there is no disabled login any more (restored meanwhile, or replaced); the list is out of date.
-      else if (data.restored === false) failure = 'No removed login to restore.';
-    } catch {
-      failure = "Couldn't restore access. Please try again.";
-      reread = false;
-    }
+    const { data, error } = await adminWrite('/api/admin/accounts', 'PATCH', { cluster, individualId: id, action: 'restore' }, "Couldn't restore access");
+    // false: there is no disabled login any more (restored meanwhile, or replaced); the list is out of date.
+    const failure = error || (data.restored === false ? 'No removed login to restore.' : '');
+    const reread = !error;
     if (failure) setErrorFor(id, failure);
     if (reread) await reload();
     setBusyFor(id, null);
