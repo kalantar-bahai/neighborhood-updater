@@ -2,6 +2,32 @@
 
 The Nucleus Assistant app. See the [repository README](../README.md) for the overview and [CONTRIBUTING.md](../CONTRIBUTING.md) for setup and checks.
 
+## Try screens with made-up data
+
+Runs the app with a throwaway database, a fake SRP and a test sign-in. Nothing real is read or written.
+
+Needs: local Postgres running, `uv`, `srp-client` and `cluster-notebook` checked out next to this repository, and a
+Clerk application kept only for this (development instance, email sign-in with "Email verification code" on).
+
+Once: put that application's two test keys in `../../tmp/local-test.env` (outside the repository):
+
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
+```
+
+Then, from a git worktree (the command refuses to run where `.env.local` exists):
+
+```bash
+npm run local-test              # app on http://localhost:3100, API on 8124
+npx playwright install chromium # once
+npm run screens -- before       # in a second terminal; saves to local-test/screenshots/before/
+```
+
+Sign in as `ada+clerk_test@example.com` with the code `424242` (no email is sent). The first run creates that user in
+the test application and clones `cluster-notebook` into `../../cluster-notebook-local`. Each run rebuilds the database
+`cn_fake`. Screenshots come from Chromium, so iPhone Safari and keyboard behaviour still need a real phone.
+
 ## Local dev with cluster-notebook
 
 All of the app's data (nuclei, locations, activities, people, roles and permissions) comes from `cluster-notebook`, a separate service. Run it alongside this app:
