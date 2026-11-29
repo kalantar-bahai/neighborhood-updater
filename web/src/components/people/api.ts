@@ -1,0 +1,94 @@
+import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
+import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
+import type { Details, Moves } from './shared';
+
+// The People card's requests. State, and dropping stale answers, stay in PeopleCard.
+
+export const SINGLE_ROLES = ['contact'];
+
+// Everyone on the card, and where a person can be moved.
+export function fetchPeople(nucleus: string): Promise<{ people: PersonRow[]; move?: Moves }> {
+  return fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`)
+    .then(async res => {
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load people');
+      return data;
+    });
+}
+
+// One person's details. Never throws: a failure comes back as status 'error'.
+export async function fetchDetails(nucleus: string, personId: string): Promise<Details> {
+  let next: Details;
+  try {
+    const res = await fetch(`/api/person-details?nucleus=${encodeURIComponent(nucleus)}&individualId=${encodeURIComponent(personId)}`);
+    if (res.status === 404) {
+      next = { personId, status: 'none' };
+    } else if (res.ok) {
+      next = { personId, status: 'ok', details: (await res.json()).details };
+    } else {
+      const data = await res.json().catch(() => ({}));
+      next = { personId, status: 'error', error: data.error || "Couldn't load details" };
+    }
+  } catch (e: unknown) {
+    next = { personId, status: 'error', error: e instanceof Error ? e.message : String(e) };
+  }
+  return next;
+}
+
+// Move one person to a location. Throws when the move fails or is refused at once.
+export async function postMove(nucleus: string, individualId: string, locationId: string) {
+  const res = await fetch('/api/move', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nucleus, individualId, locationId }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'The move failed');
+  const refused = moveResultError(data.result);
+  if (refused) throw new Error(refused);
+}
+
+// Set one person on or off a role's list at a nucleus (full-list replace, as /api/workers expects).
+// Reads and writes include hidden holders so that unticking a hidden person's role actually removes
+// them (a default write keeps hidden holders missing from the list).
+export async function writeRole(nucleus: string, role: string, personId: string, on: boolean) {
+  const res = await fetch(workersReadUrl(nucleus, role));
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `Failed to load ${roleLabel(role).label}`);
+  const currentIds = (data.workers as { id: string }[]).map(w => w.id);
+  const personIds = nextRoleIds(currentIds, personId, on, SINGLE_ROLES.includes(role));
+  const post = await fetch('/api/workers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: workersWriteBody(nucleus, role, personIds, true),
+  });
+  const postData = await post.json();
+  if (!post.ok) throw new Error(postData.error || `Failed to save ${roleLabel(role).label}`);
+}
+
+// Hide or unhide one person at a nucleus.
+export async function postHide(nucleus: string, individualId: string, hidden: boolean, reason?: string) {
+  const res = await fetch('/api/hide', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nucleus, individualId, hidden, ...(reason ? { reason } : {}) }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || (hidden ? "Couldn't hide" : "Couldn't unhide"));
+  }
+}
+
+// The roles a person holds at another nucleus that the caller may clear there. Empty when that
+// nucleus can't be read (the question is then skipped and their roles stay).
+export async function rolesAt(nucleus: string, personId: string): Promise<string[]> {
+  try {
+    const res = await fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`);
+    if (!res.ok) return [];
+    const data = await res.json() as { people: PersonRow[]; editableRoles: string[] };
+    const held = data.people.find(p => p.id === personId)?.roles ?? [];
+    return rolesToClear(held, r => data.editableRoles.includes(r), false);
+  } catch {
+    return [];
+  }
+}
