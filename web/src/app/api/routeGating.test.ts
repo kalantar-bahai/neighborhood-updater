@@ -204,3 +204,23 @@ describe('families POST refusal text', () => {
     expect(await res.json()).toEqual({ error: "You can't change this family." });
   });
 });
+
+// The permission is held on the nucleus's cluster, and only the nucleus record says which cluster that is,
+// so the read has to come first. The cluster must never be taken from the request.
+describe('nucleus/push-srp POST permission entity', () => {
+  const post = () => pushSrp.POST(send('nucleus/push-srp', 'POST', { name: 'Alpha', cluster: 'Elsewhere' }));
+
+  it('checks the cluster read from the nucleus, not one named in the request, and does not push when refused', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(noCreate);
+    expect((await post()).status).toBe(403);
+    expect(vi.mocked(getNucleusPermissions).mock.calls).toEqual([['North']]);
+    expect(cn.pushNucleusToSrp).not.toHaveBeenCalled();
+  });
+
+  it('sends only the nucleus name for an allowed caller', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ createableEntityTypes: ['nucleus'] }));
+    vi.mocked(cn.pushNucleusToSrp).mockResolvedValue(true as never);
+    expect((await post()).status).toBe(200);
+    expect(vi.mocked(cn.pushNucleusToSrp).mock.calls).toEqual([['Alpha']]);
+  });
+});
