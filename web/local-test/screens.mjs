@@ -8,7 +8,6 @@ import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { APP_URL, TEST_EMAIL, clerkKeys, parseKeyFile } from './config.mjs';
 import { KEY_FILE, WEB_DIR } from './paths.mjs';
 
-const NUCLEI = ['Maple Court', 'Cedar Walk', 'Birch Row'];
 const SIZES = { phone: { width: 390, height: 844 }, laptop: { width: 1280, height: 900 } };
 
 const label = (process.argv[2] ?? 'latest').replace(/[^A-Za-z0-9_-]/g, '-');
@@ -42,10 +41,15 @@ try {
 
     await page.goto(`${APP_URL}/sign-in`);
     await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
-    for (const name of NUCLEI) {
+    await page.goto(APP_URL);
+    await settle(page);
+    await shot('home');
+    // Every nucleus the test user can see, so new made-up data needs no change here.
+    const names = await page.evaluate(async () => (await (await fetch('/api/initial-data')).json()).rows.map(r => r.nucleus));
+    if (names.length === 0) errors.push(`${size}: no nuclei on the home page`);
+    for (const name of names) {
       await page.goto(APP_URL);
       await settle(page);
-      if (name === NUCLEI[0]) await shot('home');
       await page.getByText(name, { exact: true }).first().click();
       await settle(page);
       await openAllCards(page);

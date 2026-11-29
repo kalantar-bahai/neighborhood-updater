@@ -82,23 +82,16 @@ async function main() {
   const python = join(BACKEND_DIR, '.venv', 'bin', 'python');
   const admin = (...args) => run(python, ['-m', 'cluster_notebook.admin', ...args], inBackend);
   // The worker only ever runs against the fake SRP.
-  const worker = ['-m', 'cluster_notebook.worker'];
-  const serveFake = [...worker, '--serve', '--fake-srp'];
+  const serveFake = ['-m', 'cluster_notebook.worker', '--serve', '--fake-srp'];
 
   run('uv', ['sync', '--quiet'], inBackend);
   // Rebuilt every time, so each run starts from the same made-up data.
   run('dropdb', ['--if-exists', DATABASE_NAME], { env });
   run('createdb', [DATABASE_NAME], { env });
   run(join(BACKEND_DIR, '.venv', 'bin', 'alembic'), ['upgrade', 'head'], inBackend);
+  // The made-up places, people and roles (cluster-notebook's seed; Ada is an Administrator).
   admin('seed-local-places');
-  for (const locality of ['Chapel Hill', 'Carrboro']) {
-    run(python, [...worker, '--request-read', locality], inBackend);
-    run(python, [...serveFake, '--max-iterations', '1'], inBackend);
-  }
-  if (keys) {
-    admin('link-account', '--name', TEST_PERSON, '--provider-user-id', await testUserId(keys.secretKey));
-    admin('grant-administrator', '--name', TEST_PERSON);
-  }
+  if (keys) admin('link-account', '--name', TEST_PERSON, '--provider-user-id', await testUserId(keys.secretKey));
 
   start('API', join(BACKEND_DIR, '.venv', 'bin', 'uvicorn'), ['cluster_notebook.app:app', '--port', String(API_PORT)], inBackend);
   start('Fake SRP worker', python, serveFake, inBackend);
