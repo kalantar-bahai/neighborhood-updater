@@ -7,7 +7,7 @@ A small web app that Bahá'í community-building teams use to view and update da
 | Component | Details |
 |-----------|---------|
 | App | Next.js (App Router) + React + Tailwind, in [`web/`](web/) |
-| Hosting | Vercel. `main` deploys to production; branches and PRs get preview deploys |
+| Hosting | Vercel. `main` deploys to production. Preview builds don't sign in (production keys work only on the production domain) |
 | Sign-in | Clerk, Google sign-in only |
 | Data and permissions | [cluster-notebook](https://github.com/kalantar-bahai/cluster-notebook), reached over GraphQL at `CLUSTER_NOTEBOOK_URL` |
 
@@ -34,8 +34,8 @@ To run cluster-notebook locally, check it out next to this repository and start 
 
 ## Deploying
 
-Merge a pull request into `main`. CI runs the tests and type check, and Vercel deploys to production. Production settings are managed in the Vercel dashboard.
+Open a pull request. CI runs the tests, the type check and the credential and personal-data vetting. Merging into `main` deploys to production. Production settings are managed in the Vercel dashboard.
 
-## History
+## Contributing
 
-The first version was a Google Apps Script app backed by Google Sheets. It was replaced by this Next.js app (see [`docs/migration-vercel.md`](docs/migration-vercel.md)), and the Apps Script code was removed.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Project rules for agents are in [AGENTS.md](AGENTS.md).
