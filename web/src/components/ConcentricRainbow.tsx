@@ -1,7 +1,7 @@
 // The 9-figure concentric diagram, drawn as half rings (a "rainbow"), with a legend under it. Used by
 // DetailView (the default diagram).
 // It replaced the staggered 9-ring diagram, whose diagonal labels shrank to ~6px on a phone (owner chose
-// this layout, 2026-11-25). formatNum/formatValue/AlignedLabel are also used by DetailView's other two
+// this layout, 2026-11-25). formatNum/formatValue/AlignedLabel are also used by the other two (detail/diagrams)
 // diagrams.
 
 import { namedToShow } from '@/lib/people';

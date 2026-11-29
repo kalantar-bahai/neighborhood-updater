@@ -24,7 +24,7 @@ have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the
 | `web/src/lib/data.ts` | Maps between the UI's row/form shape and cluster-notebook (`getRowData`, `saveRowData`, `createRowData`, `deleteRowData`). |
 | `web/src/lib/` | Logic with tests. Start with `access.ts` and `config.ts` (per-entity permissions via `getNucleusPermissions`; `INFORMAL_WORKER_TYPES`). |
 | `web/src/app/api/` | One folder per route. Every route checks Clerk auth and then permissions. |
-| `web/src/components/` | UI. `AppClient` is the shell, `Picker` the "My Nuclei" list, `DetailView` the big per-nucleus page; `admin/` holds the admin screens. |
+| `web/src/components/` | UI. `AppClient` is the shell, `Picker` the "My Nuclei" list, `DetailView` the big per-nucleus page (it keeps the state and saving; its cards, fields and diagrams are in `detail/`); `admin/` holds the admin screens. |
 | `web/src/proxy.ts` | Clerk middleware. Next 16 uses `proxy.ts`, not `middleware.ts`. |
 | `web/src/app/privacy`, `terms` | Pages required for Google OAuth verification. The sign-in page links to both. |
 | `docs/` | `cluster-notebook-api-requirements.md` is the living contract with the backend. Design specs and plans are kept locally under `docs/superpowers/` (gitignored), never committed. |
