@@ -26,7 +26,7 @@ export type ActivityType = 'DEVOTIONAL_GATHERING' | 'CHILDRENS_CLASS' | 'JUNIOR_
 // Confirmed live with cluster-notebook 2026-09-24. canChangeIdentity gates a
 // Nucleus's Type/Stage (and rename/relocate -- `name` is now patchable, see updateNucleus) specifically -- a
 // stricter tier than plain canWrite. assignableRoles lists which RECOGNIZED
-// roles this caller may grant here; informal roles (protagonist/promoter) are
+// roles this caller may grant here; informal roles (protagonist/promoter/member, see INFORMAL_WORKER_TYPES) are
 // always assignable whenever canAssignRoles is true, regardless of this list.
 export interface PermissionSet {
   canRead: boolean;
@@ -171,10 +171,9 @@ const ACTIVITY_TOTALS_SELECTION = `activityTotals { nucleiCounted devotionalGath
 const SRP_SELECTION = 'inSrp srpName srpAction { action status requestedAt error individuals activities srpChanged }';
 
 export interface NucleusFields {
-  // Optional: `inSrp` isn't on the cluster-notebook branch yet; `srpAction` is
-  // optional here only so existing NucleusFields fixtures keep compiling.
+  // `inSrp` and `srpAction` are optional here only so existing NucleusFields fixtures keep compiling.
   inSrp?: boolean;
-  // Confirmed with cluster-notebook (members of a nucleus; not deployed yet at time of writing): isHome means the
+  // Confirmed with cluster-notebook (members of a nucleus): isHome means the
   // nucleus has its own Setting (any Neighborhood; inSrp = linked to SRP); memberCount counts the nucleus's members; srpPlace is the
   // SRP neighbourhood it is linked to. Optional for the same reason as inSrp: existing fixtures keep compiling.
   isHome?: boolean;
@@ -274,9 +273,7 @@ export interface NucleusSummary {
   childrensClasses: ActivitySummary | null;
   juniorYouthGroups: ActivitySummary | null;
   studyCircles: ActivitySummary | null;
-  // Added 2026-09-14 so the picker's own grouping/cluster display can source
-  // from cluster-notebook instead of the (now often blank, for newly-created
-  // nuclei) Sheet columns r[COL.GROUPING]/r[COL.CLUSTER].
+  // Added 2026-09-14 so the picker's grouping/cluster display comes from cluster-notebook.
   cluster: ClusterFields;
   // Added 2026-09-14 for the same reason -- see NucleusFields.parentNucleus.
   parentNucleus: { name: string } | null;
@@ -418,6 +415,7 @@ export async function pushNucleusToSrp(name: string): Promise<NucleusFields | nu
 
 // Soft delete on cluster-notebook's side (2026-09-14) -- the Nucleus row persists
 // (archivedAt set) but disappears from nuclei/nucleus(name)/parentNucleus immediately.
+// The delete of a home nucleus's SRP neighbourhood is queued separately and follows once SRP accepts.
 // ActivitySummaryOverride rows are hard-deleted; real Activity rows are reassigned
 // (never deleted) to parentNucleus, else resolved Locality, else resolved Cluster;
 // current RoleInNE role-holders are ended. Children pointing here via parentNucleus
@@ -494,7 +492,7 @@ export async function updateNucleus(
     hasCommunityGatherings?: boolean | null; communityGatheringDescription?: string;
     narrative?: string;
     nucleusType?: string;
-    // Members of a nucleus (not deployed yet): localityId places a nucleus in a locality (NEEDS_LOCALITY when
+    // Members of a nucleus: localityId places a nucleus in a locality (NEEDS_LOCALITY when
     // a Neighborhood has none); membersOnTypeChange says what to do with members when the type changes
     // (HAS_MEMBERS when omitted and there are some).
     localityId?: string;
@@ -1052,7 +1050,7 @@ export interface LogEntry { id: string; occurredAt: string; actor: PersonSummary
   // Confirmed with cluster-notebook 2026-11-25: the place, person, invitation or account name (or a role/hide
   // description); null if the row is gone. The Log card's headline uses it.
   entityName?: string | null;
-  // Members of a nucleus (not deployed yet): why the change was made (null if none given), and id -> display
+  // Members of a nucleus: why the change was made (null if none given), and id -> display
   // name for the ids that appear in `changes`.
   reason: string | null;
   names: Record<string, string> }

@@ -129,7 +129,7 @@ function nucleusFieldsFromClusterNotebook(fields: NucleusFields | null) {
     narrative: fields?.narrative ?? '',
     // "Pocket" grouping (2026-09-14) -- one nucleus nested under another in the
     // picker, unrelated to the cluster/grouping hierarchy. Now cluster-notebook's
-    // own field (parentNucleus { name }), not a Sheet column.
+    // own field (parentNucleus { name }).
     parentNucleus: fields?.parentNucleus?.name ?? '',
     // Added 2026-10-08 -- the raw value `locationName` sets (any Cluster/Locality/
     // Setting name), distinct from the derived locality/cluster above. The save
@@ -217,8 +217,9 @@ export async function getRowData(nucleusName: string) {
   };
 }
 
-// Fully cluster-notebook's call now, 2026-09-14 -- no Sheet interaction at all (matching
-// createRowData/saveRowData). Their deleteNucleus is a soft delete: the row persists but
+// Goes entirely through cluster-notebook's deleteNucleus. For a nucleus not in SRP it is
+// immediate; for a home nucleus the SRP delete is queued and follows once SRP accepts (see
+// deleteNotice in lib/srp). A soft delete: the row persists but
 // disappears from nuclei/nucleus(name) immediately, ActivitySummaryOverride rows are
 // hard-deleted, real Activity rows are reassigned (never deleted) up the parentNucleus/
 // locality/cluster chain, and role-holders are ended. Returns false for "never existed" and
@@ -342,9 +343,7 @@ function nucleusPatchFromFormData(d: FormDataInput) {
 // Identity (name + cluster) is established via cluster-notebook's createNucleus,
 // 2026-09-14 -- everything else (stage, population, activities, narrative,
 // parentNucleus, etc.) goes through the exact same update calls saveRowData uses
-// for editing, not a separate seed-write. No Sheet row is written at all anymore --
-// access control no longer requires one (see access.ts) and parentNucleus, the
-// last field that needed one, is now cluster-notebook's own field.
+// for editing, not a separate seed-write.
 export async function createRowData(formData: Record<string, unknown>) {
   const d = formData as any;
   const newNucleus = ((d.identity?.nucleus) || '').trim();
@@ -398,19 +397,16 @@ async function lastUpdatedAfterCreate(newNucleus: string, d: FormDataInput, crea
     : (updatedFields ?? created).lastUpdated;
 }
 
-// nucleus/grouping/cluster/pg/clusterCode are deliberately absent from nucleusPatch below —
-// nucleus (the name itself) is no longer editable at all: cluster-notebook's own name is
-// the canonical identifier now (2026-09-13, the user directly), and cluster-notebook has no
-// rename mutation. grouping/cluster/pg are read-only from cluster-notebook
+// grouping/cluster/pg/clusterCode are deliberately absent from nucleusPatch below:
+// grouping/cluster/pg are read-only from cluster-notebook
 // (Cluster.groupOfClusters/name/growthMilestone, no mutation exists); clusterCode is derived
-// client-side from cluster.name, not a stored field at all. Every field this function writes,
-// including parentNucleus now, routes entirely through cluster-notebook -- no Sheet write at
-// all anymore, 2026-09-14.
+// client-side from cluster.name, not a stored field at all. The name is patchable
+// (updateNucleus { name }, see nucleusPatchFromFormData and canRenameNucleus), and every
+// field this function writes, including parentNucleus, goes through cluster-notebook.
 export async function saveRowData(nucleusName: string, formData: Record<string, unknown>) {
   const d = formData as any;
 
-  // cc/jyg/sc/devotionals are no longer Sheet columns at all (see COL.CC_ACT etc.'s
-  // "dead" comments) -- each now writes straight to cluster-notebook's shared
+  // cc/jyg/sc/devotionals each write straight to cluster-notebook's shared
   // updateActivitySummary mutation, one call per activity type.
   const nucleusPatch = nucleusPatchFromFormData(d);
   const nucleusWrite = Object.keys(nucleusPatch).length > 0 ? updateNucleus(nucleusName, nucleusPatch) : null;

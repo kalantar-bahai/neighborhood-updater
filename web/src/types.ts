@@ -100,8 +100,7 @@ export interface NucleusRow {
   narrative: string;
   // Combined, deduped facilitatorNames across all four cluster-notebook activity
   // rollups (2026-09-14) -- human-entered on their side, no SRP source, read-only
-  // here (no per-activity granularity in our UI). Replaces the old Education-sheet
-  // read entirely; no more SRP sheet cache consulted anywhere in this app.
+  // here (no per-activity granularity in our UI).
   facilitators: string;
   // Numeric sibling of the above (summed across the same four rollups) -- used only
   // by the concentric diagram's "Facilitating" ring, which needs a count.
