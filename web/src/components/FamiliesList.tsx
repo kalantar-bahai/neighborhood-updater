@@ -82,7 +82,7 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
         <select value={sortBy} onChange={e => setSortBy(e.target.value as FamilySort)} aria-label="Sort families" style={{ width: 'auto' }}>
           {FAMILY_SORTS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
         </select>
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search names or addresses…" aria-label="Search names or addresses" style={{ flex: 1, minWidth: 120 }} />
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name or address…" aria-label="Search names or addresses" style={{ flex: 1, minWidth: 120 }} />
       </div>
       {shown.length === 0 && query.trim() && (
         <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>

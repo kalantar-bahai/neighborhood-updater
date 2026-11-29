@@ -3,14 +3,6 @@ import type { ActivityCounts, ActivityTotals } from '@/lib/clusterNotebook';
 import { countText, sumCounts } from '@/lib/activityTotals';
 import { isValidInt, type ActivityNumericField } from './shared';
 
-export function actTotal(acts: (Activity | undefined)[]) {
-  return acts.reduce((acc, a) => ({
-    act:  acc.act  + parseInt((a?.act  || '0'), 10),
-    part: acc.part + parseInt((a?.part || '0'), 10),
-    fof:  acc.fof  + parseInt((a?.fof  || '0'), 10),
-  }), { act: 0, part: 0, fof: 0 });
-}
-
 // Highlighting is driven entirely by cluster-notebook's ActivitySummary.isOverridden
 // now (2026-09-14) -- one flag for the whole {act, part, fof} triple, not a per-field
 // diff against a separately-fetched SRP value. So the row is either fully amber or not.

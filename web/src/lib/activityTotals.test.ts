@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { countText, groupLabel, sumCounts } from './activityTotals';
+import { actTotal, countText, groupLabel, sumCounts } from './activityTotals';
 
 const c = (number: number | null, participants: number | null, participantsFof: number | null) => ({ number, participants, participantsFof });
 
@@ -34,5 +34,14 @@ describe('countText', () => {
     expect(countText(null)).toBe('');
     expect(countText(0)).toBe('0');
     expect(countText(12)).toBe('12');
+  });
+});
+
+describe('actTotal', () => {
+  test('adds the figures, counting blank and missing ones as nothing', () => {
+    expect(actTotal([{ act: '2', part: '18', fof: '' }, { act: '1', part: '', fof: '3' }, undefined])).toEqual({ act: 3, part: 18, fof: 3 });
+  });
+  test('leaves out a cell that is not a number', () => {
+    expect(actTotal([{ act: 'x', part: '5a', fof: '-1' }, { act: '4', part: ' 2 ', fof: '1' }])).toEqual({ act: 4, part: 2, fof: 1 });
   });
 });

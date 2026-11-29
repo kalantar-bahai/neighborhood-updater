@@ -1,4 +1,5 @@
 import type { ActivityCounts } from './clusterNotebook';
+import type { Activity } from '@/types';
 
 // Helpers for the activities card's group view, which shows cluster-notebook's activityTotals (owner, 2026-11-27).
 
@@ -25,4 +26,15 @@ export function groupLabel(nucleiCounted: number | undefined): string | null {
 
 export function countText(n: number | null): string {
   return n === null ? '' : String(n);
+}
+
+// The activities card's total rows, from the cells as typed. A cell that isn't a whole number (part-way through
+// a correction, say) counts as nothing rather than turning the total into "NaN".
+export function actTotal(acts: (Activity | undefined)[]) {
+  const n = (v: string | undefined) => (v && /^\d+$/.test(v.trim()) ? parseInt(v, 10) : 0);
+  return acts.reduce((acc, a) => ({
+    act:  acc.act  + n(a?.act),
+    part: acc.part + n(a?.part),
+    fof:  acc.fof  + n(a?.fof),
+  }), { act: 0, part: 0, fof: 0 });
 }
