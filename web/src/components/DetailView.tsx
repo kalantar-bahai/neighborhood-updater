@@ -5,7 +5,7 @@ import { NucleusDetail, NucleusRow, NucleusSummary } from '@/types';
 import type { Worker } from '@/types';
 import type { PermissionSet } from '@/lib/access';
 import type { ActivityTotals, LastUpdated, NamedCounts } from '@/lib/clusterNotebook';
-import { groupLabel } from '@/lib/activityTotals';
+import { groupLabel, actTotal } from '@/lib/activityTotals';
 import WorkerListModal from './WorkerListModal';
 import type { AddChild } from './NucleusGroup';
 import { childTree } from '@/lib/children';
@@ -17,7 +17,6 @@ import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nu
 import ParticipationCard from './ParticipationCard';
 import { activityKey, SaveQueue, type SaveJob, type SaveView } from '@/lib/autosave';
 import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment, renameFragment, typeFragment, typeWithMembersFragment } from '@/lib/savePayloads';
-import { actTotal } from './detail/activityRows';
 import ActivitiesCard from './detail/ActivitiesCard';
 import ChildNucleiCard from './detail/ChildNucleiCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';

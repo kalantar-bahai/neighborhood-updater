@@ -32,7 +32,8 @@ export default function AlignedConcentricDiagram({ rings, residing }: { rings: A
       <line x1={cx} y1={cy - ARINGS[1].r} x2={cx} y2={cy + ARINGS[1].r} stroke="white" strokeWidth={1.5} strokeDasharray="6 5" />
 
       {/* Residing — outside all circles */}
-      <text x={cx} y={28} textAnchor="middle" fontSize={13} fontWeight={400} fill="#2d3748">
+      <text x={cx} y={28} textAnchor="middle" fontSize={13} fontWeight={400} fill="#2d3748"
+        onClick={residing.onClick} style={residing.onClick ? { cursor: 'pointer' } : undefined}>
         <tspan fontWeight={700}>{formatValue(residing)}</tspan> {residing.label}
       </text>
 
@@ -42,7 +43,8 @@ export default function AlignedConcentricDiagram({ rings, residing }: { rings: A
 
       {/* Outer ring: single label curving across the top of its band */}
       {rings[0]?.single && (
-        <text fontSize={12} fontWeight={400} fill={ARINGS[0].textFill} dominantBaseline="middle">
+        <text fontSize={12} fontWeight={400} fill={ARINGS[0].textFill} dominantBaseline="middle"
+          onClick={rings[0].single.onClick} style={rings[0].single.onClick ? { cursor: 'pointer' } : undefined}>
           <textPath href="#aligned-arc-outer" startOffset="50%" textAnchor="middle">
             <tspan fontWeight={700}>{formatValue(rings[0].single)}</tspan> {rings[0].single.label}
           </textPath>

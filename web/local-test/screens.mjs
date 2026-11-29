@@ -90,6 +90,14 @@ const VIEWS = {
     await box.pressSequentially('a');
   },
   'activities-group': page => page.getByRole('switch').click(),
+  'aligned-tap-residing': async page => {
+    await page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click();
+    await page.locator('svg text', { hasText: 'Residing' }).first().click({ force: true });
+  },
+  'aligned-tap-conversation': async page => {
+    await page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click();
+    await page.locator('svg text', { hasText: 'In conversation' }).first().click({ force: true });
+  },
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
 };
 

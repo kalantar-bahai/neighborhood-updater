@@ -1,5 +1,6 @@
 import type { ActivityTotals } from '@/lib/clusterNotebook';
-import { ActRow, GroupActivitiesTable, TotalRow, type actTotal } from './activityRows';
+import { ActRow, GroupActivitiesTable, TotalRow } from './activityRows';
+import type { actTotal } from '@/lib/activityTotals';
 import type { ActivityNumericField, FormState, SetOpen } from './shared';
 
 // Activities
