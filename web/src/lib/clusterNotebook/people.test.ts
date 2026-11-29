@@ -1,0 +1,292 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
+}));
+
+import { createIndividual, getMoveContext, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
+import type { Individual, PersonSummary } from './types';
+import { mockFetch, jsonResponse } from './testHelpers';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal('fetch', mockFetch);
+});
+
+describe('individualDisplayName', () => {
+  test('joins first/middle/family names', () => {
+    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: 'Q', familyName: 'Doe', nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    expect(individualDisplayName(ind)).toBe('Jane Q Doe');
+  });
+
+  test('appends nickname in parentheses when present', () => {
+    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: null, familyName: 'Doe', nickname: 'JJ', sex: null, phone: null, email: null, ageCategory: null };
+    expect(individualDisplayName(ind)).toBe('Jane Doe (JJ)');
+  });
+
+  test('falls back to (unnamed) when no name parts exist', () => {
+    const ind: Individual = { id: '1', firstName: null, middleNames: null, familyName: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    expect(individualDisplayName(ind)).toBe('(unnamed)');
+  });
+});
+
+describe('searchIndividuals', () => {
+  test('sends the nucleusName and search term, scoped to that nucleus\'s cluster', async () => {
+    const alice: PersonSummary = { id: '1', firstName: 'Alice', familyName: 'Smith', middleNames: null, nickname: null, place: null, placeSync: null, inSrp: true };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [alice] } }));
+
+    const result = await searchIndividuals('Alpha', 'Ali');
+
+    expect(result).toEqual([alice]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: null });
+  });
+
+  // Confirmed with cluster-notebook 2026-11-18: individuals() is about to return PersonSummary
+  // (names only; no sex, phone, email or ageCategory), so asking for those would fail validation.
+  test('asks only for id and name fields', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
+
+    await searchIndividuals('Alpha');
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    // Drop the household sub-selection first (it nests), then the one-level place selections.
+    const selection = (body.query as string).match(/individuals\([^)]*\)\s*\{([\s\S]*)\}\s*\}/)![1]
+      .replace(/household \{[^{}]*(\{[^{}]*\}[^{}]*)*\}/, '').replace(/\{[^}]*\}/g, '').trim().split(/\s+/).sort();
+    expect(selection).toEqual(['familyName', 'firstName', 'id', 'inSrp', 'middleNames', 'nickname', 'place', 'placeSync']);
+    expect(body.query).toMatch(/household \{ id size address srpState srpProblem contact \{[^}]*\} members \{[^}]*\} \}/);
+    expect(body.query).toContain('place { id name type locality cluster localityId homeNucleus }');
+    expect(body.query).toContain('placeSync { status code }');
+  });
+
+  test('sends null search when omitted', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
+
+    await searchIndividuals('Alpha');
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ nucleusName: 'Alpha', search: null, limit: null });
+  });
+
+  test('sends the limit when given', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
+
+    await searchIndividuals('Alpha', 'Ali', 21);
+
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: 21 });
+  });
+});
+
+describe('createIndividual', () => {
+  test('sends name and nucleusName, returns the created individual', async () => {
+    const created: Individual = { id: '99', firstName: 'New Person', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { createIndividual: created } }));
+
+    const result = await createIndividual('New Person', 'Alpha');
+
+    expect(result).toEqual(created);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'New Person', nucleusName: 'Alpha' });
+  });
+
+  test('throws when the nucleus is not found', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { createIndividual: null } }));
+
+    await expect(createIndividual('New Person', 'Nonexistent')).rejects.toThrow('cluster-notebook has no nucleus named "Nonexistent"');
+  });
+});
+
+describe('getNucleusPeople', () => {
+  test('returns the people connected to the nucleus', async () => {
+    const person: NucleusPerson = {
+      individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
+      address: null, roles: ['promoter'], isResident: true, ageCategory: null, devotionalHost: null,
+      participates: true, inSpaces: false, facilitates: false, hidden: false, hide: null,
+      participation: [{ activityId: 'A1', activityType: 'sc', heldAt: 'Hazelside', role: 'PARTICIPANT', studyItem: 'Book 1', studyItemTitle: 'Reflections on the Life of the Spirit', startDate: '2026-01-05', endDate: null, completed: false, current: true, studyItemShortName: 'B1', personCompleted: null }],
+    };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { people: [person] } } }));
+
+    const result = await getNucleusPeople('Alpha');
+
+    expect(result).toEqual([person]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } household { id size address srpState srpProblem contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } } } }');
+  });
+
+  test('returns null when the nucleus is not found', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+
+    expect(await getNucleusPeople('Nonexistent')).toBeNull();
+  });
+});
+
+describe('getPersonDetails', () => {
+  const details: PersonDetails = {
+    individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: null, placeSync: null, inSrp: true },
+    estimatedAge: 34, isRegistered: true, registrationDate: '2020-01-02', address: '1 Test St',
+    phones: ['555-0100'], emails: ['ana@example.test'], srpComments: null,
+    checks: { backgroundCheckExpiration: '2027-01-01', motorVehicleClearance: true },
+  };
+
+  test('sends both variables, selects checks, returns the object as given', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: details } }));
+
+    expect(await getPersonDetails('7', 'Alpha')).toEqual(details);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusName: 'Alpha' });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('query GetPersonDetails($individualId: String!, $nucleusName: String!)');
+    expect(q).toContain('personDetails(individualId: $individualId, nucleusName: $nucleusName)');
+    expect(q).toContain('checks { backgroundCheckExpiration motorVehicleClearance }');
+  });
+
+  test('with no nucleus, sends a query that has no nucleusName at all', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: details } }));
+
+    expect(await getPersonDetails('7', null)).toEqual(details);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7' });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('personDetails(individualId: $individualId)');
+    expect(q).not.toContain('nucleusName');
+  });
+
+  test('returns null when personDetails is null', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
+
+    expect(await getPersonDetails('7', 'Alpha')).toBeNull();
+  });
+});
+
+describe('moveIndividuals', () => {
+  test('sends the ids, destination id and household flag, returns per-person results', async () => {
+    const results: MoveResult[] = [{ individual: null, moved: false, code: 'FORBIDDEN' }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { moveIndividuals: results } }));
+
+    expect(await moveIndividuals(['a'], 'L1', true)).toEqual(results);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualIds: ['a'], locationId: 'L1', withHousehold: true });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('moved code');
+  });
+});
+
+describe('getMoveContext', () => {
+  test('reads the nucleus place and its parent', async () => {
+    const ctx: MoveContext = {
+      location: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' },
+      parent: { inSrp: true, location: null },
+      isHome: true, inSrp: false, srpPlace: null,
+    };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { location: ctx.location, parentNucleus: ctx.parent, isHome: true, inSrp: false, srpPlace: null } } }));
+
+    expect(await getMoveContext('Alpha')).toEqual(ctx);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha' });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('location { id name type locality cluster localityId homeNucleus }');
+    expect(q).toContain('parentNucleus { inSrp location { id name type locality cluster localityId homeNucleus } }');
+    expect(q).toContain('isHome inSrp srpPlace { id name type locality cluster localityId homeNucleus }');
+  });
+
+  test('returns null when the nucleus is not found', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+    expect(await getMoveContext('Nonexistent')).toBeNull();
+  });
+});
+
+describe('getNucleusWorkers', () => {
+  test('returns the workers for the given role', async () => {
+    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { workers: [bob] } } }));
+
+    const result = await getNucleusWorkers('Alpha', 'accompanier');
+
+    expect(result).toEqual([bob]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha', role: 'accompanier', includeHidden: false });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('workers(role: $role, includeHidden: $includeHidden)');
+  });
+
+  test('sends includeHidden: true when asked', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { workers: [] } } }));
+    await getNucleusWorkers('A', 'promoter', true);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'A', role: 'promoter', includeHidden: true });
+  });
+
+  test('returns an empty array when the nucleus is not found', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+
+    const result = await getNucleusWorkers('Nonexistent', 'accompanier');
+
+    expect(result).toEqual([]);
+  });
+});
+
+describe('updateNucleusWorkers', () => {
+  test('sends the full ordered personIds list and returns the updated workers', async () => {
+    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updateNucleusWorkers: { workers: [bob] } } }));
+
+    const result = await updateNucleusWorkers('Alpha', 'accompanier', ['2']);
+
+    expect(result).toEqual([bob]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha', role: 'accompanier', personIds: ['2'], includesHidden: false });
+  });
+
+  test('sends includesHidden: true when the list includes hidden people', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updateNucleusWorkers: { workers: [] } } }));
+    await updateNucleusWorkers('Alpha', 'promoter', ['2'], true);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha', role: 'promoter', personIds: ['2'], includesHidden: true });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('personIds: $personIds, includesHidden: $includesHidden');
+  });
+
+  test('throws when the mutation returns null (no matching nucleus)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updateNucleusWorkers: null } }));
+
+    await expect(updateNucleusWorkers('Nonexistent', 'accompanier', [])).rejects.toThrow('cluster-notebook has no nucleus named "Nonexistent"');
+  });
+});
+
+describe('hideIndividual / unhideIndividual', () => {
+  const person = {
+    individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: null, placeSync: null, inSrp: false },
+    address: null,
+    roles: [], isResident: true, ageCategory: null, devotionalHost: null, participates: false, inSpaces: false, facilitates: false,
+    participation: [], hidden: true, hide: { hiddenAt: '2026-11-23T10:00:00Z', reason: 'Moved away', hiddenBy: null },
+  } as NucleusPerson;
+
+  test('hide sends individualId, nucleusName and reason, and returns the person', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { hideIndividual: person } }));
+    const result = await hideIndividual('7', 'Alpha', 'Moved away');
+    expect(result).toEqual(person);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusName: 'Alpha', reason: 'Moved away' });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('hideIndividual(individualId: $individualId, nucleusName: $nucleusName, reason: $reason)');
+    expect(q).toContain('hidden hide { hiddenAt reason hiddenBy {');
+  });
+
+  test('hide with no reason sends null; null result for an unknown nucleus', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { hideIndividual: null } }));
+    expect(await hideIndividual('7', 'Nowhere', null)).toBeNull();
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusName: 'Nowhere', reason: null });
+  });
+
+  test('unhide sends individualId and nucleusName, and returns the person or null', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { unhideIndividual: person } }));
+    expect(await unhideIndividual('7', 'Alpha')).toEqual(person);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusName: 'Alpha' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('unhideIndividual(individualId: $individualId, nucleusName: $nucleusName)');
+
+    mockFetch.mockResolvedValue(jsonResponse({ data: { unhideIndividual: null } }));
+    expect(await unhideIndividual('7', 'Nowhere')).toBeNull();
+  });
+});

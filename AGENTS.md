@@ -20,7 +20,7 @@ have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the
 | Path | What |
 |---|---|
 | `web/` | **The app.** Next.js 16 App Router + React 19 + Clerk + Tailwind 4, tested with Vitest. Hosted on Vercel. |
-| `web/src/lib/clusterNotebook.ts` | GraphQL client for **cluster-notebook**, the backend. It holds every data read/write and the permission queries. |
+| `web/src/lib/clusterNotebook.ts`, `clusterNotebook/` | GraphQL client for **cluster-notebook**, the backend. It holds every data read/write and the permission queries. `clusterNotebook.ts` is a barrel (importers and mocks keep that path); the code is split into `request`, `types`, `nuclei`, `people`, `households`, `permissions`, `admin` and `participation` under `clusterNotebook/`, each with its own test. |
 | `web/src/lib/data.ts` | Maps between the UI's row/form shape and cluster-notebook (`getRowData`, `saveRowData`, `createRowData`, `deleteRowData`). |
 | `web/src/lib/` | Logic with tests. Start with `access.ts` and `config.ts` (per-entity permissions via `getNucleusPermissions`; `INFORMAL_WORKER_TYPES`). |
 | `web/src/app/api/` | One folder per route. Every route checks Clerk auth and then permissions. |
