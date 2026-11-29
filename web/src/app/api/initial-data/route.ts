@@ -37,7 +37,7 @@ export async function GET() {
 
     if (readableNuclei.length === 0 && createableClusterNames.length === 0) {
       return NextResponse.json(
-        { error: `Access denied. Your account (${email}) is not authorized.` },
+        { error: `Access denied. Your account${email ? ` (${email})` : ''} is not authorized.` },
         { status: 403 }
       );
     }
