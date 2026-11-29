@@ -8,7 +8,7 @@ import {
   getActivitySummaries, updateActivitySummary, getAllNuclei, getNucleusFields, updateNucleus,
   searchIndividuals, createIndividual, getNucleusWorkers, updateNucleusWorkers, individualDisplayName,
   getClusters, createNucleus, deleteNucleus, ClusterNotebookForbiddenError, ClusterNotebookCodedError, pushNucleusToSrp,
-  getMyPermissions, getAssignableRoleDetails, getIsAdministrator, getLocationOptions, getNucleusPeople, getNucleusCounts, getNucleusHouseholds, hideIndividual, unhideIndividual, getPersonDetails, moveIndividuals, getMoveContext, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold,
+  getMyPermissions, getAssignableRoleDetails, getLocationOptions, getNucleusPeople, getNucleusCounts, getNucleusHouseholds, hideIndividual, unhideIndividual, getPersonDetails, moveIndividuals, getMoveContext, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold,
   getAdminClusters, searchPeople, getIndividualRoles, getAdminPlaces, getAssignableRolesAt, grantRole, endRole, getHiddenPeople, getPeopleNotInSrp, getRoleHoldersWithoutAccess, getChangeLog,
   getParticipationSpaces, getParticipationSpace, updateParticipationRecord,
   createParticipationSpace, updateParticipationSpace, createParticipationRecord, deleteParticipationRecord, getSpaceKinds,
@@ -1103,18 +1103,6 @@ describe('getAssignableRoleDetails', () => {
     const result = await getAssignableRoleDetails('Nonexistent');
 
     expect(result).toEqual([]);
-  });
-});
-
-describe('getIsAdministrator', () => {
-  test('returns true for an administrator', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { isAdministrator: true } }));
-    expect(await getIsAdministrator()).toBe(true);
-  });
-
-  test('returns false for a non-administrator', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { isAdministrator: false } }));
-    expect(await getIsAdministrator()).toBe(false);
   });
 });
 

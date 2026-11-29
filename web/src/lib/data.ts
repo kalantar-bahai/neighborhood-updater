@@ -37,28 +37,6 @@ export function activitiesFromClusterNotebook(summaries: ActivitySummaries | nul
   };
 }
 
-// Our UI shows one combined facilitators line per nucleus, not per activity type --
-// collect the distinct non-empty facilitatorNames across all four rollups.
-export function facilitatorsFromClusterNotebook(summaries: ActivitySummaries | null): string {
-  if (!summaries) return '';
-  const names = [summaries.childrensClasses, summaries.juniorYouthGroups, summaries.studyCircles, summaries.devotionalGathering]
-    .map(s => s?.facilitatorNames?.trim())
-    .filter((s): s is string => !!s);
-  return Array.from(new Set(names)).join('; ');
-}
-
-// Summed count across all four rollups' `facilitators` -- the numeric sibling of
-// facilitatorNames above, used for the concentric diagram's "Facilitating" ring
-// (which needs a number, not a name string).
-export function facilitatorsCountFromClusterNotebook(summaries: ActivitySummaries | null): string {
-  if (!summaries) return '';
-  const counts = [summaries.childrensClasses, summaries.juniorYouthGroups, summaries.studyCircles, summaries.devotionalGathering]
-    .map(s => s?.facilitators)
-    .filter((n): n is number => n != null);
-  if (counts.length === 0) return '';
-  return String(counts.reduce((a, b) => a + b, 0));
-}
-
 function toIntOrNull(value: unknown): number | null {
   const cleaned = stripCommas(String(value ?? ''));
   const n = parseInt(cleaned, 10);
@@ -190,8 +168,6 @@ export async function getRowData(nucleusName: string) {
     // so it's authoritative here.
     nucleus: nucleusName,
     activities: activitiesFromClusterNotebook(activitySummaries),
-    facilitators: facilitatorsFromClusterNotebook(activitySummaries),
-    facilitatorsCount: facilitatorsCountFromClusterNotebook(activitySummaries),
     ...nucleusFieldsFromClusterNotebook(nucleusFields),
   };
 

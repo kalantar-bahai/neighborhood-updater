@@ -103,7 +103,7 @@ async function request<T>(query: string, variables: Record<string, unknown>): Pr
   return json.data as T;
 }
 
-export interface ClusterFields {
+interface ClusterFields {
   name: string;
   groupOfClusters: string | null;
   growthMilestone: string | null;
@@ -128,7 +128,7 @@ export interface LastUpdated {
 }
 
 // Confirmed with cluster-notebook directly, 2026-10-08.
-export type PlaceType = 'CLUSTER' | 'LOCALITY' | 'SETTING';
+type PlaceType = 'CLUSTER' | 'LOCALITY' | 'SETTING';
 
 // Confirmed with cluster-notebook 2026-11-16: srpAction is the latest SRP
 // create/rename/delete request for a nucleus (null when none). `status` is a
@@ -305,7 +305,7 @@ export interface NucleusSummary {
 // extending NucleusFields above: this is the create-flow's own purpose-built shape,
 // decoupled from the fuller ClusterFields nested under Nucleus/NucleusSummary, which
 // has no use for myPermissions and never requests it.
-export interface ClusterSummary {
+interface ClusterSummary {
   name: string;
   myPermissions: PermissionSet;
 }
@@ -345,7 +345,7 @@ export async function getClusters(): Promise<ClusterSummary[]> {
 // directly) are what let the picker warn before summing a nucleus's counts into
 // a Setting that already has others -- `nuclei` lists whoever's already there
 // (filter out this nucleus's own name before displaying it as "shared with").
-export interface SettingOption {
+interface SettingOption {
   name: string;
   srpLinked: boolean;
   nuclei: string[];
@@ -632,7 +632,7 @@ export type DevotionalHostRole = 'HOST' | 'CO_HOST';
 // activity with no study item (studyItem null, the activity's own dates). SRP activities have no name; heldAt is
 // the name of the activity's nucleus, Setting or Locality. activityType is cc, jyg or sc. Rosters are read with
 // each locality read, not live.
-export type ActivityRole = 'PARTICIPANT' | 'FACILITATOR';
+type ActivityRole = 'PARTICIPANT' | 'FACILITATOR';
 export interface Participation {
   activityId: string; activityType: string; heldAt: string | null; role: ActivityRole;
   studyItem: string | null; studyItemTitle: string | null;
@@ -690,7 +690,7 @@ export async function searchIndividuals(nucleusName: string, search?: string, li
 
 // Just the counts, re-read after each change on the page so the "(x)" figures update at once. null when the
 // nucleus isn't found.
-export type NucleusCounts = { memberCount: number; namedCounts: NamedCounts; activityTotals: ActivityTotals };
+type NucleusCounts = { memberCount: number; namedCounts: NamedCounts; activityTotals: ActivityTotals };
 export async function getNucleusCounts(nucleusName: string): Promise<NucleusCounts | null> {
   const query = `
     query NucleusCounts($name: String!) {
@@ -729,7 +729,7 @@ export async function getNucleusPeople(nucleusName: string): Promise<NucleusPers
   return data.nucleus?.people ?? null;
 }
 
-export interface PersonChecks { backgroundCheckExpiration: string | null; motorVehicleClearance: boolean | null }
+interface PersonChecks { backgroundCheckExpiration: string | null; motorVehicleClearance: boolean | null }
 export interface PersonDetails {
   individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
   address: string | null; phones: string[]; emails: string[]; srpComments: string | null; checks: PersonChecks | null;
@@ -960,19 +960,6 @@ export async function getAssignableRoleDetails(entityName: string): Promise<Role
   return data.assignableRoleDetails ?? [];
 }
 
-// The one true global/org-wide concept (the Administrator role, no entity
-// attached) -- confirmed live 2026-09-24. Not the same as having elevated
-// PermissionSet values everywhere; this is a direct, explicit check.
-export async function getIsAdministrator(): Promise<boolean> {
-  const query = `
-    query GetIsAdministrator {
-      isAdministrator
-    }
-  `;
-  const data = await request<{ isAdministrator: boolean }>(query, {});
-  return data.isAdministrator;
-}
-
 // ---- Admin page (Phase 1) ----
 
 export interface AdminCluster { id: string; name: string }
@@ -1071,7 +1058,7 @@ export async function getChangeLog(clusterName: string, page?: { before: string;
   return data.changeLog;
 }
 
-export interface AdminLocation { id: string; name: string; type: string }
+interface AdminLocation { id: string; name: string; type: string }
 export interface RoleHolding { id: string; role: string; entity: AdminLocation | null; start: string | null }
 
 // Confirmed with cluster-notebook 2026-11-24: the roles the caller may see. `entity` is null for Administrator.
@@ -1246,7 +1233,7 @@ export interface ParticipationSpace {
   id: string; name: string; kind: string; mode: SpaceMode; createdAt: string; archivedAt: string | null;
   recordCount: number; total: number; latestRecord: ParticipationRecord | null;
 }
-export interface SpacePeople { recordCount: number; people: { individual: PersonSummary; records: number }[] }
+interface SpacePeople { recordCount: number; people: { individual: PersonSummary; records: number }[] }
 export type SpaceDetail = ParticipationSpace & { records: ParticipationRecord[]; people: SpacePeople };
 
 const SPACE_RECORD_SELECTION = `id date count note people { ${PERSON_SUMMARY_SELECTION} } createdAt updatedAt`;

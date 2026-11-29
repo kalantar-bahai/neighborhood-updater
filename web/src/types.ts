@@ -91,13 +91,6 @@ export interface NucleusRow {
   gatherings: string;
   notesGatherings: string;
   narrative: string;
-  // Combined, deduped facilitatorNames across all four cluster-notebook activity
-  // rollups (2026-09-14) -- human-entered on their side, no SRP source, read-only
-  // here (no per-activity granularity in our UI).
-  facilitators: string;
-  // Numeric sibling of the above (summed across the same four rollups) -- used only
-  // by the concentric diagram's "Facilitating" ring, which needs a count.
-  facilitatorsCount: string;
 }
 
 // A worker-list entry -- backed by a real cluster-notebook Individual record now,
@@ -155,8 +148,3 @@ export interface InitialData {
   // True when the user may open /admin (adminClusters is non-empty).
   isAdmin: boolean;
 }
-
-export type FormData = Omit<NucleusRow,
-  'nucleus' | 'parentNucleus' | 'grouping' | 'cluster' |
-  'pg' | 'clusterCode'
->;

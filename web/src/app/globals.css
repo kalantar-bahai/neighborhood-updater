@@ -79,10 +79,6 @@
 /* ── Cards ────────────────────────────────────────────────────────────────── */
 .card { background: white; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden; }
 
-/* TEMPORARY migration-progress indicator: purple outline marks data still sourced
-   from the Google Sheet (vs. migrated to cluster-notebook). Remove once the
-   Sheets -> cluster-notebook migration is complete. */
-.from-sheet { outline: 2px solid #9333ea; outline-offset: 2px; }
 .card-header {
   background: #ebf4ff;
   border-bottom: 1px solid #bee3f8;
@@ -165,7 +161,6 @@
 .act-table td input.plain { border: none; background: transparent; color: #4a5568; text-align: center; width: 100%; font-size: 12px; }
 
 .sync-note { font-size: 11px; color: #718096; background: #f7fafc; border-radius: 6px; padding: 7px 12px; border: 1px solid #e2e8f0; }
-.divider { height: 1px; background: #e2e8f0; margin: 2px 0; }
 
 /* ── Additional details ───────────────────────────────────────────────────── */
 .detail-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }

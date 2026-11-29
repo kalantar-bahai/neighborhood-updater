@@ -1,7 +1,5 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 
-import { facilitatorsFromClusterNotebook, facilitatorsCountFromClusterNotebook } from './data';
-import type { ActivitySummary } from './clusterNotebook';
 
 vi.mock('./clusterNotebook', async (importOriginal) => ({
   ClusterNotebookCodedError: (await importOriginal<typeof import('./clusterNotebook')>()).ClusterNotebookCodedError,
@@ -67,7 +65,6 @@ describe('getRowData', () => {
     expect(result?.row.activities.ccs).toEqual({ act: '1', part: '10', fof: '2', isOverridden: true });
     expect(result?.row.activities.jygs).toEqual({ act: '2', part: '20', fof: '3', isOverridden: false });
     expect(result?.row.activities.scs).toEqual({ act: '3', part: '30', fof: '4', isOverridden: false });
-    expect(result?.row.facilitators).toBe('Alice; Dave');
   });
 
   test('renders a null cluster-notebook value as empty strings, not overridden', async () => {
@@ -1392,65 +1389,5 @@ describe('deleteRowData', () => {
     const result = await deleteRowData('Nonexistent');
 
     expect(result).toBe(false);
-  });
-});
-
-describe('facilitatorsFromClusterNotebook', () => {
-  const blank: ActivitySummary = { number: null, participants: null, participantsFof: null, isOverridden: false, facilitators: null, facilitatorNames: null };
-
-  test('returns empty string when summaries is null', () => {
-    expect(facilitatorsFromClusterNotebook(null)).toBe('');
-  });
-
-  test('combines distinct non-empty facilitatorNames across all four activity types', () => {
-    const result = facilitatorsFromClusterNotebook({
-      childrensClasses: { ...blank, facilitatorNames: 'Alice' },
-      juniorYouthGroups: { ...blank, facilitatorNames: 'Bob' },
-      studyCircles: { ...blank, facilitatorNames: null },
-      devotionalGathering: { ...blank, facilitatorNames: '' },
-    });
-    expect(result).toBe('Alice; Bob');
-  });
-
-  test('dedupes identical facilitatorNames across activity types', () => {
-    const result = facilitatorsFromClusterNotebook({
-      childrensClasses: { ...blank, facilitatorNames: 'Alice, Bob' },
-      juniorYouthGroups: { ...blank, facilitatorNames: 'Alice, Bob' },
-      studyCircles: null,
-      devotionalGathering: null,
-    });
-    expect(result).toBe('Alice, Bob');
-  });
-
-  test('returns empty string when no activity type has facilitatorNames', () => {
-    const result = facilitatorsFromClusterNotebook({
-      childrensClasses: blank, juniorYouthGroups: null, studyCircles: null, devotionalGathering: null,
-    });
-    expect(result).toBe('');
-  });
-});
-
-describe('facilitatorsCountFromClusterNotebook', () => {
-  const blank: ActivitySummary = { number: null, participants: null, participantsFof: null, isOverridden: false, facilitators: null, facilitatorNames: null };
-
-  test('returns empty string when summaries is null', () => {
-    expect(facilitatorsCountFromClusterNotebook(null)).toBe('');
-  });
-
-  test('sums facilitators across all four activity types', () => {
-    const result = facilitatorsCountFromClusterNotebook({
-      childrensClasses: { ...blank, facilitators: 2 },
-      juniorYouthGroups: { ...blank, facilitators: 1 },
-      studyCircles: { ...blank, facilitators: null },
-      devotionalGathering: { ...blank, facilitators: 3 },
-    });
-    expect(result).toBe('6');
-  });
-
-  test('returns empty string when no activity type has a facilitators count', () => {
-    const result = facilitatorsCountFromClusterNotebook({
-      childrensClasses: blank, juniorYouthGroups: null, studyCircles: null, devotionalGathering: null,
-    });
-    expect(result).toBe('');
   });
 });
