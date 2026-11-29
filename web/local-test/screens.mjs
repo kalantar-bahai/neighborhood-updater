@@ -134,14 +134,18 @@ await clerkSetup({ publishableKey: keys.publishableKey, secretKey: keys.secretKe
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 try {
-  for (const [size, viewport] of Object.entries(SIZES)) {
-    const page = await (await browser.newContext({ viewport })).newPage();
-    page.setDefaultTimeout(10_000);
-    page.on('pageerror', e => errors.push(`${size}: ${e.message}`));
-    page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(APP_URL)) errors.push(`${size}: ${r.status()} ${new URL(r.url()).pathname}`); });
+  // One sign-in for the whole run: a second one in a new browser context sometimes came back signed out.
+  const page = await (await browser.newContext({ viewport: SIZES.phone })).newPage();
+  page.setDefaultTimeout(10_000);
+  let size = 'phone';
+  page.on('pageerror', e => errors.push(`${size}: ${e.message}`));
+  page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(APP_URL)) errors.push(`${size}: ${r.status()} ${new URL(r.url()).pathname}`); });
+  await page.goto(`${APP_URL}/sign-in`);
+  await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
 
-    await page.goto(`${APP_URL}/sign-in`);
-    await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
+  for (const [name, viewport] of Object.entries(SIZES)) {
+    size = name;
+    await page.setViewportSize(viewport);
     await page.goto(APP_URL);
     await settle(page);
     await record(page, size, 'home');
@@ -192,9 +196,6 @@ try {
   }
 
   // One save, read back after a reload.
-  const page = await (await browser.newContext({ viewport: SIZES.laptop })).newPage();
-  await page.goto(`${APP_URL}/sign-in`);
-  await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
   const total = () => page.locator('div', { has: page.locator(':scope > label', { hasText: /^Total Population$/ }) }).last().locator('input');
   await openNucleus(page, RICH.name);
   await total().fill('321');
