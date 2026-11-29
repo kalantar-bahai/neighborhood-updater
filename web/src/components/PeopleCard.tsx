@@ -6,6 +6,7 @@ import { PersonSrpDot } from './SrpBadge';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import type { AgeCategory, Household, PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { householdMove } from '@/lib/households';
+import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { HouseholdMoveNote } from './HouseholdMoveNote';
 import PersonSearch from './PersonSearch';
 import {
@@ -82,7 +83,7 @@ function RoleMarks({ row, isHome }: { row: PersonRow; isHome: boolean }) {
 // Reads and writes include hidden holders so that unticking a hidden person's role actually removes
 // them (a default write keeps hidden holders missing from the list).
 async function writeRole(nucleus: string, role: string, personId: string, on: boolean) {
-  const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}&includeHidden=1`);
+  const res = await fetch(workersReadUrl(nucleus, role));
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `Failed to load ${roleLabel(role).label}`);
   const currentIds = (data.workers as { id: string }[]).map(w => w.id);
@@ -90,7 +91,7 @@ async function writeRole(nucleus: string, role: string, personId: string, on: bo
   const post = await fetch('/api/workers', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nucleus, type: role, personIds, includesHidden: true }),
+    body: workersWriteBody(nucleus, role, personIds, true),
   });
   const postData = await post.json();
   if (!post.ok) throw new Error(postData.error || `Failed to save ${roleLabel(role).label}`);

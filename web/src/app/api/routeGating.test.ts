@@ -1,0 +1,188 @@
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { auth } from '@clerk/nextjs/server';
+
+vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn() }));
+vi.mock('@/lib/access', () => ({ getNucleusPermissions: vi.fn() }));
+vi.mock('@/lib/data', () => ({
+  getRowData: vi.fn(), saveRowData: vi.fn(), createRowData: vi.fn(), deleteRowData: vi.fn(),
+  activitiesFromClusterNotebook: vi.fn(),
+  CodedError: class CodedError extends Error { code = ''; },
+}));
+vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')).backendMock(vi));
+
+import { getNucleusPermissions } from '@/lib/access';
+import * as data from '@/lib/data';
+import * as cn from '@/lib/clusterNotebook';
+import { NONE, get, perms, send } from './routeTestSupport';
+import * as nucleus from './nucleus/route';
+import * as counts from './nucleus/counts/route';
+import * as pushSrp from './nucleus/push-srp/route';
+import * as workers from './workers/route';
+import * as individuals from './individuals/route';
+import * as roles from './roles/route';
+import * as people from './people/route';
+import * as personDetails from './person-details/route';
+import * as hide from './hide/route';
+import * as move from './move/route';
+import * as locations from './locations/route';
+import * as families from './families/route';
+import * as spaces from './participation/spaces/route';
+import * as records from './participation/records/route';
+import * as initialData from './initial-data/route';
+
+interface Case {
+  name: string;
+  call: () => Promise<Response>;
+  // The permissions that must be refused.
+  deny: ReturnType<typeof perms>;
+  // Backend functions that must not run for a refused or signed-out caller.
+  guarded: () => Mock[];
+}
+
+const writes = () => [
+  data.saveRowData, data.createRowData, data.deleteRowData, cn.updateNucleusWorkers, cn.createIndividual,
+  cn.hideIndividual, cn.unhideIndividual, cn.moveIndividuals, cn.pushNucleusToSrp, cn.createHousehold,
+  cn.addHouseholdMember, cn.removeHouseholdMember, cn.setHouseholdContact, cn.retryHouseholdSrp,
+  cn.takeSrpHousehold, cn.createParticipationSpace, cn.updateParticipationSpace, cn.createParticipationRecord,
+  cn.updateParticipationRecord, cn.deleteParticipationRecord,
+] as unknown as Mock[];
+const reads = () => [
+  data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
+  cn.getMoveContext, cn.getPersonDetails, cn.getLocationOptions, cn.getNucleusHouseholds, cn.getNucleusCounts,
+  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds,
+] as unknown as Mock[];
+
+const noRead = perms({ canRead: false });
+const noWrite = perms({ canWrite: false });
+const noCreate = perms({ createableEntityTypes: [] });
+
+const cases: Case[] = [
+  { name: 'nucleus GET', call: () => nucleus.GET(get('nucleus', '?name=Alpha')), deny: noRead, guarded: reads },
+  { name: 'nucleus POST', call: () => nucleus.POST(send('nucleus', 'POST', { name: 'Alpha', formData: { totalPop: '3' } })), deny: noWrite, guarded: writes },
+  { name: 'nucleus DELETE', call: () => nucleus.DELETE(send('nucleus', 'DELETE', undefined, '?name=Alpha')), deny: perms({ canDelete: false }), guarded: writes },
+  { name: 'nucleus PUT', call: () => nucleus.PUT(send('nucleus', 'PUT', { formData: { identity: { cluster: 'North' } } })), deny: noCreate, guarded: writes },
+  { name: 'nucleus/counts GET', call: () => counts.GET(get('nucleus/counts', '?name=Alpha')), deny: noRead, guarded: reads },
+  { name: 'nucleus/push-srp POST', call: () => pushSrp.POST(send('nucleus/push-srp', 'POST', { name: 'Alpha' })), deny: noCreate, guarded: writes },
+  { name: 'workers GET', call: () => workers.GET(get('workers', '?nucleus=Alpha&type=promoter')), deny: noRead, guarded: reads },
+  { name: 'workers POST', call: () => workers.POST(send('workers', 'POST', { nucleus: 'Alpha', type: 'promoter', personIds: ['p1'] })), deny: perms({ canAssignRoles: false }), guarded: writes },
+  { name: 'individuals GET', call: () => individuals.GET(get('individuals', '?nucleus=Alpha&search=Test')), deny: noWrite, guarded: reads },
+  { name: 'individuals POST', call: () => individuals.POST(send('individuals', 'POST', { nucleus: 'Alpha', name: 'Test Person' })), deny: noWrite, guarded: writes },
+  { name: 'roles GET', call: () => roles.GET(get('roles', '?nucleus=Alpha')), deny: perms({ canAssignRoles: false }), guarded: reads },
+  { name: 'people GET', call: () => people.GET(get('people', '?nucleus=Alpha')), deny: noRead, guarded: reads },
+  { name: 'person-details GET', call: () => personDetails.GET(get('person-details', '?nucleus=Alpha&individualId=i1')), deny: noRead, guarded: reads },
+  { name: 'hide POST', call: () => hide.POST(send('hide', 'POST', { nucleus: 'Alpha', individualId: 'i1', hidden: true })), deny: noWrite, guarded: writes },
+  { name: 'move POST', call: () => move.POST(send('move', 'POST', { nucleus: 'Alpha', individualId: 'i1', locationId: 'l1' })), deny: noWrite, guarded: writes },
+  { name: 'locations GET', call: () => locations.GET(get('locations', '?cluster=North')), deny: noCreate, guarded: reads },
+  { name: 'families GET', call: () => families.GET(get('families', '?nucleus=Alpha')), deny: noRead, guarded: reads },
+  { name: 'families POST', call: () => families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' })), deny: noWrite, guarded: writes },
+  { name: 'participation/spaces GET', call: () => spaces.GET(get('participation/spaces', '?nucleus=Alpha')), deny: noRead, guarded: reads },
+  { name: 'participation/spaces POST', call: () => spaces.POST(send('participation/spaces', 'POST', { nucleus: 'Alpha', name: 'Space', kind: 'k', mode: 'RUNNING' })), deny: noWrite, guarded: writes },
+  { name: 'participation/spaces PATCH', call: () => spaces.PATCH(send('participation/spaces', 'PATCH', { nucleus: 'Alpha', id: 's1', name: 'Renamed' })), deny: noWrite, guarded: writes },
+  { name: 'participation/records POST', call: () => records.POST(send('participation/records', 'POST', { nucleus: 'Alpha', spaceId: 's1', date: '2026-01-05', count: 3 })), deny: noWrite, guarded: writes },
+  { name: 'participation/records PATCH', call: () => records.PATCH(send('participation/records', 'PATCH', { nucleus: 'Alpha', id: 'r1', count: 2 })), deny: noWrite, guarded: writes },
+  { name: 'participation/records DELETE', call: () => records.DELETE(send('participation/records', 'DELETE', { nucleus: 'Alpha', id: 'r1' })), deny: noWrite, guarded: writes },
+];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(auth).mockResolvedValue({ userId: 'user_test' } as Awaited<ReturnType<typeof auth>>);
+  vi.mocked(cn.getNucleusFields).mockResolvedValue({ cluster: { name: 'North' } } as never);
+});
+
+describe.each(cases)('$name', ({ call, deny, guarded }) => {
+  it('signed out: 401, and nothing is read or written', async () => {
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    const res = await call();
+    expect(res.status).toBe(401);
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+    for (const fn of [...guarded(), ...writes()]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('lacking the permission: 403, and the backend is not called', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(deny);
+    const res = await call();
+    expect(res.status).toBe(403);
+    for (const fn of guarded()) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('a caller with no permissions at all is refused too', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(NONE);
+    expect((await call()).status).toBe(403);
+    for (const fn of writes()) expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+describe('initial-data GET', () => {
+  it('signed out: 401 and nothing is read', async () => {
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    const res = await initialData.GET();
+    expect(res.status).toBe(401);
+    expect(cn.getAllNuclei).not.toHaveBeenCalled();
+  });
+});
+
+describe('nucleus POST identity fields', () => {
+  const formData = () => ({
+    totalPop: '9', identity: { name: 'Beta' }, locality: 'Somewhere', stage: 'Seed', auxBoard: 'x', narrative: 'ok',
+  });
+
+  it('strips identity-type fields when the caller lacks canChangeIdentity', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canWrite: true, canChangeIdentity: false }));
+    vi.mocked(data.saveRowData).mockResolvedValue({} as never);
+    const res = await nucleus.POST(send('nucleus', 'POST', { name: 'Alpha', formData: formData() }));
+    expect(res.status).toBe(200);
+    expect(data.saveRowData).toHaveBeenCalledWith('Alpha', { totalPop: '9', narrative: 'ok' });
+  });
+
+  it('passes them through when the caller has canChangeIdentity', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canWrite: true, canChangeIdentity: true }));
+    vi.mocked(data.saveRowData).mockResolvedValue({} as never);
+    await nucleus.POST(send('nucleus', 'POST', { name: 'Alpha', formData: formData() }));
+    expect(data.saveRowData).toHaveBeenCalledWith('Alpha', formData());
+  });
+});
+
+describe('workers POST role strings', () => {
+  const post = (type: string, over: Record<string, unknown> = {}) =>
+    workers.POST(send('workers', 'POST', { nucleus: 'Alpha', type, personIds: ['p1'], ...over }));
+
+  beforeEach(() => {
+    vi.mocked(cn.updateNucleusWorkers).mockResolvedValue([]);
+  });
+
+  it('refuses a role that is not assignable and not informal', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canAssignRoles: true, assignableRoles: ['contact'] }));
+    for (const type of ['accompanier', 'cluster-admin', '', 'PROMOTER']) {
+      const res = await post(type);
+      expect(res.status).toBe(type === '' ? 400 : 403);
+    }
+    expect(cn.updateNucleusWorkers).not.toHaveBeenCalled();
+  });
+
+  it('allows the informal roles with no assignableRoles', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canAssignRoles: true, assignableRoles: [] }));
+    expect((await post('promoter')).status).toBe(200);
+    expect((await post('protagonist')).status).toBe(200);
+    expect(cn.updateNucleusWorkers).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows another role only when it is in assignableRoles', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canAssignRoles: true, assignableRoles: ['accompanier'] }));
+    expect((await post('accompanier')).status).toBe(200);
+    expect(cn.updateNucleusWorkers).toHaveBeenCalledWith('Alpha', 'accompanier', ['p1'], false);
+  });
+
+  it('informal roles still need canAssignRoles', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canAssignRoles: false, assignableRoles: ['promoter'] }));
+    expect((await post('promoter')).status).toBe(403);
+    expect(cn.updateNucleusWorkers).not.toHaveBeenCalled();
+  });
+
+  it('forwards includesHidden only when it is exactly true', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canAssignRoles: true }));
+    await post('promoter', { includesHidden: true });
+    await post('promoter', { includesHidden: 'true' });
+    await post('promoter');
+    expect(vi.mocked(cn.updateNucleusWorkers).mock.calls.map(c => c[3])).toEqual([true, false, false]);
+  });
+});
