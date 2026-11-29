@@ -212,9 +212,19 @@ export function refusalText(code: string | null): string {
   return REFUSALS[code ?? ''] ?? code ?? 'no reason given';
 }
 
+const isHeld = (sync: PlaceSync) => sync.status === 'pending' && sync.code === 'HOUSEHOLD_DIFFERS_IN_SRP';
+
 // What a row shows about the person's latest move. Keys off `code`, never the raw error text.
-export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text: string } | null {
+export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text: string } | { tone: 'held'; text: string; detail: string } | null {
   if (!sync) return null;
+  // Confirmed with cluster-notebook 2026-11-29 (their #85): a move is held, not sent, while SRP's household
+  // differs from ours. It goes once they match, or is dropped by moving the person back. Wording: owner, 2026-11-29.
+  if (isHeld(sync)) {
+    return {
+      tone: 'held', text: '⚠️ Not in SRP yet: household differs',
+      detail: 'SRP has a different household for them. Moving them back cancels this move.',
+    };
+  }
   switch (sync.status) {
     case 'pending':
     case 'in_flight':
@@ -252,7 +262,7 @@ export function rolesToClear(held: string[], editable: (role: string) => boolean
 
 // True while any row's move is still on its way to SRP (the card re-reads until it lands).
 export function isMoving(rows: PersonRow[]): boolean {
-  return rows.some(r => r.placeSync?.status === 'pending' || r.placeSync?.status === 'in_flight');
+  return rows.some(r => r.placeSync && !isHeld(r.placeSync) && (r.placeSync.status === 'pending' || r.placeSync.status === 'in_flight'));
 }
 
 // The roles the caller may change on a nucleus: known roles plus any held there, filtered by canEditRole.

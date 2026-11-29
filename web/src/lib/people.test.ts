@@ -340,6 +340,12 @@ describe('syncNote', () => {
     expect(syncNote({ status: 'pending', code: null })).toEqual({ tone: 'wait', text: 'On its way to SRP' });
     expect(syncNote({ status: 'in_flight', code: null })).toEqual({ tone: 'wait', text: 'On its way to SRP' });
   });
+  test('held because SRP has a different household', () => {
+    expect(syncNote({ status: 'pending', code: 'HOUSEHOLD_DIFFERS_IN_SRP' })).toEqual({
+      tone: 'held', text: '⚠️ Not in SRP yet: household differs',
+      detail: 'SRP has a different household for them. Moving them back cancels this move.',
+    });
+  });
   test('refusals in plain words', () => {
     expect(syncNote({ status: 'refused', code: 'FN_NOT_IN_LOCALITY' })).toEqual({ tone: 'error', text: "That neighbourhood isn't in their locality. The move was undone." });
     expect(syncNote({ status: 'refused', code: 'OUT_OF_SCOPE' })?.text).toBe("SRP doesn't let us change this person. The move was undone.");
@@ -382,6 +388,11 @@ describe('isMoving', () => {
   test('true only while a move is on its way', () => {
     expect(isMoving([r('synced'), r('in_flight')])).toBe(true);
     expect(isMoving([r('synced'), r('refused'), r(null)])).toBe(false);
+  });
+  test('a held move is not polled for: it waits on the household, not on time', () => {
+    const held = { ...row('A', []), placeSync: { status: 'pending' as const, code: 'HOUSEHOLD_DIFFERS_IN_SRP' } };
+    expect(isMoving([held])).toBe(false);
+    expect(isMoving([held, r('pending')])).toBe(true);
   });
 });
 type PlaceSyncStatus = 'pending' | 'in_flight' | 'synced' | 'refused' | 'failed' | 'not_in_srp';

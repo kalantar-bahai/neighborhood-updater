@@ -293,9 +293,14 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
   // button, then (for editors) Hide or Unhide.
   // The open person: the shared PersonPanel (same look as the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
+  const heldDetail = (r: PersonRow) => {
+    const note = syncNote(r.placeSync);
+    return note?.tone === 'held' ? <div style={{ fontSize: 13, color: '#744210' }}>{note.detail}</div> : null;
+  };
   const panel = (e: Editing, r: PersonRow) => (
     <PersonPanel name={r.name} nameExtra={<PersonSrpDot inSrp={r.inSrp} />} details={detailsState(e.id)}
       action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
+      {heldDetail(r)}
       <ActivitiesSection participation={rows?.find(x => x.id === e.id)?.participation ?? []}
         activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
@@ -376,6 +381,7 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
                   </div>
                 )}
                 {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
+                {note?.tone === 'held' && !open && <div style={{ fontSize: 12, color: '#744210' }}>{note.text}</div>}
                 {open && panel(open, r)}
               </div>
             );
