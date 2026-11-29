@@ -572,9 +572,6 @@ function AlignedConcentricDiagram({ rings, residing }: { rings: AlignedRingConte
   );
 }
 
-// The 9-figure diagram (ConcentricRainbow, formerly the staggered 9-ring one) lives in its own file,
-// 2026-10-08, so Picker.tsx can also render a rollup version of it from its own popup.
-
 // The Parent Nucleus options under its search box (owner, 2026-11-28). pointerdown and mousedown are cancelled
 // so the box keeps focus until the tap lands where the browser allows it; the box's blur delay covers the rest.
 function ParentOptions({ choices, query, current, onPick }: { choices: string[]; query: string; current: string; onPick: (name: string) => void }) {

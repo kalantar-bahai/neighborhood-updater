@@ -328,10 +328,6 @@ export default function AppClient() {
           <button type="button" onClick={() => setUrlNote('')} aria-label="Dismiss" style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#744210', minWidth: 32, minHeight: 32 }}>×</button>
         </div>
       )}
-      {/* The bottom-of-page by-nucleus-type summary cards (Neighborhood/Network/
-          Population) are gone, 2026-10-08 -- every bar in Picker's own hierarchy
-          (cluster, locality) now carries its own activities/participants/FoF
-          rollup, making a separate by-type summary redundant. */}
       <Picker
         rows={initialData.rows}
         email={initialData.email}

@@ -1,5 +1,5 @@
 // The 9-figure concentric diagram, drawn as half rings (a "rainbow"), with a legend under it. Used by
-// DetailView (the default diagram) and by Picker, full size in a rollup popup and `compact` as a thumbnail.
+// DetailView (the default diagram).
 // It replaced the staggered 9-ring diagram, whose diagonal labels shrank to ~6px on a phone (owner chose
 // this layout, 2026-11-25). formatNum/formatValue/AlignedLabel are also used by DetailView's other two
 // diagrams.
@@ -46,24 +46,21 @@ function arc(r: number): string {
   return `M${CX - r} ${BASE} A${r} ${r} 0 0 1 ${CX + r} ${BASE}`;
 }
 
-// `compact` draws only the rings, for a thumbnail where text would be illegible.
-export default function ConcentricRainbow({ labels, compact }: { labels: AlignedLabel[]; compact?: boolean }) {
+export default function ConcentricRainbow({ labels }: { labels: AlignedLabel[] }) {
   const id = useId();
   const rings = labels.map((l, i) => ({ l, i, r: HOLE + (i + 1) * STEP, mid: HOLE + (i + 0.5) * STEP, fill: RINGS[i] }));
   const editable = labels.some(l => l.onClick);
   const svg = (
-    <svg viewBox={`0 0 ${W} ${H}`} role={compact ? 'img' : 'group'} style={{ width: '100%', maxWidth: compact ? undefined : 480, display: 'block', margin: '0 auto' }}
+    <svg viewBox={`0 0 ${W} ${H}`} role="group" style={{ width: '100%', maxWidth: 480, display: 'block', margin: '0 auto' }}
       aria-label="Concentric circles">
-      {!compact && (
-        <defs>
-          {rings.map(({ i, mid }) => <path key={i} id={`${id}-ring${i}`} d={arc(mid)} />)}
-        </defs>
-      )}
+      <defs>
+        {rings.map(({ i, mid }) => <path key={i} id={`${id}-ring${i}`} d={arc(mid)} />)}
+      </defs>
       {/* Outer -> inner, so each smaller half ring sits on top: a tap anywhere on a visible band, or on its
           label, lands on that ring (owner, 2026-11-25). Each label lies in its own band, so drawing it with
           its ring leaves it uncovered. The arc alone is stroked (no closing line along the base). */}
       {[...rings].reverse().map(({ l, i, r, fill }) => {
-        const click = compact ? undefined : l.onClick;
+        const click = l.onClick;
         return (
           <g key={i} className={click ? 'rainbow-ring' : undefined} onClick={click}
             {...(click ? {
@@ -71,15 +68,13 @@ export default function ConcentricRainbow({ labels, compact }: { labels: Aligned
               onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); click(); } },
             } : {})}>
             <path d={arc(r)} fill={fill} stroke="white" strokeWidth={GAP_AFTER.has(i) ? 8 : 3} />
-            {!compact && (
-              <text fontSize={FONT} fill={i < DARK_TEXT ? '#ffffff' : '#172554'}
-                aria-hidden={click ? 'true' : undefined}>
-                <textPath href={`#${id}-ring${i}`} startOffset="50%" textAnchor="middle">
-                  {/* dy centres the text on its band; Safari mishandles dominant-baseline on a textPath. */}
-                  <tspan dy="0.35em"><tspan fontWeight={700}>{ringValue(l.value, l.named)}</tspan> {l.label}</tspan>
-                </textPath>
-              </text>
-            )}
+            <text fontSize={FONT} fill={i < DARK_TEXT ? '#ffffff' : '#172554'}
+              aria-hidden={click ? 'true' : undefined}>
+              <textPath href={`#${id}-ring${i}`} startOffset="50%" textAnchor="middle">
+                {/* dy centres the text on its band; Safari mishandles dominant-baseline on a textPath. */}
+                <tspan dy="0.35em"><tspan fontWeight={700}>{ringValue(l.value, l.named)}</tspan> {l.label}</tspan>
+              </textPath>
+            </text>
           </g>
         );
       })}
@@ -88,7 +83,7 @@ export default function ConcentricRainbow({ labels, compact }: { labels: Aligned
       <line x1={0} y1={BASE + 1} x2={W} y2={BASE + 1} stroke="#cbd5e0" strokeWidth={2} pointerEvents="none" />
     </svg>
   );
-  if (compact || !editable) return svg;
+  if (!editable) return svg;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {svg}

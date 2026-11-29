@@ -27,17 +27,10 @@ export interface NucleusSummary {
   totalAct: number;
   totalPart: number;
   totalFof: number;
-  // Overview card's nine fields (2026-10-08), fetched eagerly for every nucleus
-  // here (not just the one being viewed) so Picker's rollup cards can sum them
-  // into a popup concentric diagram without a per-nucleus follow-up query. Numeric
-  // (unlike NucleusRow's string convention) because these only ever get summed,
-  // never edited, on this row shape -- see NucleusFields' own comment in
-  // clusterNotebook.ts for the fields' story. `null` means never set (confirmed
-  // with cluster-notebook 2026-10-08: most nuclei in dev data have never had any
-  // of these nine set) -- kept distinct from 0 all the way out here so Picker's
-  // rollup can tell "nobody here has entered this yet" from a real zero, rather
-  // than defaulting to 0 at the API boundary and making every unset group look
-  // like a real, reported zero.
+  // Overview card's nine fields (2026-10-08), fetched for every nucleus in the list (the list query selects
+  // them; nothing in the UI reads them from this row shape now that the rollup cards are gone). Numeric
+  // (unlike NucleusRow's string convention). `null` means never set (confirmed with cluster-notebook
+  // 2026-10-08), kept distinct from 0.
   totalPop: number | null;
   inConversation: number | null;
   inCommunityActivities: number | null;

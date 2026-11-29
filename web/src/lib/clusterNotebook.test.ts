@@ -73,9 +73,7 @@ describe('getAllNuclei', () => {
     expect(result[1].parentNucleus).toBeNull();
     expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] });
     expect(result[1].myPermissions.canWrite).toBe(false);
-    // Overview card's nine fields, added 2026-10-08 for Picker's rollup-card
-    // popup diagram -- fetched for every nucleus in the list, not just the one
-    // being viewed.
+    // Overview card's nine fields -- fetched for every nucleus in the list, not just the one being viewed.
     expect(result[0].population).toBe(120);
     expect(result[0].inConversation).toBe(40);
     expect(result[0].accompanying).toBe(1);

@@ -283,9 +283,8 @@ export interface NucleusSummary {
   // request as the rest of the list (cluster-notebook designed this as a field
   // specifically so a list of nuclei costs one request, not one per nucleus).
   myPermissions: PermissionSet;
-  // Overview card's nine fields, added 2026-10-08 so Picker's rollup cards can
-  // sum them into a popup concentric diagram without a per-nucleus follow-up
-  // query (confirmed with cluster-notebook: these are plain columns on the
+  // Overview card's nine fields, added 2026-10-08 (originally for Picker's rollup cards, since removed)
+  // so the list needs no per-nucleus follow-up query (confirmed with cluster-notebook: these are plain columns on the
   // nucleus row, so selecting them in the list query adds no per-nucleus work,
   // unlike computed fields such as workers/myPermissions's own activity-summary
   // siblings). `population` kept under that name here, not renamed to totalPop
