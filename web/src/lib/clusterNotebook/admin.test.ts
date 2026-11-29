@@ -1,0 +1,210 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
+}));
+
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
+import { getPersonDetails } from './people';
+import { mockFetch, jsonResponse } from './testHelpers';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal('fetch', mockFetch);
+});
+
+describe('admin client', () => {
+  const norm = (c: number) => {
+    const body = JSON.parse(mockFetch.mock.calls[c][1].body as string);
+    return { vars: body.variables, q: (body.query as string).replace(/\s+/g, ' ') };
+  };
+
+  test('getAdminClusters', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminClusters: [{ id: 'C1', name: 'Testville' }] } }));
+    expect(await getAdminClusters()).toEqual([{ id: 'C1', name: 'Testville' }]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({});
+    expect(q).toContain('adminClusters { id name }');
+  });
+
+  test('searchPeople sends cluster, search and limit (default 20)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [] } }));
+    expect(await searchPeople('Testville', 'ana')).toEqual([]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'Testville', search: 'ana', limit: 20 });
+    expect(q).toContain('searchPeople(clusterName: $clusterName, search: $search, limit: $limit)');
+    expect(q).toContain('ageCategory placePath hasAccess');
+    expect(q).toContain('individual {');
+    expect(q).toContain('pendingInvitation { id expiresAt }');
+  });
+
+  test('getPeopleNotInSrp sends the cluster and selects what searchPeople does', async () => {
+    const person = { individual: { id: 'i1' }, ageCategory: null, placePath: ['Triangle'], hasAccess: false, pendingInvitation: null };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { peopleNotInSrp: [person] } }));
+    expect(await getPeopleNotInSrp('NC-215 Triangle')).toEqual([person]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'NC-215 Triangle' });
+    expect(q).toContain('peopleNotInSrp(clusterName: $clusterName)');
+    expect(q).toContain('individual {');
+    expect(q).toContain('ageCategory placePath hasAccess pendingInvitation { id expiresAt }');
+    expect(q).toContain('createdAt createdBy { ');
+  });
+
+  test('getRoleHoldersWithoutAccess filters searchPeople to role holders with no account and selects roles', async () => {
+    const person = { individual: { id: 'i1' }, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null, roles: [], accessRemovedAt: null };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [person] } }));
+    expect(await getRoleHoldersWithoutAccess('NC-215 Triangle')).toEqual([person]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'NC-215 Triangle', search: '', limit: 1000, holdsRole: true, hasAccess: false });
+    expect(q).toContain('$search: String!, $limit: Int!, $holdsRole: Boolean, $hasAccess: Boolean');
+    expect(q).toContain('individual {');
+    expect(q).toContain('roles { id role entity { id name type } start } accessRemovedAt');
+  });
+
+  describe('getChangeLog', () => {
+    test('first page sends clusterName and limit 100 only', async () => {
+      mockFetch.mockResolvedValue(jsonResponse({ data: { changeLog: [] } }));
+      expect(await getChangeLog('NC-215 Triangle')).toEqual([]);
+      const { vars, q } = norm(0);
+      expect(vars).toEqual({ clusterName: 'NC-215 Triangle', limit: 100 });
+      expect('before' in vars).toBe(false);
+      expect('beforeId' in vars).toBe(false);
+      expect(q).toContain('$limit: Int!');
+      expect(q).toContain('$before: DateTime');
+      expect(q).toContain('$beforeId: String');
+      expect(q).toContain('id occurredAt actor {');
+      expect(q).toContain('mutation entityType entityId changeType changes entityName reason names');
+    });
+    test('a page sends before and beforeId', async () => {
+      mockFetch.mockResolvedValue(jsonResponse({ data: { changeLog: [] } }));
+      await getChangeLog('NC-215 Triangle', { before: '2026-11-24T14:05:00Z', beforeId: 'e9' });
+      expect(norm(0).vars).toEqual({ clusterName: 'NC-215 Triangle', limit: 100, before: '2026-11-24T14:05:00Z', beforeId: 'e9' });
+    });
+  });
+
+  const INV = 'id individual {';
+  test('getMe', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { me: null } }));
+    expect(await getMe()).toBeNull();
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({});
+    expect(q).toContain('me {');
+  });
+
+  test('inviteIndividual sends every variable, nulls as null', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { inviteIndividual: { id: 'I1' } } }));
+    const input = { individualId: '7', email: 'ana@example.org', role: null, entityId: null, expiresInDays: 30, replaceExisting: false };
+    expect(await inviteIndividual(input)).toEqual({ id: 'I1' });
+    const { vars, q } = norm(0);
+    expect(vars).toEqual(input);
+    expect(q).toContain('inviteIndividual(individualId: $individualId, email: $email, role: $role, entityId: $entityId, expiresInDays: $expiresInDays, replaceExisting: $replaceExisting)');
+    expect(q).toContain(INV);
+    expect(q).toContain('status invitedBy {');
+    expect(q).toContain('createdAt expiresAt acceptedAt replacedBy');
+  });
+
+  test('resendInvitation and revokeInvitation send the id', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { resendInvitation: { id: 'I1' }, revokeInvitation: { id: 'I1' } } }));
+    expect(await resendInvitation('I1')).toEqual({ id: 'I1' });
+    expect(await revokeInvitation('I1')).toEqual({ id: 'I1' });
+    expect(norm(0).vars).toEqual({ id: 'I1' });
+    expect(norm(0).q).toContain('resendInvitation(id: $id)');
+    expect(norm(1).vars).toEqual({ id: 'I1' });
+    expect(norm(1).q).toContain('revokeInvitation(id: $id)');
+  });
+
+  test('removeAccess and restoreAccess', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { removeAccess: true, restoreAccess: false } }));
+    expect(await removeAccess('7', true)).toBe(true);
+    expect(await restoreAccess('7')).toBe(false);
+    expect(norm(0).vars).toEqual({ individualId: '7', endRoles: true });
+    expect(norm(0).q).toContain('removeAccess(individualId: $individualId, endRoles: $endRoles)');
+    expect(norm(1).vars).toEqual({ individualId: '7' });
+    expect(norm(1).q).toContain('restoreAccess(individualId: $individualId)');
+  });
+
+  test('getInvitations sends cluster and status (null when none)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { invitations: [] } }));
+    expect(await getInvitations('Testville', null)).toEqual([]);
+    await getInvitations('Testville', 'PENDING');
+    expect(norm(0).vars).toEqual({ clusterName: 'Testville', status: null });
+    expect(norm(1).vars).toEqual({ clusterName: 'Testville', status: 'PENDING' });
+    expect(norm(0).q).toContain('invitations(clusterName: $clusterName, status: $status)');
+    expect(norm(0).q).toContain('$status: InvitationStatus');
+  });
+
+  test('getAccounts', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { accounts: [] } }));
+    expect(await getAccounts('Testville')).toEqual([]);
+    expect(norm(0).vars).toEqual({ clusterName: 'Testville' });
+    expect(norm(0).q).toContain('accounts(clusterName: $clusterName)');
+    expect(norm(0).q).toContain('provider createdAt lastSeenAt disabledAt');
+  });
+
+  test('getIndividualRoles', async () => {
+    const roles = [{ id: 'R1', role: 'cso', entity: { id: 'C1', name: 'Testville', type: 'cluster' }, start: null }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individualRoles: roles } }));
+    expect(await getIndividualRoles('7')).toEqual(roles);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ individualId: '7' });
+    expect(q).toContain('individualRoles(individualId: $individualId) { id role entity { id name type } start }');
+  });
+
+  test('getAdminPlaces', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPlaces: [{ id: 'P1', name: 'Testville', type: 'cluster', parentId: null, parentName: null }] } }));
+    expect(await getAdminPlaces('Testville')).toHaveLength(1);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'Testville' });
+    expect(q).toContain('adminPlaces(clusterName: $clusterName) { id name type parentId parentName }');
+  });
+
+  test('getAssignableRolesAt', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { assignableRolesAt: [] } }));
+    expect(await getAssignableRolesAt('P1')).toEqual([]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ entityId: 'P1' });
+    expect(q).toContain('assignableRolesAt(entityId: $entityId) { role permissions {');
+  });
+
+  test('grantRole returns the holding', async () => {
+    const holding = { id: 'R2', role: 'contact', entity: { id: 'P1', name: 'Larkside', type: 'nucleus' }, start: '2026-11-24' };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { grantRole: holding } }));
+    expect(await grantRole('7', 'contact', 'P1')).toEqual(holding);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ individualId: '7', role: 'contact', entityId: 'P1' });
+    expect(q).toContain('grantRole(individualId: $individualId, role: $role, entityId: $entityId) { id role entity { id name type } start }');
+  });
+
+  test('endRole', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { endRole: true } }));
+    expect(await endRole('R1')).toBe(true);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ roleId: 'R1' });
+    expect(q).toContain('endRole(roleId: $roleId)');
+  });
+
+  test('getHiddenPeople', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { hiddenPeople: [] } }));
+    expect(await getHiddenPeople('Testville')).toEqual([]);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'Testville' });
+    expect(q).toContain('hiddenPeople(clusterName: $clusterName)');
+    expect(q).toContain('nucleusName roles isResident hide { hiddenAt reason hiddenBy {');
+    expect(q).toContain('household { id size address srpState srpProblem');
+  });
+
+  test('getPersonDetails with null nucleus omits the variable and the argument', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
+    expect(await getPersonDetails('I1', null)).toBeNull();
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ individualId: 'I1' });
+    expect('nucleusName' in vars).toBe(false);
+    expect(q).not.toContain('nucleusName');
+  });
+
+  test('getPersonDetails with a nucleus name still sends it', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
+    await getPersonDetails('I1', 'Larkside');
+    expect(norm(0).vars).toEqual({ individualId: 'I1', nucleusName: 'Larkside' });
+  });
+});

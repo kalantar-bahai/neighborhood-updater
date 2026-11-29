@@ -1,0 +1,208 @@
+import { request } from './request';
+import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from './types';
+import type { Individual, PersonSummary, PlaceSummary } from './types';
+import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
+import type { Household } from './households';
+
+// roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
+// nucleus's Setting, and only ever true on a home nucleus.
+export type AgeCategory = 'CHILD' | 'JUNIOR_YOUTH' | 'YOUTH' | 'ADULT';
+export type DevotionalHostRole = 'HOST' | 'CO_HOST';
+// Confirmed with cluster-notebook 2026-11-21 (phase B, deployed): participates / facilitates come from the roster of
+// an activity that is not completed (facilitates: a current facilitator). participation is newest first and visible
+// to anyone who can read the nucleus: one entry per study item (book, grade or text) the person was on, plus one per
+// activity with no study item (studyItem null, the activity's own dates). SRP activities have no name; heldAt is
+// the name of the activity's nucleus, Setting or Locality. activityType is cc, jyg or sc. Rosters are read with
+// each locality read, not live.
+type ActivityRole = 'PARTICIPANT' | 'FACILITATOR';
+export interface Participation {
+  activityId: string; activityType: string; heldAt: string | null; role: ActivityRole;
+  studyItem: string | null; studyItemTitle: string | null;
+  startDate: string | null; endDate: string | null; completed: boolean; current: boolean;
+  // Confirmed with cluster-notebook 2026-11-23: studyItemShortName is SRP's short name ("B3 (G1)", "G1", "BC"),
+  // null only when there is no study item. personCompleted is whether this participant completed it, null for
+  // facilitators or when SRP records nothing. completed stays the item's (or activity's) own completion.
+  studyItemShortName: string | null; personCompleted: boolean | null;
+}
+// hide is null unless the person is hidden AND the caller can edit the nucleus.
+export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
+export interface NucleusPerson {
+  individual: PersonSummary & { household?: Household | null }; address: string | null; roles: string[]; isResident: boolean;
+  ageCategory: AgeCategory | null; devotionalHost: DevotionalHostRole | null;
+  // Confirmed with cluster-notebook 2026-11-27 (#66): inSpaces = named on a live record of any of this nucleus's
+  // spaces, archived spaces included.
+  participates: boolean; inSpaces: boolean; facilitates: boolean; participation: Participation[];
+  hidden: boolean; hide: PersonHide | null;
+}
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted';
+
+// individualDisplayName lives in personName.ts so browser code can use it without importing this
+// server-only module; re-exported here for existing callers.
+export { individualDisplayName } from '../personName';
+
+// Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
+// gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
+// notebook-wide. `search` is optional token matching across name fields; `limit` caps the result.
+// Each result carries their household (null when none) so a move in can warn who comes along.
+export async function searchIndividuals(nucleusName: string, search?: string, limit?: number): Promise<(PersonSummary & { household?: Household | null })[]> {
+  const query = `
+    query SearchIndividuals($nucleusName: String!, $search: String, $limit: Int) {
+      individuals(nucleusName: $nucleusName, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} household { ${HOUSEHOLD_FIELDS} } }
+    }
+  `;
+  const data = await request<{ individuals: (PersonSummary & { household?: Household | null })[] }>(query, { nucleusName, search: search ?? null, limit: limit ?? null });
+  return data.individuals;
+}
+
+const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
+
+// Everyone connected to the nucleus: role holders here, plus residents on a home nucleus.
+// Includes hidden people (flagged `hidden`); `hide` is only filled for callers who can edit.
+// null when the nucleus isn't found.
+export async function getNucleusPeople(nucleusName: string): Promise<NucleusPerson[] | null> {
+  const query = `
+    query GetNucleusPeople($name: String!) {
+      nucleus(name: $name) { people(includeHidden: true) { ${NUCLEUS_PERSON_SELECTION} } }
+    }
+  `;
+  const data = await request<{ nucleus: { people: NucleusPerson[] } | null }>(query, { name: nucleusName });
+  return data.nucleus?.people ?? null;
+}
+
+interface PersonChecks { backgroundCheckExpiration: string | null; motorVehicleClearance: boolean | null }
+export interface PersonDetails {
+  individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
+  address: string | null; phones: string[]; emails: string[]; srpComments: string | null; checks: PersonChecks | null;
+}
+
+// Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
+// person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.
+export async function getPersonDetails(individualId: string, nucleusName: string | null): Promise<PersonDetails | null> {
+  // Confirmed with cluster-notebook 2026-11-24: with no nucleusName, an Administrator or a CSO of the person's
+  // cluster may read the details. With a nucleus we send the original `String!` query unchanged, so the People
+  // card works whether or not cluster-notebook's nullable change is deployed; only the no-nucleus case needs it.
+  const body = `
+        individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate address phones emails srpComments
+        checks { backgroundCheckExpiration motorVehicleClearance }
+      }
+    }
+  `;
+  const query = nucleusName === null
+    ? `
+    query GetPersonDetails($individualId: String!) {
+      personDetails(individualId: $individualId) {${body}`
+    : `
+    query GetPersonDetails($individualId: String!, $nucleusName: String!) {
+      personDetails(individualId: $individualId, nucleusName: $nucleusName) {${body}`;
+  const variables = nucleusName === null ? { individualId } : { individualId, nucleusName };
+  const data = await request<{ personDetails: PersonDetails | null }>(query, variables);
+  return data.personDetails;
+}
+
+// Confirmed with cluster-notebook 2026-11-19: one result per person. `individual` is null for
+// NOT_FOUND, OTHER_CLUSTER and FORBIDDEN (privacy); `code` is null when moved. Whole-call refusals
+// (FORBIDDEN, LOCATION_NOT_FOUND, NOT_A_PLACE) come back as GraphQL errors.
+export interface MoveResult { individual: PersonSummary | null; moved: boolean; code: string | null }
+
+export async function moveIndividuals(individualIds: string[], locationId: string, withHousehold: boolean): Promise<MoveResult[]> {
+  const mutation = `
+    mutation MoveIndividuals($individualIds: [String!]!, $locationId: String!, $withHousehold: Boolean) {
+      moveIndividuals(individualIds: $individualIds, locationId: $locationId, withHousehold: $withHousehold) {
+        individual { ${PERSON_SUMMARY_SELECTION} } moved code
+      }
+    }
+  `;
+  const data = await request<{ moveIndividuals: MoveResult[] }>(mutation, { individualIds, locationId, withHousehold });
+  return data.moveIndividuals;
+}
+
+// Where a nucleus is, and its parent, to work out where "move out" goes. null when not found.
+export interface MoveContext {
+  location: PlaceSummary | null; parent: { inSrp: boolean; location: PlaceSummary | null } | null;
+  isHome: boolean; inSrp: boolean; srpPlace: PlaceSummary | null;
+}
+
+export async function getMoveContext(nucleusName: string): Promise<MoveContext | null> {
+  const query = `
+    query GetMoveContext($name: String!) {
+      nucleus(name: $name) {
+        location { ${PLACE_SELECTION} }
+        parentNucleus { inSrp location { ${PLACE_SELECTION} } }
+        isHome inSrp srpPlace { ${PLACE_SELECTION} }
+      }
+    }
+  `;
+  const data = await request<{ nucleus: (Omit<MoveContext, 'parent'> & { parentNucleus: MoveContext['parent'] }) | null }>(query, { name: nucleusName });
+  if (!data.nucleus) return null;
+  const n = data.nucleus;
+  return { location: n.location, parent: n.parentNucleus, isHome: n.isHome, inSrp: n.inSrp, srpPlace: n.srpPlace };
+}
+
+// Intentionally dumb on cluster-notebook's side: `name` becomes the entire
+// firstName, nothing else populated or split. Reconciling with a real SRP record
+// is a separate, not-yet-built step.
+export async function createIndividual(name: string, nucleusName: string): Promise<Individual> {
+  const mutation = `
+    mutation CreateIndividual($name: String!, $nucleusName: String!) {
+      createIndividual(name: $name, nucleusName: $nucleusName) { ${INDIVIDUAL_SELECTION} }
+    }
+  `;
+  const data = await request<{ createIndividual: Individual | null }>(mutation, { name, nucleusName });
+  if (data.createIndividual === null) {
+    throw new Error(`cluster-notebook has no nucleus named "${nucleusName}" — individual not created`);
+  }
+  return data.createIndividual;
+}
+
+// `role` is a fully open string on cluster-notebook's side (no fixed enum) --
+// "accompanier"/"protagonist"/"abm-assistant" today, anything else works the same way.
+export async function getNucleusWorkers(nucleusName: string, role: string, includeHidden = false): Promise<Individual[]> {
+  const query = `
+    query GetNucleusWorkers($name: String!, $role: String!, $includeHidden: Boolean) {
+      nucleus(name: $name) { workers(role: $role, includeHidden: $includeHidden) { ${INDIVIDUAL_SELECTION} } }
+    }
+  `;
+  const data = await request<{ nucleus: { workers: Individual[] } | null }>(query, { name: nucleusName, role, includeHidden });
+  return data.nucleus?.workers ?? [];
+}
+
+// Full-list replace, same pattern as updateNucleus -- personIds is the complete
+// ordered list for this (nucleus, role) pair, not an incremental add/remove.
+// Note the mutation argument is `includesHidden` (the queries say `includeHidden`): pass true when
+// personIds contains hidden people, so they aren't dropped from the role.
+export async function updateNucleusWorkers(nucleusName: string, role: string, personIds: string[], includesHidden = false): Promise<Individual[]> {
+  const mutation = `
+    mutation UpdateNucleusWorkers($name: String!, $role: String!, $personIds: [String!]!, $includesHidden: Boolean) {
+      updateNucleusWorkers(nucleusName: $name, role: $role, personIds: $personIds, includesHidden: $includesHidden) {
+        workers(role: $role, includeHidden: $includesHidden) { ${INDIVIDUAL_SELECTION} }
+      }
+    }
+  `;
+  const data = await request<{ updateNucleusWorkers: { workers: Individual[] } | null }>(mutation, { name: nucleusName, role, personIds, includesHidden });
+  if (data.updateNucleusWorkers === null) {
+    throw new Error(`cluster-notebook has no nucleus named "${nucleusName}" — workers not saved`);
+  }
+  return data.updateNucleusWorkers.workers;
+}
+
+// Hide / unhide a person at one nucleus (FORBIDDEN unless the caller can edit it; coded error
+// NOT_AT_NUCLEUS when the person isn't connected there). null when the nucleus isn't found.
+export async function hideIndividual(individualId: string, nucleusName: string, reason: string | null): Promise<NucleusPerson | null> {
+  const mutation = `
+    mutation HideIndividual($individualId: String!, $nucleusName: String!, $reason: String) {
+      hideIndividual(individualId: $individualId, nucleusName: $nucleusName, reason: $reason) { ${NUCLEUS_PERSON_SELECTION} }
+    }
+  `;
+  const data = await request<{ hideIndividual: NucleusPerson | null }>(mutation, { individualId, nucleusName, reason });
+  return data.hideIndividual;
+}
+
+export async function unhideIndividual(individualId: string, nucleusName: string): Promise<NucleusPerson | null> {
+  const mutation = `
+    mutation UnhideIndividual($individualId: String!, $nucleusName: String!) {
+      unhideIndividual(individualId: $individualId, nucleusName: $nucleusName) { ${NUCLEUS_PERSON_SELECTION} }
+    }
+  `;
+  const data = await request<{ unhideIndividual: NucleusPerson | null }>(mutation, { individualId, nucleusName });
+  return data.unhideIndividual;
+}

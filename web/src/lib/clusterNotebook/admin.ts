@@ -1,0 +1,272 @@
+import { request } from './request';
+import { PERSON_SUMMARY_SELECTION } from './types';
+import type { PersonSummary } from './types';
+import { HOUSEHOLD_PERSON_SELECTION } from './households';
+import type { Household } from './households';
+import type { AgeCategory, PersonHide } from './people';
+import { PERMISSION_SET_SELECTION } from './permissions';
+import type { RoleGrant } from './permissions';
+import { LOG_PAGE } from '../admin';
+
+// ---- Admin page (Phase 1) ----
+
+export interface AdminCluster { id: string; name: string }
+
+// Confirmed with cluster-notebook 2026-11-24: every cluster for an Administrator; for a CSO, the clusters at or
+// below each current CSO role. Empty means no Admin link. Cheap enough for every home-page load.
+export async function getAdminClusters(): Promise<AdminCluster[]> {
+  const data = await request<{ adminClusters: AdminCluster[] }>(`query GetAdminClusters { adminClusters { id name } }`, {});
+  return data.adminClusters;
+}
+
+export interface AdminPerson { individual: PersonSummary; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
+  // Confirmed with cluster-notebook 2026-11-24: the person's pending invitation, if any. Selected only by this admin search.
+  pendingInvitation: { id: string; expiresAt: string } | null;
+  // Confirmed with cluster-notebook 2026-11-25 (5a0b624): selected only by getRoleHoldersWithoutAccess. accessRemovedAt
+  // is when the account was disabled (null if enabled or never had one); roles lists every current role.
+  roles?: RoleHolding[];
+  accessRemovedAt?: string | null;
+  // Confirmed with cluster-notebook 2026-11-25: selected only by getPeopleNotInSrp. createdAt is from the audit log
+  // (null before auditing began); createdBy is null for the SRP sync, scripts, or before auditing.
+  createdAt?: string | null;
+  createdBy?: PersonSummary | null;
+}
+
+const ADMIN_PERSON_SELECTION = `individual { ${PERSON_SUMMARY_SELECTION} } ageCategory placePath hasAccess pendingInvitation { id expiresAt }`;
+
+// Confirmed with cluster-notebook 2026-11-24: allowed for an Administrator or a CSO of the cluster. Names repeat,
+// so every result carries ageCategory and placePath; later calls use the person's id.
+export async function searchPeople(clusterName: string, search: string, limit = 20): Promise<AdminPerson[]> {
+  const query = `
+    query SearchPeople($clusterName: String!, $search: String!, $limit: Int) {
+      searchPeople(clusterName: $clusterName, search: $search, limit: $limit) {
+        ${ADMIN_PERSON_SELECTION}
+      }
+    }
+  `;
+  const data = await request<{ searchPeople: AdminPerson[] }>(query, { clusterName, search, limit });
+  return data.searchPeople;
+}
+
+// Confirmed with cluster-notebook 2026-11-25: people placed in the cluster with no SRP link (holding a role there
+// doesn't count), ordered by family name, first name, id. Same admin gate as hiddenPeople; unknown cluster is [].
+export async function getPeopleNotInSrp(clusterName: string): Promise<AdminPerson[]> {
+  const query = `
+    query GetPeopleNotInSrp($clusterName: String!) {
+      peopleNotInSrp(clusterName: $clusterName) {
+        ${ADMIN_PERSON_SELECTION} createdAt createdBy { ${PERSON_SUMMARY_SELECTION} }
+      }
+    }
+  `;
+  const data = await request<{ peopleNotInSrp: AdminPerson[] }>(query, { clusterName });
+  return data.peopleNotInSrp;
+}
+
+// Confirmed with cluster-notebook 2026-11-25 (5a0b624): holdsRole = a current recognised role (not Administrator,
+// promoter or protagonist) at a live place in the cluster; hasAccess false includes people whose access was removed.
+// No maximum limit, so 1000 reads them all; the card caps what it shows.
+export async function getRoleHoldersWithoutAccess(clusterName: string): Promise<AdminPerson[]> {
+  const query = `
+    query GetRoleHoldersWithoutAccess($clusterName: String!, $search: String!, $limit: Int!, $holdsRole: Boolean, $hasAccess: Boolean) {
+      searchPeople(clusterName: $clusterName, search: $search, limit: $limit, holdsRole: $holdsRole, hasAccess: $hasAccess) {
+        ${ADMIN_PERSON_SELECTION} roles { id role entity { id name type } start } accessRemovedAt
+      }
+    }
+  `;
+  const data = await request<{ searchPeople: AdminPerson[] }>(query, { clusterName, search: '', limit: 1000, holdsRole: true, hasAccess: false });
+  return data.searchPeople;
+}
+
+// Confirmed with cluster-notebook 2026-11-25: `changes` is { field: { old, new } } (create: old null; delete: new null;
+// update: changed fields only). actor is null for the SRP sync, scripts, anything not done by a signed-in person.
+export interface LogEntry { id: string; occurredAt: string; actor: PersonSummary | null; mutation: string | null; entityType: string; entityId: string; changeType: string;
+  changes: Record<string, { old: unknown; new: unknown }>;
+  // Confirmed with cluster-notebook 2026-11-25: the place, person, invitation or account name (or a role/hide
+  // description); null if the row is gone. The Log card's headline uses it.
+  entityName?: string | null;
+  // Members of a nucleus: why the change was made (null if none given), and id -> display
+  // name for the ids that appear in `changes`.
+  reason: string | null;
+  names: Record<string, string> }
+
+// Confirmed with cluster-notebook 2026-11-25: newest first (occurredAt desc, id desc). Keyset: strictly older than
+// (before, beforeId), which are the last row's occurredAt and id. limit 1..500; beforeId without before is BAD_INPUT.
+// Same admin gate as hiddenPeople; unknown cluster is []. `changes` is a JSON scalar: no subselection.
+export async function getChangeLog(clusterName: string, page?: { before: string; beforeId: string }): Promise<LogEntry[]> {
+  const query = `
+    query GetChangeLog($clusterName: String!, $limit: Int!, $before: DateTime, $beforeId: String) {
+      changeLog(clusterName: $clusterName, limit: $limit, before: $before, beforeId: $beforeId) {
+        id occurredAt actor { ${PERSON_SUMMARY_SELECTION} } mutation entityType entityId changeType changes entityName reason names
+      }
+    }
+  `;
+  const variables: Record<string, unknown> = { clusterName, limit: LOG_PAGE };
+  if (page) { variables.before = page.before; variables.beforeId = page.beforeId; }
+  const data = await request<{ changeLog: LogEntry[] }>(query, variables);
+  return data.changeLog;
+}
+
+interface AdminLocation { id: string; name: string; type: string }
+export interface RoleHolding { id: string; role: string; entity: AdminLocation | null; start: string | null }
+
+// Confirmed with cluster-notebook 2026-11-24: the roles the caller may see. `entity` is null for Administrator.
+export async function getIndividualRoles(individualId: string): Promise<RoleHolding[]> {
+  const query = `
+    query GetIndividualRoles($individualId: String!) {
+      individualRoles(individualId: $individualId) { id role entity { id name type } start }
+    }
+  `;
+  const data = await request<{ individualRoles: RoleHolding[] }>(query, { individualId });
+  return data.individualRoles;
+}
+
+export interface AdminPlace { id: string; name: string; type: 'cluster' | 'locality' | 'setting' | 'nucleus'; parentId: string | null; parentName: string | null }
+
+// Confirmed with cluster-notebook 2026-11-24: the cluster and every locality, setting and live nucleus under it,
+// parents first. Names such as "Chapel Hill" repeat, so places are chosen by id.
+export async function getAdminPlaces(clusterName: string): Promise<AdminPlace[]> {
+  const query = `
+    query GetAdminPlaces($clusterName: String!) {
+      adminPlaces(clusterName: $clusterName) { id name type parentId parentName }
+    }
+  `;
+  const data = await request<{ adminPlaces: AdminPlace[] }>(query, { clusterName });
+  return data.adminPlaces;
+}
+
+// Confirmed with cluster-notebook 2026-11-24: exactly grantRole's gate, so the picker offers only roles that will succeed.
+export async function getAssignableRolesAt(entityId: string): Promise<RoleGrant[]> {
+  const query = `
+    query GetAssignableRolesAt($entityId: String!) {
+      assignableRolesAt(entityId: $entityId) { role permissions { ${PERMISSION_SET_SELECTION} } }
+    }
+  `;
+  const data = await request<{ assignableRolesAt: RoleGrant[] }>(query, { entityId });
+  return data.assignableRolesAt;
+}
+
+// Confirmed with cluster-notebook 2026-11-24: gated like assignableRoles; granting a role already held is unchanged.
+export async function grantRole(individualId: string, role: string, entityId: string): Promise<RoleHolding> {
+  const mutation = `
+    mutation GrantRole($individualId: String!, $role: String!, $entityId: String!) {
+      grantRole(individualId: $individualId, role: $role, entityId: $entityId) { id role entity { id name type } start }
+    }
+  `;
+  const data = await request<{ grantRole: RoleHolding }>(mutation, { individualId, role, entityId });
+  return data.grantRole;
+}
+
+// Confirmed with cluster-notebook 2026-11-24: SELF_LOCKOUT when ending the caller's own last role that gives
+// admin standing over a cluster (last Administrator, or last CSO covering it).
+export async function endRole(roleId: string): Promise<boolean> {
+  const mutation = `
+    mutation EndRole($roleId: String!) {
+      endRole(roleId: $roleId)
+    }
+  `;
+  const data = await request<{ endRole: boolean }>(mutation, { roleId });
+  return data.endRole;
+}
+
+export interface HiddenPerson { individual: PersonSummary & { household?: Household | null }; nucleusName: string; roles: string[]; isResident: boolean; hide: PersonHide }
+
+// Confirmed with cluster-notebook 2026-11-24: an Administrator or a CSO of the cluster can read, unhide and
+// move anyone hidden in it (they inherit WRITE down from the cluster).
+export async function getHiddenPeople(clusterName: string): Promise<HiddenPerson[]> {
+  const query = `
+    query GetHiddenPeople($clusterName: String!) {
+      hiddenPeople(clusterName: $clusterName) {
+        individual { ${HOUSEHOLD_PERSON_SELECTION} } nucleusName roles isResident hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }
+      }
+    }
+  `;
+  const data = await request<{ hiddenPeople: HiddenPerson[] }>(query, { clusterName });
+  return data.hiddenPeople;
+}
+
+// ---- Admin page (Phase 2): invitations and accounts ----
+
+// Confirmed with cluster-notebook 2026-11-24: the caller as a person; null when they have no Individual record.
+export async function getMe(): Promise<PersonSummary | null> {
+  const data = await request<{ me: PersonSummary | null }>(`query GetMe { me { ${PERSON_SUMMARY_SELECTION} } }`, {});
+  return data.me;
+}
+
+export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'REVOKED';
+export interface Invitation {
+  id: string; individual: PersonSummary; email: string; role: string | null; entity: AdminLocation | null;
+  status: InvitationStatus; invitedBy: PersonSummary | null; createdAt: string; expiresAt: string;
+  acceptedAt: string | null; replacedBy: string | null;
+}
+export interface AccountInfo {
+  individual: PersonSummary; email: string | null; provider: string | null; createdAt: string | null;
+  lastSeenAt: string | null; disabledAt: string | null;
+}
+
+const INVITATION_SELECTION = `id individual { ${PERSON_SUMMARY_SELECTION} } email role entity { id name type } status invitedBy { ${PERSON_SUMMARY_SELECTION} } createdAt expiresAt acceptedAt replacedBy`;
+
+// Confirmed with cluster-notebook 2026-11-24: cluster-notebook owns invitations end to end (permission, Clerk, record,
+// link at first sign-in). role/entityId may be null (access only); replaceExisting re-invites someone who already
+// has a login. Needs an Administrator, or a caller able to end every current role the person holds.
+export async function inviteIndividual(input: {
+  individualId: string; email: string; role: string | null; entityId: string | null; expiresInDays: number; replaceExisting: boolean;
+}): Promise<Invitation> {
+  const mutation = `
+    mutation InviteIndividual($individualId: String!, $email: String!, $role: String, $entityId: String, $expiresInDays: Int!, $replaceExisting: Boolean!) {
+      inviteIndividual(individualId: $individualId, email: $email, role: $role, entityId: $entityId, expiresInDays: $expiresInDays, replaceExisting: $replaceExisting) { ${INVITATION_SELECTION} }
+    }
+  `;
+  const data = await request<{ inviteIndividual: Invitation }>(mutation, input);
+  return data.inviteIndividual;
+}
+
+export async function resendInvitation(id: string): Promise<Invitation> {
+  const mutation = `mutation ResendInvitation($id: String!) { resendInvitation(id: $id) { ${INVITATION_SELECTION} } }`;
+  const data = await request<{ resendInvitation: Invitation }>(mutation, { id });
+  return data.resendInvitation;
+}
+
+export async function revokeInvitation(id: string): Promise<Invitation> {
+  const mutation = `mutation RevokeInvitation($id: String!) { revokeInvitation(id: $id) { ${INVITATION_SELECTION} } }`;
+  const data = await request<{ revokeInvitation: Invitation }>(mutation, { id });
+  return data.revokeInvitation;
+}
+
+// Confirmed with cluster-notebook 2026-11-24: removeAccess disables the login (endRoles also ends their roles).
+export async function removeAccess(individualId: string, endRoles: boolean): Promise<boolean> {
+  const mutation = `
+    mutation RemoveAccess($individualId: String!, $endRoles: Boolean!) {
+      removeAccess(individualId: $individualId, endRoles: $endRoles)
+    }
+  `;
+  const data = await request<{ removeAccess: boolean }>(mutation, { individualId, endRoles });
+  return data.removeAccess;
+}
+
+// Confirmed with cluster-notebook 2026-11-24: same login back (lifts the Clerk ban, re-enables the link); roles
+// ended earlier stay ended; false when there is no disabled login.
+export async function restoreAccess(individualId: string): Promise<boolean> {
+  const mutation = `mutation RestoreAccess($individualId: String!) { restoreAccess(individualId: $individualId) }`;
+  const data = await request<{ restoreAccess: boolean }>(mutation, { individualId });
+  return data.restoreAccess;
+}
+
+export async function getInvitations(clusterName: string, status: InvitationStatus | null): Promise<Invitation[]> {
+  const query = `
+    query GetInvitations($clusterName: String!, $status: InvitationStatus) {
+      invitations(clusterName: $clusterName, status: $status) { ${INVITATION_SELECTION} }
+    }
+  `;
+  const data = await request<{ invitations: Invitation[] }>(query, { clusterName, status });
+  return data.invitations;
+}
+
+export async function getAccounts(clusterName: string): Promise<AccountInfo[]> {
+  const query = `
+    query GetAccounts($clusterName: String!) {
+      accounts(clusterName: $clusterName) { individual { ${PERSON_SUMMARY_SELECTION} } email provider createdAt lastSeenAt disabledAt }
+    }
+  `;
+  const data = await request<{ accounts: AccountInfo[] }>(query, { clusterName });
+  return data.accounts;
+}
