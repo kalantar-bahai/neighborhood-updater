@@ -174,20 +174,21 @@ describe('moveIndividuals', () => {
 });
 
 describe('getMoveContext', () => {
-  test('reads the nucleus place and its parent', async () => {
+  test('reads the nucleus place and where moving out goes', async () => {
     const ctx: MoveContext = {
       location: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' },
-      parent: { inSrp: true, location: null },
+      moveOutPlace: { id: 'L1', name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null },
       isHome: true, inSrp: false, srpPlace: null,
     };
-    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { location: ctx.location, parentNucleus: ctx.parent, isHome: true, inSrp: false, srpPlace: null } } }));
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { location: ctx.location, moveOutPlace: ctx.moveOutPlace, isHome: true, inSrp: false, srpPlace: null } } }));
 
     expect(await getMoveContext('Alpha')).toEqual(ctx);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('location { id name type locality cluster localityId homeNucleus }');
-    expect(q).toContain('parentNucleus { inSrp location { id name type locality cluster localityId homeNucleus } }');
+    expect(q).toContain('moveOutPlace { id name type locality cluster localityId homeNucleus }');
+    expect(q).not.toContain('parentNucleus');
     expect(q).toContain('isHome inSrp srpPlace { id name type locality cluster localityId homeNucleus }');
   });
 

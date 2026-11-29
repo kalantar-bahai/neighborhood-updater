@@ -19,7 +19,7 @@ This is additive to what your own `docs/data-model.md` ("Nucleus Assistant" sect
 
 **parentNucleus — done, 2026-09-14.** You added `parentNucleus: Nucleus` (one-hop lookup, null if unset) and `updateNucleus`'s `parentNucleusName: String` patch field (same partial-update pattern as everything else; `null` clears it). This is our "pocket" grouping feature — one nucleus nested under another in the picker (unrelated to the grouping/cluster hierarchy) — and was the last field with any Sheet dependency; it's now fully wired on both read (`getRowData`) and write (`saveRowData`/`createRowData`), no Sheet involvement left.
 
-**`parentName` (their #110), confirmed with cluster-notebook 2026-11-29.** `Nucleus.parentName: String` is null when there is no parent, the parent is archived, or the parent isn't a Nucleus. Whoever can read the child gets the name, with no further rights check. The app reads it in `nuclei`, `nucleus(name)` and the `updateNucleus` result instead of `parentNucleus { name }`. `parentNucleus` is unchanged for now; it is planned (their #11) to become null, without an error, for callers who may not read the parent, but not before the move context (`parentNucleus { inSrp location }`, used for "move out") has a replacement.
+**`parentName` (their #110), confirmed with cluster-notebook 2026-11-29.** `Nucleus.parentName: String` is null when there is no parent, the parent is archived, or the parent isn't a Nucleus. Whoever can read the child gets the name, with no further rights check. The app reads it in `nuclei`, `nucleus(name)` and the `updateNucleus` result instead of `parentNucleus { name }`. `parentNucleus` is planned (their #11) to become null, without an error, for callers who may not read the parent; the app no longer selects it (see "Moving a person out" below).
 
 **Corrected, 2026-09-13 (the user directly):** the nucleus *name* itself is now treated as canonical from your side, not ours. Our picker (`/api/initial-data`) is now driven by iterating your `nuclei` list (not the Sheet's rows filtered by membership in yours). The name displayed/used as the lookup key everywhere in our app is your `Nucleus.name`, not the Sheet's own copy of it. Consequence: our "Nucleus" field is now read-only for any existing nucleus (same treatment as Locality/Grouping/Cluster/PG) — renaming via our UI only ever wrote to the Sheet, and since you have no rename mutation, that edit would've silently reverted on next load. It stays editable only when creating a brand-new nucleus (which doesn't exist in your system yet). No change needed on your side — this is purely how we consume your existing `name` field, not a new field request.
 
@@ -755,3 +755,19 @@ takeSrpHousehold(householdId: String!): Household   # null when the household di
 - **SRP:** nothing goes to SRP. Participation is local to cluster-notebook.
 - **App side:** the routes are `/api/participation/spaces` and `/api/participation/records`. The People card's
   "Participating" filter uses `inSpaces`. The old roster filter is relabelled "In educational activities".
+
+## Moving a person out
+
+**Requirement (owner, 2026-11-29): users can move a person out of a neighbourhood.** That includes someone whose role
+covers only that nucleus and who can't read its parent.
+
+`Nucleus.moveOutPlace: Location` (nullable, their #114; confirmed with cluster-notebook 2026-11-29) is where "move out" goes, readable by whoever can read the nucleus, with the
+same value whether or not they can read the parent. The app passes its `id` to `moveIndividuals`. Rule, where `loc` is
+the nucleus's location:
+
+1. Not `isHome`, or `loc` null or not a SETTING: null.
+2. Not `inSrp`: `srpPlace`, or null.
+3. `inSrp`, with a parent that is `inSrp` and whose location is a SETTING in the same Locality as `loc`: that Setting.
+4. `inSrp` otherwise (including no parent, or an archived one): the Locality containing `loc`, or null if it has none.
+
+A LOCALITY place has `locality` and `localityId` null and `cluster` set; the app shows `cluster › locality › name`, skipping nulls.
