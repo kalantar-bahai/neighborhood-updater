@@ -27,19 +27,6 @@ export interface NucleusSummary {
   totalAct: number;
   totalPart: number;
   totalFof: number;
-  // Overview card's nine fields (2026-10-08), fetched for every nucleus in the list (the list query selects
-  // them; nothing in the UI reads them from this row shape now that the rollup cards are gone). Numeric
-  // (unlike NucleusRow's string convention). `null` means never set (confirmed with cluster-notebook
-  // 2026-10-08), kept distinct from 0.
-  totalPop: number | null;
-  inConversation: number | null;
-  inCommunityActivities: number | null;
-  protagonists: number | null;
-  devotionalHosts: number | null;
-  inEducationalActivities: number | null;
-  educationalFacilitators: number | null;
-  helpingOthers: number | null;
-  accompanying: number | null;
 }
 
 export interface NucleusRow {
