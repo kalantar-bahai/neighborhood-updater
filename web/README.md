@@ -22,6 +22,8 @@ Then, from a git worktree (the command refuses to run where `.env.local` exists)
 npm run local-test              # app on http://localhost:3100, API on 8124
 npx playwright install chromium # once
 npm run screens -- before       # in a second terminal; saves to local-test/screenshots/before/
+# to check a change altered nothing: restart local-test, run screens -- after, then
+diff -r -x '*.png' local-test/screenshots/before local-test/screenshots/after
 ```
 
 Sign in as `ada+clerk_test@example.com` with the code `424242` (no email is sent). The first run creates that user in
