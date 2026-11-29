@@ -12,12 +12,7 @@ export function HouseholdMoveNote({ move, name }: { move: HouseholdMove; name: s
         {move.others.map((n, i) => <li key={`${i}-${n}`}>{n}</li>)}
         {hidden && <li>{hidden}</li>}
       </ul>
-      <div>
-        <button type="button" disabled style={{ fontSize: 12, padding: '2px 8px', borderRadius: 4, border: '1px solid #cbd5e0', background: 'white', color: '#a0aec0' }}>
-          Move only {name}
-        </button>
-        <div style={{ fontSize: 12, marginTop: 2 }}>They would first leave the household. That comes with editing families.</div>
-      </div>
+      <div style={{ fontSize: 12 }}>To move only {name}, remove them from the family first.</div>
     </div>
   );
 }
