@@ -98,6 +98,9 @@ const VIEWS = {
     await page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click();
     await page.locator('svg text', { hasText: 'In conversation' }).first().click({ force: true });
   },
+  'people-add': page => page.locator('.card', { hasText: 'People' }).getByRole('button', { name: '+ Add', exact: true }).last().click(),
+  'people-hidden': page => page.getByRole('combobox', { name: 'Filter people' }).selectOption('hidden'),
+  'person-with-courses': page => page.getByText('Ada Example', { exact: true }).last().click(),
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
 };
 
