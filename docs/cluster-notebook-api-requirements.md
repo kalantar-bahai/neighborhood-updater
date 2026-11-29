@@ -714,6 +714,11 @@ takeSrpHousehold(householdId: String!): Household   # null when the household di
   - Without `withHousehold` it returns `HOUSEHOLD_MOVES_TOGETHER`, and nobody moves.
   - It is FORBIDDEN unless the caller may move every member.
   - The app always sends `withHousehold: true`.
+- **Held move**, confirmed with cluster-notebook 2026-11-29 (their #85): `placeSync` is `pending` with code
+  `HOUSEHOLD_DIFFERS_IN_SRP` while SRP's household differs from ours. The move shows here; nothing is sent until they
+  match (then it may still be `refused` or `failed` as usual), and moving the person back drops it. The app shows its
+  own note and doesn't poll for it. There is no "move only this person" (owner, 2026-11-29): remove them from the
+  household first.
 
 ## Participation spaces, confirmed with cluster-notebook 2026-11-27 (#66)
 
