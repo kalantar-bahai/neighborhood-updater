@@ -8,7 +8,7 @@ import { namedToShow } from '@/lib/people';
 import { useId } from 'react';
 import { ringValue } from '@/lib/rainbow';
 
-export function formatNum(v: string): string {
+function formatNum(v: string): string {
   const n = parseInt(v, 10);
   if (!v || isNaN(n)) return '____';
   if (n < 1000) return String(n);

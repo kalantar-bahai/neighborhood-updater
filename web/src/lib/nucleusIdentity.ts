@@ -2,7 +2,7 @@
 // Confirmed with cluster-notebook 2026-11-26: a Neighborhood is always at its own Setting, so it picks a
 // Locality (localityId) instead of a Location, until it is in SRP; Neighborhood needs a Locality.
 
-export type IdentityControls = {
+type IdentityControls = {
   // locality: a Neighborhood's Locality select. location: Cluster or a Locality. readonly: neither.
   place: 'locality' | 'location' | 'readonly';
   // null: Type is read-only.
@@ -26,7 +26,7 @@ export function identityControls(input: {
   };
 }
 
-export type TypeChangePrompt =
+type TypeChangePrompt =
   | { kind: 'none' }
   | { kind: 'membersIn'; text: string }
   | { kind: 'residentsOut'; text: string };

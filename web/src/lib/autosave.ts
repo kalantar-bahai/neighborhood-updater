@@ -14,7 +14,7 @@ const CELLS = TYPES.flatMap(type => FIELDS.map(field => ({ type, field, key: act
 
 // Lays the server's activity numbers over the form, leaving held cells as they are on screen.
 // isOverridden is the server's own flag, so it always comes across.
-export function mergeActivities(current: ActivityRows, server: ActivityRows, held: (key: string) => boolean): ActivityRows {
+function mergeActivities(current: ActivityRows, server: ActivityRows, held: (key: string) => boolean): ActivityRows {
   const merged = { ...current };
   for (const type of TYPES) merged[type] = { ...current[type], isOverridden: server[type].isOverridden };
   for (const { type, field, key } of CELLS) {

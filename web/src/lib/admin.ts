@@ -160,7 +160,7 @@ export function inviteRequestBody(f: {
   };
 }
 
-export interface InviteInput {
+interface InviteInput {
   individualId: string; email: string; role: string | null; entityId: string | null; expiresInDays: number; replaceExisting: boolean;
 }
 

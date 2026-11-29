@@ -25,7 +25,7 @@ export function nucleusHref(id: string | null, spaceId?: string | null): string 
   return `/?${params}`;
 }
 
-export type UrlNucleus = { kind: 'none' } | { kind: 'open'; name: string } | { kind: 'missing' };
+type UrlNucleus = { kind: 'none' } | { kind: 'open'; name: string } | { kind: 'missing' };
 
 // Which nucleus the address asks for, among the ones this user can read. 'missing' covers removed nuclei and
 // nuclei the user can't see; the caller can't tell those apart, and shouldn't.
@@ -45,7 +45,7 @@ export function viewKey(shown: Shown): string {
   return shown.space ? `${shown.nucleus}#space:${shown.space}` : shown.nucleus;
 }
 
-export type AddressTarget = { kind: 'list' } | { kind: 'nucleus'; name: string; space: string | null; refetch: boolean };
+type AddressTarget = { kind: 'list' } | { kind: 'nucleus'; name: string; space: string | null; refetch: boolean };
 
 // What the address (after browser Back or Forward) asks to show, given what is shown now. Moving between a nucleus
 // page and its spaces keeps the nucleus already loaded; anything else loads it. The same page again also reloads,

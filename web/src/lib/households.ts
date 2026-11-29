@@ -3,7 +3,7 @@ import { individualDisplayName } from './personName';
 
 // Pure helpers for the Families card and the move warning. Browser-safe: types only from clusterNotebook.
 
-export type FamilyMember = {
+type FamilyMember = {
   id: string; name: string; inSrp: boolean; isContact: boolean;
   familyName: string; firstName: string; // the person's own names, for sorting candidates
 };

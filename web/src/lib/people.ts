@@ -14,7 +14,7 @@ export type PersonRow = {
   // Who else moves with them (null: no household).
   household?: Household | null;
 };
-export type PeopleSort = 'first' | 'family';
+type PeopleSort = 'first' | 'family';
 
 export const SEARCH_LIMIT = 20;
 
@@ -26,7 +26,7 @@ const ROLES: { role: string; label: string; icon: string }[] = [
   { role: 'accompanier', label: 'Accompanying', icon: '🤝' },
   { role: 'contact', label: 'Contact', icon: '★' },
 ];
-export const KNOWN_ROLES = ROLES.map(r => r.role);
+const KNOWN_ROLES = ROLES.map(r => r.role);
 export const RESIDENT = { label: 'Resident', icon: '🏠' };
 export const DEVOTIONAL_HOST = { label: 'Devotional host', icon: '🕯' };
 export const FACILITATES = { label: 'Facilitating', icon: '🎓' };
@@ -281,7 +281,7 @@ export function namedToShow(estimate: string, named: number | undefined): number
 // ---- Phase A: person details ----
 
 // A check shown as a pill: green for a positive, red for an expired background check.
-export type CheckPill = { text: string; tone: 'ok' | 'danger' };
+type CheckPill = { text: string; tone: 'ok' | 'danger' };
 
 // What the details panel shows: only values SRP has. `summary` sits under the name ("Age 34 · Registered"); each phone and email is its own (tappable) line; `empty` when SRP has nothing at all.
 export type DetailsView =
@@ -335,7 +335,7 @@ export function detailsView(d: PersonDetails, today: string): DetailsView {
 
 // One line pair per entry in the Activities section. Current entries first, then the rest, each in the server's
 // newest-first order. title: "Facilitator · Junior youth group, Clover Farm"; detail: study item, its title and dates.
-export type ActivityLine = { key: string; icon: string; title: string; detail: string };
+type ActivityLine = { key: string; icon: string; title: string; detail: string };
 // The one-line Activities summary shown before the list is opened (owner, 2026-11-23), counting entries:
 // "🎓 Facilitating 1 · 📖 Participating 2 · 5 past". Current facilitating and participating come first.
 export function activitySummary(participation: Participation[]): string {
@@ -401,8 +401,8 @@ export function hideRolesLine(name: string, roles: string[]): string | null {
 // person's, so it never makes a chip done.
 // label: SRP's short name, without the "B" on books (the row already says Study circles): "3 (G1)", "G1", "BC".
 export type ChipState = 'facilitating' | 'current' | 'done' | 'notCompleted' | 'ended';
-export type CourseChip = { key: string; label: string; title: string | null; state: ChipState; facilitated: boolean; lines: string[] };
-export type CourseGroup = { type: string; label: string; chips: CourseChip[] };
+type CourseChip = { key: string; label: string; title: string | null; state: ChipState; facilitated: boolean; lines: string[] };
+type CourseGroup = { type: string; label: string; chips: CourseChip[] };
 const GROUP_ORDER = ['sc', 'cc', 'jyg'];
 const GROUP_LABELS: Record<string, string> = { sc: 'Study circles', cc: "Children's classes", jyg: 'Junior youth groups' };
 export function courseGroups(participation: Participation[]): CourseGroup[] {
