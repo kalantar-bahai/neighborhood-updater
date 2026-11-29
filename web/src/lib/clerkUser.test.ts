@@ -30,4 +30,21 @@ describe('getCurrentUserEmail', () => {
     mockCurrentUser.mockResolvedValue({ primaryEmailAddress: null } as never);
     expect(await getCurrentUserEmail()).toBe('unknown');
   });
+
+  test('returns "" when the lookup fails, so the page still loads', async () => {
+    mockCurrentUser.mockRejectedValue(new Error('fetch failed'));
+    expect(await getCurrentUserEmail()).toBe('');
+  });
+
+  test('returns "" when the lookup takes longer than 5 seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      mockCurrentUser.mockReturnValue(new Promise(() => {}) as never);
+      const email = getCurrentUserEmail();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await email).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
