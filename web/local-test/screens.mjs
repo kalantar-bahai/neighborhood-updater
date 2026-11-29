@@ -1,65 +1,153 @@
-// Signs in to the locally running app (npm run local-test) and saves screenshots of the home page
-// and each nucleus page, every card open, at phone and laptop width.
+// Signs in to the locally running app (npm run local-test) and records what it shows, at phone and
+// laptop width: the home page, every nucleus with all cards open, and (on one nucleus) its popups and
+// opened rows. Each view is saved as a picture (to look at) and as its HTML (to compare two runs exactly;
+// pictures can differ by a few faint pixels with nothing changed):
 //   npm run screens -- before
-import { mkdirSync, readFileSync } from 'node:fs';
+//   diff -r -x '*.png' local-test/screenshots/before local-test/screenshots/after
+// Rebuild the data (restart local-test) before each run; the last step saves a field and reads it back.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { APP_URL, TEST_EMAIL, clerkKeys, parseKeyFile } from './config.mjs';
 import { KEY_FILE, WEB_DIR } from './paths.mjs';
 
+// The made-up nucleus with the most in it, and one of its people, families and gathering spaces.
+const RICH = { name: 'Maple Court', person: 'Ben Example', family: 'Example household', space: 'Neighbourhood gathering' };
 const SIZES = { phone: { width: 390, height: 844 }, laptop: { width: 1280, height: 900 } };
 
 const label = (process.argv[2] ?? 'latest').replace(/[^A-Za-z0-9_-]/g, '-');
 const out = join(WEB_DIR, 'local-test', 'screenshots', label);
 const keys = clerkKeys(parseKeyFile(readFileSync(KEY_FILE, 'utf8')));
+const errors = [];
 
-const settle = async page => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(500); };
+const settle = async page => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(600); };
+
+// The page as text, without what differs from run to run (scripts, new ids, dates and times).
+async function htmlOf(page) {
+  const html = await page.evaluate(() => {
+    const body = document.body.cloneNode(true);
+    body.querySelectorAll('script, style, link, nextjs-portal, next-route-announcer').forEach(e => e.remove());
+    const values = [...document.querySelectorAll('input, select, textarea')].map(e => `value: ${e.value}`);
+    return `${body.innerHTML}\n${values.join('\n')}\n`;
+  });
+  return html
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
+    .replace(/\d{1,2}\/\d{1,2}\/\d{4}, \d{1,2}:\d{2}:\d{2}\s?[AP]M/g, 'WHEN')
+    .replace(/></g, '>\n<');
+}
+
+async function record(page, size, name) {
+  // From the top, so the fixed header sits in the same place every time.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  // The save time differs every run; a fixed one keeps two pictures alike.
+  const updated = page.getByText(/^Last updated/);
+  if (await updated.count() > 0) await updated.first().evaluate(e => { e.textContent = 'Last updated (time hidden)'; });
+  const file = join(out, `${size}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+  await page.screenshot({ path: `${file}.png`, fullPage: true, animations: 'disabled', caret: 'hide' });
+  writeFileSync(`${file}.html`, await htmlOf(page));
+}
 
 async function openAllCards(page) {
   const cards = page.locator('.card');
   for (let i = 0; i < await cards.count(); i++) {
     const card = cards.nth(i);
-    if (await card.locator(':scope > .card-body').count() === 0) {
-      const header = card.locator(':scope > .card-header');
-      if (await header.count() > 0) await header.click();
-    }
+    if (await card.locator(':scope > .card-body').count() > 0) continue;
+    const header = card.locator(':scope > .card-header');
+    // At the arrow: some headers hold buttons further along.
+    if (await header.count() > 0) await header.click({ position: { x: 14, y: 14 } });
   }
   await settle(page);
 }
 
+async function openNucleus(page, name) {
+  await page.goto(APP_URL);
+  await settle(page);
+  // Search finds it whether or not its locality is open.
+  await page.getByRole('searchbox', { name: 'Search nuclei' }).fill(name);
+  await page.getByText(name, { exact: true }).first().click();
+  await settle(page);
+  await openAllCards(page);
+}
+
+const nameList = title => page => page.locator('label span', { hasText: new RegExp(`^${title}$`) }).first().click();
+// Each is opened on a freshly loaded page of the RICH nucleus.
+const VIEWS = {
+  'circles-plain': page => page.getByRole('button', { name: 'Concentric Circles', exact: true }).click(),
+  'circles-aligned': page => page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click(),
+  'estimate-popup': page => page.locator('svg text', { hasText: 'In Conversation' }).first().click({ force: true }),
+  'contact-list': nameList('Contact'),
+  'promoting-list': nameList('Promoting'),
+  'helping-list': nameList('Helping Others'),
+  'accompanying-list': nameList('Accompanying'),
+  'person-open': page => page.getByText(RICH.person).first().click(),
+  'family-open': page => page.getByText(RICH.family).first().click(),
+  'space-open': page => page.getByText(RICH.space).first().click(),
+  'help-bubble': page => page.getByRole('button', { name: 'Field description' }).first().click(),
+  'parent-choices': async page => {
+    const box = page.getByPlaceholder('Search nuclei…');
+    await box.click();
+    await box.pressSequentially('a');
+  },
+  'activities-group': page => page.getByRole('switch').click(),
+  'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
+};
+
 await clerkSetup({ publishableKey: keys.publishableKey, secretKey: keys.secretKey });
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
-const errors = [];
 try {
   for (const [size, viewport] of Object.entries(SIZES)) {
     const page = await (await browser.newContext({ viewport })).newPage();
+    page.setDefaultTimeout(10_000);
     page.on('pageerror', e => errors.push(`${size}: ${e.message}`));
     page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(APP_URL)) errors.push(`${size}: ${r.status()} ${new URL(r.url()).pathname}`); });
-    const shot = name => page.screenshot({ path: join(out, `${size}-${name}.png`), fullPage: true });
 
     await page.goto(`${APP_URL}/sign-in`);
     await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
     await page.goto(APP_URL);
     await settle(page);
-    await shot('home');
+    await record(page, size, 'home');
+    // Each click removes one from the set, so take the first until none is left.
+    const closed = page.locator('.cluster-arrow:not(.open)');
+    while (await closed.count() > 0) await closed.first().click();
+    await record(page, size, 'home-open');
+
     // Every nucleus the test user can see, so new made-up data needs no change here.
     const names = await page.evaluate(async () => (await (await fetch('/api/initial-data')).json()).rows.map(r => r.nucleus));
     if (names.length === 0) errors.push(`${size}: no nuclei on the home page`);
-    for (const name of names) {
-      await page.goto(APP_URL);
-      await settle(page);
-      await page.getByText(name, { exact: true }).first().click();
-      await settle(page);
-      await openAllCards(page);
-      await shot(name.toLowerCase().replace(/ /g, '-'));
+    for (const name of names.sort()) {
+      await openNucleus(page, name);
+      await record(page, size, name);
+    }
+    for (const [view, open] of Object.entries(VIEWS)) {
+      try {
+        await openNucleus(page, RICH.name);
+        await open(page);
+        await settle(page);
+        await record(page, size, view);
+      } catch (e) {
+        errors.push(`${size} ${view}: ${e.message.split('\n')[0]}`);
+      }
     }
   }
+
+  // One save, read back after a reload.
+  const page = await (await browser.newContext({ viewport: SIZES.laptop })).newPage();
+  await page.goto(`${APP_URL}/sign-in`);
+  await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
+  const total = () => page.locator('div', { has: page.locator(':scope > label', { hasText: /^Total Population$/ }) }).last().locator('input');
+  await openNucleus(page, RICH.name);
+  await total().fill('321');
+  await total().press('Enter');
+  await settle(page);
+  await openNucleus(page, RICH.name);
+  const saved = await total().inputValue();
+  if (saved !== '321') errors.push(`save: Total Population reads "${saved}" after saving 321`);
 } finally {
   await browser.close();
 }
-console.log(`Screenshots: ${out}`);
+console.log(`Saved: ${out}`);
 if (errors.length > 0) {
   console.error(`Problems seen:\n${errors.join('\n')}`);
   process.exitCode = 1;

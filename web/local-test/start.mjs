@@ -96,7 +96,7 @@ async function main() {
   start('API', join(BACKEND_DIR, '.venv', 'bin', 'uvicorn'), ['cluster_notebook.app:app', '--port', String(API_PORT)], inBackend);
   start('Fake SRP worker', python, serveFake, inBackend);
   if (keys) {
-    start('App', join(WEB_DIR, 'node_modules', '.bin', 'next'), ['dev', '--port', String(APP_PORT)], { cwd: WEB_DIR, env: appEnv(process.env, keys) });
+    start('App', join(WEB_DIR, 'node_modules', '.bin', 'next'), ['dev', '--hostname', 'localhost', '--port', String(APP_PORT)], { cwd: WEB_DIR, env: appEnv(process.env, keys) });
     console.log(`\nApp: ${APP_URL}  Sign in as ${TEST_EMAIL} with the code 424242.\n`);
   } else {
     console.log(`\nAPI: ${API_URL}\n`);
