@@ -49,7 +49,7 @@ export async function GET() {
       return {
         id:            cn.id,
         nucleus:       cn.name,
-        parentNucleus: cn.parentNucleus?.name ?? '',
+        parentNucleus: cn.parentName ?? '',
         grouping:      cn.cluster.groupOfClusters ?? '',
         cluster:       cn.cluster.name,
         locality:      cn.locality ?? '',
