@@ -2,14 +2,12 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('./clusterNotebook', () => ({
   getMyPermissions: vi.fn(),
-  getIsAdministrator: vi.fn(),
 }));
 
-import { getNucleusPermissions, isAdministrator } from './access';
-import { getMyPermissions, getIsAdministrator } from './clusterNotebook';
+import { getNucleusPermissions } from './access';
+import { getMyPermissions } from './clusterNotebook';
 
 const mockGetMyPermissions = vi.mocked(getMyPermissions);
-const mockGetIsAdministrator = vi.mocked(getIsAdministrator);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,12 +33,5 @@ describe('getNucleusPermissions', () => {
       canRead: false, canWrite: false, canChangeIdentity: false, canDelete: false,
       canAssignRoles: false, assignableRoles: [], createableEntityTypes: [],
     });
-  });
-});
-
-describe('isAdministrator', () => {
-  test('re-exports getIsAdministrator', async () => {
-    mockGetIsAdministrator.mockResolvedValue(true);
-    expect(await isAdministrator()).toBe(true);
   });
 });

@@ -8,7 +8,7 @@ import {
   getActivitySummaries, updateActivitySummary, getAllNuclei, getNucleusFields, updateNucleus,
   searchIndividuals, createIndividual, getNucleusWorkers, updateNucleusWorkers, individualDisplayName,
   getClusters, createNucleus, deleteNucleus, ClusterNotebookForbiddenError, ClusterNotebookCodedError, pushNucleusToSrp,
-  getMyPermissions, getAssignableRoleDetails, getIsAdministrator, getLocationOptions, getNucleusPeople, getNucleusCounts, getNucleusHouseholds, hideIndividual, unhideIndividual, getPersonDetails, moveIndividuals, getMoveContext, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold,
+  getMyPermissions, getAssignableRoleDetails, getLocationOptions, getNucleusPeople, getNucleusCounts, getNucleusHouseholds, hideIndividual, unhideIndividual, getPersonDetails, moveIndividuals, getMoveContext, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold,
   getAdminClusters, searchPeople, getIndividualRoles, getAdminPlaces, getAssignableRolesAt, grantRole, endRole, getHiddenPeople, getPeopleNotInSrp, getRoleHoldersWithoutAccess, getChangeLog,
   getParticipationSpaces, getParticipationSpace, updateParticipationRecord,
   createParticipationSpace, updateParticipationSpace, createParticipationRecord, deleteParticipationRecord, getSpaceKinds,
@@ -73,9 +73,7 @@ describe('getAllNuclei', () => {
     expect(result[1].parentNucleus).toBeNull();
     expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] });
     expect(result[1].myPermissions.canWrite).toBe(false);
-    // Overview card's nine fields, added 2026-10-08 for Picker's rollup-card
-    // popup diagram -- fetched for every nucleus in the list, not just the one
-    // being viewed.
+    // Overview card's nine fields -- fetched for every nucleus in the list, not just the one being viewed.
     expect(result[0].population).toBe(120);
     expect(result[0].inConversation).toBe(40);
     expect(result[0].accompanying).toBe(1);
@@ -1105,18 +1103,6 @@ describe('getAssignableRoleDetails', () => {
     const result = await getAssignableRoleDetails('Nonexistent');
 
     expect(result).toEqual([]);
-  });
-});
-
-describe('getIsAdministrator', () => {
-  test('returns true for an administrator', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { isAdministrator: true } }));
-    expect(await getIsAdministrator()).toBe(true);
-  });
-
-  test('returns false for a non-administrator', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { isAdministrator: false } }));
-    expect(await getIsAdministrator()).toBe(false);
   });
 });
 

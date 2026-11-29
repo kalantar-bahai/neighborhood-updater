@@ -3,7 +3,7 @@ import { individualDisplayName } from './personName';
 
 // Pure helpers for the Participation card and its routes.
 
-export type SpaceSuggestion = { name: string; kind: string; mode: SpaceMode };
+type SpaceSuggestion = { name: string; kind: string; mode: SpaceMode };
 
 // Names only; the kind keys must exist in cluster-notebook's spaceKinds (availableSuggestions checks).
 export const SPACE_SUGGESTIONS: SpaceSuggestion[] = [
@@ -69,7 +69,7 @@ export function canRecord(space: Pick<ParticipationSpace, 'archivedAt'>, canWrit
   return canWrite && !space.archivedAt;
 }
 
-export type RecordBody = { spaceId: string; date: string; count: number; note: string | null; personIds: string[] };
+type RecordBody = { spaceId: string; date: string; count: number; note: string | null; personIds: string[] };
 type RecordPatch = { date?: string; count?: number; note?: string | null; personIds?: string[] };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -115,7 +115,7 @@ export function parseRecordPatch(body: unknown): { ok: true; id: string; patch: 
   return { ok: true, id: b.id, patch };
 }
 
-export type SpaceBody = { name: string; kind: string; mode: SpaceMode };
+type SpaceBody = { name: string; kind: string; mode: SpaceMode };
 type SpacePatch = { name?: string; kind?: string; archived?: boolean };
 const isKind = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
@@ -151,7 +151,7 @@ export function parseSpacePatch(body: unknown): { ok: true; id: string; patch: S
   return { ok: true, id: b.id, patch };
 }
 
-export type RecordFields = { date: string; count: number; note: string | null; personIds: string[] };
+type RecordFields = { date: string; count: number; note: string | null; personIds: string[] };
 
 // Only the fields that differ, so an edit never clobbers what it didn't touch. People compare as a set; a blank
 // note means "no note" (null).

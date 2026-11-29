@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Household } from '@/lib/clusterNotebook';
 
-export type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null };
+type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null };
 
 // Search everyone in the cluster (name and place path), or create a new person.
 export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder = 'Find a person in this cluster…' }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; placeholder?: string }) {

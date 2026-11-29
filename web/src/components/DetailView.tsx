@@ -81,17 +81,17 @@ function actTotal(acts: (Activity | undefined)[]) {
   }), { act: 0, part: 0, fof: 0 });
 }
 
-function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabelClick, highlighted, onSync, fromSheet, info, labelExtra, named }: {
+function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabelClick, info, labelExtra, named }: {
   // named: people named in this figure's role list, shown after the number as "(4)" (owner, 2026-11-19).
   named?: number;
   label: string; labelExtra?: React.ReactNode; value: string; onChange?: (v: string) => void; onBlur?: () => void; readonly?: boolean; type?: string; integer?: boolean;
-  onLabelClick?: () => void; highlighted?: boolean; onSync?: () => void; fromSheet?: boolean; info?: string;
+  onLabelClick?: () => void; info?: string;
 }) {
   const hasError = integer && !readonly && !isValidInt(value);
   const shownNamed = namedToShow(value || '', named);
-  const cls = [readonly ? 'ro' : '', hasError ? 'error' : '', highlighted ? 'overridden' : ''].filter(Boolean).join(' ');
+  const cls = [readonly ? 'ro' : '', hasError ? 'error' : ''].filter(Boolean).join(' ');
   return (
-    <div className={`field${fromSheet ? ' from-sheet' : ''}`}>
+    <div className="field">
       {onLabelClick
         ? (
           // info sits OUTSIDE both clickable spans entirely (a true sibling of each,
@@ -115,10 +115,6 @@ function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabe
           value={value || ''}
           readOnly={readonly}
           className={cls || undefined}
-          style={{
-            ...(highlighted && onSync ? { paddingRight: 26 } : {}),
-            ...(highlighted ? { borderColor: '#f6ad55', background: '#fffaf0' } : {}),
-          }}
           onChange={e => onChange?.(e.target.value)}
           onBlur={onBlur}
           onKeyDown={onBlur ? (e => { if (e.key === 'Enter') e.currentTarget.blur(); }) : undefined}
@@ -129,22 +125,17 @@ function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabe
             ({shownNamed})
           </span>
         )}
-        {highlighted && onSync && (
-          <button onClick={onSync} title="Sync to list count" style={{ position: 'absolute', right: 5, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: '#d97706', display: 'flex', alignItems: 'center' }}>
-            <IcoSync />
-          </button>
-        )}
       </div>
     </div>
   );
 }
 
-function SelectField({ label, value, options, onChange, fromSheet, optionLabel }: {
-  label: string; value: string; options: string[]; onChange: (v: string) => void; fromSheet?: boolean;
+function SelectField({ label, value, options, onChange, optionLabel }: {
+  label: string; value: string; options: string[]; onChange: (v: string) => void;
   optionLabel?: (o: string) => string;
 }) {
   return (
-    <div className={`field${fromSheet ? ' from-sheet' : ''}`}>
+    <div className="field">
       <label>{label}</label>
       <select value={value || ''} onChange={e => onChange(e.target.value)}>
         {options.map(o => <option key={o} value={o}>{optionLabel ? optionLabel(o) : o || '—'}</option>)}
@@ -399,13 +390,6 @@ const IcoList = () => (
     <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
   </svg>
 );
-const IcoSync = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="23 4 23 10 17 10"/>
-    <polyline points="1 20 1 14 7 14"/>
-    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-  </svg>
-);
 const IcoDiagram2 = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/>
@@ -571,9 +555,6 @@ function AlignedConcentricDiagram({ rings, residing }: { rings: AlignedRingConte
     </svg>
   );
 }
-
-// The 9-figure diagram (ConcentricRainbow, formerly the staggered 9-ring one) lives in its own file,
-// 2026-10-08, so Picker.tsx can also render a rollup version of it from its own popup.
 
 // The Parent Nucleus options under its search box (owner, 2026-11-28). pointerdown and mousedown are cancelled
 // so the box keeps focus until the tap lands where the browser allows it; the box's blur delay covers the rest.

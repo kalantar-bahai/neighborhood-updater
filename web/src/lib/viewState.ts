@@ -1,9 +1,9 @@
 // What is open on each page and where it was scrolled (page key: a nucleus name, or '' for the list), saved in the
 // tab's sessionStorage so a reload finds the page as it was (owner, 2026-11-27). Only nucleus and card names, no
 // personal data. The tab's storage goes when the tab closes; a new tab or a shared link starts afresh.
-export type ViewState = { open: Record<string, Record<string, boolean>>; scroll: Record<string, number> };
+type ViewState = { open: Record<string, Record<string, boolean>>; scroll: Record<string, number> };
 
-export const VIEW_STATE_KEY = 'nucleus-assistant:view-state';
+const VIEW_STATE_KEY = 'nucleus-assistant:view-state';
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 

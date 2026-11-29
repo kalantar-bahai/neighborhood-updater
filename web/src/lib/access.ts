@@ -2,7 +2,6 @@ import { getMyPermissions } from './clusterNotebook';
 import type { PermissionSet } from './clusterNotebook';
 
 export type { PermissionSet };
-export { getIsAdministrator as isAdministrator } from './clusterNotebook';
 
 const NO_ACCESS: PermissionSet = {
   canRead: false, canWrite: false, canChangeIdentity: false, canDelete: false,
