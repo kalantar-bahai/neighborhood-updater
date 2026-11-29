@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AccountInfo } from '@/lib/clusterNotebook';
 import { accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
+import CollapsibleCard from '../CollapsibleCard';
 
 // Row buttons are 44px tall so they are easy to hit on a phone.
 const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 12px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
@@ -140,56 +141,53 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
   const title = accounts ? `Accounts (${activeAccountCount(accounts)})` : 'Accounts';
 
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>{title}</span>
-      </div>
-      {open && (
-        <div className="card-body">
-          {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
-          {!accounts && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
-          {accounts && accounts.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No accounts in this cluster.</div>}
-          {accounts && accounts.length > 0 && (
-            <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name or email…" aria-label="Search accounts" style={{ ...INPUT, marginBottom: 6 }} />
-          )}
-          {found && found.matched === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No accounts match.</div>}
-          {found && found.matched > found.shown.length && (
-            <div style={{ fontSize: 12, color: '#718096' }}>Showing {found.shown.length} of {found.matched}. Search to find others.</div>
-          )}
-          {found && found.shown.map(a => {
-            const id = a.individual.id;
-            const rowBusy = !!busy[id];
-            const removed = accountRemovedNote(a);
-            // Confirmed with cluster-notebook 2026-11-24: removeAccess on yourself throws SELF_LOCKOUT, so your own
-            // row has no "Remove access…". Without `me` every row shows it and the backend still refuses.
-            const isSelf = id === me?.id;
-            // Confirmed with cluster-notebook 2026-11-24: at most one account per person (replace re-points it), so rows key by individual.id.
-            return (
-              <div key={id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
-                <div style={{ fontSize: 14, color: removed ? '#a0aec0' : undefined }}>
-                  {accountLine(a)}
-                  {removed && <span style={{ fontSize: 13, fontStyle: 'italic' }}> · {removed}</span>}
-                </div>
-                {removed ? (
-                  <div style={{ marginTop: 6 }}>
-                    <button type="button" disabled={rowBusy} onClick={() => restore(a)} style={BTN}>
-                      {busy[id] === 'restore' ? 'Restoring…' : 'Restore access'}
-                    </button>
-                  </div>
-                ) : isSelf ? null : confirm?.id === id ? confirmView(a, confirm) : (
-                  <div style={{ marginTop: 6 }}>
-                    <button type="button" disabled={rowBusy} onClick={() => { setErrorFor(id, ''); setConfirm({ id, endRoles: false }); }} style={BTN}>
-                      Remove access…
-                    </button>
-                  </div>
-                )}
-                {rowErrors[id] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[id]}</div>}
-              </div>
-            );
-          })}
-        </div>
+    <CollapsibleCard
+      title={title}
+      open={open}
+      onToggle={() => setOpen(o => !o)}
+    >
+      {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
+      {!accounts && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
+      {accounts && accounts.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No accounts in this cluster.</div>}
+      {accounts && accounts.length > 0 && (
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Search by name or email…" aria-label="Search accounts" style={{ ...INPUT, marginBottom: 6 }} />
       )}
-    </div>
+      {found && found.matched === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No accounts match.</div>}
+      {found && found.matched > found.shown.length && (
+        <div style={{ fontSize: 12, color: '#718096' }}>Showing {found.shown.length} of {found.matched}. Search to find others.</div>
+      )}
+      {found && found.shown.map(a => {
+        const id = a.individual.id;
+        const rowBusy = !!busy[id];
+        const removed = accountRemovedNote(a);
+        // Confirmed with cluster-notebook 2026-11-24: removeAccess on yourself throws SELF_LOCKOUT, so your own
+        // row has no "Remove access…". Without `me` every row shows it and the backend still refuses.
+        const isSelf = id === me?.id;
+        // Confirmed with cluster-notebook 2026-11-24: at most one account per person (replace re-points it), so rows key by individual.id.
+        return (
+          <div key={id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
+            <div style={{ fontSize: 14, color: removed ? '#a0aec0' : undefined }}>
+              {accountLine(a)}
+              {removed && <span style={{ fontSize: 13, fontStyle: 'italic' }}> · {removed}</span>}
+            </div>
+            {removed ? (
+              <div style={{ marginTop: 6 }}>
+                <button type="button" disabled={rowBusy} onClick={() => restore(a)} style={BTN}>
+                  {busy[id] === 'restore' ? 'Restoring…' : 'Restore access'}
+                </button>
+              </div>
+            ) : isSelf ? null : confirm?.id === id ? confirmView(a, confirm) : (
+              <div style={{ marginTop: 6 }}>
+                <button type="button" disabled={rowBusy} onClick={() => { setErrorFor(id, ''); setConfirm({ id, endRoles: false }); }} style={BTN}>
+                  Remove access…
+                </button>
+              </div>
+            )}
+            {rowErrors[id] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[id]}</div>}
+          </div>
+        );
+      })}
+    </CollapsibleCard>
   );
 }

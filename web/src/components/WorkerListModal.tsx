@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { workersWriteBody } from '@/lib/savePayloads';
+import Modal from './Modal';
 
 interface Props {
   title: string;
@@ -211,87 +212,82 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   }
 
   return (
-    <div
-      onClick={onClose}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+    <Modal
+      onBackdropClick={onClose}
+      onEscape={onClose}
+      style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 480, width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 480, width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{title}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
-        </div>
-        <div style={{ fontSize: 12, color: '#718096', marginBottom: 16 }}>{nucleus}</div>
-
-        {importWorkers && importWorkers.length > 0 && (
-          <button
-            onClick={importFromList}
-            disabled={saving}
-            title="Import accompaniers"
-            style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', padding: '4px 8px', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: 6, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1, color: '#2b6cb0', marginBottom: 8 }}
-          >
-            <IcoImport />
-          </button>
-        )}
-
-        <div style={{ overflowY: 'auto', flex: 1, marginBottom: 12 }}>
-          {list.length === 0 && (
-            <div style={{ color: '#a0aec0', fontSize: 13, padding: '8px 0' }}>
-              {single ? 'No contact assigned yet.' : 'No names added yet.'}
-            </div>
-          )}
-          {list.map((worker, i) => (
-            <div key={worker.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
-              {!single && (
-                <>
-                  <button onClick={() => moveUp(i)} disabled={i === 0 || saving}
-                    style={{ background: 'none', border: 'none', cursor: i === 0 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== 0 ? 0.4 : 1, color: i === 0 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↑</button>
-                  <button onClick={() => moveDown(i)} disabled={i === list.length - 1 || saving}
-                    style={{ background: 'none', border: 'none', cursor: i === list.length - 1 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== list.length - 1 ? 0.4 : 1, color: i === list.length - 1 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↓</button>
-                </>
-              )}
-              <span style={{ flex: 1, fontSize: 14 }}>{worker.name}</span>
-              {iconBtn(() => remove(worker.id), 'Remove', '#e53e3e', <IcoTrash />, saving)}
-            </div>
-          ))}
-        </div>
-
-        <div style={{ position: 'relative', marginBottom: 12 }}>
-          <input
-            type="text"
-            value={input}
-            onChange={e => handleInputChange(e.target.value)}
-            onKeyDown={handleInputKeyDown}
-            disabled={saving}
-            placeholder="Search or type a new name..."
-            style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
-          />
-          {(suggestions.length > 0 || searching) && (
-            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e2e8f0', borderRadius: 6, marginTop: 4, maxHeight: 180, overflowY: 'auto', zIndex: 1, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-              {searching && suggestions.length === 0 && (
-                <div style={{ padding: '8px 10px', fontSize: 13, color: '#a0aec0' }}>Searching...</div>
-              )}
-              {suggestions.map((s, i) => (
-                <div
-                  key={s.id}
-                  onClick={() => addWorker(s)}
-                  onMouseEnter={() => setHighlighted(i)}
-                  style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white' }}
-                >
-                  {s.name}{s.place && <span style={{ color: '#718096' }}> · {s.place}</span>}
-                </div>
-              ))}
-              {more && <div style={{ padding: '6px 10px', fontSize: 12, color: '#718096' }}>Keep typing to narrow the list.</div>}
-            </div>
-          )}
-        </div>
-
-        {saving && <div style={{ color: '#718096', fontSize: 12, marginBottom: 8 }}>Saving...</div>}
-        {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{error}</div>}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{title}</div>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
       </div>
-    </div>
+      <div style={{ fontSize: 12, color: '#718096', marginBottom: 16 }}>{nucleus}</div>
+
+      {importWorkers && importWorkers.length > 0 && (
+        <button
+          onClick={importFromList}
+          disabled={saving}
+          title="Import accompaniers"
+          style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', padding: '4px 8px', background: '#ebf8ff', border: '1px solid #bee3f8', borderRadius: 6, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.5 : 1, color: '#2b6cb0', marginBottom: 8 }}
+        >
+          <IcoImport />
+        </button>
+      )}
+
+      <div style={{ overflowY: 'auto', flex: 1, marginBottom: 12 }}>
+        {list.length === 0 && (
+          <div style={{ color: '#a0aec0', fontSize: 13, padding: '8px 0' }}>
+            {single ? 'No contact assigned yet.' : 'No names added yet.'}
+          </div>
+        )}
+        {list.map((worker, i) => (
+          <div key={worker.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
+            {!single && (
+              <>
+                <button onClick={() => moveUp(i)} disabled={i === 0 || saving}
+                  style={{ background: 'none', border: 'none', cursor: i === 0 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== 0 ? 0.4 : 1, color: i === 0 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↑</button>
+                <button onClick={() => moveDown(i)} disabled={i === list.length - 1 || saving}
+                  style={{ background: 'none', border: 'none', cursor: i === list.length - 1 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== list.length - 1 ? 0.4 : 1, color: i === list.length - 1 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↓</button>
+              </>
+            )}
+            <span style={{ flex: 1, fontSize: 14 }}>{worker.name}</span>
+            {iconBtn(() => remove(worker.id), 'Remove', '#e53e3e', <IcoTrash />, saving)}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ position: 'relative', marginBottom: 12 }}>
+        <input
+          type="text"
+          value={input}
+          onChange={e => handleInputChange(e.target.value)}
+          onKeyDown={handleInputKeyDown}
+          disabled={saving}
+          placeholder="Search or type a new name..."
+          style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
+        />
+        {(suggestions.length > 0 || searching) && (
+          <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, background: 'white', border: '1px solid #e2e8f0', borderRadius: 6, marginTop: 4, maxHeight: 180, overflowY: 'auto', zIndex: 1, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
+            {searching && suggestions.length === 0 && (
+              <div style={{ padding: '8px 10px', fontSize: 13, color: '#a0aec0' }}>Searching...</div>
+            )}
+            {suggestions.map((s, i) => (
+              <div
+                key={s.id}
+                onClick={() => addWorker(s)}
+                onMouseEnter={() => setHighlighted(i)}
+                style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white' }}
+              >
+                {s.name}{s.place && <span style={{ color: '#718096' }}> · {s.place}</span>}
+              </div>
+            ))}
+            {more && <div style={{ padding: '6px 10px', fontSize: 12, color: '#718096' }}>Keep typing to narrow the list.</div>}
+          </div>
+        )}
+      </div>
+
+      {saving && <div style={{ color: '#718096', fontSize: 12, marginBottom: 8 }}>Saving...</div>}
+      {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{error}</div>}
+    </Modal>
   );
 }

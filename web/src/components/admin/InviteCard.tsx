@@ -5,6 +5,7 @@ import type { AdminPerson, Invitation, RoleHolding } from '@/lib/clusterNotebook
 import { adminPersonLine, adminPersonTags, currentRolesLine, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
+import CollapsibleCard from '../CollapsibleCard';
 
 const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
 const PRIMARY: React.CSSProperties = { ...BTN, background: '#3182ce', color: 'white', border: '1px solid #3182ce' };
@@ -237,37 +238,36 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
   };
 
   return (
-    <div className="card" ref={rootRef}>
-      <div className="card-header" onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>Invite</span>
-      </div>
-      {(
-        <div className="card-body" style={{ display: open ? undefined : 'none' }}>
-          {form ? formView(form) : <PersonFinder cluster={cluster} onPick={pick} />}
-          {sent && <div style={{ color: '#276749', fontSize: 13, marginTop: 8 }}>{sent}</div>}
+    <CollapsibleCard
+      title="Invite"
+      open={open}
+      onToggle={() => setOpen(o => !o)}
+      keepBody
+      ref={rootRef}
+    >
+      {form ? formView(form) : <PersonFinder cluster={cluster} onPick={pick} />}
+      {sent && <div style={{ color: '#276749', fontSize: 13, marginTop: 8 }}>{sent}</div>}
 
-          <div style={{ fontSize: 14, fontWeight: 600, color: '#2d3748', marginTop: 16 }}>Invitations</div>
-          {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
-          {!invitations && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
-          {invitations && invitations.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No invitations in this cluster.</div>}
-          {invitations && (() => {
-            const { pending, past } = splitInvitations(invitations);
-            return (
-              <>
-                {invitations.length > 0 && pending.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No pending invitations.</div>}
-                {pending.map(invitationRow)}
-                {past.length > 0 && (
-                  <button type="button" onClick={() => setShowPast(v => !v)} aria-expanded={showPast}
-                    style={{ background: 'none', border: 'none', padding: '8px 0', minHeight: 44, cursor: 'pointer', fontSize: 13, color: '#4a5568', textAlign: 'left' }}>
-                    <span style={{ fontSize: 11, marginRight: 6 }}>{showPast ? '▼' : '▶'}</span>Past invitations ({past.length})
-                  </button>
-                )}
-                {showPast && past.map(invitationRow)}
-              </>
-            );
-          })()}
-        </div>
-      )}
-    </div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: '#2d3748', marginTop: 16 }}>Invitations</div>
+      {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
+      {!invitations && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
+      {invitations && invitations.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No invitations in this cluster.</div>}
+      {invitations && (() => {
+        const { pending, past } = splitInvitations(invitations);
+        return (
+          <>
+            {invitations.length > 0 && pending.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No pending invitations.</div>}
+            {pending.map(invitationRow)}
+            {past.length > 0 && (
+              <button type="button" onClick={() => setShowPast(v => !v)} aria-expanded={showPast}
+                style={{ background: 'none', border: 'none', padding: '8px 0', minHeight: 44, cursor: 'pointer', fontSize: 13, color: '#4a5568', textAlign: 'left' }}>
+                <span style={{ fontSize: 11, marginRight: 6 }}>{showPast ? '▼' : '▶'}</span>Past invitations ({past.length})
+              </button>
+            )}
+            {showPast && past.map(invitationRow)}
+          </>
+        );
+      })()}
+    </CollapsibleCard>
   );
 }

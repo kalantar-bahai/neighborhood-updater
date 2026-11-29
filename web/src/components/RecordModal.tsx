@@ -1,11 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, type RecordForm } from '@/lib/participation';
 import PersonSearch from './PersonSearch';
+import Modal from './Modal';
 
 interface Props {
   nucleus: string;
@@ -83,98 +83,96 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
     if (!recordFormChanged(initial, { date, countText, personIds: pickedIds, note })) onClose();
   }
 
-  const modal = (
-    <div
-      onClick={backdropClose}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+  return (
+    <Modal
+      portal
+      onBackdropClick={backdropClose}
+      onEscape={onClose}
+      style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 440, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
     >
-      <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 440, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{space.name}{record ? ' · edit' : ''}</div>
-          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, minWidth: 44, minHeight: 44 }}>×</button>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{space.name}{record ? ' · edit' : ''}</div>
+        <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, minWidth: 44, minHeight: 44 }}>×</button>
+      </div>
 
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>Date</label>
-          <input type="date" value={date} onChange={e => setDate(e.target.value)} style={INPUT} />
-        </div>
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>Date</label>
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={INPUT} />
+      </div>
 
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>{running ? 'How many to add' : '# participants'}</label>
-          <input type="text" inputMode="numeric" value={countText} onChange={e => setCountText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); }} style={INPUT} />
-          {count !== null && count < picked.length && <div style={{ fontSize: 12, color: '#c53030', marginTop: 4 }}>{picked.length} named, so at least {picked.length}.</div>}
-        </div>
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>{running ? 'How many to add' : '# participants'}</label>
+        <input type="text" inputMode="numeric" value={countText} onChange={e => setCountText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') save(); }} style={INPUT} />
+        {count !== null && count < picked.length && <div style={{ fontSize: 12, color: '#c53030', marginTop: 4 }}>{picked.length} named, so at least {picked.length}.</div>}
+      </div>
 
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>Who came (optional){named && <span style={{ fontWeight: 400, color: '#718096' }}> · {named}</span>}</label>
-          {picked.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-              {picked.map(p => (
-                <button key={p.id} onClick={() => setPicked(picked.filter(x => x.id !== p.id))} aria-label={`Remove ${p.name}`} style={{ ...CHIP, background: '#2b6cb0', borderColor: '#2b6cb0', color: 'white' }}>
-                  {p.name} ×
-                </button>
-              ))}
-            </div>
-          )}
-          {choices.length > 0 && (
-            <>
-              <div style={{ fontSize: 12, color: '#718096', marginBottom: 4 }}>Came last time</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                {choices.map(p => (
-                  <button key={p.id} onClick={() => pick({ id: p.id, name: individualDisplayName(p) })} style={CHIP}>+ {individualDisplayName(p)}</button>
-                ))}
-              </div>
-            </>
-          )}
-          {searching ? (
-            <PersonSearch
-              nucleus={nucleus}
-              hiddenIds={[]}
-              placeholder="Find or add a person…"
-              onPick={p => { pick({ id: p.id, name: p.name }); setSearching(false); }}
-            />
-          ) : (
-            <button onClick={() => setSearching(true)} style={{ ...CHIP, background: 'white', borderColor: '#cbd5e0', color: '#2a4365' }}>+ Someone else</button>
-          )}
-        </div>
-
-        <div className="field" style={{ marginBottom: 16 }}>
-          <label>Note</label>
-          <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} style={{ ...INPUT, minHeight: 64, fontFamily: 'inherit' }} />
-        </div>
-
-        {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}
-
-        {confirmDelete ? (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: '#c53030' }}>Delete this record?</span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => setConfirmDelete(false)} style={{ minHeight: 44, fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}>Keep it</button>
-              <button onClick={() => record && void send('DELETE', { id: record.id })} disabled={busy} style={{ minHeight: 44, fontSize: 13, fontWeight: 600, color: 'white', background: '#c53030', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: busy ? 'default' : 'pointer' }}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div>
-              {record && (
-                <button onClick={() => setConfirmDelete(true)} disabled={busy} style={{ minHeight: 44, fontSize: 13, color: '#c53030', background: 'none', border: '1px solid #feb2b2', borderRadius: 6, padding: '6px 14px', cursor: busy ? 'default' : 'pointer' }}>Delete</button>
-              )}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={onClose} style={{ minHeight: 44, fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}>Cancel</button>
-              <button
-                onClick={save}
-                disabled={!canSave}
-                style={{ minHeight: 44, fontSize: 13, fontWeight: 600, color: 'white', background: canSave ? '#2b6cb0' : '#a0aec0', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: canSave ? 'pointer' : 'default' }}
-              >
-                {busy ? 'Saving…' : 'Save'}
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>Who came (optional){named && <span style={{ fontWeight: 400, color: '#718096' }}> · {named}</span>}</label>
+        {picked.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+            {picked.map(p => (
+              <button key={p.id} onClick={() => setPicked(picked.filter(x => x.id !== p.id))} aria-label={`Remove ${p.name}`} style={{ ...CHIP, background: '#2b6cb0', borderColor: '#2b6cb0', color: 'white' }}>
+                {p.name} ×
               </button>
-            </div>
+            ))}
           </div>
         )}
+        {choices.length > 0 && (
+          <>
+            <div style={{ fontSize: 12, color: '#718096', marginBottom: 4 }}>Came last time</div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
+              {choices.map(p => (
+                <button key={p.id} onClick={() => pick({ id: p.id, name: individualDisplayName(p) })} style={CHIP}>+ {individualDisplayName(p)}</button>
+              ))}
+            </div>
+          </>
+        )}
+        {searching ? (
+          <PersonSearch
+            nucleus={nucleus}
+            hiddenIds={[]}
+            placeholder="Find or add a person…"
+            onPick={p => { pick({ id: p.id, name: p.name }); setSearching(false); }}
+          />
+        ) : (
+          <button onClick={() => setSearching(true)} style={{ ...CHIP, background: 'white', borderColor: '#cbd5e0', color: '#2a4365' }}>+ Someone else</button>
+        )}
       </div>
-    </div>
+
+      <div className="field" style={{ marginBottom: 16 }}>
+        <label>Note</label>
+        <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} style={{ ...INPUT, minHeight: 64, fontFamily: 'inherit' }} />
+      </div>
+
+      {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}
+
+      {confirmDelete ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, color: '#c53030' }}>Delete this record?</span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setConfirmDelete(false)} style={{ minHeight: 44, fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}>Keep it</button>
+            <button onClick={() => record && void send('DELETE', { id: record.id })} disabled={busy} style={{ minHeight: 44, fontSize: 13, fontWeight: 600, color: 'white', background: '#c53030', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: busy ? 'default' : 'pointer' }}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div>
+            {record && (
+              <button onClick={() => setConfirmDelete(true)} disabled={busy} style={{ minHeight: 44, fontSize: 13, color: '#c53030', background: 'none', border: '1px solid #feb2b2', borderRadius: 6, padding: '6px 14px', cursor: busy ? 'default' : 'pointer' }}>Delete</button>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={onClose} style={{ minHeight: 44, fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}>Cancel</button>
+            <button
+              onClick={save}
+              disabled={!canSave}
+              style={{ minHeight: 44, fontSize: 13, fontWeight: 600, color: 'white', background: canSave ? '#2b6cb0' : '#a0aec0', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: canSave ? 'pointer' : 'default' }}
+            >
+              {busy ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
-  return createPortal(modal, document.body);
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
 import { adminPersonLine, adminPersonTags, findPeople, roleHoldingLine } from '@/lib/admin';
+import CollapsibleCard from '../CollapsibleCard';
 
 const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
 const INPUT: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
@@ -39,37 +40,34 @@ export default function NoAccountCard({ cluster, version, onInvite }: { cluster:
   const title = people ? `No account yet (${people.length})` : 'No account yet';
 
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>{title}</span>
-      </div>
-      {open && (
-        <div className="card-body">
-          {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
-          {!people && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
-          {people && people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>Everyone with a role here can sign in.</div>}
-          {people && people.length > 0 && (
-            <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name or place…" aria-label="Search people with no account" style={{ ...INPUT, marginBottom: 6 }} />
-          )}
-          {found && found.matched === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one matches.</div>}
-          {found && found.matched > found.shown.length && (
-            <div style={{ fontSize: 12, color: '#718096' }}>Showing {found.shown.length} of {found.matched}. Search to find others.</div>
-          )}
-          {found && found.shown.map(p => (
-            <div key={p.individual.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
-              <div style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                <span>{adminPersonLine(p)}</span>
-                {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
-              </div>
-              {p.roles && p.roles.length > 0 && (
-                <div style={{ fontSize: 13, color: '#718096', marginTop: 2 }}>{p.roles.map(roleHoldingLine).join('; ')}</div>
-              )}
-              <button type="button" onClick={() => onInvite(p)} style={{ ...BTN, marginTop: 6 }}>Invite…</button>
-            </div>
-          ))}
-        </div>
+    <CollapsibleCard
+      title={title}
+      open={open}
+      onToggle={() => setOpen(o => !o)}
+    >
+      {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
+      {!people && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
+      {people && people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>Everyone with a role here can sign in.</div>}
+      {people && people.length > 0 && (
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Search by name or place…" aria-label="Search people with no account" style={{ ...INPUT, marginBottom: 6 }} />
       )}
-    </div>
+      {found && found.matched === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one matches.</div>}
+      {found && found.matched > found.shown.length && (
+        <div style={{ fontSize: 12, color: '#718096' }}>Showing {found.shown.length} of {found.matched}. Search to find others.</div>
+      )}
+      {found && found.shown.map(p => (
+        <div key={p.individual.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
+          <div style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
+            <span>{adminPersonLine(p)}</span>
+            {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
+          </div>
+          {p.roles && p.roles.length > 0 && (
+            <div style={{ fontSize: 13, color: '#718096', marginTop: 2 }}>{p.roles.map(roleHoldingLine).join('; ')}</div>
+          )}
+          <button type="button" onClick={() => onInvite(p)} style={{ ...BTN, marginTop: 6 }}>Invite…</button>
+        </div>
+      ))}
+    </CollapsibleCard>
   );
 }

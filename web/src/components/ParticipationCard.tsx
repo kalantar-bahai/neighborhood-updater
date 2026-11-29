@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ParticipationSpace, SpaceKind } from '@/lib/clusterNotebook';
 import { spaceRowSummary } from '@/lib/participation';
 import SpaceFormModal from './SpaceFormModal';
+import CollapsibleCard from './CollapsibleCard';
 
 interface Props {
   nucleus: string;
@@ -53,56 +54,11 @@ export default function ParticipationCard({ nucleus, canWrite, open, onOpenChang
   }, [refreshKey]);
 
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => onOpenChange(!open)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>Gatherings</span>
-      </div>
-      {open && <div className="card-body">
-        {loadError && (
-          <div style={{ marginBottom: 8 }}>
-            <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{loadError}</div>
-            <button
-              onClick={() => { setLoadError(''); void load(); }}
-              style={{ minHeight: 44, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' }}
-            >
-              Try again
-            </button>
-          </div>
-        )}
-        {!loadError && spaces === null && <div style={{ fontSize: 13, color: '#718096' }}>Loading…</div>}
-        {spaces?.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No spaces yet.</div>}
-        {spaces?.map(space => {
-          const s = spaceRowSummary(space);
-          return (
-            <button
-              key={space.id}
-              onClick={() => onOpenSpace(space.id)}
-              style={{ display: 'flex', width: '100%', minHeight: 44, alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 4px', background: 'none', border: 'none', borderBottom: '1px solid #edf2f7', cursor: 'pointer', textAlign: 'left' }}
-            >
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: '#2d3748' }}>
-                  {space.name}
-                  {space.mode === 'RUNNING' && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: '#2b6cb0', background: '#ebf8ff', borderRadius: 10, padding: '1px 8px' }}>Count</span>}
-                </span>
-                <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{s.detail}</span>
-              </span>
-              <span style={{ textAlign: 'right', flexShrink: 0 }}>
-                <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: '#2d3748' }}>{s.value}</span>
-                {s.caption && <span style={{ display: 'block', fontSize: 11, color: '#718096' }}>{s.caption}</span>}
-              </span>
-            </button>
-          );
-        })}
-        {canWrite && spaces && (
-          <button
-            onClick={() => setAdding(true)}
-            style={{ minHeight: 44, marginTop: 8, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' }}
-          >
-            + Add a space
-          </button>
-        )}
-      </div>}
-      {adding && (
+    <CollapsibleCard
+      title="Gatherings"
+      open={open}
+      onToggle={() => onOpenChange(!open)}
+      after={adding && (
         <SpaceFormModal
           nucleus={nucleus}
           kinds={kinds}
@@ -114,6 +70,50 @@ export default function ParticipationCard({ nucleus, canWrite, open, onOpenChang
           }}
         />
       )}
-    </div>
+    >
+      {loadError && (
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{loadError}</div>
+          <button
+            onClick={() => { setLoadError(''); void load(); }}
+            style={{ minHeight: 44, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' }}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+      {!loadError && spaces === null && <div style={{ fontSize: 13, color: '#718096' }}>Loading…</div>}
+      {spaces?.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No spaces yet.</div>}
+      {spaces?.map(space => {
+        const s = spaceRowSummary(space);
+        return (
+          <button
+            key={space.id}
+            onClick={() => onOpenSpace(space.id)}
+            style={{ display: 'flex', width: '100%', minHeight: 44, alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 4px', background: 'none', border: 'none', borderBottom: '1px solid #edf2f7', cursor: 'pointer', textAlign: 'left' }}
+          >
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: '#2d3748' }}>
+                {space.name}
+                {space.mode === 'RUNNING' && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: '#2b6cb0', background: '#ebf8ff', borderRadius: 10, padding: '1px 8px' }}>Count</span>}
+              </span>
+              <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{s.detail}</span>
+            </span>
+            <span style={{ textAlign: 'right', flexShrink: 0 }}>
+              <span style={{ display: 'block', fontSize: 16, fontWeight: 700, color: '#2d3748' }}>{s.value}</span>
+              {s.caption && <span style={{ display: 'block', fontSize: 11, color: '#718096' }}>{s.caption}</span>}
+            </span>
+          </button>
+        );
+      })}
+      {canWrite && spaces && (
+        <button
+          onClick={() => setAdding(true)}
+          style={{ minHeight: 44, marginTop: 8, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' }}
+        >
+          + Add a space
+        </button>
+      )}
+    </CollapsibleCard>
   );
 }
