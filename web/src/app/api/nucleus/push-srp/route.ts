@@ -1,14 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
 import { getNucleusPermissions } from '@/lib/access';
 import { getNucleusFields, pushNucleusToSrp } from '@/lib/clusterNotebook';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
+import { requireSignedIn } from '@/lib/routeAuth';
 
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
 
   const { name } = await req.json();
   if (!name) return NextResponse.json({ error: 'Missing name' }, { status: 400 });

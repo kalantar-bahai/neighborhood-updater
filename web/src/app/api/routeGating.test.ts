@@ -186,3 +186,21 @@ describe('workers POST role strings', () => {
     expect(vi.mocked(cn.updateNucleusWorkers).mock.calls.map(c => c[3])).toEqual([true, false, false]);
   });
 });
+
+describe('nucleus PUT errors', () => {
+  it('answers BAD_CLUSTER from the create with 400 and its message', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ createableEntityTypes: ['nucleus'] }));
+    vi.mocked(data.createRowData).mockRejectedValue(Object.assign(new data.CodedError('Unknown cluster', 'BAD_CLUSTER'), { code: 'BAD_CLUSTER' }));
+    const res = await nucleus.PUT(send('nucleus', 'PUT', { formData: { identity: { cluster: 'North' } } }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Unknown cluster' });
+  });
+});
+
+describe('families POST refusal text', () => {
+  it('words its own 403', async () => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(noWrite);
+    const res = await families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' }));
+    expect(await res.json()).toEqual({ error: "You can't change this family." });
+  });
+});
