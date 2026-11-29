@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash } from '@/lib/srp';
 import { presetLocalityId, type CreatePreset } from '@/lib/createPreset';
+import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
 // A part the "+ Add" already filled in: shown, not editable.
@@ -62,9 +63,8 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   async function loadLocalities(next: string, presetLocality?: string) {
     try {
       const res = await fetch(`/api/locations?cluster=${encodeURIComponent(next)}`);
-      const data = await res.json();
+      const data = await readJsonStrict(res, 'Could not load localities');
       if (latestCluster.current !== next) return; // cluster changed again; stale response
-      if (!res.ok) throw new Error(data.error || 'Could not load localities');
       const list: LocalityOption[] = data.localities ?? [];
       setLocalities(list);
       if (presetLocality) setLocalityId(presetLocalityId(list, presetLocality));
@@ -91,13 +91,8 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
     setCreating(true);
     setError('');
     try {
-      const res = await fetch('/api/nucleus', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ formData: createPayload({ name: nucleus, cluster, locality, localityId, createInSrp, parentId: preset?.parentId }) }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
+      const res = await sendJson('/api/nucleus', 'PUT', { formData: createPayload({ name: nucleus, cluster, locality, localityId, createInSrp, parentId: preset?.parentId }) });
+      const data = await readJsonStrict(res, 'Create failed');
       onCreated(nucleus.trim(), data.notice ?? undefined);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));

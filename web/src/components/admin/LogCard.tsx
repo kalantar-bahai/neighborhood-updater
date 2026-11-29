@@ -2,10 +2,10 @@
 
 import { useRef, useState } from 'react';
 import type { LogEntry } from '@/lib/clusterNotebook';
+import { adminRead } from '@/lib/apiClient';
 import { logHeadline, logChanges, logRefusal, nextLogCursor, mergeLogPages } from '@/lib/admin';
 import CollapsibleCard from '../CollapsibleCard';
-
-const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 12px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
+import { ROW_BTN as BTN } from './styles';
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -27,21 +27,15 @@ export default function LogCard({ cluster }: { cluster: string }) {
     const seq = ++readSeq.current;
     setError('');
     setLoading(true);
-    try {
-      const qs = new URLSearchParams({ cluster });
-      if (cursor) { qs.set('before', cursor.before); qs.set('beforeId', cursor.beforeId); }
-      const res = await fetch(`/api/admin/log?${qs}`);
-      const data = await res.json();
-      if (seq !== readSeq.current) return;
-      if (!res.ok || data.error) { setError(data.error || "Couldn't load the log."); return; }
-      const page: LogEntry[] = data.entries;
-      setEntries(prev => (cursor && prev ? mergeLogPages(prev, page) : page));
-      setLastPage(page);
-    } catch {
-      if (seq === readSeq.current) setError("Couldn't load the log. Please try again.");
-    } finally {
-      if (seq === readSeq.current) setLoading(false);
-    }
+    const qs = new URLSearchParams({ cluster });
+    if (cursor) { qs.set('before', cursor.before); qs.set('beforeId', cursor.beforeId); }
+    const { data, error } = await adminRead(`/api/admin/log?${qs}`, "Couldn't load the log");
+    if (seq !== readSeq.current) return;
+    setLoading(false);
+    if (error) { setError(error); return; }
+    const page: LogEntry[] = data.entries;
+    setEntries(prev => (cursor && prev ? mergeLogPages(prev, page) : page));
+    setLastPage(page);
   };
 
   const toggle = () => {

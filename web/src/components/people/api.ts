@@ -1,4 +1,4 @@
-import { readJson } from '@/lib/readJson';
+import { readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
 import type { Details, Moves } from './shared';
@@ -34,11 +34,7 @@ export async function fetchDetails(nucleus: string, personId: string): Promise<D
 
 // Move one person to a location. Throws when the move fails or is refused at once.
 export async function postMove(nucleus: string, individualId: string, locationId: string) {
-  const res = await fetch('/api/move', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nucleus, individualId, locationId }),
-  });
+  const res = await sendJson('/api/move', 'POST', { nucleus, individualId, locationId });
   const data = await readJson(res, 'The move failed');
   const refused = moveResultError(data.result);
   if (refused) throw new Error(refused);
@@ -52,21 +48,13 @@ export async function writeRole(nucleus: string, role: string, personId: string,
   const data = await readJson(res, `Failed to load ${roleLabel(role).label}`);
   const currentIds = (data.workers as { id: string }[]).map(w => w.id);
   const personIds = nextRoleIds(currentIds, personId, on, SINGLE_ROLES.includes(role));
-  const post = await fetch('/api/workers', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: workersWriteBody(nucleus, role, personIds, true),
-  });
+  const post = await sendJson('/api/workers', 'POST', workersWriteBody(nucleus, role, personIds, true));
   await readJson(post, `Failed to save ${roleLabel(role).label}`);
 }
 
 // Hide or unhide one person at a nucleus.
 export async function postHide(nucleus: string, individualId: string, hidden: boolean, reason?: string) {
-  const res = await fetch('/api/hide', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nucleus, individualId, hidden, ...(reason ? { reason } : {}) }),
-  });
+  const res = await sendJson('/api/hide', 'POST', { nucleus, individualId, hidden, ...(reason ? { reason } : {}) });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
     throw new Error(data.error || (hidden ? "Couldn't hide" : "Couldn't unhide"));

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ParticipationSpace, SpaceKind } from '@/lib/clusterNotebook';
 import { spaceRowSummary } from '@/lib/participation';
+import { readJsonLenient } from '@/lib/apiClient';
 import SpaceFormModal from './SpaceFormModal';
 import CollapsibleCard from './CollapsibleCard';
 
@@ -26,8 +27,7 @@ export default function ParticipationCard({ nucleus, canWrite, open, onOpenChang
   async function load() {
     try {
       const res = await fetch(`/api/participation/spaces?nucleus=${encodeURIComponent(nucleus)}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not load spaces.');
+      const data = await readJsonLenient(res, 'Could not load spaces.');
       setSpaces(data.spaces ?? []);
       setKinds(data.kinds ?? []);
       setLoadError('');

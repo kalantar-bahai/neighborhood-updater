@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ParticipationRecord, SpaceDetail, SpaceKind } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { canRecord, namedLabel, namedPeople, shortDate } from '@/lib/participation';
+import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
 
@@ -37,9 +38,8 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
 
   async function fetchPage(offset: number) {
     const res = await fetch(offset ? `${url}&offset=${offset}` : url);
-    const data = await res.json().catch(() => ({}));
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(data.error || 'Could not load this space.');
+    const data = await readJsonLenient(res, 'Could not load this space.');
     return data as { space: SpaceDetail; kinds: SpaceKind[] };
   }
 
@@ -84,9 +84,8 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
     setRestoring(true);
     setRestoreError('');
     try {
-      const res = await fetch('/api/participation/spaces', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nucleus, id: spaceId, archived: false }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not restore this space.');
+      const res = await sendJson('/api/participation/spaces', 'PATCH', { nucleus, id: spaceId, archived: false });
+      await readJsonLenient(res, 'Could not restore this space.');
       await load();
     } catch (e: unknown) {
       setRestoreError(e instanceof Error ? e.message : String(e));

@@ -5,6 +5,8 @@ import { createPortal } from 'react-dom';
 import type { RoleGrant } from '@/lib/clusterNotebook';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
+import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
+import { useDebouncedSearch } from './useDebouncedSearch';
 
 interface Props {
   nucleus: string;
@@ -67,8 +69,6 @@ export default function ManageAccessCard({ nucleus }: Props) {
   useEffect(() => {
     if (!saving) gate.release();
   }, [saving, gate]);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const searchSeq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   // Suggestions render through a portal into document.body, positioned from
   // the input's own bounding rect -- DetailView's `.card` sets `overflow:
@@ -91,8 +91,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
         if (options.length === 0) { setEntries([]); return; }
         const results = await Promise.all(options.map(async role => {
           const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}`);
-          const workersData = await res.json();
-          if (!res.ok) throw new Error(workersData.error || `Failed to load current ${role}s`);
+          const workersData = await readJsonStrict(res, `Failed to load current ${role}s`);
           return (workersData.workers as Worker[]).map(w => ({ id: w.id, name: w.name, role }));
         }));
         setEntries(results.flat());
@@ -111,29 +110,12 @@ export default function ManageAccessCard({ nucleus }: Props) {
     setDropdownPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
   }
 
-  useEffect(() => {
-    const query = input.trim();
-    if (!query) return;
-    const seq = ++searchSeq.current;
-    debounceRef.current = setTimeout(async () => {
-      if (seq !== searchSeq.current) return;
-      setSearching(true);
-      positionDropdown();
-      try {
-        const res = await fetch(`/api/individuals?nucleus=${encodeURIComponent(nucleus)}&search=${encodeURIComponent(query)}`);
-        const data = await res.json();
-        if (seq !== searchSeq.current) return;
-        if (!res.ok) throw new Error(data.error || 'Search failed');
-        setSuggestions(data.individuals);
-        setHighlighted(0);
-      } catch (e: unknown) {
-        if (seq === searchSeq.current) setActionError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (seq === searchSeq.current) { setSearching(false); setSettledQuery(query); }
-      }
-    }, 250);
-    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [input, nucleus]);
+  useDebouncedSearch<Worker>(input, nucleus, {
+    start: () => { setSearching(true); positionDropdown(); },
+    found: people => { setSuggestions(people); setHighlighted(0); },
+    failed: setActionError,
+    settled: query => { setSearching(false); setSettledQuery(query); },
+  });
 
   function handleInputChange(value: string) {
     setInput(value);
@@ -162,13 +144,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
     setSaving(true);
     setActionError(null);
     try {
-      const res = await fetch('/api/workers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nucleus, type: role, personIds }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Save failed');
+      const res = await sendJson('/api/workers', 'POST', { nucleus, type: role, personIds });
+      const data = await readJsonStrict(res, 'Save failed');
       const updated = (data.workers as Worker[]).map(w => ({ id: w.id, name: w.name, role }));
       setEntries(prev => [...(prev ?? []).filter(e => e.role !== role), ...updated]);
     } catch (e: unknown) {
@@ -191,13 +168,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
     setSaving(true);
     setActionError(null);
     try {
-      const res = await fetch('/api/individuals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nucleus, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Create failed');
+      const data = await createIndividual(nucleus, name);
       setInput('');
       setSuggestions([]);
       setDropdownPos(null);

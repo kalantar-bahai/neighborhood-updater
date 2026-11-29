@@ -2,11 +2,10 @@
 
 import { useRef, useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
+import { adminRead } from '@/lib/apiClient';
 import { adminPersonLine, adminPersonTags, createdNote, findPeople } from '@/lib/admin';
 import CollapsibleCard from '../CollapsibleCard';
-
-const INPUT: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
-const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' };
+import { INPUT, ROW_BTN, TAG } from './styles';
 
 const SHOWN = 20;
 
@@ -24,15 +23,10 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
   const load = async () => {
     const seq = ++readSeq.current;
     setLoadError('');
-    try {
-      const res = await fetch(`/api/admin/not-in-srp?cluster=${encodeURIComponent(cluster)}`);
-      const data = await res.json();
-      if (seq !== readSeq.current) return;
-      if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load this list."); return; }
-      setPeople(data.people);
-    } catch {
-      if (seq === readSeq.current) setLoadError("Couldn't load this list. Please try again.");
-    }
+    const { data, error } = await adminRead(`/api/admin/not-in-srp?cluster=${encodeURIComponent(cluster)}`, "Couldn't load this list");
+    if (seq !== readSeq.current) return;
+    if (error) { setLoadError(error); return; }
+    setPeople(data.people);
   };
 
   const toggle = () => {
@@ -54,7 +48,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
       {loadError && (
         <div style={{ color: '#c53030', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{loadError}</span>
-          {!people && <button type="button" onClick={() => void load()} style={{ fontSize: 13, padding: '4px 12px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' }}>Try again</button>}
+          {!people && <button type="button" onClick={() => void load()} style={ROW_BTN}>Try again</button>}
         </div>
       )}
       {!people && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}

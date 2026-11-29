@@ -1,13 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
 import { adminPersonLine, adminPersonTags, findPeople, roleHoldingLine } from '@/lib/admin';
 import CollapsibleCard from '../CollapsibleCard';
-
-const BTN: React.CSSProperties = { fontSize: 13, padding: '4px 10px', minHeight: 44, borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
-const INPUT: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
-const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' };
+import { useClusterList } from './useClusterList';
+import { INPUT, TAG, TALL_BTN as BTN } from './styles';
 
 const SHOWN = 20;
 
@@ -16,25 +14,10 @@ const SHOWN = 20;
 // Keyed by cluster in AdminClient.
 export default function NoAccountCard({ cluster, version, onInvite }: { cluster: string; version: number; onInvite: (p: AdminPerson) => void }) {
   const [open, setOpen] = useState(true);
-  const [people, setPeople] = useState<AdminPerson[] | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [search, setSearch] = useState('');
-
-  // Latest read; an older read never overwrites a newer one.
-  const readSeq = useRef(0);
-
   // A re-read (version changed) keeps the list showing; only a first read shows "Loading…".
-  useEffect(() => {
-    const seq = ++readSeq.current;
-    fetch(`/api/admin/no-account?cluster=${encodeURIComponent(cluster)}`)
-      .then(async res => {
-        const data = await res.json();
-        if (seq !== readSeq.current) return;
-        if (!res.ok || data.error) { setLoadError(data.error || "Couldn't load this list."); return; }
-        setLoadError(''); setPeople(data.people);
-      })
-      .catch(() => { if (seq === readSeq.current) setLoadError("Couldn't load this list. Please try again."); });
-  }, [cluster, version]);
+  const { list: people, loadError } = useClusterList<AdminPerson>(
+    `/api/admin/no-account?cluster=${encodeURIComponent(cluster)}`, 'people', "Couldn't load this list", version);
+  const [search, setSearch] = useState('');
 
   const found = people && people.length > 0 ? findPeople(people, search, SHOWN) : null;
   const title = people ? `No account yet (${people.length})` : 'No account yet';

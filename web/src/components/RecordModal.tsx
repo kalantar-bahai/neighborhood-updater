@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, type RecordForm } from '@/lib/participation';
+import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import PersonSearch from './PersonSearch';
 import Modal from './Modal';
 
@@ -56,9 +57,8 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/participation/records', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nucleus, ...body }) });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not save that.');
+      const res = await sendJson('/api/participation/records', method, { nucleus, ...body });
+      await readJsonLenient(res, 'Could not save that.');
       onSaved();
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
