@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/readJson';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
 import type { Details, Moves } from './shared';
@@ -9,11 +10,7 @@ export const SINGLE_ROLES = ['contact'];
 // Everyone on the card, and where a person can be moved.
 export function fetchPeople(nucleus: string): Promise<{ people: PersonRow[]; move?: Moves }> {
   return fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`)
-    .then(async res => {
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to load people');
-      return data;
-    });
+    .then(res => readJson(res, 'Failed to load people'));
 }
 
 // One person's details. Never throws: a failure comes back as status 'error'.
@@ -42,8 +39,7 @@ export async function postMove(nucleus: string, individualId: string, locationId
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nucleus, individualId, locationId }),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'The move failed');
+  const data = await readJson(res, 'The move failed');
   const refused = moveResultError(data.result);
   if (refused) throw new Error(refused);
 }
@@ -53,8 +49,7 @@ export async function postMove(nucleus: string, individualId: string, locationId
 // them (a default write keeps hidden holders missing from the list).
 export async function writeRole(nucleus: string, role: string, personId: string, on: boolean) {
   const res = await fetch(workersReadUrl(nucleus, role));
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `Failed to load ${roleLabel(role).label}`);
+  const data = await readJson(res, `Failed to load ${roleLabel(role).label}`);
   const currentIds = (data.workers as { id: string }[]).map(w => w.id);
   const personIds = nextRoleIds(currentIds, personId, on, SINGLE_ROLES.includes(role));
   const post = await fetch('/api/workers', {
@@ -62,8 +57,7 @@ export async function writeRole(nucleus: string, role: string, personId: string,
     headers: { 'Content-Type': 'application/json' },
     body: workersWriteBody(nucleus, role, personIds, true),
   });
-  const postData = await post.json();
-  if (!post.ok) throw new Error(postData.error || `Failed to save ${roleLabel(role).label}`);
+  await readJson(post, `Failed to save ${roleLabel(role).label}`);
 }
 
 // Hide or unhide one person at a nucleus.

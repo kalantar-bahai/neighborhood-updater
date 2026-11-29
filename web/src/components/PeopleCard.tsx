@@ -88,6 +88,8 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
 
   // The person whose editor is open, read by async work that must not land on someone else.
   const editingId = useRef<string | null>(null);
+  // Counts details requests, so only the newest answer is shown (closing and reopening a person asks again).
+  const detailsRequest = useRef(0);
 
   function startEdit(e: Editing) {
     if (saving) return;
@@ -110,9 +112,10 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
   }
 
   async function loadDetails(personId: string) {
+    const request = ++detailsRequest.current;
     const next = await fetchDetails(nucleus, personId);
     // Drop the answer if the panel has closed or switched to someone else meanwhile.
-    if (editingId.current === personId) setDetails(next);
+    if (editingId.current === personId && detailsRequest.current === request) setDetails(next);
   }
 
   function close() {
@@ -256,8 +259,12 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
     }
   }
 
-  if (loadError) return <div style={{ fontSize: 13, color: '#c53030' }}>{loadError}</div>;
-  if (!rows) return <div style={{ fontSize: 13, color: '#718096' }}>Loading people…</div>;
+  // Only a first load that fails replaces the card. A failed re-read keeps the list, with a note above it.
+  if (!rows) {
+    return loadError
+      ? <div style={{ fontSize: 13, color: '#c53030' }}>{loadError}</div>
+      : <div style={{ fontSize: 13, color: '#718096' }}>Loading people…</div>;
+  }
 
   const filters = peopleFilters(rows, isHome);
   const activeFilter = filters.some(f => f.key === filter) ? filter : 'all';
@@ -310,6 +317,12 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
 
   return (
     <div>
+      {loadError && (
+        <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>Couldn&apos;t refresh this list: {loadError}</span>
+          <button type="button" onClick={() => setReloads(n => n + 1)} style={btn('white', '#4a5568', '#cbd5e0')}>Try again</button>
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
         <select value={activeFilter} onChange={e => setFilter(e.target.value)} aria-label="Filter people" style={{ width: 'auto' }}>
           {filters.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
