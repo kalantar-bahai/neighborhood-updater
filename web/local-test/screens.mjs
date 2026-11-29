@@ -35,6 +35,8 @@ async function htmlOf(page) {
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID')
     .replace(/\d{1,2}\/\d{1,2}\/\d{4}, \d{1,2}:\d{2}:\d{2}\s?[AP]M/g, 'WHEN')
     .replace(/[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2}\s?[AP]M/g, 'WHEN')
+    // Admin change log: entries made in the same moment come in any order, so only their shape is compared.
+    .replace(/(System|Ada Example) · [^<]*/g, 'LOG ENTRY')
     .replace(/></g, '>\n<');
 }
 
