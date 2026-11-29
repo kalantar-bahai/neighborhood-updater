@@ -1,6 +1,4 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
-import { getNucleusPermissions } from '@/lib/access';
 import {
   addHouseholdMember,
   createHousehold,
@@ -11,40 +9,31 @@ import {
   setHouseholdContact,
   takeSrpHousehold,
 } from '@/lib/clusterNotebook';
-import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { familyEntries } from '@/lib/households';
 import { isId, parseAction, parsePersonName } from '@/lib/familyActions';
+import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
 // The Families card's list: one entry per household, plus one per visible resident with no household.
 export async function GET(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
 
   const name = req.nextUrl.searchParams.get('nucleus');
   if (!name) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
 
-  try {
-    const permissions = await getNucleusPermissions(name);
-    if (!permissions.canRead) return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-
+  return withPermission(name, 'read', async () => {
     const [households, people] = await Promise.all([getNucleusHouseholds(name), getNucleusPeople(name)]);
     if (!households || !people) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
     return NextResponse.json({ families: familyEntries(households, people) });
-  } catch (e: unknown) {
-    return clusterNotebookErrorResponse(e);
-  }
+  });
 }
 
 // Household edits from the Families card: create, add a member, remove a member, set the contact, send to SRP again, take SRP's version.
 const FORBIDDEN_TEXT = "You can't change this family.";
 
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
 
   let body: unknown;
   try {
@@ -60,10 +49,7 @@ export async function POST(req: NextRequest) {
   const parsed = parseAction(record);
   if (typeof parsed === 'string') return NextResponse.json({ error: parsed }, { status: 400 });
 
-  try {
-    const permissions = await getNucleusPermissions(record.nucleus);
-    if (!permissions.canWrite) return NextResponse.json({ error: FORBIDDEN_TEXT }, { status: 403 });
-
+  return withPermission(record.nucleus, 'write', async () => {
     let household;
     switch (parsed.action) {
       case 'create':
@@ -86,7 +72,5 @@ export async function POST(req: NextRequest) {
         break;
     }
     return NextResponse.json({ household });
-  } catch (e: unknown) {
-    return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN_TEXT, name: parsePersonName(record.personName) });
-  }
+  }, { denied: FORBIDDEN_TEXT, errors: { forbidden: FORBIDDEN_TEXT, name: parsePersonName(record.personName) } });
 }

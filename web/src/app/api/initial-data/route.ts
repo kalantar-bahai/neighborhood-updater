@@ -1,21 +1,19 @@
 import { NextResponse } from 'next/server';
 import { srpStateFor } from '@/lib/srp';
-import { auth } from '@clerk/nextjs/server';
 import { getCurrentUserEmail } from '@/lib/clerkUser';
 import { activitiesFromClusterNotebook } from '@/lib/data';
 import { getAdminClusters, getAllNuclei, getClusters } from '@/lib/clusterNotebook';
 import { lookupIsAdmin } from '@/lib/admin';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
+import { requireSignedIn } from '@/lib/routeAuth';
 
 function n(v: string) { return parseInt(v || '0', 10) || 0; }
 function norm(s: string) { return (s || '').toLowerCase().trim(); }
 
 // No arguments -- this route never reads anything from the request itself.
 export async function GET() {
-  const { userId } = await auth();
-  if (!userId) {
-    return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-  }
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
 
   const email = await getCurrentUserEmail();
 
