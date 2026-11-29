@@ -21,6 +21,7 @@ import { groupCountsNote, namedToShow } from '@/lib/people';
 import { identityControls, matchParentChoices, resolveParentInput, typeChangePrompt, typeLabel } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
 import { activityKey, SaveQueue, type SaveJob, type SaveView } from '@/lib/autosave';
+import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment, renameFragment, typeFragment, typeWithMembersFragment } from '@/lib/savePayloads';
 
 interface Props {
   detail: NucleusDetail;
@@ -703,7 +704,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     const res = await fetch('/api/nucleus', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: row.nucleus, formData: fragment }),
+      body: nucleusSaveBody(row.nucleus, fragment),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Save failed');
@@ -734,7 +735,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       setSaveStatus({ msg: `${label} must be a number`, type: 'error' });
       return;
     }
-    saveField({ [key]: value }, { key, label, value });
+    saveField(fieldFragment(key, value), { key, label, value });
   }
 
   // Clicking a diagram label edits that estimate's number (owner, 2026-11-23); it used to open the
@@ -757,7 +758,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     if (!isValidInt(value)) { setEstimateEdit({ ...estimateEdit, error: `${label} must be a number` }); return; }
     setEstimateEdit(null);
     if (!saves.needsSend(key, value, row[key])) { setForm(f => ({ ...f, [key]: value })); return; }
-    setAndSave(key, value, { [key]: value }, label);
+    setAndSave(key, value, fieldFragment(key, value), label);
   }
 
   // Immediate-trigger fields: stage, nucleusType (admin dropdowns), presence, gatherings
@@ -785,13 +786,13 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     const prompt = typeChangePrompt({ from, to, isHome: detail.srp.isHome, memberCount });
     if (prompt.kind === 'membersIn') { setMembersIn({ text: prompt.text }); return; }
     if (prompt.kind === 'residentsOut' && !window.confirm(prompt.text)) return;
-    setAndSave('nucleusType', to, { identity: { nucleusType: to } }, 'Type', from === 'Neighborhood' || to === 'Neighborhood');
+    setAndSave('nucleusType', to, typeFragment(to), 'Type', from === 'Neighborhood' || to === 'Neighborhood');
   }
   function membersOnTypeChange(choice: 'MOVE_IN' | 'END') {
     setMembersIn(null);
     const moved = memberCount;
     setForm(f => ({ ...f, nucleusType: 'Neighborhood' }));
-    saveField({ identity: { nucleusType: 'Neighborhood', membersOnTypeChange: choice } }, {
+    saveField(typeWithMembersFragment(choice), {
       key: 'nucleusType', label: 'Type', value: 'Neighborhood', retryable: false,
       // Refused as a whole (e.g. MOVE_REFUSED): nothing changed, so neither does Type.
       onError: ({ latest, confirmed }) => {
@@ -818,7 +819,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       return;
     }
     if (!value) { set('nucleus', row.nucleus); return; }
-    saveField({ identity: { name: value } }, {
+    saveField(renameFragment(value), {
       key: 'name', label: 'Nucleus', value, retryable: false,
       onSuccess: () => onRenamed(nextNameAfterRename(row.nucleus, value, true)),
       onError: () => set('nucleus', row.nucleus),
@@ -836,7 +837,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     if (value === null) { set('parentNucleus', saves.latest('parentNucleus', row.parentNucleus)); return; }
     if (value !== typed) set('parentNucleus', value);
     if (!saves.needsSend('parentNucleus', value, row.parentNucleus)) return;
-    saveField({ identity: { parentNucleus: value } }, { key: 'parentNucleus', label, value });
+    saveField(parentNucleusFragment(value), { key: 'parentNucleus', label, value });
   }
 
   // The Parent Nucleus options list (owner, 2026-11-28): open while the box has focus, filtered by what's typed.
@@ -882,7 +883,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       return;
     }
     // One lane for all activity cells: each reply carries every cell, so they must arrive in order.
-    saveField({ activities: { [actKey]: { [field]: value } } }, {
+    saveField(activityFragment(actKey, field, value), {
       key, lane: 'activities', label, value,
       onSuccess: (server, { stamp }) => {
         void refreshCounts();
