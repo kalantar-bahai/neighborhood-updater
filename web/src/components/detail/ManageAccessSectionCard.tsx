@@ -1,6 +1,7 @@
 import type { NucleusRow } from '@/types';
 import ManageAccessCard from '../ManageAccessCard';
 import type { SetOpen } from './shared';
+import CollapsibleCard from '../CollapsibleCard';
 
 export default function ManageAccessSectionCard({ accessOpen, setAccessOpen, row }: {
   accessOpen: boolean;
@@ -8,19 +9,12 @@ export default function ManageAccessSectionCard({ accessOpen, setAccessOpen, row
   row: NucleusRow;
 }) {
   return (
-    <div className="card">
-      <div
-        className="card-header"
-        onClick={() => setAccessOpen(o => !o)}
-        style={{ cursor: 'pointer', userSelect: 'none' }}
-      >
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{accessOpen ? '▼' : '▶'}</span>Manage Access</span>
-      </div>
-      {accessOpen && (
-        <div className="card-body">
-          <ManageAccessCard nucleus={row.nucleus} />
-        </div>
-      )}
-    </div>
+    <CollapsibleCard
+      title="Manage Access"
+      open={accessOpen}
+      onToggle={() => setAccessOpen(o => !o)}
+    >
+      <ManageAccessCard nucleus={row.nucleus} />
+    </CollapsibleCard>
   );
 }

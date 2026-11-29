@@ -7,6 +7,7 @@ import { individualDisplayName } from '@/lib/personName';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonPanel, personDetailsView } from '../PersonPanel';
+import CollapsibleCard from '../CollapsibleCard';
 
 type Loaded = { details: PersonDetails | null; roles: RoleHolding[] };
 // The "+ role" form: the picker's current choice (null until place and role are both chosen) and the save flag.
@@ -117,49 +118,47 @@ export default function RolesCard({ cluster }: { cluster: string }) {
   );
 
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>Roles</span>
-      </div>
-      {(
-        <div className="card-body" style={{ display: open ? undefined : 'none' }}>
-          {!person ? <PersonFinder cluster={cluster} onPick={pick} /> : (
-            <PersonPanel name={name} details={detailsState}
-              action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
-              {loaded && (
-                <div className="pd-section" style={{ gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <div className="pd-section-label">Roles{loaded.roles.length > 0 && ` · ${loaded.roles.length}`}</div>
-                    {!form && (
-                      <button type="button" onClick={openForm}
-                        style={{ ...BTN, border: '1px solid #3182ce', color: '#2b6cb0', fontWeight: 600, minHeight: 32 }}>+ Add role</button>
-                    )}
-                  </div>
-                  {loaded.roles.length === 0 && <div className="pd-muted">No roles.</div>}
-                  {loaded.roles.length > 0 && (
-                    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
-                      {loaded.roles.map((h, i) => (
-                        <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 12px', borderTop: i > 0 ? '1px solid #edf2f7' : undefined }}>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 14, fontWeight: 600 }}>{holdingLabel(h)}</div>
-                            {h.entity && <div style={{ fontSize: 12, color: '#4a5568' }}>{h.entity.name}</div>}
-                          </div>
-                          <button type="button" onClick={() => endRole(h)} aria-label={endRoleConfirm(name, h)} title="End this role" disabled={ending !== null}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: '#c53030', minWidth: 44, minHeight: 44, padding: '0 8px', opacity: ending !== null ? 0.4 : 1 }}>
-                            {ending === h.id ? 'Ending…' : 'End'}
-                          </button>
-                        </div>
-                      ))}
+    <CollapsibleCard
+      title="Roles"
+      open={open}
+      onToggle={() => setOpen(o => !o)}
+      keepBody
+    >
+      {!person ? <PersonFinder cluster={cluster} onPick={pick} /> : (
+        <PersonPanel name={name} details={detailsState}
+          action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
+          {loaded && (
+            <div className="pd-section" style={{ gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div className="pd-section-label">Roles{loaded.roles.length > 0 && ` · ${loaded.roles.length}`}</div>
+                {!form && (
+                  <button type="button" onClick={openForm}
+                    style={{ ...BTN, border: '1px solid #3182ce', color: '#2b6cb0', fontWeight: 600, minHeight: 32 }}>+ Add role</button>
+                )}
+              </div>
+              {loaded.roles.length === 0 && <div className="pd-muted">No roles.</div>}
+              {loaded.roles.length > 0 && (
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, overflow: 'hidden' }}>
+                  {loaded.roles.map((h, i) => (
+                    <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 12px', borderTop: i > 0 ? '1px solid #edf2f7' : undefined }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 1, flexGrow: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600 }}>{holdingLabel(h)}</div>
+                        {h.entity && <div style={{ fontSize: 12, color: '#4a5568' }}>{h.entity.name}</div>}
+                      </div>
+                      <button type="button" onClick={() => endRole(h)} aria-label={endRoleConfirm(name, h)} title="End this role" disabled={ending !== null}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: '#c53030', minWidth: 44, minHeight: 44, padding: '0 8px', opacity: ending !== null ? 0.4 : 1 }}>
+                        {ending === h.id ? 'Ending…' : 'End'}
+                      </button>
                     </div>
-                  )}
-                  {form && formView(form)}
+                  ))}
                 </div>
               )}
-              {error && <div style={{ color: '#c53030', fontSize: 13 }}>{error}</div>}
-            </PersonPanel>
+              {form && formView(form)}
+            </div>
           )}
-        </div>
+          {error && <div style={{ color: '#c53030', fontSize: 13 }}>{error}</div>}
+        </PersonPanel>
       )}
-    </div>
+    </CollapsibleCard>
   );
 }

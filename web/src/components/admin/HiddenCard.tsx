@@ -7,6 +7,7 @@ import { hideNote } from '@/lib/people';
 import { individualDisplayName } from '@/lib/personName';
 import { householdMove, type HouseholdMove } from '@/lib/households';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
+import CollapsibleCard from '../CollapsibleCard';
 
 // The inline "Move…" form for one row: pick a locality or setting, then Move.
 type MoveForm = { key: string; places: AdminPlace[] | null; filter: string; place: AdminPlace | null };
@@ -170,35 +171,32 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
   };
 
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => setOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span><span style={{ fontSize: 11, marginRight: 6 }}>{open ? '▼' : '▶'}</span>Hidden people{hidden ? ` (${hidden.length})` : ''}</span>
-      </div>
-      {open && (
-        <div className="card-body">
-          {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
-          {!hidden && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
-          {hidden && hidden.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one is hidden in this cluster.</div>}
-          {hidden && hidden.map(h => {
-            const key = rowKey(h);
-            const rowBusy = !!busy[key];
-            return (
-              <div key={key} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
-                <div style={{ fontSize: 15, fontWeight: 600 }}>{individualDisplayName(h.individual)}</div>
-                <div style={{ fontSize: 13, color: '#4a5568' }}>from {h.nucleusName}</div>
-                <div style={{ fontSize: 12, color: '#718096' }}>{hideNote(h.hide)}</div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-                  <button type="button" disabled={rowBusy} onClick={() => unhide(h)} style={BTN}>{busy[key] === 'unhide' ? 'Unhiding…' : 'Unhide'}</button>
-                  <button type="button" disabled={rowBusy || move?.key === key} onClick={() => openMove(h)} style={BTN}>Move…</button>
-                  <button type="button" disabled title="Coming later" style={{ ...BTN, opacity: 0.5, cursor: 'not-allowed' }}>Archive</button>
-                </div>
-                {move?.key === key && moveView(h, move, busy[key] === 'move')}
-                {rowErrors[key] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[key]}</div>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <CollapsibleCard
+      title={<>Hidden people{hidden ? ` (${hidden.length})` : ''}</>}
+      open={open}
+      onToggle={() => setOpen(o => !o)}
+    >
+      {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
+      {!hidden && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
+      {hidden && hidden.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one is hidden in this cluster.</div>}
+      {hidden && hidden.map(h => {
+        const key = rowKey(h);
+        const rowBusy = !!busy[key];
+        return (
+          <div key={key} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
+            <div style={{ fontSize: 15, fontWeight: 600 }}>{individualDisplayName(h.individual)}</div>
+            <div style={{ fontSize: 13, color: '#4a5568' }}>from {h.nucleusName}</div>
+            <div style={{ fontSize: 12, color: '#718096' }}>{hideNote(h.hide)}</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+              <button type="button" disabled={rowBusy} onClick={() => unhide(h)} style={BTN}>{busy[key] === 'unhide' ? 'Unhiding…' : 'Unhide'}</button>
+              <button type="button" disabled={rowBusy || move?.key === key} onClick={() => openMove(h)} style={BTN}>Move…</button>
+              <button type="button" disabled title="Coming later" style={{ ...BTN, opacity: 0.5, cursor: 'not-allowed' }}>Archive</button>
+            </div>
+            {move?.key === key && moveView(h, move, busy[key] === 'move')}
+            {rowErrors[key] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[key]}</div>}
+          </div>
+        );
+      })}
+    </CollapsibleCard>
   );
 }

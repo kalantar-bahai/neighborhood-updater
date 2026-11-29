@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash } from '@/lib/srp';
 import { presetLocalityId, type CreatePreset } from '@/lib/createPreset';
+import Modal from './Modal';
 
 // A part the "+ Add" already filled in: shown, not editable.
 const FIXED: React.CSSProperties = { padding: '6px 0', fontSize: 14, color: '#2d3748', fontWeight: 600 };
@@ -105,111 +106,106 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   }
 
   return (
-    <div
-      onClick={onClose}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+    <Modal
+      onBackdropClick={onClose}
+      onEscape={onClose}
+      style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 420, width: '100%' }}
     >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 420, width: '100%' }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{preset?.parent ? 'New Child Neighborhood' : 'New Neighborhood'}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
-        </div>
-
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>Nucleus Name</label>
-          <input
-            type="text"
-            value={nucleus}
-            onChange={e => setNucleus(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') void handleCreate(); }}
-            autoFocus
-            style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
-          />
-        </div>
-
-        {locality && clash && (
-          <div style={{ color: '#b7791f', fontSize: 13, marginBottom: 12 }}>
-            ⚠ &quot;{clash}&quot; already exists in {locality}
-          </div>
-        )}
-
-        {preset?.parent && (
-          <div className="field" style={{ marginBottom: 12 }}>
-            <label>Parent Nucleus</label>
-            <div style={FIXED}>{preset.parent}</div>
-          </div>
-        )}
-
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>Cluster</label>
-          {preset ? <div style={FIXED}>{cluster}</div> : <select
-            value={cluster}
-            onChange={e => void handleClusterChange(e.target.value)}
-            style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}
-          >
-            <option value="">Select a cluster…</option>
-            {clusterNames.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>}
-        </div>
-
-        <div className="field" style={{ marginBottom: 12 }}>
-          <label>Locality</label>
-          {localityFixed ? <div style={FIXED}>{locality}</div> : <select
-            value={localityId}
-            disabled={loadingLocalities || !cluster}
-            onChange={e => { setLocalityId(e.target.value); if (!e.target.value) setCreateInSrp(false); }}
-            style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}
-          >
-            {loadingLocalities ? (
-              <option value="">(loading…)</option>
-            ) : (
-              <>
-                <option value="">Select a locality…</option>
-                {localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </>
-            )}
-          </select>}
-          {cluster && !loadingLocalities && !localityError && !locality && (
-            <div style={{ fontSize: 12, color: '#718096', marginTop: 4 }}>Choose a locality for this neighborhood.</div>
-          )}
-          {localityError && <div style={{ color: '#e53e3e', fontSize: 13, marginTop: 4 }}>{localityError}</div>}
-        </div>
-
-        <div style={{ marginBottom: 16 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: locality ? '#2d3748' : '#a0aec0' }}>
-            <input
-              type="checkbox"
-              checked={createInSrp}
-              disabled={!locality}
-              onChange={e => setCreateInSrp(e.target.checked)}
-            />
-            Create in SRP
-          </label>
-          {!locality && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Choose a locality to create this in SRP</div>}
-        </div>
-
-        {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button
-            onClick={onClose}
-            style={{ fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleCreate}
-            disabled={!canCreate}
-            style={{ fontSize: 13, fontWeight: 600, color: 'white', background: canCreate ? '#2b6cb0' : '#a0aec0', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: canCreate ? 'pointer' : 'default' }}
-          >
-            {creating ? 'Creating…' : 'Create'}
-          </button>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{preset?.parent ? 'New Child Neighborhood' : 'New Neighborhood'}</div>
+        <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
       </div>
-    </div>
+
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>Nucleus Name</label>
+        <input
+          type="text"
+          value={nucleus}
+          onChange={e => setNucleus(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') void handleCreate(); }}
+          autoFocus
+          style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box' }}
+        />
+      </div>
+
+      {locality && clash && (
+        <div style={{ color: '#b7791f', fontSize: 13, marginBottom: 12 }}>
+          ⚠ &quot;{clash}&quot; already exists in {locality}
+        </div>
+      )}
+
+      {preset?.parent && (
+        <div className="field" style={{ marginBottom: 12 }}>
+          <label>Parent Nucleus</label>
+          <div style={FIXED}>{preset.parent}</div>
+        </div>
+      )}
+
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>Cluster</label>
+        {preset ? <div style={FIXED}>{cluster}</div> : <select
+          value={cluster}
+          onChange={e => void handleClusterChange(e.target.value)}
+          style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}
+        >
+          <option value="">Select a cluster…</option>
+          {clusterNames.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>}
+      </div>
+
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label>Locality</label>
+        {localityFixed ? <div style={FIXED}>{locality}</div> : <select
+          value={localityId}
+          disabled={loadingLocalities || !cluster}
+          onChange={e => { setLocalityId(e.target.value); if (!e.target.value) setCreateInSrp(false); }}
+          style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}
+        >
+          {loadingLocalities ? (
+            <option value="">(loading…)</option>
+          ) : (
+            <>
+              <option value="">Select a locality…</option>
+              {localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </>
+          )}
+        </select>}
+        {cluster && !loadingLocalities && !localityError && !locality && (
+          <div style={{ fontSize: 12, color: '#718096', marginTop: 4 }}>Choose a locality for this neighborhood.</div>
+        )}
+        {localityError && <div style={{ color: '#e53e3e', fontSize: 13, marginTop: 4 }}>{localityError}</div>}
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: locality ? '#2d3748' : '#a0aec0' }}>
+          <input
+            type="checkbox"
+            checked={createInSrp}
+            disabled={!locality}
+            onChange={e => setCreateInSrp(e.target.checked)}
+          />
+          Create in SRP
+        </label>
+        {!locality && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Choose a locality to create this in SRP</div>}
+      </div>
+
+      {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <button
+          onClick={onClose}
+          style={{ fontSize: 13, color: '#718096', background: 'none', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleCreate}
+          disabled={!canCreate}
+          style={{ fontSize: 13, fontWeight: 600, color: 'white', background: canCreate ? '#2b6cb0' : '#a0aec0', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: canCreate ? 'pointer' : 'default' }}
+        >
+          {creating ? 'Creating…' : 'Create'}
+        </button>
+      </div>
+    </Modal>
   );
 }

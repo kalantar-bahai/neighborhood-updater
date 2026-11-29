@@ -3,6 +3,7 @@ import type { ChildNode } from '@/lib/children';
 import { NucleusGroupRows, type AddChild, type OpenState } from '../NucleusGroup';
 import AddHere from '../AddHere';
 import type { SetOpen } from './shared';
+import CollapsibleCard from '../CollapsibleCard';
 
 export default function ChildNucleiCard({ childrenOpen, setChildrenOpen, childNodes, canAddChild, detail, addChild, onOpenNucleus, cardOpen, onCardOpenChange }: {
   childrenOpen: boolean;
@@ -16,18 +17,17 @@ export default function ChildNucleiCard({ childrenOpen, setChildrenOpen, childNo
   onCardOpenChange: OpenState['onOpenChange'];
 }) {
   return (
-    <div className="card">
-      <div className="card-header" onClick={() => setChildrenOpen(o => !o)} style={{ cursor: 'pointer', userSelect: 'none' }}>
-        <span style={{ display: 'flex', alignItems: 'center' }}>
-          <span style={{ fontSize: 11, marginRight: 6 }}>{childrenOpen ? '▼' : '▶'}</span>Child nuclei · {childNodes.length}
-          {canAddChild && <AddHere where={detail.row.nucleus} onClick={() => addChild.open(detail.row.nucleus)} />}
-        </span>
-      </div>
-      {childrenOpen && childNodes.length > 0 && (
-        <div className="card-body">
-          <NucleusGroupRows nodes={childNodes} onSelect={onOpenNucleus} openState={{ open: cardOpen, onOpenChange: onCardOpenChange }} keyPrefix="children" addChild={addChild} />
-        </div>
-      )}
-    </div>
+    <CollapsibleCard
+      title={<>
+        Child nuclei · {childNodes.length}
+        {canAddChild && <AddHere where={detail.row.nucleus} onClick={() => addChild.open(detail.row.nucleus)} />}
+      </>}
+      open={childrenOpen}
+      onToggle={() => setChildrenOpen(o => !o)}
+      titleStyle={{ display: 'flex', alignItems: 'center' }}
+      noBody={childNodes.length === 0}
+    >
+      <NucleusGroupRows nodes={childNodes} onSelect={onOpenNucleus} openState={{ open: cardOpen, onOpenChange: onCardOpenChange }} keyPrefix="children" addChild={addChild} />
+    </CollapsibleCard>
   );
 }
