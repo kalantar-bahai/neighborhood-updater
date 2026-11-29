@@ -62,17 +62,6 @@ export async function GET() {
         totalAct:  acts.reduce((s, a) => s + n(a.act),  0),
         totalPart: acts.reduce((s, a) => s + n(a.part), 0),
         totalFof:  acts.reduce((s, a) => s + n(a.fof),  0),
-        // Passed through as-is, null and all -- see NucleusSummary's own comment
-        // in types.ts for why collapsing null to 0 here would be wrong.
-        totalPop:               cn.population,
-        inConversation:         cn.inConversation,
-        inCommunityActivities:  cn.inCommunityActivities,
-        protagonists:           cn.protagonists,
-        devotionalHosts:        cn.devotionalHosts,
-        inEducationalActivities:  cn.inEducationalActivities,
-        educationalFacilitators:  cn.educationalFacilitators,
-        helpingOthers:          cn.helpingOthers,
-        accompanying:           cn.accompanying,
       };
     });
 
