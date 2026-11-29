@@ -8,9 +8,8 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clus
 // real message (DetailView.tsx's save/delete handlers already expect `{ error }`
 // on a non-ok response and render it cleanly; the gap was routes not producing it).
 //
-// cluster-notebook has started enforcing real per-user roles server-side (our own
-// authorization is still the everyone-admin stub from issue #37, so a write we
-// allow locally can still be rejected upstream). Confirmed live 2026-09-24: a
+// cluster-notebook enforces per-user permissions server-side, so a write can be
+// rejected there even when the app allowed it. Confirmed live 2026-09-24: a
 // permission denial carries `extensions.code === 'FORBIDDEN'` (request() in
 // clusterNotebook.ts turns that into a ClusterNotebookForbiddenError) -- that
 // maps to a real 403 with our own message, not cluster-notebook's raw text
@@ -53,7 +52,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ALREADY_HAS_ACCESS: { status: 409, message: '{name} already has access.' },
   INVITATION_PENDING: { status: 409, message: 'An invitation is already pending; resend it instead.' },
   NOT_PENDING: { status: 409, message: 'This invitation is no longer pending.' },
-  // Confirmed with cluster-notebook (members of a nucleus; not deployed yet at time of writing).
+  // Confirmed with cluster-notebook (members of a nucleus).
   HAS_MEMBERS: { status: 409, message: 'This nucleus has members. Choose whether to move them in or end their memberships.' },
   MOVE_REFUSED: {
     status: 409,

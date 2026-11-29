@@ -22,9 +22,9 @@ have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the
 | `web/` | **The app.** Next.js 16 App Router + React 19 + Clerk + Tailwind 4, tested with Vitest. Hosted on Vercel. |
 | `web/src/lib/clusterNotebook.ts` | GraphQL client for **cluster-notebook**, the backend. It holds every data read/write and the permission queries. |
 | `web/src/lib/data.ts` | Maps between the UI's row/form shape and cluster-notebook (`getRowData`, `saveRowData`, `createRowData`, `deleteRowData`). |
-| `web/src/lib/access.ts`, `config.ts` | Per-entity permissions (`getNucleusPermissions`); `INFORMAL_WORKER_TYPES`. |
-| `web/src/app/api/*/route.ts` | `initial-data`, `nucleus`, `workers`, `individuals`, `roles`. Every route checks Clerk auth and then permissions. |
-| `web/src/components/` | `AppClient` (shell), `Picker` ("My Nuclei" hierarchy + rollup cards), `DetailView` (the big per-nucleus page, ~1400 lines), `ManageAccessCard`, `WorkerListModal`, `CreateNucleusModal`, `ConcentricRainbow` (the 9-figure diagram). |
+| `web/src/lib/` | Logic with tests. Start with `access.ts` and `config.ts` (per-entity permissions via `getNucleusPermissions`; `INFORMAL_WORKER_TYPES`). |
+| `web/src/app/api/` | One folder per route. Every route checks Clerk auth and then permissions. |
+| `web/src/components/` | UI. `AppClient` is the shell, `Picker` the "My Nuclei" list, `DetailView` the big per-nucleus page; `admin/` holds the admin screens. |
 | `web/src/proxy.ts` | Clerk middleware. Next 16 uses `proxy.ts`, not `middleware.ts`. |
 | `web/src/app/privacy`, `terms` | Pages required for Google OAuth verification. The sign-in page links to both. |
 | `docs/` | `cluster-notebook-api-requirements.md` is the living contract with the backend. Design specs and plans are kept locally under `docs/superpowers/` (gitignored), never committed. |
@@ -49,7 +49,7 @@ on its own side. This app keeps no database of its own. The nucleus **name** fro
   - Create checks `createableEntityTypes.includes('nucleus')` on the target **cluster**.
 - The old `read` / `read-write` / `collaborator` / `admin` role enum is gone. Don't reintroduce it.
 - Role lists work like this:
-  - `protagonist` and `promoter` are informal and can be assigned whenever `canAssignRoles` is true.
+  - `protagonist`, `promoter` and `member` are informal (`INFORMAL_WORKER_TYPES`) and can be assigned whenever `canAssignRoles` is true.
   - **Every other role string** must appear in `assignableRoles`. Fail closed (see `config.ts` and `/api/workers`).
   - `accompanier` has real permission implications.
   - `ManageAccessCard` excludes `accompanier`, `contact` and `abm-assistant` on purpose, because they are managed on the Overview card. Don't add them back.
@@ -57,14 +57,8 @@ on its own side. This app keeps no database of its own. The nucleus **name** fro
 
 ## Run and test (web)
 
-```bash
-cd web
-npm ci                         # node_modules may be absent on a fresh checkout
-npm run dev                    # http://localhost:3000
-npm test                       # vitest run (lib/*.test.ts); CI also runs the next line
-npx tsc --noEmit
-npm run lint                   # or: npx eslint <changed files>
-```
+Setup, the checks to run before a PR, commit style and the PR rules are in [CONTRIBUTING.md](CONTRIBUTING.md). In `web/`:
+`npm ci`, `npm run dev`, `npm test`, `npx tsc --noEmit`, `npx eslint <changed files>`.
 
 - **Read the guide in `node_modules/next/dist/docs/` before writing Next.js code.** See `web/AGENTS.md`: this Next version differs from your training data.
 - Env goes in `web/.env.local`, which is gitignored. **Never read or edit it.** If a change needs new env, ask the owner to add it. Keys include `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `CLUSTER_NOTEBOOK_URL` (default `http://localhost:8000`).
@@ -95,9 +89,9 @@ A coordinator session (`coordinator`) is the owner's single point of contact for
 - DetailView autosaves each field on blur. Every card can be collapsed. Help text is shown with `InfoTip`, given as an inline `info="..."` prop. The owner supplies the exact definitions, so keep their wording. Centralizing help text is open as issue #9.
 - Use `createPortal` for popovers and dropdowns inside `.card`, because cards have `overflow: hidden`. ESLint enforces `react-hooks/set-state-in-effect`, so compute state in the event or callback instead of in a `useEffect`.
 - Remove dead code and dead tests when a dependency goes away. Don't leave compatibility shims.
-- Commits use conventional prefixes (`feat:`, `fix:`, `chore:`, `docs:`, `perf:`, `style:`, `copy:`/`content:`). Write a body that explains *why*. End with the `Claude-Session:` and `Co-authored-by: Claude` trailers. **Commit only when asked**, or per task when working on an issue the coordinator assigned you.
+- Commit prefixes and the body rule are in [CONTRIBUTING.md](CONTRIBUTING.md). End with the `Claude-Session:` and `Co-authored-by: Claude` trailers. **Commit only when asked**, or per task when working on an issue the coordinator assigned you.
 - For non-trivial features, follow the superpowers flow: brainstorm, write a spec in `docs/superpowers/specs/`, write a plan in `docs/superpowers/plans/` (both stay local and are never committed), then implement. To save tokens, implement small plans in-session; use subagent-driven development (a subagent per task) only for large plans or several independent tasks. Decide yourself; don't ask. The SDD ledgers live in the gitignored `.superpowers/`. For a decision with real trade-offs, give a concrete example. Don't present an abstract option list.
-- `pre-commit` runs **gitleaks**. Set it up with `pre-commit install`. Never bypass it with `--no-verify`.
+- `pre-commit` runs **gitleaks** and a personal-data check on staged lines and the commit message. Set it up with `pre-commit install`. Never bypass it with `--no-verify`.
 
 ## Never commit or paste (public repo)
 
@@ -111,4 +105,3 @@ credential files in the gitignored `tmp/`.
 - #9: centralize the field help text.
 - The Picker's nucleus hierarchy may be simplified soon, so check with the owner before investing in it.
 - SRP: each SRP neighbourhood has one **home nucleus** (`inSrp`); renames apply at once and SRP follows (cluster-notebook #39). There is one SRP, the real one: locally, only ever run cluster-notebook's worker with `--serve --fake-srp`. Moving people and activities on delete is parked (needs srp-client writes).
-- `docs/cluster-notebook-api-requirements.md` §3 still describes `parentNucleus` as read-only. In fact it is writable, gated by `canChangeIdentity`.

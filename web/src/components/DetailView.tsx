@@ -155,8 +155,7 @@ function SelectField({ label, value, options, onChange, fromSheet, optionLabel }
 
 // A short "what does this field mean" note, tucked behind a tappable (i) icon so it
 // costs no space until touched -- works on mobile (no hover needed), and the text can
-// run long without disturbing the surrounding layout. Trying this out on one field
-// (Households Connected) before considering it for others, 2026-09-15.
+// run long without disturbing the surrounding layout.
 interface InfoTipPos { top?: number; bottom?: number; left: number; width: number }
 
 // Guards against a confirmed spurious replay: clicking a field's clickable label (the
@@ -1544,8 +1543,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
             lists themselves are untouched and still reachable via each field's
             clickable label (for naming specific individuals) -- that's now fully
             decoupled from the number shown, which the user enters directly instead.
-            Total Population moved here from the Population card below, as the first
-            of the nine (it was already a NucleusPatch field, just newly SRP-synced). */}
+            Total Population is the first of the nine. */}
         <div className="card">
           <div
             className="card-header"

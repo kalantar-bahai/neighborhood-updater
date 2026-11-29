@@ -4,7 +4,7 @@ import { getNucleusPermissions } from '@/lib/access';
 import { getAssignableRoleDetails } from '@/lib/clusterNotebook';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 
-// Backs the "manage access" card (DetailView.tsx) -- lists which roles the
+// Backs the "manage access" card (ManageAccessCard.tsx) -- lists which roles the
 // signed-in user may grant at this nucleus, each paired with its real
 // PermissionSet so the card can describe what a role actually does.
 export async function GET(req: NextRequest) {
