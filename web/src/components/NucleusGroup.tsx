@@ -2,7 +2,7 @@
 
 import { NucleusSummary } from '@/types';
 import type { ChildNode } from '@/lib/children';
-import NucleusListRow, { typeBadgeStyle } from './NucleusListRow';
+import NucleusListRow, { NucleusBadges } from './NucleusListRow';
 import AddHere from './AddHere';
 
 // Nuclei under a parent, as the home page shows them: a pocket row each, or, for one with children of its own, a
@@ -60,7 +60,7 @@ export default function NucleusGroup({ label, row, nodes, onSelect, openState, k
           {label}
           {row && addChild?.can(row.nucleus) && <AddHere where={row.nucleus} onClick={() => addChild.open(row.nucleus)} />}
         </span>
-        {row?.stage && <span className="stage-badge" style={typeBadgeStyle(row.nucleusType)}>{row.stage}</span>}
+        {row && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><NucleusBadges r={row} /></span>}
       </div>
       {isOpen && <div className="pocket-rows open"><NucleusGroupRows nodes={nodes} onSelect={onSelect} openState={openState} keyPrefix={key} addChild={addChild} /></div>}
     </div>

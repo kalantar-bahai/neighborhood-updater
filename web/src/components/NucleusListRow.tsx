@@ -12,6 +12,16 @@ export function typeBadgeStyle(nucleusType: string): React.CSSProperties {
   return {};
 }
 
+// A nucleus's stage and SRP badges, the same on a list row and on a parent bar (#177).
+export function NucleusBadges({ r }: { r: NucleusSummary }) {
+  return (
+    <>
+      {r.stage && <span className="stage-badge" style={typeBadgeStyle(r.nucleusType)}>{r.stage}</span>}
+      <SrpBadge state={r.srpState} action={r.srpAction ?? undefined} />
+    </>
+  );
+}
+
 // One nucleus in a list: name, locality, stage and SRP badges. A tap opens the nucleus.
 export default function NucleusListRow({ r, isPocket, onSelect }: {
   r: NucleusSummary;
@@ -25,8 +35,7 @@ export default function NucleusListRow({ r, isPocket, onSelect }: {
         <div className="sub">{r.locality}</div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {r.stage && <span className="stage-badge" style={typeBadgeStyle(r.nucleusType)}>{r.stage}</span>}
-        <SrpBadge state={r.srpState} action={r.srpAction ?? undefined} />
+        <NucleusBadges r={r} />
       </div>
     </div>
   );
