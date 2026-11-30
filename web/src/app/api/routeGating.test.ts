@@ -44,7 +44,7 @@ const writes = () => [
   cn.hideIndividual, cn.unhideIndividual, cn.moveIndividuals, cn.pushNucleusToSrp, cn.createHousehold,
   cn.addHouseholdMember, cn.removeHouseholdMember, cn.setHouseholdContact, cn.retryHouseholdSrp,
   cn.takeSrpHousehold, cn.createParticipationSpace, cn.updateParticipationSpace, cn.createParticipationRecord,
-  cn.updateParticipationRecord, cn.deleteParticipationRecord,
+  cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails,
 ] as unknown as Mock[];
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
@@ -70,6 +70,7 @@ const cases: Case[] = [
   { name: 'roles GET', call: () => roles.GET(get('roles', '?nucleus=Alpha')), deny: perms({ canAssignRoles: false }), guarded: reads },
   { name: 'people GET', call: () => people.GET(get('people', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'person-details GET', call: () => personDetails.GET(get('person-details', '?nucleus=Alpha&individualId=i1')), deny: noRead, guarded: reads },
+  { name: 'person-details PATCH', call: () => personDetails.PATCH(send('person-details', 'PATCH', { nucleus: 'Alpha', individualId: 'i1', patch: { firstName: 'Ada' } })), deny: noRead, guarded: writes },
   { name: 'hide POST', call: () => hide.POST(send('hide', 'POST', { nucleus: 'Alpha', individualId: 'i1', hidden: true })), deny: noWrite, guarded: writes },
   { name: 'move POST', call: () => move.POST(send('move', 'POST', { nucleus: 'Alpha', individualId: 'i1', locationId: 'l1' })), deny: noWrite, guarded: writes },
   { name: 'locations GET', call: () => locations.GET(get('locations', '?cluster=North')), deny: noCreate, guarded: reads },
@@ -222,5 +223,53 @@ describe('nucleus/push-srp POST permission entity', () => {
     vi.mocked(cn.pushNucleusToSrp).mockResolvedValue(true as never);
     expect((await post()).status).toBe(200);
     expect(vi.mocked(cn.pushNucleusToSrp).mock.calls).toEqual([['Alpha']]);
+  });
+});
+
+describe('person-details PATCH', () => {
+  const patch = (body: unknown) => personDetails.PATCH(send('person-details', 'PATCH', body));
+  const valid = { nucleus: 'Alpha', individualId: 'i1', patch: { firstName: 'Ada', familyName: null } };
+  beforeEach(() => {
+    vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canRead: true }));
+    vi.mocked(cn.getNucleusId).mockResolvedValue('n1');
+  });
+
+  it('saves the patch against the nucleus id and returns the details', async () => {
+    vi.mocked(cn.updatePersonDetails).mockResolvedValue({ canEdit: true } as never);
+    const res = await patch(valid);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ details: { canEdit: true } });
+    expect(cn.updatePersonDetails).toHaveBeenCalledWith('i1', 'n1', { firstName: 'Ada', familyName: null });
+  });
+
+  it('refuses a missing person or a bad patch without calling the backend', async () => {
+    expect((await patch({ nucleus: 'Alpha', patch: { firstName: 'Ada' } })).status).toBe(400);
+    const res = await patch({ ...valid, patch: { nickname: 'x' } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Unknown field: nickname' });
+    expect(cn.updatePersonDetails).not.toHaveBeenCalled();
+  });
+
+  it('words a refusal from cluster-notebook', async () => {
+    vi.mocked(cn.updatePersonDetails).mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    let res = await patch(valid);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "You can't edit this person." });
+
+    vi.mocked(cn.updatePersonDetails).mockRejectedValueOnce(new cn.ClusterNotebookCodedError('m', 'SEX_REQUIRED', 'u'));
+    res = await patch(valid);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Choose their sex.', code: 'SEX_REQUIRED' });
+
+    vi.mocked(cn.updatePersonDetails).mockRejectedValueOnce(new cn.ClusterNotebookCodedError('m', 'NOT_FOUND', 'u'));
+    res = await patch(valid);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Person not found.', code: 'NOT_FOUND' });
+  });
+
+  it('answers 404 when the nucleus has no id', async () => {
+    vi.mocked(cn.getNucleusId).mockResolvedValue(null);
+    expect((await patch(valid)).status).toBe(404);
+    expect(cn.updatePersonDetails).not.toHaveBeenCalled();
   });
 });
