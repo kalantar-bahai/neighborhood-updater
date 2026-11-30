@@ -144,6 +144,14 @@ describe('fieldSyncNote', () => {
   it('shows what SRP kept after a conflict', () => {
     expect(fieldSyncNote(sync('CONFLICT', 'SRP_CONFLICT'), '4 Elm St')).toEqual({ tone: 'error', text: 'SRP has: 4 Elm St. Your change was not sent.' });
   });
+  it("words srp-client's refusals and an unconfirmed send", () => {
+    expect(fieldSyncNote(sync('REFUSED', 'INVALID_VALUE'), null)).toEqual({ tone: 'error', text: "SRP won't accept this value" });
+    expect(fieldSyncNote(sync('REFUSED', 'OUTSIDE_WRITABLE_SCOPE'), null)).toEqual({ tone: 'error', text: "SRP doesn't let us change this person" });
+    expect(fieldSyncNote(sync('REFUSED', 'NOT_IN_SRP_RECORDS'), null)).toEqual({ tone: 'error', text: "SRP doesn't have this person" });
+    expect(fieldSyncNote(sync('REFUSED', 'HOUSEHOLD_MEMBER_ADDRESS'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+    expect(fieldSyncNote(sync('REFUSED', 'SRP_E42'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+    expect(fieldSyncNote(sync('FAILED', 'OUTCOME_UNKNOWN'), null)).toEqual({ tone: 'error', text: 'Not sure SRP took this. Check after the next update.' });
+  });
   it('never shows a raw refusal code', () => {
     expect(fieldSyncNote(sync('REFUSED', 'SOME_NEW_CODE'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
   });

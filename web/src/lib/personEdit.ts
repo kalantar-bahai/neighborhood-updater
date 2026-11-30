@@ -147,8 +147,13 @@ export function srpText(field: PersonField, values: PersonFormSource | null): st
   }
 }
 
-// srp-client's refusal codes get words here as they are confirmed; any other code reads as a plain refusal.
-const FIELD_REFUSALS: Record<string, string> = {};
+// Confirmed with cluster-notebook 2026-11-29 (srp-client's codes). Any other code, SRP's own (SRP_<code>)
+// included, reads as a plain refusal.
+const FIELD_REFUSALS: Record<string, string> = {
+  INVALID_VALUE: "SRP won't accept this value",
+  OUTSIDE_WRITABLE_SCOPE: "SRP doesn't let us change this person",
+  NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
+};
 
 // The note under a field. `srpHas` is srpText of the field, used for a conflict.
 export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | null): FieldNote | null {
@@ -164,7 +169,11 @@ export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | n
     case 'CONFLICT': return { tone: 'error', text: `SRP has: ${srpHas ?? NOTHING}. Your change was not sent.` };
     case 'REFUSED': return { tone: 'error', text: FIELD_REFUSALS[s.code ?? ''] ?? 'SRP refused this change' };
     // Confirmed with cluster-notebook 2026-11-29: FAILED means the worker gave up; a new edit queues it again.
-    case 'FAILED': return { tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." };
+    // OUTCOME_UNKNOWN: it was sent but not confirmed; the next read from SRP shows what took.
+    case 'FAILED':
+      return s.code === 'OUTCOME_UNKNOWN'
+        ? { tone: 'error', text: 'Not sure SRP took this. Check after the next update.' }
+        : { tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." };
   }
 }
 
