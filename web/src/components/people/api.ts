@@ -2,7 +2,7 @@ import { readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import { SaveError, type PersonDetailsPatch } from '@/lib/personEdit';
+import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
@@ -88,8 +88,7 @@ export async function saveDetails(nucleus: string, individualId: string, patch: 
     throw new SaveError('unconfirmed');
   }
   const data = await res.json().catch(() => null);
-  // Saved, but the answer was lost on the way: the same as no answer.
-  if (res.ok && !data?.details) throw new SaveError('unconfirmed');
-  if (!res.ok) throw new SaveError('refused', data?.error ?? '', data?.code);
+  const failed = saveAnswerError(res.status, data);
+  if (failed) throw failed;
   return data.details;
 }

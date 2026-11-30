@@ -158,9 +158,10 @@ const VIEWS = {
 };
 
 const dialog = page => page.getByRole('dialog');
-// What SRP needs for someone in SRP; the fake data leaves both empty.
+// What SRP needs for someone in SRP, in case the fake data leaves them empty.
 async function fillRequired(page) {
   await dialog(page).getByLabel('Female').check();
+  await dialog(page).getByRole('button', { name: 'Estimated birth year' }).click();
   await dialog(page).getByLabel('Estimated birth year').fill('1990');
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, diffForm, fieldSyncNote, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -174,5 +174,36 @@ describe('saveFailureMessage', () => {
     expect(CODE_FIELD.FIRST_NAME_REQUIRED).toBe('firstName');
     expect(CODE_FIELD.SEX_REQUIRED).toBe('sex');
     expect(CODE_FIELD.FORBIDDEN).toBeUndefined();
+  });
+});
+
+describe('saveAnswerError', () => {
+  it('accepts an answer with the details', () => {
+    expect(saveAnswerError(200, { details: { canEdit: true } })).toBeNull();
+  });
+  it('treats a lost or failed answer after sending as unconfirmed', () => {
+    expect(saveAnswerError(200, null)?.kind).toBe('unconfirmed');
+    expect(saveAnswerError(502, { error: 'fetch failed' })?.kind).toBe('unconfirmed');
+    expect(saveAnswerError(504, null)?.kind).toBe('unconfirmed');
+  });
+  it('passes on a refusal with its words and code', () => {
+    const e = saveAnswerError(409, { error: "This household's last change hasn't reached SRP yet.", code: 'HOUSEHOLD_CHANGE_PENDING' });
+    expect(e).toMatchObject({ kind: 'refused', message: "This household's last change hasn't reached SRP yet.", code: 'HOUSEHOLD_CHANGE_PENDING' });
+    expect(saveAnswerError(400, { error: 'Unknown field: nickname' })).toMatchObject({ kind: 'refused', message: 'Unknown field: nickname' });
+    expect(saveAnswerError(403, { error: "You can't edit this person." })?.kind).toBe('refused');
+    expect(saveAnswerError(502, { error: 'x', code: 'SOMETHING_NEW' })?.kind).toBe('refused');
+  });
+});
+
+describe('hasChanges', () => {
+  it('counts a change a save would send', () => {
+    expect(hasChanges(form(), form())).toBe(false);
+    expect(hasChanges(form(), form({ phones: ['919-555-0100', '919-555-0101'] }))).toBe(true);
+  });
+  it('counts emptying sex or the age, so Save can explain why it is needed', () => {
+    expect(hasChanges(form(), form({ sex: '' }))).toBe(true);
+    expect(hasChanges(form(), form({ birthdate: '' }))).toBe(true);
+    expect(hasChanges(form(), form({ ageMode: 'year', birthYear: '' }))).toBe(true);
+    expect(hasChanges(form({ sex: '' }), form({ sex: '' }))).toBe(false);
   });
 });

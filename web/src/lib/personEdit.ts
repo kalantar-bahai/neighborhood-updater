@@ -208,3 +208,19 @@ export const CODE_FIELD: Partial<Record<string, keyof PersonForm>> = {
   ADDRESS_REQUIRED: 'address',
   HOUSEHOLD_CHANGE_PENDING: 'address',
 };
+
+// What a save's answer means. A server failure without a code (a 5xx: a timeout or a lost connection on the
+// way to cluster-notebook) may come after the save went through, so it is unconfirmed, not refused.
+export function saveAnswerError(status: number, data: { details?: unknown; error?: string; code?: string } | null): SaveError | null {
+  const ok = status >= 200 && status < 300;
+  if (ok && data?.details) return null;
+  if (ok || (status >= 500 && !data?.code)) return new SaveError('unconfirmed');
+  return new SaveError('refused', data?.error ?? '', data?.code);
+}
+
+// Whether there is anything to save, counting an emptied sex or age: diffForm sends nothing for those, but
+// Save must still be offered so validation can say they are needed.
+export function hasChanges(before: PersonForm, after: PersonForm): boolean {
+  if (Object.keys(diffForm(before, after)).length > 0) return true;
+  return (before.sex !== '' && after.sex === '') || (age(before) !== null && age(after) === null);
+}

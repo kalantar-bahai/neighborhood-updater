@@ -91,7 +91,8 @@ async function main() {
   // The worker only ever runs against the fake SRP.
   const serveFake = ['-m', 'cluster_notebook.worker', '--serve', '--fake-srp'];
 
-  run('uv', ['sync', '--quiet'], inBackend);
+  // --frozen: install from their lock file as it is, never rewrite it (a rewrite blocks the next branch switch).
+  run('uv', ['sync', '--quiet', '--frozen'], inBackend);
   // Rebuilt every time, so each run starts from the same made-up data.
   run('dropdb', ['--if-exists', DATABASE_NAME], { env });
   run('createdb', [DATABASE_NAME], { env });
