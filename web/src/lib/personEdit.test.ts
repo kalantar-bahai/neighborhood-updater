@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { diffForm, splitName, toForm, validateForm, type PersonForm, type PersonFormSource } from './personEdit';
+import { HELD_TEXT } from './people';
+import {
+  diffForm, fieldSyncNote, splitName, srpText, toForm, validateForm,
+  type PersonFieldSync, type PersonForm, type PersonFormSource,
+} from './personEdit';
 
 const source = (over: Partial<PersonFormSource> = {}): PersonFormSource => ({
   firstName: 'Ada', familyName: 'Example', sex: 'FEMALE', birthdate: '1990-04-02', birthdateIsEstimated: false,
@@ -102,5 +106,45 @@ describe('splitName', () => {
   it('offers nothing for a single word', () => {
     expect(splitName('Ada')).toBeNull();
     expect(splitName('  ')).toBeNull();
+  });
+});
+
+describe('srpText', () => {
+  const srp = source({ address: null, phones: ['919-555-0100', '919-555-0101'], devotionalHost: 'CO_HOST' });
+  it('words what SRP has for each field', () => {
+    expect(srpText('FIRST_NAME', srp)).toBe('Ada');
+    expect(srpText('SEX', srp)).toBe('Female');
+    expect(srpText('BIRTHDATE', srp)).toBe('1990-04-02');
+    expect(srpText('BIRTHDATE', { ...srp, birthdate: '1990-01-01', birthdateIsEstimated: true })).toBe('about 1990');
+    expect(srpText('PHONES', srp)).toBe('919-555-0100, 919-555-0101');
+    expect(srpText('DEVOTIONAL_HOST', srp)).toBe('Co-host');
+  });
+  it('says when SRP has nothing', () => {
+    expect(srpText('ADDRESS', srp)).toBe('nothing recorded');
+    expect(srpText('EMAILS', { ...srp, emails: [] })).toBe('nothing recorded');
+    expect(srpText('DEVOTIONAL_HOST', { ...srp, devotionalHost: null })).toBe('No');
+    expect(srpText('ADDRESS', null)).toBe('nothing recorded');
+  });
+});
+
+describe('fieldSyncNote', () => {
+  const sync = (status: PersonFieldSync['status'], code: string | null = null): PersonFieldSync =>
+    ({ field: 'ADDRESS', status, code, requestedAt: '2026-11-29T10:00:00Z' });
+
+  it('says nothing for a field sent cleanly or a person only in this app', () => {
+    expect(fieldSyncNote(undefined, null)).toBeNull();
+    expect(fieldSyncNote(sync('NOT_IN_SRP'), null)).toBeNull();
+  });
+  it('words each sending state', () => {
+    expect(fieldSyncNote(sync('ON_ITS_WAY'), null)).toEqual({ tone: 'wait', text: 'On its way to SRP' });
+    expect(fieldSyncNote(sync('NOT_SENT_YET', 'SRP_CANNOT_TAKE_YET'), null)).toEqual({ tone: 'info', text: 'Saved here; not sent to SRP yet' });
+    expect(fieldSyncNote(sync('HELD', 'HOUSEHOLD_DIFFERS_IN_SRP'), null)).toEqual({ tone: 'error', text: HELD_TEXT });
+    expect(fieldSyncNote(sync('FAILED'), null)).toEqual({ tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." });
+  });
+  it('shows what SRP kept after a conflict', () => {
+    expect(fieldSyncNote(sync('CONFLICT', 'SRP_CONFLICT'), '4 Elm St')).toEqual({ tone: 'error', text: 'SRP has: 4 Elm St. Your change was not sent.' });
+  });
+  it('never shows a raw refusal code', () => {
+    expect(fieldSyncNote(sync('REFUSED', 'SOME_NEW_CODE'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
   });
 });

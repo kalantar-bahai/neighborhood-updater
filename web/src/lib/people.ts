@@ -205,6 +205,8 @@ export function refusalText(code: string | null): string {
 }
 
 const isHeld = (sync: PlaceSync) => sync.status === 'pending' && sync.code === 'HOUSEHOLD_DIFFERS_IN_SRP';
+// Also shown for a held address edit (person edit).
+export const HELD_TEXT = '⚠️ Not in SRP yet: household differs';
 
 // What a row shows about the person's latest move. Keys off `code`, never the raw error text.
 export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text: string } | { tone: 'held'; text: string; detail: string } | null {
@@ -213,7 +215,7 @@ export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text
   // differs from ours. It goes once they match, or is dropped by moving the person back. Wording: owner, 2026-11-29.
   if (isHeld(sync)) {
     return {
-      tone: 'held', text: '⚠️ Not in SRP yet: household differs',
+      tone: 'held', text: HELD_TEXT,
       detail: 'SRP has a different household for them. Moving them back cancels this move.',
     };
   }

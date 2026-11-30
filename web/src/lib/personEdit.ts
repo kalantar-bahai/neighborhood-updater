@@ -1,5 +1,7 @@
-// The person edit form (People card, "Edit details"): its values as typed, what a save sends, and the checks
-// before sending. Browser-safe: no server imports.
+import { HELD_TEXT } from './people';
+
+// The person edit form (People card, "Edit details"): its values as typed, what a save sends, the checks
+// before sending, and the note under each field. Browser-safe: no server imports.
 
 export type Sex = 'FEMALE' | 'MALE';
 export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
@@ -113,4 +115,52 @@ export function splitName(firstName: string): { firstName: string; familyName: s
   const words = firstName.trim().split(/\s+/).filter(Boolean);
   if (words.length < 2) return null;
   return { firstName: words.slice(0, -1).join(' '), familyName: words[words.length - 1] };
+}
+
+// --- What SRP has, and each field's sending state -------------------------------------------------------
+
+export type PersonField = 'FIRST_NAME' | 'FAMILY_NAME' | 'SEX' | 'BIRTHDATE' | 'ADDRESS' | 'PHONES' | 'EMAILS' | 'DEVOTIONAL_HOST';
+export type PersonFieldSyncStatus = 'NOT_IN_SRP' | 'NOT_SENT_YET' | 'ON_ITS_WAY' | 'HELD' | 'CONFLICT' | 'REFUSED' | 'FAILED';
+// The latest state per field; a field sent cleanly has none. After a CONFLICT the field holds SRP's kept value.
+export interface PersonFieldSync { field: PersonField; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
+export type FieldNote = { tone: 'wait' | 'error' | 'info'; text: string };
+
+const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
+const HOST_LABEL: Record<'HOST' | 'CO_HOST', string> = { HOST: 'Host', CO_HOST: 'Co-host' };
+const NOTHING = 'nothing recorded';
+
+// One field of a person's values (ours or SRP's), in words. `values` null: SRP doesn't have the person.
+export function srpText(field: PersonField, values: PersonFormSource | null): string {
+  if (!values) return NOTHING;
+  const text = (s: string | null) => (s && s.trim()) || NOTHING;
+  switch (field) {
+    case 'FIRST_NAME': return text(values.firstName);
+    case 'FAMILY_NAME': return text(values.familyName);
+    case 'SEX': return values.sex ? SEX_LABEL[values.sex] : NOTHING;
+    case 'BIRTHDATE':
+      if (!values.birthdate) return NOTHING;
+      return values.birthdateIsEstimated ? `about ${values.birthdate.slice(0, 4)}` : values.birthdate;
+    case 'ADDRESS': return text(values.address);
+    case 'PHONES': return values.phones.length ? values.phones.join(', ') : NOTHING;
+    case 'EMAILS': return values.emails.length ? values.emails.join(', ') : NOTHING;
+    case 'DEVOTIONAL_HOST': return values.devotionalHost ? HOST_LABEL[values.devotionalHost] : 'No';
+  }
+}
+
+// srp-client's refusal codes get words here as they are confirmed; any other code reads as a plain refusal.
+const FIELD_REFUSALS: Record<string, string> = {};
+
+// The note under a field. `srpHas` is srpText of the field, used for a conflict.
+export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | null): FieldNote | null {
+  if (!s) return null;
+  switch (s.status) {
+    case 'NOT_IN_SRP': return null;
+    case 'ON_ITS_WAY': return { tone: 'wait', text: 'On its way to SRP' };
+    case 'NOT_SENT_YET': return { tone: 'info', text: 'Saved here; not sent to SRP yet' };
+    case 'HELD': return { tone: 'error', text: HELD_TEXT };
+    case 'CONFLICT': return { tone: 'error', text: `SRP has: ${srpHas ?? NOTHING}. Your change was not sent.` };
+    case 'REFUSED': return { tone: 'error', text: FIELD_REFUSALS[s.code ?? ''] ?? 'SRP refused this change' };
+    // Confirmed with cluster-notebook 2026-11-29: FAILED means the worker gave up; a new edit queues it again.
+    case 'FAILED': return { tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." };
+  }
 }
