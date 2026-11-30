@@ -1,13 +1,13 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
 import Modal from '../Modal';
 import { localToday } from '../PersonPanel';
-import { saveDetails } from './api';
+import { fetchDetails, saveDetails } from './api';
 import { btn } from './shared';
 
 // "Edit details" (People card): one person's name, sex, age, address, phones, emails and devotional hosting,
@@ -24,6 +24,8 @@ const SYNC_FIELD: Partial<Record<keyof PersonForm, PersonField>> = {
 };
 // The order fields appear in, for focusing the first one with an error.
 const ORDER: (keyof PersonForm)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'devotionalHost'];
+// How often to re-read while a change is on its way to SRP (the same as moves).
+const POLL_MS = 10_000;
 const inputId = (f: keyof PersonForm) => `person-edit-${f}`;
 const noteId = (f: keyof PersonForm) => `person-edit-${f}-note`;
 // Ties an input to its note, so a screen reader reads the error when the input gets focus.
@@ -53,6 +55,27 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   const sending = useRef(false);
   // Focus goes to the dialog once, when it opens, so Escape and Tab work from the start.
   const opened = useRef(false);
+
+  // While a field shows the pending mark, re-read so its note follows it. Untouched values follow the read too
+  // (SRP's value comes back after a refusal or conflict); a form with unsaved edits keeps them.
+  const refreshed = useEffectEvent((next: PersonDetails) => {
+    if (sending.current) return;
+    setSaved(next);
+    if (!hasChanges(baseline, form)) {
+      const nextForm = toForm(next);
+      setBaseline(nextForm);
+      setForm(nextForm);
+    }
+    onSaved(next);
+  });
+  const waiting = isPending(saved.fieldSync);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      fetchDetails(nucleus, details.individual.id).then(d => { if (d.status === 'ok' && d.details) refreshed(d.details); });
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [waiting, nucleus, details.individual.id]);
 
   const patch = diffForm(baseline, form);
   const dirty = hasChanges(baseline, form);

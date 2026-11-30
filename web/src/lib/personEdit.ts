@@ -224,3 +224,9 @@ export function hasChanges(before: PersonForm, after: PersonForm): boolean {
   if (Object.keys(diffForm(before, after)).length > 0) return true;
   return (before.sex !== '' && after.sex === '') || (age(before) !== null && age(after) === null);
 }
+
+// Whether any field shows the pending mark, so the open screen re-reads until it changes (as moves do).
+// NOT_SENT_YET is included: it looks the same to the user (owner, Q35), and once a kind is approved it moves on.
+export function isPending(sync: PersonFieldSync[]): boolean {
+  return sync.some(s => s.status === 'ON_ITS_WAY' || s.status === 'NOT_SENT_YET');
+}

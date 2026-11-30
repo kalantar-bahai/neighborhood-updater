@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -205,5 +205,15 @@ describe('hasChanges', () => {
     expect(hasChanges(form(), form({ birthdate: '' }))).toBe(true);
     expect(hasChanges(form(), form({ ageMode: 'year', birthYear: '' }))).toBe(true);
     expect(hasChanges(form({ sex: '' }), form({ sex: '' }))).toBe(false);
+  });
+});
+
+describe('isPending', () => {
+  const sync = (status: PersonFieldSync['status']): PersonFieldSync => ({ field: 'PHONES', status, code: null, requestedAt: '2026-11-29T10:00:00Z' });
+  it('is true while any field shows the pending mark', () => {
+    expect(isPending([])).toBe(false);
+    expect(isPending([sync('ON_ITS_WAY')])).toBe(true);
+    expect(isPending([sync('NOT_SENT_YET')])).toBe(true);
+    expect(isPending([sync('CONFLICT'), sync('REFUSED'), sync('HELD'), sync('FAILED'), sync('NOT_IN_SRP')])).toBe(false);
   });
 });

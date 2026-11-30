@@ -2,7 +2,7 @@
 //   npm run local-test                    database, fake SRP, API and app
 //   npm run local-test -- --backend-only  database, fake SRP and API, with no Clerk keys
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import {
@@ -89,12 +89,16 @@ async function main() {
   const python = join(BACKEND_DIR, '.venv', 'bin', 'python');
   const admin = (...args) => run(python, ['-m', 'cluster_notebook.admin', ...args], inBackend);
   // The worker only ever runs against the fake SRP.
-  const serveFake = ['-m', 'cluster_notebook.worker', '--serve', '--fake-srp'];
+  // FAKE_SRP_ALL_KINDS=1 sends every kind of person edit to the fake (cluster-notebook #145), so conflicts,
+  // held and refused edits can be seen; it is refused without --fake-srp.
+  const serveFake = ['-m', 'cluster_notebook.worker', '--serve', '--fake-srp', ...(process.env.FAKE_SRP_ALL_KINDS ? ['--fake-srp-all-kinds'] : [])];
 
   // --frozen: install from their lock file as it is, never rewrite it (a rewrite blocks the next branch switch).
   run('uv', ['sync', '--quiet', '--frozen'], inBackend);
   // Rebuilt every time, so each run starts from the same made-up data.
   run('dropdb', ['--if-exists', DATABASE_NAME], { env });
+  // The fake SRP's own records start fresh too (the worker writes them back as it sends).
+  rmSync(join(BACKEND_DIR, 'tmp', `fake_srp_${DATABASE_NAME}.json`), { force: true });
   run('createdb', [DATABASE_NAME], { env });
   run(join(BACKEND_DIR, '.venv', 'bin', 'alembic'), ['upgrade', 'head'], inBackend);
   // The made-up places, people and roles (cluster-notebook's seed; Ada is an Administrator).
