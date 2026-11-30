@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, childTag, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, childTag, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -58,5 +58,21 @@ describe('itemPermissions', () => {
   });
   it('no access for a nucleus not in the map', () => {
     expect(itemPermissions('Elsewhere', all)).toEqual(NO_ACCESS);
+  });
+});
+
+describe('breakdownRows (the ⓘ table)', () => {
+  type F = { population: number | null; inConversation: number | null };
+  const byNucleus: { nucleus: { id: string; name: string }; figures: F }[] = [
+    { nucleus: { id: 'n1', name: 'Maple Court' }, figures: { population: 300, inConversation: null } },
+    { nucleus: { id: 'n2', name: 'Maple Annex' }, figures: { population: 21, inConversation: 3 } },
+  ];
+  const totals: F = { population: 321, inConversation: 3 };
+  it("keeps the server's order, ends with the total, and leaves 'not recorded' empty", () => {
+    expect(breakdownRows(byNucleus, totals, ['population', 'inConversation'])).toEqual([
+      { name: 'Maple Court', cells: [300, null], total: false },
+      { name: 'Maple Annex', cells: [21, 3], total: false },
+      { name: 'Total', cells: [321, 3], total: true },
+    ]);
   });
 });

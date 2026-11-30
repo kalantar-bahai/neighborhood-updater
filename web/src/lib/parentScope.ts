@@ -47,3 +47,14 @@ export function childTag(page: string, rowNucleus: string): string {
 export function itemPermissions(rowNucleus: string, all: Record<string, PermissionSet>): PermissionSet {
   return all[normName(rowNucleus)] ?? NO_ACCESS;
 }
+
+// The ⓘ breakdown under the totals: one row per nucleus in the server's order (this one first), then the total.
+// Null (not recorded) stays null; the table shows it empty, never as 0.
+export function breakdownRows<F extends Record<string, number | null>>(
+  byNucleus: { nucleus: { name: string }; figures: F }[], totals: F, keys: (keyof F)[],
+): { name: string; cells: (number | null)[]; total: boolean }[] {
+  return [
+    ...byNucleus.map(r => ({ name: r.nucleus.name, cells: keys.map(k => r.figures[k]), total: false })),
+    { name: 'Total', cells: keys.map(k => totals[k]), total: true },
+  ];
+}
