@@ -1,0 +1,116 @@
+// The person edit form (People card, "Edit details"): its values as typed, what a save sends, and the checks
+// before sending. Browser-safe: no server imports.
+
+export type Sex = 'FEMALE' | 'MALE';
+export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
+// How the age is entered: a full birthdate, or an estimated birth year (SRP keeps an estimated year, not an age).
+export type AgeMode = 'birthdate' | 'year';
+
+// The values the form starts from (a subset of PersonDetails).
+export interface PersonFormSource {
+  firstName: string | null; familyName: string | null; sex: Sex | null;
+  // birthdateIsEstimated: null when unknown (a date read from SRP); only true shows the date as a year.
+  birthdate: string | null; birthdateIsEstimated: boolean | null;
+  address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}
+
+export interface PersonForm {
+  firstName: string; familyName: string; sex: Sex | '';
+  ageMode: AgeMode; birthdate: string; birthYear: string;
+  address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}
+
+// Absent = unchanged, null = clear. A birthdate or an estimated birth year, never both.
+export type PersonDetailsPatch = Partial<{
+  firstName: string; familyName: string | null; sex: Sex;
+  birthdate: string; estimatedBirthYear: number;
+  address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}>;
+
+export type FormErrors = Partial<Record<keyof PersonForm, string>>;
+
+export function toForm(d: PersonFormSource): PersonForm {
+  const estimated = d.birthdate !== null && d.birthdateIsEstimated === true;
+  return {
+    firstName: d.firstName ?? '', familyName: d.familyName ?? '', sex: d.sex ?? '',
+    ageMode: d.birthdate === null || estimated ? 'year' : 'birthdate',
+    birthdate: d.birthdate && !estimated ? d.birthdate : '',
+    birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
+    address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
+  };
+}
+
+// Trimmed, blanks dropped, duplicates dropped keeping the first in place (never reordered).
+function cleanList(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const v = raw.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// The age as entered, or null when none.
+function age(f: PersonForm): { birthdate: string } | { year: string } | null {
+  if (f.ageMode === 'birthdate') return f.birthdate.trim() ? { birthdate: f.birthdate.trim() } : null;
+  return f.birthYear.trim() ? { year: f.birthYear.trim() } : null;
+}
+
+export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPatch {
+  const patch: PersonDetailsPatch = {};
+  const first = after.firstName.trim();
+  if (first !== before.firstName.trim()) patch.firstName = first;
+  const family = after.familyName.trim();
+  if (family !== before.familyName.trim()) patch.familyName = family || null;
+  if (after.sex !== before.sex && after.sex !== '') patch.sex = after.sex;
+
+  const a = age(after), b = age(before);
+  if (a && JSON.stringify(a) !== JSON.stringify(b)) {
+    if ('birthdate' in a) patch.birthdate = a.birthdate;
+    else patch.estimatedBirthYear = Number(a.year);
+  }
+
+  const address = after.address.trim();
+  if (address !== before.address.trim()) patch.address = address || null;
+  for (const key of ['phones', 'emails'] as const) {
+    const next = cleanList(after[key]);
+    if (!sameList(next, cleanList(before[key]))) patch[key] = next;
+  }
+  if (after.devotionalHost !== before.devotionalHost) patch.devotionalHost = after.devotionalHost;
+  return patch;
+}
+
+const MAX_AGE_YEARS = 120;
+
+// `before` decides what can't be cleared: sex and age, once set, stay required (as they always are in SRP).
+export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: boolean; today: string }): FormErrors {
+  const errors: FormErrors = {};
+  const thisYear = Number(opts.today.slice(0, 4));
+  if (!f.firstName.trim()) errors.firstName = 'Enter a first name';
+  if (!f.sex && (opts.inSrp || before.sex)) errors.sex = 'Choose one';
+
+  const a = age(f);
+  const ageField = f.ageMode === 'birthdate' ? 'birthdate' : 'birthYear';
+  if (!a) {
+    if (opts.inSrp || age(before)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
+  } else if ('birthdate' in a) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthdate)) errors.birthdate = 'Check the birthdate';
+    else if (a.birthdate > opts.today) errors.birthdate = "Birthdate can't be in the future";
+    else if (Number(a.birthdate.slice(0, 4)) < thisYear - MAX_AGE_YEARS) errors.birthdate = 'Check the year';
+  } else {
+    const year = Number(a.year);
+    if (!/^\d{4}$/.test(a.year) || year > thisYear || year < thisYear - MAX_AGE_YEARS) errors.birthYear = 'Enter a year like 1990';
+  }
+
+  if (opts.inSrp && !f.address.trim()) errors.address = 'Enter an address';
+  return errors;
+}
+
+// For someone whose whole name was typed into the first-name field: first = all but the last word.
+export function splitName(firstName: string): { firstName: string; familyName: string } | null {
+  const words = firstName.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  return { firstName: words.slice(0, -1).join(' '), familyName: words[words.length - 1] };
+}
