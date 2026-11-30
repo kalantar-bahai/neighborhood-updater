@@ -1,0 +1,49 @@
+import type { PermissionSet } from './clusterNotebook';
+
+// A parent nucleus page shows itself plus its child neighbourhoods ("including", the default) or itself only
+// (design approved by the owner 2026-11-30, issue #189). Browser-safe: no server imports.
+
+export type Scope = 'including' | 'only';
+const KEY = 'nucleusScope';
+
+export const NO_ACCESS: PermissionSet = {
+  canRead: false, canWrite: false, canChangeIdentity: false, canDelete: false,
+  canAssignRoles: false, assignableRoles: [], createableEntityTypes: [],
+};
+
+// The key the page's permissions map uses for a nucleus name.
+export function normName(s: string): string { return (s || '').toLowerCase().trim(); }
+
+// The switch, remembered per device; "including" unless "only" was chosen. A blocked store means the default.
+export function readScope(store: Pick<Storage, 'getItem'> | null): Scope {
+  try {
+    return store?.getItem(KEY) === 'only' ? 'only' : 'including';
+  } catch {
+    return 'including';
+  }
+}
+
+export function writeScope(store: Pick<Storage, 'setItem'> | null, s: Scope): void {
+  try { store?.setItem(KEY, s); } catch { /* not remembered; the default applies next time */ }
+}
+
+const neighbourhoods = (n: number) => `${n} child neighbourhood${n === 1 ? '' : 's'}`;
+
+// The switch's "including" option, or null (no switch) when there are no child neighbourhoods.
+export function scopeSwitchLabel(count: number): string | null {
+  return count > 0 ? `Including ${neighbourhoods(count)}` : null;
+}
+
+export function totalsCaption(count: number): string {
+  return `Totals for this and ${neighbourhoods(count)} · read only`;
+}
+
+// After the name of an item that belongs to a child: " · Maple Annex". Nothing for the page's own items.
+export function childTag(page: string, rowNucleus: string): string {
+  return rowNucleus === page ? '' : ` · ${rowNucleus}`;
+}
+
+// Edits act on the nucleus an item belongs to, with that nucleus's permissions.
+export function itemPermissions(rowNucleus: string, all: Record<string, PermissionSet>): PermissionSet {
+  return all[normName(rowNucleus)] ?? NO_ACCESS;
+}
