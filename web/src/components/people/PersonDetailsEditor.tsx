@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, ageText, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -78,6 +78,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   }, [waiting, nucleus, details.individual.id]);
 
   const patch = diffForm(baseline, form);
+  const age = ageText(form, localToday());
   const dirty = hasChanges(baseline, form);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -210,13 +211,17 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
                 }}>{text}</button>
             ))}
           </div>
-          {form.ageMode === 'birthdate' ? (
-            <input id={inputId('birthdate')} {...describe('birthdate', errorFor('birthdate'))} type="date" aria-label="Birthdate" value={form.birthdate} max={localToday()} disabled={saving}
-              style={INPUT} onChange={ev => set('birthdate', ev.target.value)} />
-          ) : (
-            <input id={inputId('birthYear')} {...describe('birthYear', errorFor('birthYear'))} inputMode="numeric" aria-label="Estimated birth year" placeholder="e.g. 1990" maxLength={4}
-              value={form.birthYear} disabled={saving} autoComplete="off" style={INPUT} onChange={ev => set('birthYear', ev.target.value)} />
-          )}
+          {/* The age worked out from what is typed, grey and read-only: it is never sent (owner, 2026-11-30). */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {form.ageMode === 'birthdate' ? (
+              <input id={inputId('birthdate')} {...describe('birthdate', errorFor('birthdate'))} type="date" aria-label="Birthdate" value={form.birthdate} max={localToday()} disabled={saving}
+                style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('birthdate', ev.target.value)} />
+            ) : (
+              <input id={inputId('birthYear')} {...describe('birthYear', errorFor('birthYear'))} inputMode="numeric" aria-label="Estimated birth year" placeholder="e.g. 1990" maxLength={4}
+                value={form.birthYear} disabled={saving} autoComplete="off" style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('birthYear', ev.target.value)} />
+            )}
+            {age && <span style={{ fontSize: 14, color: '#718096', whiteSpace: 'nowrap' }}>{age}</span>}
+          </div>
           <Note id={noteId(form.ageMode === 'birthdate' ? 'birthdate' : 'birthYear')} error={errorFor(form.ageMode === 'birthdate' ? 'birthdate' : 'birthYear')} note={noteFor('birthdate')} />
         </fieldset>
 
