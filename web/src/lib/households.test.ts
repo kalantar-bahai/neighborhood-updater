@@ -286,3 +286,27 @@ describe('families list controls', () => {
     expect(filterFamilies(entries, 'zed')).toEqual([]);
   });
 });
+
+describe('candidates on a parent page (#189)', () => {
+  const m = (id: string, firstName: string) => ({ id, name: `${firstName} Example`, firstName, familyName: 'Example', inSrp: true });
+  const e = (key: string, nucleus: string | undefined, householdId: string | null, member: ReturnType<typeof m>): FamilyEntry => ({
+    key, title: member.name, address: null, size: 1, members: [member], hidden: 0, familyName: 'Example', firstName: member.firstName,
+    householdId, srpState: null, srpProblem: null, ...(nucleus ? { nucleus } : {}),
+  } as FamilyEntry);
+  const entries = [
+    e('h1', 'Maple Court', 'h1', m('p1', 'Ada')),
+    e('person:p2', 'Maple Court', null, m('p2', 'Ben')),
+    e('person:p3', 'Maple Annex', null, m('p3', 'Cara')),
+    e('h4', 'Maple Annex', 'h4', m('p4', 'Dev')),
+  ];
+  it("offers only people in the family's own neighbourhood", () => {
+    expect(addCandidates(entries, 'h1').map(c => c.id)).toEqual(['p2']);
+    expect(addCandidates(entries, 'h4').map(c => c.id)).toEqual(['p3']);
+    expect(startCandidates(entries, 'person:p2').map(c => c.id)).toEqual([]);
+    expect(startCandidates(entries, 'person:p3').map(c => c.id)).toEqual([]);
+  });
+  it('without neighbourhoods (one nucleus) everyone is offered, as before', () => {
+    const plain = entries.map(({ nucleus: _n, ...rest }) => rest as FamilyEntry);
+    expect(addCandidates(plain, 'h1').map(c => c.id).sort()).toEqual(['p2', 'p3', 'p4']);
+  });
+});

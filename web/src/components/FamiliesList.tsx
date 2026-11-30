@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { PersonSrpDot } from './SrpBadge';
+import type { PermissionSet } from '@/lib/clusterNotebook';
+import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, srpBadge, srpProblemText, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
 
@@ -18,7 +20,9 @@ type FamilyAction =
 
 const smallBtn = (disabled: boolean) => ({ minHeight: 44, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: disabled ? 'default' : 'pointer', border: '1px solid #cbd5e0', background: 'white', color: disabled ? '#a0aec0' : '#2a4365' }) as const;
 
-export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, onCount }: { nucleus: string; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
+// includeChildren: a parent page's "including" view (#189), each entry saying which nucleus it belongs to.
+// allPermissions: every nucleus's permissions, so a child's entry is edited with that child's rights (#189).
+export default function FamiliesList({ nucleus, includeChildren = false, allPermissions, refreshKey, canEdit: canEditHere, onChanged, onCount }: { nucleus: string; includeChildren?: boolean; allPermissions?: Record<string, PermissionSet>; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
   const [families, setFamilies] = useState<FamilyEntry[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
@@ -28,11 +32,16 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
 
+  // The nucleus an entry belongs to: a child's on a parent page, else this one. Its changes are checked there.
+  const entryNucleus = (key: string) => families?.find(f => f.key === key)?.nucleus ?? nucleus;
+  const canEditEntry = (f: FamilyEntry) => (f.nucleus && f.nucleus !== nucleus && allPermissions
+    ? itemPermissions(f.nucleus, allPermissions).canWrite : canEditHere);
+
   async function run(key: string, body: FamilyAction, personName?: string) {
     setSavingKey(key);
     setErrors(prev => ({ ...prev, [key]: '' }));
     try {
-      const res = await sendJson('/api/families', 'POST', { nucleus, ...(personName ? { personName } : {}), ...body });
+      const res = await sendJson('/api/families', 'POST', { nucleus: entryNucleus(key), ...(personName ? { personName } : {}), ...body });
       await readJsonLenient(res, 'Could not save that change.');
       onChanged();
     } catch (e: unknown) {
@@ -56,14 +65,14 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}`)
+    fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
       .then(async res => {
         const data = await readJsonStrict(res, 'Failed to load families');
         if (live) { setFamilies(data.families); setLoadError(''); setSavingKey(null); onCount?.(data.families.length); }
       })
       .catch((e: unknown) => { if (live) { setLoadError(e instanceof Error ? e.message : String(e)); setSavingKey(null); } });
     return () => { live = false; };
-  }, [nucleus, refreshKey, onCount]);
+  }, [nucleus, includeChildren, refreshKey, onCount]);
 
   if (loadError) return <div style={{ fontSize: 13, color: '#c53030', marginTop: 12 }}>{loadError}</div>;
   if (!families) return <div style={{ fontSize: 13, color: '#718096', marginTop: 12 }}>Loading families…</div>;
@@ -93,6 +102,7 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
           const badge = srpBadge(f.srpState);
           const busy = savingKey === f.key;
           const isHousehold = f.householdId !== null;
+          const canEdit = canEditEntry(f);
           return (
             <div key={f.key} style={{ borderBottom: '1px solid #e2e8f0' }}>
               <button
@@ -103,7 +113,9 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
               >
                 <span style={{ fontSize: 11, color: '#4a5568' }}>{open ? '▼' : '▶'}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>{f.title}</span>
+                  <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>
+                    {f.title}{f.nucleus && <span style={{ color: '#718096' }}>{childTag(nucleus, f.nucleus)}</span>}
+                  </span>
                   <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{f.address ?? 'No address in SRP'}</span>
                   {f.srpProblem && <span style={{ display: 'block', fontSize: 12, color: '#c53030' }}>{srpProblemText(f.srpProblem, canEdit)}{canEdit && !open ? ' Open the family to fix it.' : ''}</span>}
                 </span>

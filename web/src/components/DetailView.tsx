@@ -4,8 +4,8 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { NucleusDetail, NucleusRow, NucleusSummary } from '@/types';
 import type { Worker } from '@/types';
 import type { PermissionSet } from '@/lib/access';
-import type { ActivityTotals, LastUpdated, NamedCounts } from '@/lib/clusterNotebook';
-import { groupLabel, actTotal } from '@/lib/activityTotals';
+import type { LastUpdated, NamedCounts } from '@/lib/clusterNotebook';
+import { actTotal } from '@/lib/activityTotals';
 import WorkerListModal from './WorkerListModal';
 import type { AddChild } from './NucleusGroup';
 import { childTree } from '@/lib/children';
@@ -31,6 +31,11 @@ import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
+import ScopeSwitch from './detail/ScopeSwitch';
+import { breakdownRows, deviceStore, groupEstimate, likelyChildCount, readScope, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
+import { TotalsCaption } from './detail/TotalsBreakdown';
+import type { EstimateFigures } from '@/lib/clusterNotebook';
+type NucleusGroupActivities = GroupTotals['activities'];
 import { isValidInt, type ActivityNumericField, type EstimateEdit, type EstimateKey, type FormState, type TextFieldKey } from './detail/shared';
 
 interface Props {
@@ -41,6 +46,8 @@ interface Props {
   onBack: () => void;
   // Back to the Home list.
   onHome: () => void;
+  // Every nucleus's permissions: a child's item on a parent page is edited with that child's (#189).
+  allPermissions: Record<string, PermissionSet>;
   onSaved: (savedBy: string, savedAt: string) => void;
   // Re-fetches this nucleus (used after Push to SRP and by the PENDING "Refresh" link).
   // notice: a one-shot status shown by the reloaded view (it remounts, losing this one's state).
@@ -78,7 +85,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -121,22 +128,33 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // update at once (owner 2026-11-26).
   const [memberCount, setMemberCount] = useState(detail.memberCount);
   const [named, setNamed] = useState<NamedCounts | null>(detail.namedCounts);
-  // The activities card's group totals (owner 2026-11-27), re-read with the counts, so an activity save shows at once.
-  const [totals, setTotals] = useState<ActivityTotals | null>(detail.activityTotals);
+  // A parent page (#189): its child neighbourhoods (first as the Home list suggests, then as the counts say), the
+  // switch, remembered on this device, and the totals over the group shown in "including".
+  const [childTotal, setChildTotal] = useState(() => likelyChildCount(rows, detail.row.nucleus));
+  const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
+  const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
+  const including = scope === 'including' && childTotal > 0;
+  function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); setTotalsPrompt(null); }
   const countsSeq = useRef(0);
-  async function refreshCounts() {
+  // The counts, the child count and, once the page is known to have children and shows "including", the group
+  // totals: a page without children never asks for them. Only the newest answer is kept; on failure the old figures
+  // stay until the next change or a reload.
+  const readCounts = useCallback((withChildren: boolean) => {
     const seq = ++countsSeq.current;
-    try {
-      const res = await fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}`);
-      // Keep only the newest answer; on failure the old counts stay until the next change or a reload.
-      if (!res.ok || seq !== countsSeq.current) return;
-      const data = await res.json();
-      if (seq !== countsSeq.current) return;
-      setMemberCount(data.memberCount);
-      setNamed(data.namedCounts);
-      setTotals(data.activityTotals ?? null);
-    } catch { /* as above */ }
-  }
+    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${withChildren ? '&includeChildren=1' : ''}`)
+      .then(res => (res.ok && seq === countsSeq.current ? res.json() : null))
+      .then(data => {
+        if (!data || seq !== countsSeq.current) return;
+        setMemberCount(data.memberCount);
+        setNamed(data.namedCounts);
+        setChildTotal(data.group?.childCount ?? 0);
+        setGroupTotals(data.group?.activities && data.group?.estimates ? { activities: data.group.activities, estimates: data.group.estimates } : null);
+      })
+      .catch(() => { /* as above */ });
+  }, [row.nucleus]);
+  function refreshCounts() { readCounts(including); }
+  // Read with the page, and again when "including" starts or stops (the child count arriving, or the switch).
+  useEffect(() => { readCounts(including); }, [readCounts, including]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
   const groupNote = groupCountsNote(named?.nucleiCounted);
@@ -167,10 +185,6 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // The Families list's entry count, shown as "(C)" after Households Connected; undefined until it loads.
   const [familyCount, setFamilyCount] = useState<number | undefined>(undefined);
   const [activitiesOpen, setActivitiesOpen] = card('activities', true);
-  // "This nucleus" (editable, the default) or the group's totals; kept with the page state like the open cards.
-  const [activitiesGroup, setActivitiesGroup] = card('activitiesGroup', false);
-  const groupOption = groupLabel(totals?.nucleiCounted);
-  const showGroup = groupOption !== null && activitiesGroup;
   const [participationOpen, setParticipationOpen] = card('participation', false);
   const [detailsOpen, setDetailsOpen] = card('details', false);
   const [narrativeOpen, setNarrativeOpen] = card('narrative', true);
@@ -238,7 +252,31 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     helpingOthers: 'Helping Others', accompanying: 'Accompanying',
   };
   const [estimateEdit, setEstimateEdit] = useState<EstimateEdit | null>(null);
-  const editEstimate = (key: EstimateKey) => canWrite ? () => setEstimateEdit({ key, value: form[key], error: '' }) : undefined;
+  // In "including" (#189) the circle shows the group's totals, read only: a tap says how to change a figure.
+  const showTotals = including && groupTotals !== null;
+  const [totalsPrompt, setTotalsPrompt] = useState<'circle' | 'activities' | null>(null);
+  // While the totals load (or if they fail), "including" shows nothing editable: blank figures and a note.
+  const est = (key: EstimateKey) => (showTotals ? groupEstimate(key, groupTotals.estimates.totals) : including ? '' : form[key]);
+  const totalsPending = including && !showTotals && <p style={{ fontSize: 12, color: '#718096', margin: '6px 0 0' }}>Loading totals…</p>;
+  const editEstimate = (key: EstimateKey) => including ? () => setTotalsPrompt('circle')
+    : canWrite ? () => setEstimateEdit({ key, value: form[key], error: '' }) : undefined;
+  const CIRCLE_COLUMNS: [keyof EstimateFigures, string][] = [
+    ['population', 'Residing'], ['inConversation', 'In conversation'], ['inCommunityActivities', 'Participating'],
+    ['protagonists', 'Promoting'], ['devotionalHosts', 'Devotional hosts'], ['inEducationalActivities', 'In ed. activity'],
+    ['educationalFacilitators', 'Facilitating'], ['helpingOthers', 'Helping others'], ['accompanying', 'Accompanying'],
+  ];
+  const circleNote = totalsPending || showTotals && (
+    <TotalsCaption count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
+      columns={CIRCLE_COLUMNS.map(([, label]) => label)}
+      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
+  );
+  const ACTIVITY_COLUMNS = [['childrensClasses', "Children's classes"], ['juniorYouthGroups', 'Junior youth groups'], ['studyCircles', 'Study circles'], ['devotionalGathering', 'Devotional gatherings']] as const;
+  const activityFigures = (t: Pick<NucleusGroupActivities, (typeof ACTIVITY_COLUMNS)[number][0]>) => Object.fromEntries(ACTIVITY_COLUMNS.map(([k]) => [k, t[k].number])) as Record<(typeof ACTIVITY_COLUMNS)[number][0], number | null>;
+  const activitiesNote = totalsPending || showTotals && (
+    <TotalsCaption count={childTotal} title="Activities: each neighbourhood" prompt={totalsPrompt === 'activities'}
+      columns={ACTIVITY_COLUMNS.map(([, label]) => `${label} (number)`)}
+      rows={breakdownRows(groupTotals.activities.byNucleus.map(r => ({ nucleus: r.nucleus, figures: activityFigures(r) })), activityFigures(groupTotals.activities), ACTIVITY_COLUMNS.map(([k]) => k))} />
+  );
   function saveEstimate() {
     if (!estimateEdit) return;
     const { key } = estimateEdit;
@@ -438,27 +476,27 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // concept. Clicking a label edits that number (2026-11-23); the role name lists open from the
   // Overview card's labels.
   const diagramData = [
-    { label: 'Residing',      value: form.totalPop, onClick: editEstimate('totalPop') },
-    { label: 'Connected',     value: form.inConversation, named: nc('inConversation'), onClick: editEstimate('inConversation') },
-    { label: 'Participating', value: form.inCommunityActivities, onClick: editEstimate('inCommunityActivities') },
-    { label: 'Helping Others', value: form.helpingOthers, named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
-    { label: 'Accompanying',  value: form.accompanying, named: nc('accompanying'), onClick: editEstimate('accompanying') },
+    { label: 'Residing',      value: est('totalPop'), onClick: editEstimate('totalPop') },
+    { label: 'Connected',     value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') },
+    { label: 'Participating', value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
+    { label: 'Helping Others', value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
+    { label: 'Accompanying',  value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
   ];
 
-  const alignedResiding = { label: 'Residing', value: form.totalPop, onClick: editEstimate('totalPop') };
+  const alignedResiding = { label: 'Residing', value: est('totalPop'), onClick: editEstimate('totalPop') };
   const alignedRings: AlignedRingContent[] = [
-    { single: { label: 'In conversation', value: form.inConversation, named: nc('inConversation'), onClick: editEstimate('inConversation') } },
+    { single: { label: 'In conversation', value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') } },
     {
-      right: { label: 'In core activity', value: form.inEducationalActivities, named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
-      left:  { label: 'Participating',    value: form.inCommunityActivities, onClick: editEstimate('inCommunityActivities') },
+      right: { label: 'In core activity', value: est('inEducationalActivities'), named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
+      left:  { label: 'Participating',    value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
     },
     {
-      right: { label: 'Facilitating', value: form.educationalFacilitators, named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
-      left:  { label: 'Promoting',    value: form.protagonists, named: nc('protagonists'), onClick: editEstimate('protagonists') },
+      right: { label: 'Facilitating', value: est('educationalFacilitators'), named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
+      left:  { label: 'Promoting',    value: est('protagonists'), named: nc('protagonists'), onClick: editEstimate('protagonists') },
     },
     {
-      right: { label: 'Accompanying', value: form.accompanying, named: nc('accompanying'), onClick: editEstimate('accompanying') },
-      left:  { label: 'Helping Others', value: form.helpingOthers, named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
+      right: { label: 'Accompanying', value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
+      left:  { label: 'Helping Others', value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
     },
   ];
 
@@ -466,15 +504,15 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // Devotional Meetings/Gatherings has a real mapping now (devotionalHosts,
   // 2026-10-07) -- was always blank before, no field existed for it yet.
   const rainbowLabels: AlignedLabel[] = [
-    { label: 'Accompanying',                           value: form.accompanying, named: nc('accompanying'), onClick: editEstimate('accompanying') },
-    { label: 'Helping Others',                          value: form.helpingOthers, named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
-    { label: 'Facilitating Ed. Act.',                   value: form.educationalFacilitators, named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
-    { label: 'Participating in Ed. Act.',               value: form.inEducationalActivities, named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
-    { label: 'Hosting Devotional Meetings/Gatherings',  value: form.devotionalHosts, named: nc('devotionalHosts'), onClick: editEstimate('devotionalHosts') },
-    { label: 'Protagonists/Promoting',                  value: form.protagonists, named: nc('protagonists'), onClick: editEstimate('protagonists') },
-    { label: 'Participating',                           value: form.inCommunityActivities, onClick: editEstimate('inCommunityActivities') },
-    { label: 'In Conversation',                         value: form.inConversation, named: nc('inConversation'), onClick: editEstimate('inConversation') },
-    { label: 'Population/Residing',                     value: form.totalPop, onClick: editEstimate('totalPop') },
+    { label: 'Accompanying',                           value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
+    { label: 'Helping Others',                          value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
+    { label: 'Facilitating Ed. Act.',                   value: est('educationalFacilitators'), named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
+    { label: 'Participating in Ed. Act.',               value: est('inEducationalActivities'), named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
+    { label: 'Hosting Devotional Meetings/Gatherings',  value: est('devotionalHosts'), named: nc('devotionalHosts'), onClick: editEstimate('devotionalHosts') },
+    { label: 'Protagonists/Promoting',                  value: est('protagonists'), named: nc('protagonists'), onClick: editEstimate('protagonists') },
+    { label: 'Participating',                           value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
+    { label: 'In Conversation',                         value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') },
+    { label: 'Population/Residing',                     value: est('totalPop'), onClick: editEstimate('totalPop') },
   ];
 
   // Three cases, confirmed with cluster-notebook 2026-10-04 -- null means no audit
@@ -581,6 +619,16 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           <div style={{ minWidth: 0 }}>
             <h1>{row.nucleus}</h1>
             <div className="meta">{row.clusterCode} · {row.cluster} · {row.locality}</div>
+            {/* A child neighbourhood names its parent (#189): a link when the parent is in this user's list. */}
+            {row.parentNucleus && (
+              <div className="meta">
+                Part of{' '}
+                {rows.some(r => r.nucleus === row.parentNucleus)
+                  ? <button type="button" onClick={() => { if (!stay()) onOpenNucleus(row.parentNucleus); }}
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{row.parentNucleus}</button>
+                  : row.parentNucleus}
+              </div>
+            )}
             <div className="last-updated">{updatedLine}</div>
           </div>
         </div>
@@ -591,6 +639,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       </div>
 
       <div className="container">
+        <ScopeSwitch count={childTotal} scope={scope} onChange={setScope} />
 
         <IdentityCard
           identityOpen={identityOpen} setIdentityOpen={setIdentityOpen} form={form} detail={detail}
@@ -620,27 +669,30 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <ConcentricCirclesCard
           diagramCardOpen={diagramCardOpen} setDiagramCardOpen={setDiagramCardOpen} diagramType={diagramType}
           setDiagramType={setDiagramType} diagramData={diagramData} alignedRings={alignedRings}
-          alignedResiding={alignedResiding} rainbowLabels={rainbowLabels} groupNoteLine={groupNoteLine}
+          alignedResiding={alignedResiding} rainbowLabels={rainbowLabels} groupNoteLine={groupNoteLine} totalsNote={circleNote}
           estimateEdit={estimateEdit} setEstimateEdit={setEstimateEdit} saveEstimate={saveEstimate}
           ESTIMATE_LABELS={ESTIMATE_LABELS}
         />
 
-        <PeopleSectionCard
+        {/* Keyed by the switch: changing it closes any open person or family, so nothing stays on a stale list (#189). */}
+        <PeopleSectionCard key={including ? 'people-with-children' : 'people-own'}
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
-          permissions={permissions} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
+          permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
+          onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
         />
 
-        <FamiliesCard
+        <FamiliesCard key={including ? 'families-with-children' : 'families-own'}
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
-          commitField={commitField} canWrite={canWrite} permissions={permissions} row={row}
+          commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} allPermissions={allPermissions} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}
           peopleChanged={peopleChanged} setPeopleRefresh={setPeopleRefresh}
         />
 
         <ActivitiesCard
-          activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen} groupOption={groupOption}
-          showGroup={showGroup} setActivitiesGroup={setActivitiesGroup} totals={totals} form={form}
+          activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
+          groupTotals={showTotals ? groupTotals.activities : null} including={including} totalsNote={activitiesNote}
+          onReadOnlyTap={() => setTotalsPrompt('activities')} childTotal={childTotal} form={form}
           canWrite={canWrite} setAct={setAct} commitActField={commitActField} edTotal={edTotal}
           allTotal={allTotal}
         />

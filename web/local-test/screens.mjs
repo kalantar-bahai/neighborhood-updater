@@ -67,6 +67,9 @@ async function openAllCards(page) {
   await settle(page);
 }
 
+// A card by its header title (other cards may contain the same words).
+const card = (page, title) => page.locator('.card', { has: page.locator('.card-header', { hasText: title }) });
+
 async function openNucleus(page, name) {
   await page.goto(APP_URL);
   await settle(page);
@@ -96,7 +99,13 @@ const VIEWS = {
     await box.click();
     await box.pressSequentially('a');
   },
-  'activities-group': page => page.getByRole('switch').click(),
+  // A parent page (#189): Maple Court opens "including" its child, Maple Annex (the nucleus views show that).
+  'scope-only': async page => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: 'This neighbourhood only' }).click();
+  },
+  'scope-breakdown': page => card(page, 'Concentric Circles').getByRole('button', { name: /each neighbourhood/ }).click(),
+  'scope-activities-prompt': page => card(page, 'Educational Activities').locator('table').click(),
   'aligned-tap-residing': async page => {
     await page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click();
     await page.locator('svg text', { hasText: 'Residing' }).first().click({ force: true });
@@ -262,6 +271,8 @@ try {
     for (const [view, open] of Object.entries(VIEWS)) {
       if (NEEDS_ALL_KINDS.has(view) && !ALL_KINDS) continue;
       try {
+        // Each view starts from the default "including" (the switch is remembered per device, #189).
+        await page.evaluate(() => { try { localStorage.removeItem('nucleusScope'); } catch { /* none */ } });
         await openNucleus(page, RICH.name);
         await open(page);
         await settle(page);

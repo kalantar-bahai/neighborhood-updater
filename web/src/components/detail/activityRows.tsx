@@ -47,10 +47,9 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
   );
 }
 
-// The activities card's group view: cluster-notebook's sums over this nucleus and every nucleus under it, read-only.
-// Blank means no nucleus in the group has that figure recorded.
+// The activities card's group view on a parent page (#189): cluster-notebook's sums over this nucleus and its child
+// neighbourhoods, read only; the card puts the caption under it. Blank means no nucleus in the group has that figure.
 export function GroupActivitiesTable({ totals }: { totals: ActivityTotals }) {
-  const under = totals.nucleiCounted - 1;
   const educational = [totals.childrensClasses, totals.juniorYouthGroups, totals.studyCircles];
   const row = (label: string, c: ActivityCounts, total = false) => (
     <tr className={total ? 'total-row' : undefined}>
@@ -61,9 +60,6 @@ export function GroupActivitiesTable({ totals }: { totals: ActivityTotals }) {
     </tr>
   );
   return <>
-    <div className="sync-note">
-      Totals for this nucleus and the {under} {under === 1 ? 'nucleus' : 'nuclei'} under it. Read-only.
-    </div>
     <div className="act-table-wrap">
       <table className="act-table">
         <thead>

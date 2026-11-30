@@ -55,7 +55,7 @@ export async function searchIndividuals(nucleusName: string, search?: string, li
   return data.individuals;
 }
 
-const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
+export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
 
 // Everyone connected to the nucleus: role holders here, plus residents on a home nucleus.
 // Includes hidden people (flagged `hidden`); `hide` is only filled for callers who can edit.

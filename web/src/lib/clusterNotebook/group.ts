@@ -1,0 +1,54 @@
+import { request } from './request';
+import { HOUSEHOLD_FIELDS, type Household } from './households';
+import { ACTIVITY_COUNTS, type ActivityTotals } from './nuclei';
+import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
+
+// A parent nucleus with its child neighbourhoods (issue #189). Confirmed with cluster-notebook 2026-11-30 (their #157):
+// - children are the Neighborhood descendants the caller may read, walking through Neighborhoods only; a nucleus that
+//   isn't a Neighborhood has childCount 0. childCount is set even with includeChildren: false (the switch label).
+// - one row per person: where they live, else the first nucleus in `nuclei` where they aren't hidden; with
+//   includeHidden a nucleus where they aren't hidden wins, so a hidden row shows only when every nucleus hides them.
+// - hide and personal details follow the caller's rights on the row's own nucleus; edits use the row's nucleus.
+// - a household belongs to the group nucleus where its contact lives.
+// - estimates are the circle's hand-entered figures, summed over the nuclei: each is null when none is set.
+
+export interface NucleusRef { id: string; name: string }
+export type GroupPerson = NucleusPerson & { nucleus: NucleusRef };
+export type GroupHousehold = Household & { nucleus: NucleusRef };
+export type NucleusActivityTotals = { nucleus: NucleusRef } & Pick<ActivityTotals, 'devotionalGathering' | 'childrensClasses' | 'juniorYouthGroups' | 'studyCircles'>;
+export const ESTIMATE_KEYS = [
+  'population', 'households', 'connectedPopulation', 'connectedHouseholds', 'inConversation', 'inCommunityActivities',
+  'protagonists', 'devotionalHosts', 'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying',
+] as const;
+export type EstimateFigures = Record<(typeof ESTIMATE_KEYS)[number], number | null>;
+export interface NucleusGroup {
+  childCount: number; nuclei: NucleusRef[];
+  people?: GroupPerson[]; households?: GroupHousehold[];
+  activities?: ActivityTotals & { byNucleus: NucleusActivityTotals[] };
+  estimates?: { totals: EstimateFigures; byNucleus: { nucleus: NucleusRef; figures: EstimateFigures }[] };
+}
+
+const REF = 'nucleus { id name }';
+const KINDS = ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles'].map(k => `${k} ${ACTIVITY_COUNTS}`).join(' ');
+const FIGURES = ESTIMATE_KEYS.join(' ');
+
+// Only the parts asked for are selected, so a list reads no more than it needs.
+export async function getNucleusGroup(
+  name: string, includeChildren: boolean, parts: { people?: boolean; households?: boolean; counts?: boolean },
+): Promise<NucleusGroup | null> {
+  const selection = [
+    'childCount nuclei { id name }',
+    parts.people ? `people(includeHidden: true) { ${NUCLEUS_PERSON_SELECTION} ${REF} }` : '',
+    parts.households ? `households { ${HOUSEHOLD_FIELDS} ${REF} }` : '',
+    parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } }` : '',
+    parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } } }` : '',
+  ].filter(Boolean).join(' ');
+  const query = `
+    query NucleusGroup($name: String!, $includeChildren: Boolean!) {
+      nucleus(name: $name) { group(includeChildren: $includeChildren) { ${selection} } }
+    }
+  `;
+  const data = await request<{ nucleus: { group: NucleusGroup } | null }>(query, { name, includeChildren });
+  return data.nucleus?.group ?? null;
+}
+

@@ -1,0 +1,51 @@
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
+}));
+
+import { getNucleusGroup } from './group';
+import { mockFetch, jsonResponse } from './testHelpers';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubGlobal('fetch', mockFetch);
+});
+
+const sent = () => {
+  const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+  return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
+};
+
+describe('getNucleusGroup', () => {
+  test('sends the name and includeChildren as given, and always asks for the child count', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { childCount: 1, nuclei: [] } } } }));
+    expect(await getNucleusGroup('Maple Court', false, {})).toEqual({ childCount: 1, nuclei: [] });
+    const { q, vars } = sent();
+    expect(vars).toEqual({ name: 'Maple Court', includeChildren: false });
+    expect(q).toContain('group(includeChildren: $includeChildren) { childCount nuclei { id name }');
+    expect(q).not.toContain('people(');
+    expect(q).not.toContain('households');
+    expect(q).not.toContain('estimates');
+  });
+
+  test('asks for people (with hidden ones), households and counts only when wanted, each with its nucleus', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { childCount: 1 } } } }));
+    await getNucleusGroup('Maple Court', true, { people: true, households: true, counts: true });
+    const { q, vars } = sent();
+    expect(vars.includeChildren).toBe(true);
+    expect(q).toContain('people(includeHidden: true) {');
+    expect(q).toContain('nucleus { id name } }');
+    expect(q).toContain('households { id size address');
+    expect(q).toContain('activities { nucleiCounted');
+    expect(q).toContain('byNucleus { nucleus { id name } devotionalGathering');
+    expect(q).not.toContain('namedCounts');
+    expect(q).toContain('estimates { totals { population households connectedPopulation');
+    expect(q).toContain('byNucleus { nucleus { id name } figures {');
+  });
+
+  test('null when the nucleus is not found', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+    expect(await getNucleusGroup('Nowhere', true, {})).toBeNull();
+  });
+});

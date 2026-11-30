@@ -13,3 +13,5 @@ export { getAdminClusters, searchPeople, getPeopleNotInSrp, getRoleHoldersWithou
 export type { AdminCluster, AdminPerson, LogEntry, RoleHolding, AdminPlace, HiddenPerson, InvitationStatus, Invitation, AccountInfo } from './clusterNotebook/admin';
 export { getSpaceKinds, getParticipationSpaces, getParticipationSpace, createParticipationSpace, updateParticipationSpace, createParticipationRecord, updateParticipationRecord, deleteParticipationRecord } from './clusterNotebook/participation';
 export type { SpaceMode, SpaceKind, ParticipationRecord, ParticipationSpace, SpaceDetail } from './clusterNotebook/participation';
+export { getNucleusGroup, ESTIMATE_KEYS } from './clusterNotebook/group';
+export type { NucleusRef, GroupPerson, GroupHousehold, NucleusGroup, EstimateFigures, NucleusActivityTotals } from './clusterNotebook/group';

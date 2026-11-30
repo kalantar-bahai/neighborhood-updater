@@ -1,0 +1,89 @@
+import type { EstimateFigures, NucleusGroup, PermissionSet } from './clusterNotebook';
+
+// A parent nucleus page shows itself plus its child neighbourhoods ("including", the default) or itself only
+// (design approved by the owner 2026-11-30, issue #189). Browser-safe: no server imports.
+
+export type Scope = 'including' | 'only';
+// What the page shows in "including": the summed activities and circle figures, each with a row per nucleus.
+export type GroupTotals = { activities: NonNullable<NucleusGroup['activities']>; estimates: NonNullable<NucleusGroup['estimates']> };
+const KEY = 'nucleusScope';
+
+export const NO_ACCESS: PermissionSet = {
+  canRead: false, canWrite: false, canChangeIdentity: false, canDelete: false,
+  canAssignRoles: false, assignableRoles: [], createableEntityTypes: [],
+};
+
+// The key the page's permissions map uses for a nucleus name.
+export function normName(s: string): string { return (s || '').toLowerCase().trim(); }
+
+// This device's store, or null where the browser refuses it (private windows, blocked site data).
+export function deviceStore(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
+
+// The switch, remembered per device; "including" unless "only" was chosen. A blocked store means the default.
+export function readScope(store: Pick<Storage, 'getItem'> | null): Scope {
+  try {
+    return store?.getItem(KEY) === 'only' ? 'only' : 'including';
+  } catch {
+    return 'including';
+  }
+}
+
+export function writeScope(store: Pick<Storage, 'setItem'> | null, s: Scope): void {
+  try { store?.setItem(KEY, s); } catch { /* not remembered; the default applies next time */ }
+}
+
+const neighbourhoods = (n: number) => `${n} child neighbourhood${n === 1 ? '' : 's'}`;
+
+// The switch's "including" option, or null (no switch) when there are no child neighbourhoods.
+export function scopeSwitchLabel(count: number): string | null {
+  return count > 0 ? `Including ${neighbourhoods(count)}` : null;
+}
+
+export function totalsCaption(count: number): string {
+  return `Totals for this and ${neighbourhoods(count)} · read only`;
+}
+
+// After the name of an item that belongs to a child: " · Maple Annex". Nothing for the page's own items.
+export function childTag(page: string, rowNucleus: string): string {
+  return rowNucleus === page ? '' : ` · ${rowNucleus}`;
+}
+
+// Edits act on the nucleus an item belongs to, with that nucleus's permissions.
+export function itemPermissions(rowNucleus: string, all: Record<string, PermissionSet>): PermissionSet {
+  return all[normName(rowNucleus)] ?? NO_ACCESS;
+}
+
+// The ⓘ breakdown under the totals: one row per nucleus in the server's order (this one first), then the total.
+// Null (not recorded) stays null; the table shows it empty, never as 0.
+export function breakdownRows<F extends Record<string, number | null>>(
+  byNucleus: { nucleus: { name: string }; figures: F }[], totals: F, keys: (keyof F)[],
+): { name: string; cells: (number | null)[]; total: boolean }[] {
+  return [
+    ...byNucleus.map(r => ({ name: r.nucleus.name, cells: keys.map(k => r.figures[k]), total: false })),
+    { name: 'Total', cells: keys.map(k => totals[k]), total: true },
+  ];
+}
+
+// One of the circle's estimates over the group, as the form shows it ('' when no nucleus has it). The form's
+// totalPop is the group's population; the other keys share their names.
+export function groupEstimate(key: EstimateFormKey, totals: EstimateFigures): string {
+  const v = totals[key === 'totalPop' ? 'population' : key];
+  return v === null ? '' : String(v);
+}
+type EstimateFormKey = 'totalPop' | Exclude<keyof EstimateFigures, 'population' | 'households' | 'connectedPopulation' | 'connectedHouseholds'>;
+
+// The child count the Home list suggests, so a parent page opens in "including" without first loading its own lists:
+// Neighborhood descendants, walking through Neighborhoods only (the server's rule, which then gives the real count).
+export function likelyChildCount(rows: { nucleus: string; parentNucleus: string; nucleusType: string }[], name: string): number {
+  const isHood = (r: { nucleusType: string }) => r.nucleusType === 'Neighborhood';
+  const self = rows.find(r => r.nucleus === name);
+  if (!self || !isHood(self)) return 0;
+  let count = 0;
+  const walk = (parent: string) => {
+    for (const r of rows) if (r.parentNucleus === parent && isHood(r)) { count++; walk(r.nucleus); }
+  };
+  walk(name);
+  return count;
+}

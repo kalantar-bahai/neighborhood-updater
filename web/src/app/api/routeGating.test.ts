@@ -49,7 +49,7 @@ const writes = () => [
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
   cn.getMoveContext, cn.getPersonDetails, cn.getLocationOptions, cn.getNucleusHouseholds, cn.getNucleusCounts,
-  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds,
+  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds, cn.getNucleusGroup,
 ] as unknown as Mock[];
 
 const noRead = perms({ canRead: false });

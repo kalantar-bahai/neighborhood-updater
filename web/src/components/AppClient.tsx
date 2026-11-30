@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
 import { addressTarget, nucleusFromUrl, nucleusHref, spaceIdFromSearch, viewKey, type Shown } from '@/lib/nucleusUrl';
-import type { PermissionSet } from '@/lib/access';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
 import { readViewState, writeViewState } from '@/lib/viewState';
 import Picker from './Picker';
@@ -13,17 +12,11 @@ import SpaceView from './SpaceView';
 import CreateNucleusModal from './CreateNucleusModal';
 import type { AddChild } from './NucleusGroup';
 import { childPreset, type CreatePreset } from '@/lib/createPreset';
-
-function norm(s: string) { return (s || '').toLowerCase().trim(); }
+import { NO_ACCESS, normName as norm } from '@/lib/parentScope';
 
 // Marks a history entry we pushed (kept in history.state, which Next merges its own keys into), so returning to it
 // by browser Back or Forward still knows the in-app Back can step back rather than replace.
 const PUSHED = 'nucleusAssistantPushed';
-
-const NO_ACCESS: PermissionSet = {
-  canRead: false, canWrite: false, canChangeIdentity: false, canDelete: false,
-  canAssignRoles: false, assignableRoles: [], createableEntityTypes: [],
-};
 
 export default function AppClient() {
   const [initialData, setInitialData] = useState<InitialData | null>(null);
@@ -296,6 +289,7 @@ export default function AppClient() {
         showBack={initialData.rows.length > 1}
         onBack={handleBack}
         onHome={goHome}
+        allPermissions={initialData.access.permissions}
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
         initialNotice={reloadNotice}
