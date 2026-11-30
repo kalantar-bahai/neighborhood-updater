@@ -349,6 +349,9 @@ describe('logChanges and changeValueText', () => {
   });
   test('objects and arrays as compact JSON; numbers as written', () => {
     expect(changeValueText({ a: 1 })).toBe('{"a":1}');
+    // Confirmed with cluster-notebook 2026-11-29: phone and email lists are logged as JSON lists.
+    expect(changeValueText(['919-555-0100', '919-555-0101'])).toBe('919-555-0100, 919-555-0101');
+    expect(changeValueText([])).toBe('(none)');
     expect(changeValueText([1, 'x'])).toBe('[1,"x"]');
     expect(changeValueText(0)).toBe('0');
     expect(changeValueText(undefined)).toBe('—');

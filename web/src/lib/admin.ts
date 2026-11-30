@@ -236,6 +236,8 @@ export function logHeadline(e: LogEntry): string {
 export function changeValueText(v: unknown): string {
   if (v === null || v === undefined) return '—';
   if (typeof v === 'string') return v === '' ? '(blank)' : v;
+  // Lists of text (a person's phones or emails, logged as JSON lists since 2026-11-29) read as a plain list.
+  if (Array.isArray(v) && v.every(x => typeof x === 'string')) return v.length ? v.join(', ') : '(none)';
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
 }
