@@ -196,6 +196,12 @@ export default function AppClient() {
 
   // In-app Back (and a nucleus that has gone): if we pushed this entry, step back so the history stays tidy;
   // the popstate handler then shows the list. Otherwise (arrived by refresh or link) just clear the address.
+  // The nucleus page's Home button: the list, as a new history entry so the browser's Back returns here.
+  function goHome() {
+    setAddress(null, rowsRef.current, 'push');
+    showList();
+  }
+
   function handleBack() {
     if (pushedRef.current) { window.history.back(); return; }
     setAddress(null, rowsRef.current, 'replace');
@@ -289,6 +295,7 @@ export default function AppClient() {
         email={initialData.email}
         showBack={initialData.rows.length > 1}
         onBack={handleBack}
+        onHome={goHome}
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
         initialNotice={reloadNotice}

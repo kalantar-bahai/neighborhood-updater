@@ -25,7 +25,7 @@ import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
 import type { AlignedRingContent } from './detail/diagrams/AlignedConcentricDiagram';
 import FamiliesCard from './detail/FamiliesCard';
-import { IcoLogOut } from './detail/icons';
+import { DarkHeaderButton, HeaderActions } from './PageHeader';
 import IdentityCard from './detail/IdentityCard';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
@@ -39,6 +39,8 @@ interface Props {
   email: string;
   showBack: boolean;
   onBack: () => void;
+  // Back to the Home list.
+  onHome: () => void;
   onSaved: (savedBy: string, savedAt: string) => void;
   // Re-fetches this nucleus (used after Push to SRP and by the PENDING "Refresh" link).
   // notice: a one-shot status shown by the reloaded view (it remounts, losing this one's state).
@@ -76,7 +78,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -401,9 +403,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     onBack();
   }
 
-  function handleSignOut() {
-    if (saves.saving() && !confirm('A save is still in progress. Leave anyway?')) return;
-    window.location.href = '/signout';
+  // True to stay: a save still running asks first (Home, My account, Sign out).
+  function stay() {
+    return saves.saving() && !confirm('A save is still in progress. Leave anyway?');
   }
 
   function onDeleteInput(typed: string) { setDeleteInput(typed); setDeleteError(null); }
@@ -572,8 +574,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
   return (
     <>
-      <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
+      {/* On a phone the buttons wrap onto their own line below the name rather than squeezing it. */}
+      <div className="page-header" style={{ flexWrap: 'wrap', rowGap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 240px', minWidth: 0 }}>
           {showBack && <button className="back-btn" onClick={handleBack}>← Back</button>}
           <div style={{ minWidth: 0 }}>
             <h1>{row.nucleus}</h1>
@@ -581,11 +584,10 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
             <div className="last-updated">{updatedLine}</div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-          <button onClick={handleSignOut} title="Sign out" aria-label="Sign out" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'rgba(255,255,255,0.7)', background: 'none', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 6, padding: '5px 7px', cursor: 'pointer' }}>
-            <IcoLogOut />
-          </button>
-        </div>
+        {/* The Home page's buttons, with Home in place of Admin and no "+ Add" (owner, 2026-11-30). */}
+        <HeaderActions dark stay={stay}>
+          <DarkHeaderButton onClick={() => { if (!stay()) onHome(); }}>Home</DarkHeaderButton>
+        </HeaderActions>
       </div>
 
       <div className="container">
