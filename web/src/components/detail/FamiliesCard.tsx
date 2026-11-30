@@ -8,7 +8,7 @@ import CollapsibleCard from '../CollapsibleCard';
 // Families (formerly "Population" -- now households only, 2026-10-08:
 // Individuals Connected removed, Total Population and Makeup of Population
 // moved to the Overview card)
-export default function FamiliesCard({ familiesOpen, setFamiliesOpen, form, set, commitField, canWrite, permissions, includeChildren, row, familyCount, setFamilyCount, peopleRefresh, peopleChanged, setPeopleRefresh }: {
+export default function FamiliesCard({ familiesOpen, setFamiliesOpen, form, set, commitField, canWrite, permissions, includeChildren, allPermissions, row, familyCount, setFamilyCount, peopleRefresh, peopleChanged, setPeopleRefresh }: {
   familiesOpen: boolean;
   setFamiliesOpen: SetOpen;
   form: FormState;
@@ -17,6 +17,7 @@ export default function FamiliesCard({ familiesOpen, setFamiliesOpen, form, set,
   canWrite: boolean;
   permissions: PermissionSet;
   includeChildren: boolean;
+  allPermissions: Record<string, PermissionSet>;
   row: NucleusRow;
   familyCount: number | undefined;
   setFamilyCount: (count: number | undefined) => void;
@@ -44,7 +45,7 @@ export default function FamiliesCard({ familiesOpen, setFamiliesOpen, form, set,
           value={form.hhNum} onChange={v => set('hhNum', v)} onBlur={() => commitField('hhNum', 'Households Connected', true)} readonly={!canWrite} integer named={familyCount}
         />
       </div>
-      <FamiliesList nucleus={row.nucleus} includeChildren={includeChildren} refreshKey={peopleRefresh + peopleChanged} canEdit={permissions.canWrite} onChanged={() => setPeopleRefresh(n => n + 1)} onCount={setFamilyCount} />
+      <FamiliesList nucleus={row.nucleus} includeChildren={includeChildren} allPermissions={allPermissions} refreshKey={peopleRefresh + peopleChanged} canEdit={permissions.canWrite} onChanged={() => setPeopleRefresh(n => n + 1)} onCount={setFamilyCount} />
     </CollapsibleCard>
   );
 }

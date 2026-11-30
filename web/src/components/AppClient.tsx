@@ -289,6 +289,7 @@ export default function AppClient() {
         showBack={initialData.rows.length > 1}
         onBack={handleBack}
         onHome={goHome}
+        allPermissions={initialData.access.permissions}
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
         initialNotice={reloadNotice}

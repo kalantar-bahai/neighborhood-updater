@@ -12,6 +12,7 @@ import { HideSection } from './people/HideSection';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
+import { childTag, itemPermissions } from '@/lib/parentScope';
 import { btn, type Details, type Editing, type HideConfirm, type Moves, type PendingMove } from './people/shared';
 import {
   AGE_FILTERS, editorRoleList, canEditRole, filterPeople, isMoving,
@@ -27,8 +28,12 @@ import {
 
 interface Props {
   nucleus: string;
-  // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs.
+  // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs. A child's
+  // person is read, edited and hidden at that child, with allPermissions' rights there; roles and residence are
+  // changed on the child's page (onOpenNucleus), whose roles, home and moves they depend on.
   includeChildren?: boolean;
+  allPermissions?: Record<string, PermissionSet>;
+  onOpenNucleus?: (name: string) => void;
   isHome: boolean;
   permissions: PermissionSet;
   refreshKey: number;
@@ -42,7 +47,7 @@ interface Props {
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, includeChildren = false, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
@@ -119,7 +124,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
 
   async function loadDetails(personId: string) {
     const request = ++detailsRequest.current;
-    const next = await fetchDetails(nucleus, personId);
+    const next = await fetchDetails(nucleusOf(personId), personId);
     // Drop the answer if the panel has closed or switched to someone else meanwhile.
     if (editingId.current === personId && detailsRequest.current === request) setDetails(next);
   }
@@ -128,6 +133,11 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
     editingId.current = null;
     setEditing(null);
   }
+
+  // The nucleus a person's row belongs to, and the rights there (#189).
+  const nucleusOf = (personId: string) => rows?.find(r => r.id === personId)?.nucleus ?? nucleus;
+  const fromChild = (personId: string) => nucleusOf(personId) !== nucleus;
+  const permissionsOf = (personId: string) => (fromChild(personId) && allPermissions ? itemPermissions(nucleusOf(personId), allPermissions) : permissions);
 
   const fromRow = (r: PersonRow): Editing => ({
     id: r.id, name: r.name, roles: r.roles, isResident: r.isResident, isNew: false,
@@ -251,7 +261,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
     setSaving(true);
     setHideError('');
     try {
-      await postHide(nucleus, target.id, hidden, reason?.trim() || undefined);
+      await postHide(nucleusOf(target.id), target.id, hidden, reason?.trim() || undefined);
       if (editingId.current === target.id) close();
       setHideConfirm(null);
       // Hidden role holders drop out of the page's name lists (and come back on unhide).
@@ -306,7 +316,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
     return note?.tone === 'held' ? <div style={{ fontSize: 13, color: '#744210' }}>{note.detail}</div> : null;
   };
   const panel = (e: Editing, r: PersonRow) => (
-    <PersonPanel name={r.name} nameExtra={<PersonSrpDot inSrp={r.inSrp} />} details={detailsState(e.id)}
+    <PersonPanel name={r.name} nameExtra={<><PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></>} details={detailsState(e.id)}
       action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {heldDetail(r)}
       {details?.personId === e.id && details.status === 'ok' && details.details?.canEdit && (
@@ -317,7 +327,16 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
       <ActivitiesSection participation={rows?.find(x => x.id === e.id)?.participation ?? []}
         activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
-      {canEditPerson ? (
+      {fromChild(e.id) ? (
+        <div className="pd-section" style={{ alignItems: 'flex-start' }}>
+          <div className="pd-section-label">In {nucleusOf(e.id)}</div>
+          <div style={{ fontSize: 13, color: '#4a5568' }}>Roles and residence are changed on {nucleusOf(e.id)}&apos;s page.</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {onOpenNucleus && <button type="button" onClick={() => onOpenNucleus(nucleusOf(e.id))} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleusOf(e.id)}</button>}
+            <button type="button" onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
+          </div>
+        </div>
+      ) : canEditPerson ? (
         <div className="pd-section">
           <div className="pd-section-label">In this nucleus</div>
           {editor(e)}
@@ -327,7 +346,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
           <button type="button" onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
         </div>
       )}
-      <HideSection e={e} row={rows?.find(x => x.id === e.id)} canWrite={permissions.canWrite} nucleus={nucleus} saving={saving}
+      <HideSection e={e} row={rows?.find(x => x.id === e.id)} canWrite={permissionsOf(e.id).canWrite} nucleus={nucleusOf(e.id)} saving={saving}
         pendingMove={pendingMove} hideConfirm={hideConfirm} setHideConfirm={setHideConfirm}
         hideError={hideError} setHideError={setHideError} setHidden={setHidden} />
     </PersonPanel>
@@ -389,7 +408,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
                 {!open && (
                   <div onClick={!saving ? () => startEdit(fromRow(r)) : undefined}
                     style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}>
-                    <span style={{ fontSize: 14 }}>{r.name}<PersonSrpDot inSrp={r.inSrp} /></span>
+                    <span style={{ fontSize: 14 }}>{r.name}<PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
                     <RoleMarks row={r} isHome={isHome} />
                   </div>
                 )}
@@ -411,7 +430,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
       {fullListRow && <FullListDialog row={fullListRow} close={() => setFullListFor(null)} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {editingDetails && editing && detailsRow && details?.personId === editing.id && details.details && (
-        <PersonDetailsEditor nucleus={nucleus} details={details.details} inSrp={detailsRow.inSrp} householdSize={detailsRow.household?.size ?? 0}
+        <PersonDetailsEditor nucleus={nucleusOf(detailsRow.id)} details={details.details} inSrp={detailsRow.inSrp} householdSize={detailsRow.household?.size ?? 0}
           onClose={() => setEditingDetails(false)}
           onSaved={next => {
             // Show the saved values at once, and re-read the list for a changed name.
@@ -422,4 +441,10 @@ export default function PeopleCard({ nucleus, includeChildren = false, isHome, p
       )}
     </div>
   );
+}
+
+// " · Maple Annex" after a child neighbourhood's person on a parent page (#189); nothing for this nucleus's own.
+function ChildTag({ page, row }: { page: string; row: PersonRow }) {
+  const tag = row.nucleus ? childTag(page, row.nucleus) : '';
+  return tag ? <span style={{ color: '#718096', fontSize: 13 }}>{tag}</span> : null;
 }

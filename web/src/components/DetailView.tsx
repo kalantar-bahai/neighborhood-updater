@@ -43,6 +43,8 @@ interface Props {
   onBack: () => void;
   // Back to the Home list.
   onHome: () => void;
+  // Every nucleus's permissions: a child's item on a parent page is edited with that child's (#189).
+  allPermissions: Record<string, PermissionSet>;
   onSaved: (savedBy: string, savedAt: string) => void;
   // Re-fetches this nucleus (used after Push to SRP and by the PENDING "Refresh" link).
   // notice: a one-shot status shown by the reloaded view (it remounts, losing this one's state).
@@ -80,7 +82,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -653,13 +655,13 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
         <PeopleSectionCard
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
-          permissions={permissions} includeChildren={including} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
+          permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={onOpenNucleus} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
         />
 
         <FamiliesCard
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
-          commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} row={row}
+          commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} allPermissions={allPermissions} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}
           peopleChanged={peopleChanged} setPeopleRefresh={setPeopleRefresh}
         />
