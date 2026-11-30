@@ -32,7 +32,7 @@ import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
 import ScopeSwitch from './detail/ScopeSwitch';
-import { breakdownRows, deviceStore, groupEstimate, readScope, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
+import { breakdownRows, deviceStore, groupEstimate, likelyChildCount, readScope, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
 import { TotalsCaption } from './detail/TotalsBreakdown';
 import type { EstimateFigures } from '@/lib/clusterNotebook';
 type NucleusGroupActivities = GroupTotals['activities'];
@@ -128,9 +128,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // update at once (owner 2026-11-26).
   const [memberCount, setMemberCount] = useState(detail.memberCount);
   const [named, setNamed] = useState<NamedCounts | null>(detail.namedCounts);
-  // A parent page (#189): its child neighbourhoods (none until the counts arrive), the switch, remembered on this
-  // device, and the totals over the group shown in "including".
-  const [childTotal, setChildTotal] = useState(0);
+  // A parent page (#189): its child neighbourhoods (first as the Home list suggests, then as the counts say), the
+  // switch, remembered on this device, and the totals over the group shown in "including".
+  const [childTotal, setChildTotal] = useState(() => likelyChildCount(rows, detail.row.nucleus));
   const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
   const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
   const including = scope === 'including' && childTotal > 0;
@@ -675,14 +675,14 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         />
 
         {/* Keyed by the switch: changing it closes any open person or family, so nothing stays on a stale list (#189). */}
-        <PeopleSectionCard key={including ? 'with-children' : 'own'}
+        <PeopleSectionCard key={including ? 'people-with-children' : 'people-own'}
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
           permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
           onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
         />
 
-        <FamiliesCard key={including ? 'with-children' : 'own'}
+        <FamiliesCard key={including ? 'families-with-children' : 'families-own'}
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
           commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} allPermissions={allPermissions} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}

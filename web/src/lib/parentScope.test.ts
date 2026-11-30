@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, breakdownRows, childTag, groupEstimate, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, childTag, groupEstimate, likelyChildCount, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -88,5 +88,21 @@ describe('groupEstimate (the circle in "including")', () => {
   });
   it('not recorded anywhere stays empty, never 0', () => {
     expect(groupEstimate('protagonists', totals)).toBe('');
+  });
+});
+
+describe('likelyChildCount (the first guess, before the server says)', () => {
+  const row = (nucleus: string, parentNucleus: string, nucleusType = 'Neighborhood') => ({ nucleus, parentNucleus, nucleusType });
+  const rows = [
+    row('Maple Court', ''), row('Maple Annex', 'Maple Court'), row('Annex Corner', 'Maple Annex'),
+    row('Example Network', 'Maple Court', 'Network'), row('Net Child', 'Example Network'), row('Cedar Walk', ''),
+  ];
+  it('counts Neighborhood descendants through Neighborhoods only, as the server does', () => {
+    expect(likelyChildCount(rows, 'Maple Court')).toBe(2);
+    expect(likelyChildCount(rows, 'Maple Annex')).toBe(1);
+    expect(likelyChildCount(rows, 'Cedar Walk')).toBe(0);
+  });
+  it('a nucleus that is not a Neighborhood has none', () => {
+    expect(likelyChildCount(rows, 'Example Network')).toBe(0);
   });
 });
