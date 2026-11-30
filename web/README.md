@@ -39,7 +39,7 @@ Settings for `npm run local-test`, all optional:
   - a refusal: Gil Example's "hosts devotionals".
 - `WORKER_POLL_SECONDS=5` makes the fake worker send within seconds instead of every 5 minutes.
 
-The `edit-details-conflict`, `-held` and `-refused` screens need the last two.
+The `edit-details-conflict`, `-held` and `-refused` screens need the last two, and are skipped unless `npm run screens` also runs with `FAKE_SRP_ALL_KINDS=1`.
 
 ## Local dev with cluster-notebook
 

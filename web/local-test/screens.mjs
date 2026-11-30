@@ -13,6 +13,10 @@ import { APP_URL, TEST_EMAIL, clerkKeys, parseKeyFile } from './config.mjs';
 import { KEY_FILE, WEB_DIR } from './paths.mjs';
 
 // The made-up nucleus with the most in it, and one of its people, families and gathering spaces.
+// The person-edit cases the fake SRP only plays with FAKE_SRP_ALL_KINDS=1 (see web/README.md). Set it here too when
+// local-test runs with it; otherwise these are skipped rather than waiting a minute each and failing.
+const ALL_KINDS = !!process.env.FAKE_SRP_ALL_KINDS;
+const NEEDS_ALL_KINDS = new Set(['edit-details-conflict', 'edit-details-held', 'edit-details-refused']);
 const RICH = { name: 'Maple Court', person: 'Ben Example', family: 'Example household', space: 'Neighbourhood gathering' };
 const SIZES = { phone: { width: 390, height: 844 }, laptop: { width: 1280, height: 900 } };
 
@@ -256,6 +260,7 @@ try {
       await record(page, size, name);
     }
     for (const [view, open] of Object.entries(VIEWS)) {
+      if (NEEDS_ALL_KINDS.has(view) && !ALL_KINDS) continue;
       try {
         await openNucleus(page, RICH.name);
         await open(page);
