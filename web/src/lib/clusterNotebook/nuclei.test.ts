@@ -14,24 +14,21 @@ beforeEach(() => {
 });
 
 describe('getAllNuclei', () => {
-  test('returns the full nucleus list with fields, nucleusType, cluster, and all four activity rollups', async () => {
-    const alphaActivities = { number: 4, participants: 30, participantsFof: 10, isOverridden: true };
+  test("asks only for what Home uses (#191) and returns the list as given", async () => {
     mockFetch.mockResolvedValue(jsonResponse({
       data: {
         nuclei: [
           {
-            name: 'Alpha', stage: 'Initial/2', locality: 'Durham', populationMakeup: 'Mixed', nucleusType: 'Neighborhood',
-            devotionalGathering: alphaActivities, childrensClasses: alphaActivities, juniorYouthGroups: alphaActivities, studyCircles: alphaActivities,
-            cluster: { name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null },
+            name: 'Alpha', stage: 'Initial/2', locality: 'Durham', nucleusType: 'Neighborhood',
+            cluster: { name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern' },
             parentName: 'Chapelboro',
-            myPermissions: { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] },
+            myPermissions: { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'] },
           },
           {
-            name: 'Beta', stage: null, locality: null, populationMakeup: null, nucleusType: null,
-            devotionalGathering: null, childrensClasses: null, juniorYouthGroups: null, studyCircles: null,
-            cluster: { name: 'NC-330 Foothills', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+            name: 'Beta', stage: null, locality: null, nucleusType: null,
+            cluster: { name: 'NC-330 Foothills', groupOfClusters: null },
             parentName: null,
-            myPermissions: { canRead: true, canWrite: false, canChangeIdentity: false, canDelete: false, canAssignRoles: false, assignableRoles: [], createableEntityTypes: [] },
+            myPermissions: { canRead: true, canWrite: false, canChangeIdentity: false, canDelete: false, canAssignRoles: false, assignableRoles: [] },
           },
         ],
       },
@@ -39,25 +36,24 @@ describe('getAllNuclei', () => {
 
     const result = await getAllNuclei();
 
-    expect(result[0].childrensClasses).toEqual(alphaActivities);
-    expect(result[0].juniorYouthGroups).toEqual(alphaActivities);
-    expect(result[0].studyCircles).toEqual(alphaActivities);
-    expect(result[0].cluster).toEqual({ name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null });
+    expect(result[0].cluster).toEqual({ name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern' });
     expect(result[0].parentName).toBe('Chapelboro');
-    expect(result[1].childrensClasses).toBeNull();
     expect(result[1].cluster.groupOfClusters).toBeNull();
     expect(result[1].parentName).toBeNull();
-    expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'], createableEntityTypes: [] });
+    expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'] });
     expect(result[1].myPermissions.canWrite).toBe(false);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.query).toContain('nucleusType');
-    expect(body.query).toContain('childrensClasses');
-    expect(body.query).toContain('juniorYouthGroups');
-    expect(body.query).toContain('studyCircles');
-    expect(body.query).toContain('cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers }');
-    expect(body.query).toMatch(/\bparentName\b/);
-    expect(body.query).not.toContain('parentNucleus');
-    expect(body.query).toContain('myPermissions');
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('id name stage locality nucleusType');
+    expect(q).toContain('cluster { name groupOfClusters }');
+    expect(q).toMatch(/\bparentName\b/);
+    expect(q).not.toContain('parentNucleus');
+    expect(q).toContain('myPermissions { canRead canWrite canChangeIdentity canDelete canAssignRoles assignableRoles }');
+    expect(q).toContain('inSrp srpAction { action status srpChanged }');
+    for (const unused of ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles', 'populationMakeup',
+      'growthMilestone', 'auxiliaryBoardMembers', 'srpName', 'requestedAt', 'individuals', 'createableEntityTypes']) {
+      expect(q).not.toContain(unused);
+    }
     // The list leaves out the Overview estimates: nothing on the home page reads them.
     expect(body.query).not.toContain('inConversation');
   });

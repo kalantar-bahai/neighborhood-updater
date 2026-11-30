@@ -177,22 +177,20 @@ export interface NucleusFields {
 // Deliberately not `extends NucleusFields` — the picker (getAllNuclei's caller)
 // doesn't need population/households/connected*, and its query below doesn't
 // request them, so keep this decoupled from NucleusFields' full shape.
+// Only what Home uses, or a page opened from it and "+ Add" take from its rows (#191): the list is read on every load
+// and return to Home, so it stays small as nuclei grow. Activity summaries, population makeup, two cluster fields,
+// srpName and most of srpAction are read by the nucleus page's own query instead.
 export interface NucleusSummary {
   // Confirmed with cluster-notebook 2026-11-25: a stable uuid that survives renames. Used for the address bar.
   id: string;
   name: string;
   inSrp?: boolean;
-  srpAction: SrpAction | null;
+  srpAction: Pick<SrpAction, 'action' | 'status' | 'srpChanged'> | null;
   stage: string | null;
   locality: string | null;
-  populationMakeup: string | null;
   nucleusType: string | null;
-  devotionalGathering: ActivitySummary | null;
-  childrensClasses: ActivitySummary | null;
-  juniorYouthGroups: ActivitySummary | null;
-  studyCircles: ActivitySummary | null;
   // Added 2026-09-14 so the picker's grouping/cluster display comes from cluster-notebook.
-  cluster: ClusterFields;
+  cluster: Pick<ClusterFields, 'name' | 'groupOfClusters'>;
   // Added 2026-09-14 for the same reason -- see NucleusFields.parentName.
   parentName: string | null;
   // srpStateFor uses `type` to show a given-up (moved to Cluster) nucleus as local-only; `id` and `localityId` give
@@ -200,8 +198,9 @@ export interface NucleusSummary {
   location?: { type: PlaceType; id: string; localityId: string | null } | null;
   // Added 2026-09-24 for real per-nucleus authorization -- fetched in the same
   // request as the rest of the list (cluster-notebook designed this as a field
-  // specifically so a list of nuclei costs one request, not one per nucleus).
-  myPermissions: PermissionSet;
+  // specifically so a list of nuclei costs one request, not one per nucleus). createableEntityTypes isn't read here:
+  // Home takes it from the clusters (getClusters); the page's checks use the other six.
+  myPermissions: Omit<PermissionSet, 'createableEntityTypes'>;
 }
 
 // Deliberately not `extends ClusterFields` -- same reasoning as NucleusSummary not
@@ -337,16 +336,12 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
   const query = `
     query GetAllNuclei {
       nuclei {
-        id name stage locality populationMakeup nucleusType
-        devotionalGathering { ${ACTIVITY_SUMMARY_SELECTION} }
-        childrensClasses { ${ACTIVITY_SUMMARY_SELECTION} }
-        juniorYouthGroups { ${ACTIVITY_SUMMARY_SELECTION} }
-        studyCircles { ${ACTIVITY_SUMMARY_SELECTION} }
-        cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers }
+        id name stage locality nucleusType
+        cluster { name groupOfClusters }
         parentName
         location { type id localityId }
-        myPermissions { ${PERMISSION_SET_SELECTION} }
-        ${SRP_SELECTION}
+        myPermissions { canRead canWrite canChangeIdentity canDelete canAssignRoles assignableRoles }
+        inSrp srpAction { action status srpChanged }
       }
     }
   `;
