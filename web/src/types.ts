@@ -26,9 +26,6 @@ export interface NucleusSummary {
   srpState: SrpState | null;
   srpAction: 'create' | 'rename' | 'delete' | null;
   stage: string;
-  totalAct: number;
-  totalPart: number;
-  totalFof: number;
 }
 
 export interface NucleusRow {

@@ -7,7 +7,7 @@ export type SrpState = 'IN_SRP' | 'PENDING' | 'REFUSED' | 'FAILED' | 'LOCAL_ONLY
 export function srpStateFor(
   nucleusType: string,
   inSrp: boolean | undefined,
-  srpAction: SrpAction | null | undefined,
+  srpAction: Pick<SrpAction, 'action' | 'status' | 'srpChanged'> | null | undefined,
   locationType?: string,
 ): SrpState | null {
   const type = nucleusType.trim().toLowerCase();

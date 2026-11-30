@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { srpStateFor } from '@/lib/srp';
 import { getCurrentUserEmail } from '@/lib/clerkUser';
-import { activitiesFromClusterNotebook } from '@/lib/data';
 import { getAdminClusters, getAllNuclei, getClusters } from '@/lib/clusterNotebook';
 import { lookupIsAdmin } from '@/lib/admin';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
@@ -9,7 +8,6 @@ import { requireSignedIn } from '@/lib/routeAuth';
 import { localityIdOf } from '@/lib/createPreset';
 import { serverTimer } from '@/lib/serverTiming';
 
-function n(v: string) { return parseInt(v || '0', 10) || 0; }
 function norm(s: string) { return (s || '').toLowerCase().trim(); }
 
 // No arguments -- this route never reads anything from the request itself. Server-Timing says where the time went
@@ -49,8 +47,7 @@ export async function GET() {
 
     const permissions: Record<string, import('@/lib/access').PermissionSet> = {};
     const authorizedRows = readableNuclei.map(cn => {
-      permissions[norm(cn.name)] = cn.myPermissions;
-      const acts = Object.values(activitiesFromClusterNotebook(cn));
+      permissions[norm(cn.name)] = { ...cn.myPermissions, createableEntityTypes: [] };
       return {
         id:            cn.id,
         nucleus:       cn.name,
@@ -63,9 +60,6 @@ export async function GET() {
         srpAction:     cn.srpAction?.action ?? null,
         srpState:      srpStateFor(cn.nucleusType ?? '', cn.inSrp, cn.srpAction ?? null, cn.location?.type),
         stage:         cn.stage ?? '',
-        totalAct:  acts.reduce((s, a) => s + n(a.act),  0),
-        totalPart: acts.reduce((s, a) => s + n(a.part), 0),
-        totalFof:  acts.reduce((s, a) => s + n(a.fof),  0),
       };
     });
 
