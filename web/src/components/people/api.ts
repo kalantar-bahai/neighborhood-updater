@@ -1,6 +1,8 @@
 import { readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
+import type { PersonDetails } from '@/lib/clusterNotebook';
+import { SaveError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
@@ -73,4 +75,21 @@ export async function rolesAt(nucleus: string, personId: string): Promise<string
   } catch {
     return [];
   }
+}
+
+// Save one person's changed details in one call (Edit details). Throws SaveError: 'offline' when nothing was
+// sent, 'unconfirmed' when no answer came back, 'refused' with the server's words and code otherwise.
+export async function saveDetails(nucleus: string, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
+  let res: Response;
+  try {
+    res = await sendJson('/api/person-details', 'PATCH', { nucleus, individualId, patch });
+  } catch {
+    throw new SaveError('unconfirmed');
+  }
+  const data = await res.json().catch(() => null);
+  // Saved, but the answer was lost on the way: the same as no answer.
+  if (res.ok && !data?.details) throw new SaveError('unconfirmed');
+  if (!res.ok) throw new SaveError('refused', data?.error ?? '', data?.code);
+  return data.details;
 }

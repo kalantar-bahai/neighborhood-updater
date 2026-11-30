@@ -167,3 +167,33 @@ export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | n
     case 'FAILED': return { tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." };
   }
 }
+
+// --- Saving -------------------------------------------------------------------------------------------
+
+// offline: nothing was sent. unconfirmed: sent, but no answer came back (it may have been saved; sending the
+// same patch again is harmless, confirmed with cluster-notebook 2026-11-29). refused: the server said no.
+export class SaveError extends Error {
+  constructor(public kind: 'offline' | 'unconfirmed' | 'refused', message = '', public code?: string) {
+    super(message);
+  }
+}
+
+export function saveFailureMessage(e: SaveError): string {
+  switch (e.kind) {
+    case 'offline': return 'No connection. Nothing was saved.';
+    case 'unconfirmed': return "Couldn't confirm the save. Try again; saving the same change twice is harmless.";
+    case 'refused': return e.message || "Couldn't save.";
+  }
+}
+
+// The field a refusal belongs to, so its words show under that field. BIRTHDATE_* go to whichever age input
+// is shown.
+export const CODE_FIELD: Partial<Record<string, keyof PersonForm>> = {
+  FIRST_NAME_REQUIRED: 'firstName',
+  SEX_REQUIRED: 'sex',
+  BIRTHDATE_REQUIRED: 'birthdate',
+  BIRTHDATE_IMPLAUSIBLE: 'birthdate',
+  BIRTH_TWO_WAYS: 'birthdate',
+  ADDRESS_REQUIRED: 'address',
+  HOUSEHOLD_CHANGE_PENDING: 'address',
+};

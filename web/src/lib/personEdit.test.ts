@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  diffForm, fieldSyncNote, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -146,5 +146,22 @@ describe('fieldSyncNote', () => {
   });
   it('never shows a raw refusal code', () => {
     expect(fieldSyncNote(sync('REFUSED', 'SOME_NEW_CODE'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+  });
+});
+
+describe('saveFailureMessage', () => {
+  it('says nothing was saved only when nothing was sent', () => {
+    expect(saveFailureMessage(new SaveError('offline'))).toBe('No connection. Nothing was saved.');
+    expect(saveFailureMessage(new SaveError('unconfirmed'))).toBe("Couldn't confirm the save. Try again; saving the same change twice is harmless.");
+  });
+  it("passes on the server's words for a refusal", () => {
+    expect(saveFailureMessage(new SaveError('refused', 'Enter an address.', 'ADDRESS_REQUIRED'))).toBe('Enter an address.');
+    expect(saveFailureMessage(new SaveError('refused'))).toBe("Couldn't save.");
+  });
+  it('knows which field a refusal belongs to', () => {
+    expect(CODE_FIELD.ADDRESS_REQUIRED).toBe('address');
+    expect(CODE_FIELD.FIRST_NAME_REQUIRED).toBe('firstName');
+    expect(CODE_FIELD.SEX_REQUIRED).toBe('sex');
+    expect(CODE_FIELD.FORBIDDEN).toBeUndefined();
   });
 });
