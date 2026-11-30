@@ -34,6 +34,8 @@ interface Props {
   includeChildren?: boolean;
   allPermissions?: Record<string, PermissionSet>;
   onOpenNucleus?: (name: string) => void;
+  // Switches the page to "This neighbourhood only", where this nucleus's roles for anyone listed are changed.
+  onShowOwn?: () => void;
   isHome: boolean;
   permissions: PermissionSet;
   refreshKey: number;
@@ -47,7 +49,7 @@ interface Props {
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
@@ -329,9 +331,12 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
-          <div className="pd-section-label">In {nucleusOf(e.id)}</div>
-          <div style={{ fontSize: 13, color: '#4a5568' }}>Roles and residence are changed on {nucleusOf(e.id)}&apos;s page.</div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>
+          <div style={{ fontSize: 13, color: '#4a5568' }}>
+            To change their roles or residence here, choose &ldquo;This neighbourhood only&rdquo;. For {nucleusOf(e.id)}, open its page.
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {onShowOwn && <button type="button" onClick={onShowOwn} style={btn('white', '#3182ce', '#bee3f8')}>This neighbourhood only</button>}
             {onOpenNucleus && <button type="button" onClick={() => onOpenNucleus(nucleusOf(e.id))} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleusOf(e.id)}</button>}
             <button type="button" onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
           </div>
@@ -379,7 +384,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           nucleus={nucleus}
           hiddenIds={rows.filter(r => r.hidden).map(r => r.id)}
           onPick={p => {
-            const existing = rows.find(r => r.id === p.id);
+            // A child neighbourhood's person (on a parent page, #189) is someone new here: the editor sets roles here.
+            const existing = rows.find(r => r.id === p.id && (r.nucleus ?? nucleus) === nucleus);
             // Their row must be visible for its editor to show (a hidden person's only under Hidden).
             if (existing) { setFilter(existing.hidden ? 'hidden' : 'all'); setAge('all'); setSearch(''); }
             startEdit(existing

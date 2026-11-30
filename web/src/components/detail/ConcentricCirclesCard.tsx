@@ -27,6 +27,11 @@ export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardO
   saveEstimate: () => void;
   ESTIMATE_LABELS: Record<EstimateKey, string>;
 }) {
+  const diagram = <>
+    {diagramType === 'simple' && <ConcentricDiagram data={diagramData} />}
+    {diagramType === 'aligned' && <AlignedConcentricDiagram rings={alignedRings} residing={alignedResiding} />}
+    {diagramType === 'rainbow' && <ConcentricRainbow labels={rainbowLabels} hint={!totalsNote} />}
+  </>;
   return (
     <CollapsibleCard
       title="Concentric Circles"
@@ -58,11 +63,7 @@ export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardO
           );
         })}
       </div>
-      <div style={totalsNote ? { opacity: 0.75 } : undefined}>
-        {diagramType === 'simple' && <ConcentricDiagram data={diagramData} />}
-        {diagramType === 'aligned' && <AlignedConcentricDiagram rings={alignedRings} residing={alignedResiding} />}
-        {diagramType === 'rainbow' && <ConcentricRainbow labels={rainbowLabels} hint={!totalsNote} />}
-      </div>
+      {totalsNote ? <div style={{ opacity: 0.75 }}>{diagram}</div> : diagram}
       {totalsNote}
       {groupNoteLine}
       {estimateEdit && (

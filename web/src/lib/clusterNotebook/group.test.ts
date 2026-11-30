@@ -39,7 +39,7 @@ describe('getNucleusGroup', () => {
     expect(q).toContain('households { id size address');
     expect(q).toContain('activities { nucleiCounted');
     expect(q).toContain('byNucleus { nucleus { id name } devotionalGathering');
-    expect(q).toContain('namedCounts {');
+    expect(q).not.toContain('namedCounts');
     expect(q).toContain('estimates { totals { population households connectedPopulation');
     expect(q).toContain('byNucleus { nucleus { id name } figures {');
   });

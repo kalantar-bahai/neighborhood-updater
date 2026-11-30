@@ -7,7 +7,7 @@ import CollapsibleCard from '../CollapsibleCard';
 
 // People (2026-11-18): everyone connected to this nucleus -- role holders here, plus
 // residents on a home nucleus.
-export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, allPermissions, onOpenNucleus, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged }: {
+export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, allPermissions, onOpenNucleus, onShowOwn, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged }: {
   peopleOpen: boolean;
   setPeopleOpen: SetOpen;
   row: NucleusRow;
@@ -16,6 +16,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
   includeChildren: boolean;
   allPermissions: Record<string, PermissionSet>;
   onOpenNucleus: (name: string) => void;
+  onShowOwn: () => void;
   peopleRefresh: number;
   participationRefresh: number;
   refreshRoleLists: ComponentProps<typeof PeopleCard>['onRolesChanged'];
@@ -27,7 +28,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
       open={peopleOpen}
       onToggle={() => setPeopleOpen(o => !o)}
     >
-      <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} allPermissions={allPermissions} onOpenNucleus={onOpenNucleus} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged} />
+      <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} allPermissions={allPermissions} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged} />
     </CollapsibleCard>
   );
 }

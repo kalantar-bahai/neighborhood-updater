@@ -185,12 +185,19 @@ function candidatesFrom(entries: FamilyEntry[]): Candidate[] {
 
 // Everyone visible in the other entries, for adding to the target household.
 export function addCandidates(entries: FamilyEntry[], targetKey: string): Candidate[] {
-  return candidatesFrom(entries.filter((e) => e.key !== targetKey));
+  return candidatesFrom(sameNucleus(entries, targetKey).filter((e) => e.key !== targetKey));
 }
 
 // Only one-person entries (no household yet), excluding the person starting the household.
 export function startCandidates(entries: FamilyEntry[], personKey: string): Candidate[] {
-  return candidatesFrom(entries.filter((e) => e.householdId === null && e.key !== personKey));
+  return candidatesFrom(sameNucleus(entries, personKey).filter((e) => e.householdId === null && e.key !== personKey));
+}
+
+// On a parent page (#189) a family takes people only from its own neighbourhood: a change is checked against that
+// neighbourhood's rights, and a household shouldn't span neighbourhoods. One nucleus's list has no `nucleus` set.
+function sameNucleus(entries: FamilyEntry[], key: string): FamilyEntry[] {
+  const target = entries.find((e) => e.key === key)?.nucleus;
+  return entries.filter((e) => e.nucleus === target);
 }
 
 // A family with no surname is titled just "Household"; "the Household" would read oddly, so word it without a name.

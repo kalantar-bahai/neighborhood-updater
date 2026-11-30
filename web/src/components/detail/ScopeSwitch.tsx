@@ -13,7 +13,7 @@ export default function ScopeSwitch({ count, scope, onChange }: { count: number;
         return (
           <button key={value} type="button" aria-pressed={on} onClick={() => onChange(value)}
             style={{
-              flex: 1, fontSize: 14, padding: '8px 10px', cursor: 'pointer', fontWeight: on ? 600 : 400,
+              flex: 1, fontSize: 14, padding: '8px 10px', minHeight: 44, cursor: 'pointer', fontWeight: on ? 600 : 400,
               color: on ? 'white' : '#2c5282', background: on ? '#2c5282' : 'white', border: '1px solid #2c5282',
               borderRadius: i === 0 ? '8px 0 0 8px' : '0 8px 8px 0',
             }}>

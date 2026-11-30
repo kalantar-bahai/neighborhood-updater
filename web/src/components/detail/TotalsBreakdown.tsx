@@ -14,8 +14,8 @@ export function TotalsCaption({ count, title, columns, rows, prompt }: {
     <>
       <p style={{ fontSize: 12, color: '#718096', margin: '6px 0 0', display: 'flex', alignItems: 'center', gap: 6 }}>
         <span>{totalsCaption(count)}</span>
-        <button type="button" onClick={() => setOpen(true)} aria-label={`${title}: each neighbourhood`}
-          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#3182ce', fontSize: 14, lineHeight: 1 }}>ⓘ</button>
+        <button type="button" onClick={() => setOpen(true)} aria-label={title}
+          style={{ background: 'none', border: 'none', padding: 0, minWidth: 44, minHeight: 44, cursor: 'pointer', color: '#3182ce', fontSize: 16, lineHeight: 1 }}>ⓘ</button>
       </p>
       {prompt && <p role="status" style={{ fontSize: 12, color: '#2c5282', margin: '4px 0 0' }}>{CHANGE_PROMPT}</p>}
       {open && (

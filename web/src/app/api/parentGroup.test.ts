@@ -69,4 +69,12 @@ describe('nucleus/counts GET', () => {
     expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', true, { counts: true });
     expect(body.memberCount).toBe(2);
   });
+  it('a failing group read leaves the counts working, with no group', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(cn.getNucleusCounts).mockResolvedValue({ memberCount: 2, namedCounts: {} } as never);
+    vi.mocked(cn.getNucleusGroup).mockRejectedValue(new Error('boom'));
+    const res = await counts.GET(get('nucleus/counts', '?name=Maple%20Court&includeChildren=1'));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ memberCount: 2, namedCounts: {}, group: null });
+  });
 });

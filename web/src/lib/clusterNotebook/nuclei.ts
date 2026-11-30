@@ -72,7 +72,7 @@ export type NamedCounts = {
   inConversation: number; inEducationalActivities: number; educationalFacilitators: number; devotionalHosts: number;
   protagonists: number; helpingOthers: number; accompanying: number; nucleiCounted: number;
 };
-export const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationalActivities educationalFacilitators devotionalHosts protagonists helpingOthers accompanying nucleiCounted }';
+const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationalActivities educationalFacilitators devotionalHosts protagonists helpingOthers accompanying nucleiCounted }';
 
 // Activity totals: each figure sums every nucleus's effective value (override, else SRP-derived); null when no nucleus
 // has one (cluster-notebook 2026-11-27, their #61). Read for a parent page through Nucleus.group (#189).

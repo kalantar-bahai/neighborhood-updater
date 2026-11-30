@@ -14,10 +14,15 @@ export async function GET(req: NextRequest) {
 
   return withPermission(name, 'read', async () => {
     const withChildren = req.nextUrl.searchParams.get('includeChildren') === '1';
+    // The group read never holds up the counts: if it fails, the page just shows no switch (and no totals).
     const [counts, group] = await Promise.all([
-      getNucleusCounts(name), getNucleusGroup(name, withChildren, withChildren ? { counts: true } : {}),
+      getNucleusCounts(name),
+      getNucleusGroup(name, withChildren, withChildren ? { counts: true } : {}).catch((e: unknown) => {
+        console.error('nucleus group read failed:', e instanceof Error ? e.message : e);
+        return null;
+      }),
     ]);
-    if (!counts || !group) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
+    if (!counts) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
     return NextResponse.json({ ...counts, group });
   });
 }

@@ -7,10 +7,12 @@ import CollapsibleCard from '../CollapsibleCard';
 
 // Activities. On a parent page in "including" (#189, the page's switch) it shows the group's totals, read only, with
 // totalsNote (the caption and the breakdown); a tap on a figure asks onReadOnlyTap to say how to change it.
-export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupTotals, totalsNote, onReadOnlyTap, childTotal, form, canWrite, setAct, commitActField, edTotal, allTotal }: {
+export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupTotals, including, totalsNote, onReadOnlyTap, childTotal, form, canWrite, setAct, commitActField, edTotal, allTotal }: {
   activitiesOpen: boolean;
   setActivitiesOpen: SetOpen;
   groupTotals: ActivityTotals | null;
+  // "Including" on the page's switch: the group's totals, or (while they load) only the note, never this nucleus's cells.
+  including: boolean;
   totalsNote: ReactNode;
   onReadOnlyTap: () => void;
   // Child neighbourhoods (0 for none): their totals are on the "Including" side of the page's switch.
@@ -28,11 +30,12 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
       open={activitiesOpen}
       onToggle={() => setActivitiesOpen(o => !o)}
     >
-      {groupTotals ? (
-        <div onClick={onReadOnlyTap}>
-          <GroupActivitiesTable totals={groupTotals} />
+      {including ? (
+        <>
+          {/* A tap on the figures (not on the ⓘ or its table) says how to change them. */}
+          {groupTotals && <div onClick={onReadOnlyTap}><GroupActivitiesTable totals={groupTotals} /></div>}
           {totalsNote}
-        </div>
+        </>
       ) : <>
       <div className="sync-note">
         Numbers come from cluster-notebook. Amber rows are manually overridden.

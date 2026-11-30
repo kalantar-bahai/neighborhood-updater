@@ -1,6 +1,6 @@
 import { request } from './request';
 import { HOUSEHOLD_FIELDS, type Household } from './households';
-import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, type ActivityTotals, type NamedCounts } from './nuclei';
+import { ACTIVITY_COUNTS, type ActivityTotals } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
 
 // A parent nucleus with its child neighbourhoods (issue #189). Confirmed with cluster-notebook 2026-11-30 (their #157):
@@ -25,7 +25,6 @@ export interface NucleusGroup {
   childCount: number; nuclei: NucleusRef[];
   people?: GroupPerson[]; households?: GroupHousehold[];
   activities?: ActivityTotals & { byNucleus: NucleusActivityTotals[] };
-  namedCounts?: NamedCounts;
   estimates?: { totals: EstimateFigures; byNucleus: { nucleus: NucleusRef; figures: EstimateFigures }[] };
 }
 
@@ -41,7 +40,7 @@ export async function getNucleusGroup(
     'childCount nuclei { id name }',
     parts.people ? `people(includeHidden: true) { ${NUCLEUS_PERSON_SELECTION} ${REF} }` : '',
     parts.households ? `households { ${HOUSEHOLD_FIELDS} ${REF} }` : '',
-    parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } } ${NAMED_COUNTS_SELECTION}` : '',
+    parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } }` : '',
     parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } } }` : '',
   ].filter(Boolean).join(' ');
   const query = `

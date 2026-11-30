@@ -134,13 +134,14 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
   const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
   const including = scope === 'including' && childTotal > 0;
-  function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); }
+  function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); setTotalsPrompt(null); }
   const countsSeq = useRef(0);
-  // The counts, the child count and (in "including") the group totals. Only the newest answer is kept; on failure
-  // the old figures stay until the next change or a reload.
-  const readCounts = useCallback((forScope: Scope) => {
+  // The counts, the child count and, once the page is known to have children and shows "including", the group
+  // totals: a page without children never asks for them. Only the newest answer is kept; on failure the old figures
+  // stay until the next change or a reload.
+  const readCounts = useCallback((withChildren: boolean) => {
     const seq = ++countsSeq.current;
-    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${forScope === 'including' ? '&includeChildren=1' : ''}`)
+    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${withChildren ? '&includeChildren=1' : ''}`)
       .then(res => (res.ok && seq === countsSeq.current ? res.json() : null))
       .then(data => {
         if (!data || seq !== countsSeq.current) return;
@@ -151,9 +152,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       })
       .catch(() => { /* as above */ });
   }, [row.nucleus]);
-  function refreshCounts() { readCounts(scope); }
-  // Read with the page and again when the switch changes.
-  useEffect(() => { readCounts(scope); }, [readCounts, scope]);
+  function refreshCounts() { readCounts(including); }
+  // Read with the page, and again when "including" starts or stops (the child count arriving, or the switch).
+  useEffect(() => { readCounts(including); }, [readCounts, including]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
   const groupNote = groupCountsNote(named?.nucleiCounted);
@@ -254,22 +255,24 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // In "including" (#189) the circle shows the group's totals, read only: a tap says how to change a figure.
   const showTotals = including && groupTotals !== null;
   const [totalsPrompt, setTotalsPrompt] = useState<'circle' | 'activities' | null>(null);
-  const est = (key: EstimateKey) => (showTotals ? groupEstimate(key, groupTotals.estimates.totals) : form[key]);
-  const editEstimate = (key: EstimateKey) => showTotals ? () => setTotalsPrompt('circle')
+  // While the totals load (or if they fail), "including" shows nothing editable: blank figures and a note.
+  const est = (key: EstimateKey) => (showTotals ? groupEstimate(key, groupTotals.estimates.totals) : including ? '' : form[key]);
+  const totalsPending = including && !showTotals && <p style={{ fontSize: 12, color: '#718096', margin: '6px 0 0' }}>Loading totals…</p>;
+  const editEstimate = (key: EstimateKey) => including ? () => setTotalsPrompt('circle')
     : canWrite ? () => setEstimateEdit({ key, value: form[key], error: '' }) : undefined;
   const CIRCLE_COLUMNS: [keyof EstimateFigures, string][] = [
     ['population', 'Residing'], ['inConversation', 'In conversation'], ['inCommunityActivities', 'Participating'],
     ['protagonists', 'Promoting'], ['devotionalHosts', 'Devotional hosts'], ['inEducationalActivities', 'In ed. activity'],
     ['educationalFacilitators', 'Facilitating'], ['helpingOthers', 'Helping others'], ['accompanying', 'Accompanying'],
   ];
-  const circleNote = showTotals && (
+  const circleNote = totalsPending || showTotals && (
     <TotalsCaption count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
       rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
   );
   const ACTIVITY_COLUMNS = [['childrensClasses', "Children's classes"], ['juniorYouthGroups', 'Junior youth groups'], ['studyCircles', 'Study circles'], ['devotionalGathering', 'Devotional gatherings']] as const;
   const activityFigures = (t: Pick<NucleusGroupActivities, (typeof ACTIVITY_COLUMNS)[number][0]>) => Object.fromEntries(ACTIVITY_COLUMNS.map(([k]) => [k, t[k].number])) as Record<(typeof ACTIVITY_COLUMNS)[number][0], number | null>;
-  const activitiesNote = showTotals && (
+  const activitiesNote = totalsPending || showTotals && (
     <TotalsCaption count={childTotal} title="Activities: each neighbourhood" prompt={totalsPrompt === 'activities'}
       columns={ACTIVITY_COLUMNS.map(([, label]) => `${label} (number)`)}
       rows={breakdownRows(groupTotals.activities.byNucleus.map(r => ({ nucleus: r.nucleus, figures: activityFigures(r) })), activityFigures(groupTotals.activities), ACTIVITY_COLUMNS.map(([k]) => k))} />
@@ -671,13 +674,15 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           ESTIMATE_LABELS={ESTIMATE_LABELS}
         />
 
-        <PeopleSectionCard
+        {/* Keyed by the switch: changing it closes any open person or family, so nothing stays on a stale list (#189). */}
+        <PeopleSectionCard key={including ? 'with-children' : 'own'}
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
-          permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={onOpenNucleus} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
+          permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
+          onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
         />
 
-        <FamiliesCard
+        <FamiliesCard key={including ? 'with-children' : 'own'}
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
           commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} allPermissions={allPermissions} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}
@@ -686,7 +691,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
         <ActivitiesCard
           activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
-          groupTotals={showTotals ? groupTotals.activities : null} totalsNote={activitiesNote}
+          groupTotals={showTotals ? groupTotals.activities : null} including={including} totalsNote={activitiesNote}
           onReadOnlyTap={() => setTotalsPrompt('activities')} childTotal={childTotal} form={form}
           canWrite={canWrite} setAct={setAct} commitActField={commitActField} edTotal={edTotal}
           allTotal={allTotal}
