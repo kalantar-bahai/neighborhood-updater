@@ -6,20 +6,25 @@ import { getAdminClusters, getAllNuclei, getClusters } from '@/lib/clusterNotebo
 import { lookupIsAdmin } from '@/lib/admin';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn } from '@/lib/routeAuth';
+import { localityIdOf } from '@/lib/createPreset';
+import { serverTimer } from '@/lib/serverTiming';
 
 function n(v: string) { return parseInt(v || '0', 10) || 0; }
 function norm(s: string) { return (s || '').toLowerCase().trim(); }
 
-// No arguments -- this route never reads anything from the request itself.
+// No arguments -- this route never reads anything from the request itself. Server-Timing says where the time went
+// (#179); the three reads run side by side.
 export async function GET() {
-  const signedOut = await requireSignedIn();
+  const timer = serverTimer();
+  const signedOut = await timer.time('auth', requireSignedIn);
   if (signedOut) return signedOut;
 
-  const email = await getCurrentUserEmail();
-
   try {
-    const [clusterNotebookNuclei, clusters, isAdmin] = await Promise.all([
-      getAllNuclei(), getClusters(), lookupIsAdmin(getAdminClusters),
+    // The email (shown under the title, and in the not-authorized message) is looked up alongside the reads, not
+    // before them: the lookup can be slow (getCurrentUserEmail gives up after 5 s).
+    const [email, clusterNotebookNuclei, clusters, isAdmin] = await Promise.all([
+      timer.time('email', getCurrentUserEmail),
+      timer.time('nuclei', getAllNuclei), timer.time('clusters', getClusters), timer.time('admin', () => lookupIsAdmin(getAdminClusters)),
     ]);
 
     const readableNuclei = clusterNotebookNuclei.filter(cn => cn.myPermissions.canRead);
@@ -53,6 +58,7 @@ export async function GET() {
         grouping:      cn.cluster.groupOfClusters ?? '',
         cluster:       cn.cluster.name,
         locality:      cn.locality ?? '',
+        localityId:    localityIdOf(cn.location),
         nucleusType:   cn.nucleusType ?? '',
         srpAction:     cn.srpAction?.action ?? null,
         srpState:      srpStateFor(cn.nucleusType ?? '', cn.inSrp, cn.srpAction ?? null, cn.location?.type),
@@ -63,7 +69,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       access: { permissions },
       rows: authorizedRows,
       email,
@@ -71,6 +77,8 @@ export async function GET() {
       // Drives the home page's "Admin" link: Administrator or CSO of some cluster.
       isAdmin,
     });
+    res.headers.set('Server-Timing', timer.header());
+    return res;
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);
   }

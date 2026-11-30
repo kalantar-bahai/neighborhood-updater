@@ -199,8 +199,9 @@ export interface NucleusSummary {
   cluster: ClusterFields;
   // Added 2026-09-14 for the same reason -- see NucleusFields.parentName.
   parentName: string | null;
-  // Only `type` is requested here; srpStateFor uses it to show a given-up (moved to Cluster) nucleus as local-only.
-  location?: { type: PlaceType } | null;
+  // srpStateFor uses `type` to show a given-up (moved to Cluster) nucleus as local-only; `id` and `localityId` give
+  // the Home list each nucleus's Locality (see localityIdOf), so "+ Add" needn't wait for the localities (#179).
+  location?: { type: PlaceType; id: string; localityId: string | null } | null;
   // Added 2026-09-24 for real per-nucleus authorization -- fetched in the same
   // request as the rest of the list (cluster-notebook designed this as a field
   // specifically so a list of nuclei costs one request, not one per nucleus).
@@ -347,7 +348,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
         studyCircles { ${ACTIVITY_SUMMARY_SELECTION} }
         cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers }
         parentName
-        location { type }
+        location { type id localityId }
         myPermissions { ${PERMISSION_SET_SELECTION} }
         ${SRP_SELECTION}
       }

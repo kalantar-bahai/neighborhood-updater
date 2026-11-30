@@ -742,6 +742,6 @@ describe('SRP actions and coded errors', () => {
     expect(query).toContain('inSrp');
     expect(query).toContain('srpAction { action status');
     expect(query).toContain('srpChanged');
-    expect(query).toContain('location { type }');
+    expect(query).toContain('location { type id localityId }');
   });
 });

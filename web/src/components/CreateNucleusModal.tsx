@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash } from '@/lib/srp';
-import { presetLocalityId, type CreatePreset } from '@/lib/createPreset';
+import { canCreateNucleus, formLocality, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
 import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
@@ -30,7 +30,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const [nucleus, setNucleus] = useState('');
   const [cluster, setCluster] = useState(preset?.cluster ?? '');
   // The chosen Locality's id: names may repeat across localities.
-  const [localityId, setLocalityId] = useState('');
+  const [localityId, setLocalityId] = useState(preset?.localityId ?? '');
   const [localities, setLocalities] = useState<LocalityOption[]>([]);
   const [loadingLocalities, setLoadingLocalities] = useState(!!preset);
   const [localityError, setLocalityError] = useState('');
@@ -40,9 +40,11 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const [error, setError] = useState('');
 
   const selectedLocality = localities.find(l => l.id === localityId);
-  const locality = selectedLocality?.name ?? '';
+  // A preset that knows the locality's id shows it at once; the list loads behind it (#179).
+  const { name: locality, fixed: localityFixed } = formLocality(preset, localities, localityId);
   const clash = findNameClash(nucleus, selectedLocality);
-  const canCreate = nucleus.trim() !== '' && cluster.trim() !== '' && locality !== '' && !creating && !(createInSrp && clash);
+  const namesChecked = !loadingLocalities && !localityError;
+  const canCreate = canCreateNucleus({ name: nucleus, cluster, locality, creating, createInSrp, clash, namesChecked });
 
   async function handleClusterChange(next: string) {
     setCluster(next);
@@ -67,7 +69,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
       if (latestCluster.current !== next) return; // cluster changed again; stale response
       const list: LocalityOption[] = data.localities ?? [];
       setLocalities(list);
-      if (presetLocality) setLocalityId(presetLocalityId(list, presetLocality));
+      if (presetLocality && !preset?.localityId) setLocalityId(presetLocalityId(list, presetLocality));
     } catch (e: unknown) {
       if (latestCluster.current !== next) return;
       setLocalityError(e instanceof Error ? e.message : String(e));
@@ -83,8 +85,6 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the preset the form opened with
   }, []);
 
-  // The locality is fixed when the preset named one and it matched; otherwise the user picks.
-  const localityFixed = !!preset?.locality && !!selectedLocality && selectedLocality.name === preset.locality;
 
   async function handleCreate() {
     if (!canCreate) return;
@@ -182,6 +182,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
           Create in SRP
         </label>
         {!locality && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Choose a locality to create this in SRP</div>}
+        {createInSrp && loadingLocalities && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Checking the names already in this locality…</div>}
       </div>
 
       {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}

@@ -5,7 +5,7 @@ import { NucleusSummary } from '@/types';
 import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
-import type { CreatePreset } from '@/lib/createPreset';
+import { localityPreset, type CreatePreset } from '@/lib/createPreset';
 import { childTree, rootOf, type ChildNode } from '@/lib/children';
 import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
@@ -100,7 +100,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
               <span className="cluster-name">{loc || '(No Locality)'}</span>
               {/* No "+ Add" on "(No Locality)": the form needs a locality. */}
               {loc && canCreateIn(clusterName) && (
-                <AddHere where={loc} onClick={() => onAddIn({ cluster: clusterName, locality: loc })} />
+                <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />
               )}
             </div>
             <span className="cluster-count">{nucleusCountLabel(localityRows)}</span>
