@@ -162,7 +162,7 @@ const VIEWS = {
   },
   'edit-details-refused': async page => {
     await openEditDetails(page, 'Birch Row', 'Gil Example');
-    await dialog(page).getByLabel(page.viewportSize().width < 500 ? 'Host' : 'Co-host', { exact: true }).check();
+    await dialog(page).getByLabel('Yes', { exact: true }).check();
     await saveAndWaitFor(page, /SRP won't accept this value/);
   },
   // Last: it saves, so later views would see the change.
