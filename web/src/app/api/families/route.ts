@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   addHouseholdMember,
   createHousehold,
+  getNucleusGroup,
   getNucleusHouseholds,
   getNucleusPeople,
   removeHouseholdMember,
@@ -13,7 +14,8 @@ import { familyEntries } from '@/lib/households';
 import { isId, parseAction, parsePersonName } from '@/lib/familyActions';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
-// The Families card's list: one entry per household, plus one per visible resident with no household.
+// The Families card's list: one entry per household, plus one per visible resident with no household. includeChildren=1
+// (a parent page, #189) reads the nucleus with its child neighbourhoods; each entry says which nucleus it belongs to.
 export async function GET(req: NextRequest) {
   const signedOut = await requireSignedIn();
   if (signedOut) return signedOut;
@@ -22,6 +24,11 @@ export async function GET(req: NextRequest) {
   if (!name) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
 
   return withPermission(name, 'read', async () => {
+    if (req.nextUrl.searchParams.get('includeChildren') === '1') {
+      const group = await getNucleusGroup(name, true, { people: true, households: true });
+      if (!group?.households || !group.people) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
+      return NextResponse.json({ families: familyEntries(group.households, group.people) });
+    }
     const [households, people] = await Promise.all([getNucleusHouseholds(name), getNucleusPeople(name)]);
     if (!households || !people) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
     return NextResponse.json({ families: familyEntries(households, people) });

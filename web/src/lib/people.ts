@@ -13,6 +13,8 @@ export type PersonRow = {
   hidden: boolean; hide: PersonHide | null;
   // Who else moves with them (null: no household).
   household?: Household | null;
+  // The nucleus the row belongs to: the page's own, or a child's on a parent page (#189). Edits use it.
+  nucleus?: string;
 };
 type PeopleSort = 'first' | 'family';
 

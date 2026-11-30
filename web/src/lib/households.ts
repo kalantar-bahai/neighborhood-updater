@@ -12,6 +12,7 @@ export type FamilyEntry = {
   familyName: string; firstName: string; // sort keys
   householdId: string | null; srpState: HouseholdSrpState | null; // null for a one-person entry
   srpProblem: string | null; // why SRP didn't take the change; null for a one-person entry
+  nucleus?: string; // the nucleus the entry belongs to on a parent page (#189); edits use it
 };
 export type FamilySort = 'name' | 'address';
 
@@ -29,7 +30,8 @@ function toMember(m: HouseholdMember, isContact: boolean): FamilyMember {
 
 // One entry per household plus one per visible household-less person. Members keep the backend's order
 // (contact first). A person whose household wasn't selected (undefined) counts as household-less.
-export function familyEntries(households: Household[], people: NucleusPerson[]): FamilyEntry[] {
+// `nucleus` on a household or person (read through a parent's group, #189) is carried onto its entry.
+export function familyEntries(households: (Household & { nucleus?: { name: string } })[], people: (NucleusPerson & { nucleus?: { name: string } })[]): FamilyEntry[] {
   const entries: FamilyEntry[] = households.map((h) => ({
     key: h.id,
     householdId: h.id,
@@ -42,6 +44,7 @@ export function familyEntries(households: Household[], people: NucleusPerson[]):
     hidden: h.size - h.members.length,
     familyName: (h.contact ?? h.members[0])?.familyName ?? '',
     firstName: (h.contact ?? h.members[0])?.firstName ?? '',
+    ...(h.nucleus ? { nucleus: h.nucleus.name } : {}),
   }));
   // Families are residents only (owner, 2026-11-27): a role holder who lives elsewhere, such as a contact, gets no entry.
   // Confirmed with cluster-notebook 2026-11-27 (PR #70): namedHouseholds follows the same rule.
@@ -50,6 +53,7 @@ export function familyEntries(households: Household[], people: NucleusPerson[]):
     const m = toMember(p.individual, false);
     entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null,
       familyName: p.individual.familyName ?? '', firstName: p.individual.firstName ?? '',
+      ...(p.nucleus ? { nucleus: p.nucleus.name } : {}),
     });
   }
   return sortFamilies(entries, 'name');

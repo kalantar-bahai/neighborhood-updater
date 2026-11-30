@@ -790,3 +790,20 @@ Users edit one person at a time from the People card: first and family name, sex
   - The app shows NOT_SENT_YET exactly like ON_ITS_WAY (owner, 2026-11-29).
   - CONFLICT means SRP's value was kept; the field and `srp.<field>` then hold it.
   - FAILED means the worker has stopped retrying; a new edit of the field queues it again.
+
+## A parent nucleus with its child neighbourhoods, confirmed with cluster-notebook 2026-11-30 (their #157; issue #189)
+
+A parent nucleus page shows, by default, itself plus its child neighbourhoods; a switch shows "this neighbourhood only".
+
+- `Nucleus.group(includeChildren: Boolean! = true)` returns:
+  - `nuclei { id name }`: this nucleus first, then its children by name;
+  - `childCount`: set even with `includeChildren: false`, for the switch label;
+  - `people(includeHidden)` and `households`: each with `nucleus { id name }`;
+  - `activities`: `ActivityTotals` summed, with `byNucleus` (one row per nucleus, the same four kinds);
+  - `namedCounts`;
+  - `estimates { totals byNucleus { nucleus figures } }`: the circle's hand-entered figures, summed. Each is null when none is set.
+- Children are the Neighborhood descendants the caller may read, walking through Neighborhoods only. A Network or Population nucleus has `childCount` 0.
+- One row per person: at the nucleus where they live, otherwise the first nucleus in `nuclei` where they aren't hidden. With `includeHidden`, a nucleus where they aren't hidden wins; a hidden row shows only when every nucleus hides them.
+- Hide and personal details follow the caller's rights on the row's own nucleus. Edits work as before, on the row's nucleus.
+- A household belongs to the group nucleus where its contact lives. `Household.nucleus` is also set through `namedHouseholds`.
+- `people`, `namedHouseholds`, `namedCounts`, `activityTotals` and the estimate fields on `Nucleus` are unchanged. The app reads through `group` only for "including" (and for `childCount`), so pages without children read as before.

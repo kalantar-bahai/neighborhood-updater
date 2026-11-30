@@ -72,7 +72,7 @@ export type NamedCounts = {
   inConversation: number; inEducationalActivities: number; educationalFacilitators: number; devotionalHosts: number;
   protagonists: number; helpingOthers: number; accompanying: number; nucleiCounted: number;
 };
-const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationalActivities educationalFacilitators devotionalHosts protagonists helpingOthers accompanying nucleiCounted }';
+export const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationalActivities educationalFacilitators devotionalHosts protagonists helpingOthers accompanying nucleiCounted }';
 
 // Group activity totals for the activities card's "With N under it" view. Confirmed with cluster-notebook 2026-11-27
 // (their PR #61): each figure sums every nucleus's effective value (override, else SRP-derived) over this nucleus and
@@ -84,7 +84,7 @@ export interface ActivityTotals {
   devotionalGathering: ActivityCounts; childrensClasses: ActivityCounts;
   juniorYouthGroups: ActivityCounts; studyCircles: ActivityCounts;
 }
-const ACTIVITY_COUNTS = '{ number participants participantsFof }';
+export const ACTIVITY_COUNTS = '{ number participants participantsFof }';
 const ACTIVITY_TOTALS_SELECTION = `activityTotals { nucleiCounted devotionalGathering ${ACTIVITY_COUNTS} childrensClasses ${ACTIVITY_COUNTS} juniorYouthGroups ${ACTIVITY_COUNTS} studyCircles ${ACTIVITY_COUNTS} }`;
 
 const SRP_SELECTION = 'inSrp srpName srpAction { action status requestedAt error individuals activities srpChanged }';
