@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, ageText, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -236,5 +236,28 @@ describe('hostChoice (Hosts devotionals: yes/no, owner 2026-11-30)', () => {
     expect(diffForm(coHost, { ...coHost, devotionalHost: hostChoice(false, coHost.devotionalHost) })).toEqual({ devotionalHost: null });
     const host = form({ devotionalHost: 'HOST' });
     expect(diffForm(host, { ...host, devotionalHost: hostChoice(false, host.devotionalHost) })).toEqual({ devotionalHost: null });
+  });
+});
+
+describe('ageText (shown, never sent)', () => {
+  const at = (over: Partial<PersonForm>) => ageText(form(over), '2026-11-29');
+  it('a birthdate gives the age in whole years', () => {
+    expect(at({ ageMode: 'birthdate', birthdate: '1990-04-02' })).toBe('Age 36');
+  });
+  it("counts a year only once this year's birthday is reached", () => {
+    expect(at({ ageMode: 'birthdate', birthdate: '1990-11-30' })).toBe('Age 35');
+    expect(at({ ageMode: 'birthdate', birthdate: '1990-11-29' })).toBe('Age 36');
+    expect(at({ ageMode: 'birthdate', birthdate: '2026-01-15' })).toBe('Age 0');
+  });
+  it('an estimated birth year gives an approximate age', () => {
+    expect(at({ ageMode: 'year', birthYear: '1990' })).toBe('about 36');
+  });
+  it('nothing for an empty, unfinished, unreadable or future date', () => {
+    expect(at({ ageMode: 'birthdate', birthdate: '' })).toBeNull();
+    expect(at({ ageMode: 'birthdate', birthdate: '2027-01-01' })).toBeNull();
+    expect(at({ ageMode: 'birthdate', birthdate: '1990-02-30x' })).toBeNull();
+    expect(at({ ageMode: 'year', birthYear: '' })).toBeNull();
+    expect(at({ ageMode: 'year', birthYear: '19' })).toBeNull();
+    expect(at({ ageMode: 'year', birthYear: '2027' })).toBeNull();
   });
 });

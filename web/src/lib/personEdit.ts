@@ -235,3 +235,18 @@ export function isPending(sync: PersonFieldSync[]): boolean {
 export function hostChoice(yes: boolean, before: DevotionalHost): DevotionalHost {
   return yes ? before ?? 'HOST' : null;
 }
+
+// The age shown (grey, never sent) by the Age field, from what is typed; today is YYYY-MM-DD. A birthdate gives
+// "Age 34"; an estimated birth year "about 34". Nothing while the date or year is incomplete or in the future.
+export function ageText(f: PersonForm, today: string): string | null {
+  const thisYear = Number(today.slice(0, 4));
+  if (f.ageMode === 'year') {
+    const y = f.birthYear.trim();
+    if (!/^\d{4}$/.test(y) || Number(y) > thisYear) return null;
+    return `about ${thisYear - Number(y)}`;
+  }
+  const d = f.birthdate.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today) return null;
+  const birthdayPassed = today.slice(5) >= d.slice(5);
+  return `Age ${thisYear - Number(d.slice(0, 4)) - (birthdayPassed ? 0 : 1)}`;
+}
