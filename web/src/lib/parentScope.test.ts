@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, breakdownRows, childTag, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, childTag, groupEstimate, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -74,5 +74,19 @@ describe('breakdownRows (the ⓘ table)', () => {
       { name: 'Maple Annex', cells: [21, 3], total: false },
       { name: 'Total', cells: [321, 3], total: true },
     ]);
+  });
+});
+
+describe('groupEstimate (the circle in "including")', () => {
+  const totals = { population: 400, households: 120, connectedPopulation: 50, connectedHouseholds: 15, inConversation: 3,
+    inCommunityActivities: null, protagonists: null, devotionalHosts: 1, inEducationalActivities: null,
+    educationalFacilitators: null, helpingOthers: null, accompanying: 2 };
+  it("reads each estimate from the group's totals, as the form shows it", () => {
+    expect(groupEstimate('totalPop', totals)).toBe('400');
+    expect(groupEstimate('inConversation', totals)).toBe('3');
+    expect(groupEstimate('accompanying', totals)).toBe('2');
+  });
+  it('not recorded anywhere stays empty, never 0', () => {
+    expect(groupEstimate('protagonists', totals)).toBe('');
   });
 });

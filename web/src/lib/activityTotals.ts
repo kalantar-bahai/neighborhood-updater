@@ -1,7 +1,7 @@
 import type { ActivityCounts } from './clusterNotebook';
 import type { Activity } from '@/types';
 
-// Helpers for the activities card's group view, which shows cluster-notebook's activityTotals (owner, 2026-11-27).
+// Helpers for the activities card: its totals rows, and the group view on a parent page (#189).
 
 const FIELDS = ['number', 'participants', 'participantsFof'] as const;
 
@@ -16,12 +16,6 @@ export function sumCounts(list: ActivityCounts[]): ActivityCounts {
     }
   }
   return out;
-}
-
-// The switch's group option, or null (no switch) when no nucleus is under this one. nucleiCounted includes this one.
-export function groupLabel(nucleiCounted: number | undefined): string | null {
-  const under = (nucleiCounted ?? 1) - 1;
-  return under >= 1 ? `With ${under} under it` : null;
 }
 
 export function countText(n: number | null): string {

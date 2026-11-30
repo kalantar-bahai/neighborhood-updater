@@ -74,10 +74,8 @@ export type NamedCounts = {
 };
 export const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationalActivities educationalFacilitators devotionalHosts protagonists helpingOthers accompanying nucleiCounted }';
 
-// Group activity totals for the activities card's "With N under it" view. Confirmed with cluster-notebook 2026-11-27
-// (their PR #61): each figure sums every nucleus's effective value (override, else SRP-derived) over this nucleus and
-// all its live descendants of any type; null when no nucleus in the tree has one. nucleiCounted - 1 is how many are
-// under it, a different N from namedCounts.nucleiCounted (Neighborhood descendants only). The owner chose summing.
+// Activity totals: each figure sums every nucleus's effective value (override, else SRP-derived); null when no nucleus
+// has one (cluster-notebook 2026-11-27, their #61). Read for a parent page through Nucleus.group (#189).
 export interface ActivityCounts { number: number | null; participants: number | null; participantsFof: number | null }
 export interface ActivityTotals {
   nucleiCounted: number;
@@ -85,7 +83,6 @@ export interface ActivityTotals {
   juniorYouthGroups: ActivityCounts; studyCircles: ActivityCounts;
 }
 export const ACTIVITY_COUNTS = '{ number participants participantsFof }';
-const ACTIVITY_TOTALS_SELECTION = `activityTotals { nucleiCounted devotionalGathering ${ACTIVITY_COUNTS} childrensClasses ${ACTIVITY_COUNTS} juniorYouthGroups ${ACTIVITY_COUNTS} studyCircles ${ACTIVITY_COUNTS} }`;
 
 const SRP_SELECTION = 'inSrp srpName srpAction { action status requestedAt error individuals activities srpChanged }';
 
@@ -98,7 +95,6 @@ export interface NucleusFields {
   isHome?: boolean;
   memberCount?: number;
   namedCounts?: NamedCounts;
-  activityTotals?: ActivityTotals;
   srpPlace?: { id: string; name: string } | null;
   // Confirmed with cluster-notebook 2026-11-18 (#39): SRP's last-known name for a home nucleus's FN; null unless inSrp.
   srpName?: string | null;
@@ -362,7 +358,7 @@ const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population hou
   + 'inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities educationalFacilitators helpingOthers accompanying '
   + 'hasSocialAction socialActionDescription hasCommunityGatherings communityGatheringDescription narrative nucleusType '
   + 'cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers } parentName lastUpdated { at by } '
-  + 'location { name type } isHome memberCount ' + NAMED_COUNTS_SELECTION + ' ' + ACTIVITY_TOTALS_SELECTION + ' ' + SRP_SELECTION;
+  + 'location { name type } isHome memberCount ' + NAMED_COUNTS_SELECTION + ' ' + SRP_SELECTION;
 
 export async function getNucleusFields(nucleusName: string): Promise<NucleusFields | null> {
   const query = `
@@ -490,11 +486,11 @@ export async function updateActivitySummary(
 
 // Just the counts, re-read after each change on the page so the "(x)" figures update at once. null when the
 // nucleus isn't found.
-type NucleusCounts = { memberCount: number; namedCounts: NamedCounts; activityTotals: ActivityTotals };
+type NucleusCounts = { memberCount: number; namedCounts: NamedCounts };
 export async function getNucleusCounts(nucleusName: string): Promise<NucleusCounts | null> {
   const query = `
     query NucleusCounts($name: String!) {
-      nucleus(name: $name) { memberCount ${NAMED_COUNTS_SELECTION} ${ACTIVITY_TOTALS_SELECTION} }
+      nucleus(name: $name) { memberCount ${NAMED_COUNTS_SELECTION} }
     }
   `;
   const data = await request<{ nucleus: NucleusCounts | null }>(query, { name: nucleusName });

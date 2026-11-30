@@ -10,7 +10,7 @@ import Modal from '../Modal';
 // Concentric Circles -- one card showing any of the three diagram types,
 // switched via the small buttons below (moved here from the page header,
 // 2026-10-08, where each used to open its own full-screen modal instead).
-export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardOpen, diagramType, setDiagramType, diagramData, alignedRings, alignedResiding, rainbowLabels, groupNoteLine, estimateEdit, setEstimateEdit, saveEstimate, ESTIMATE_LABELS }: {
+export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardOpen, diagramType, setDiagramType, diagramData, alignedRings, alignedResiding, rainbowLabels, groupNoteLine, totalsNote, estimateEdit, setEstimateEdit, saveEstimate, ESTIMATE_LABELS }: {
   diagramCardOpen: boolean;
   setDiagramCardOpen: SetOpen;
   diagramType: 'simple' | 'aligned' | 'rainbow';
@@ -20,6 +20,8 @@ export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardO
   alignedResiding: AlignedLabel;
   rainbowLabels: AlignedLabel[];
   groupNoteLine: ReactNode;
+  // A parent page in "including" (#189): the totals' caption; the diagram shows totals, slightly greyed, read only.
+  totalsNote?: ReactNode;
   estimateEdit: EstimateEdit | null;
   setEstimateEdit: (edit: EstimateEdit | null) => void;
   saveEstimate: () => void;
@@ -56,9 +58,12 @@ export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardO
           );
         })}
       </div>
-      {diagramType === 'simple' && <ConcentricDiagram data={diagramData} />}
-      {diagramType === 'aligned' && <AlignedConcentricDiagram rings={alignedRings} residing={alignedResiding} />}
-      {diagramType === 'rainbow' && <ConcentricRainbow labels={rainbowLabels} />}
+      <div style={totalsNote ? { opacity: 0.75 } : undefined}>
+        {diagramType === 'simple' && <ConcentricDiagram data={diagramData} />}
+        {diagramType === 'aligned' && <AlignedConcentricDiagram rings={alignedRings} residing={alignedResiding} />}
+        {diagramType === 'rainbow' && <ConcentricRainbow labels={rainbowLabels} hint={!totalsNote} />}
+      </div>
+      {totalsNote}
       {groupNoteLine}
       {estimateEdit && (
         <Modal

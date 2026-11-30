@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { actTotal, countText, groupLabel, sumCounts } from './activityTotals';
+import { actTotal, countText, sumCounts } from './activityTotals';
 
 const c = (number: number | null, participants: number | null, participantsFof: number | null) => ({ number, participants, participantsFof });
 
@@ -15,17 +15,6 @@ describe('sumCounts', () => {
   });
   test('real zeros stay zeros', () => {
     expect(sumCounts([c(0, 0, 0)])).toEqual(c(0, 0, 0));
-  });
-});
-
-describe('groupLabel', () => {
-  test('null when nothing is under this nucleus, or the totals are missing', () => {
-    expect(groupLabel(1)).toBeNull();
-    expect(groupLabel(undefined)).toBeNull();
-  });
-  test('names how many nuclei are under it', () => {
-    expect(groupLabel(2)).toBe('With 1 under it');
-    expect(groupLabel(5)).toBe('With 4 under it');
   });
 });
 

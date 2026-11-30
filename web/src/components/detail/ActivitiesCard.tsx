@@ -1,17 +1,20 @@
+import type { ReactNode } from 'react';
 import type { ActivityTotals } from '@/lib/clusterNotebook';
 import { ActRow, GroupActivitiesTable, TotalRow } from './activityRows';
 import type { actTotal } from '@/lib/activityTotals';
 import type { ActivityNumericField, FormState, SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
 
-// Activities
-export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupOption, showGroup, setActivitiesGroup, totals, form, canWrite, setAct, commitActField, edTotal, allTotal }: {
+// Activities. On a parent page in "including" (#189, the page's switch) it shows the group's totals, read only, with
+// totalsNote (the caption and the breakdown); a tap on a figure asks onReadOnlyTap to say how to change it.
+export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupTotals, totalsNote, onReadOnlyTap, childTotal, form, canWrite, setAct, commitActField, edTotal, allTotal }: {
   activitiesOpen: boolean;
   setActivitiesOpen: SetOpen;
-  groupOption: string | null;
-  showGroup: boolean;
-  setActivitiesGroup: SetOpen;
-  totals: ActivityTotals | null;
+  groupTotals: ActivityTotals | null;
+  totalsNote: ReactNode;
+  onReadOnlyTap: () => void;
+  // Child neighbourhoods (0 for none): their totals are on the "Including" side of the page's switch.
+  childTotal: number;
   form: FormState;
   canWrite: boolean;
   setAct: (actKey: keyof FormState['activities'], field: ActivityNumericField, val: string) => void;
@@ -25,27 +28,19 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
       open={activitiesOpen}
       onToggle={() => setActivitiesOpen(o => !o)}
     >
-      {groupOption && (
-        // A sliding switch, not two buttons (owner, 2026-11-27): off is this nucleus, on is the group.
-        <div className="switch-row">
-          <span className={showGroup ? undefined : 'on'} onClick={() => setActivitiesGroup(false)}>This nucleus</span>
-          <button type="button" role="switch" aria-checked={showGroup} aria-label={groupOption}
-            className={`switch${showGroup ? ' checked' : ''}`} onClick={() => setActivitiesGroup(g => !g)}>
-            <span className="knob" />
-          </button>
-          <span className={showGroup ? 'on' : undefined} onClick={() => setActivitiesGroup(true)}>{groupOption}</span>
+      {groupTotals ? (
+        <div onClick={onReadOnlyTap}>
+          <GroupActivitiesTable totals={groupTotals} />
+          {totalsNote}
         </div>
-      )}
-      {showGroup && totals ? (
-        <GroupActivitiesTable totals={totals} />
       ) : <>
       <div className="sync-note">
         Numbers come from cluster-notebook. Amber rows are manually overridden.
       </div>
       {/* A group total typed into a parent's own cells would be counted twice (cluster-notebook, 2026-11-27). */}
-      {groupOption && (
+      {childTotal > 0 && (
         <div className="sync-note">
-          These are this nucleus&apos;s own numbers. Don&apos;t enter the group&apos;s totals here — they&apos;re under “{groupOption}”.
+          These are this nucleus&apos;s own numbers. Don&apos;t enter the totals of its child neighbourhoods here: they&apos;re shown under “Including” at the top of the page.
         </div>
       )}
       <div className="act-table-wrap">

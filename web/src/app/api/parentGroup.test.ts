@@ -60,7 +60,7 @@ describe('families GET', () => {
 
 describe('nucleus/counts GET', () => {
   it('always gives the child count; with includeChildren=1 also the group totals', async () => {
-    vi.mocked(cn.getNucleusCounts).mockResolvedValue({ memberCount: 2, namedCounts: {}, activityTotals: {} } as never);
+    vi.mocked(cn.getNucleusCounts).mockResolvedValue({ memberCount: 2, namedCounts: {} } as never);
     vi.mocked(cn.getNucleusGroup).mockResolvedValue({ childCount: 1, nuclei: [] } as never);
     let body = await (await counts.GET(get('nucleus/counts', '?name=Maple%20Court'))).json();
     expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', false, {});

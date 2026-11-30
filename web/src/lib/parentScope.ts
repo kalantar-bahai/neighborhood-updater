@@ -1,4 +1,4 @@
-import type { NucleusGroup, PermissionSet } from './clusterNotebook';
+import type { EstimateFigures, NucleusGroup, PermissionSet } from './clusterNotebook';
 
 // A parent nucleus page shows itself plus its child neighbourhoods ("including", the default) or itself only
 // (design approved by the owner 2026-11-30, issue #189). Browser-safe: no server imports.
@@ -65,3 +65,11 @@ export function breakdownRows<F extends Record<string, number | null>>(
     { name: 'Total', cells: keys.map(k => totals[k]), total: true },
   ];
 }
+
+// One of the circle's estimates over the group, as the form shows it ('' when no nucleus has it). The form's
+// totalPop is the group's population; the other keys share their names.
+export function groupEstimate(key: EstimateFormKey, totals: EstimateFigures): string {
+  const v = totals[key === 'totalPop' ? 'population' : key];
+  return v === null ? '' : String(v);
+}
+type EstimateFormKey = 'totalPop' | Exclude<keyof EstimateFigures, 'population' | 'households' | 'connectedPopulation' | 'connectedHouseholds'>;

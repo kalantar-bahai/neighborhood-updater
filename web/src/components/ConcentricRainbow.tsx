@@ -46,7 +46,8 @@ function arc(r: number): string {
   return `M${CX - r} ${BASE} A${r} ${r} 0 0 1 ${CX + r} ${BASE}`;
 }
 
-export default function ConcentricRainbow({ labels }: { labels: AlignedLabel[] }) {
+// hint: false on a parent page's read-only totals (#189), where a tap explains how to change a figure instead.
+export default function ConcentricRainbow({ labels, hint = true }: { labels: AlignedLabel[]; hint?: boolean }) {
   const id = useId();
   const rings = labels.map((l, i) => ({ l, i, r: HOLE + (i + 1) * STEP, mid: HOLE + (i + 0.5) * STEP, fill: RINGS[i] }));
   const editable = labels.some(l => l.onClick);
@@ -83,7 +84,7 @@ export default function ConcentricRainbow({ labels }: { labels: AlignedLabel[] }
       <line x1={0} y1={BASE + 1} x2={W} y2={BASE + 1} stroke="#cbd5e0" strokeWidth={2} pointerEvents="none" />
     </svg>
   );
-  if (!editable) return svg;
+  if (!editable || !hint) return svg;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {svg}
