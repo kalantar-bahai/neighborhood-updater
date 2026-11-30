@@ -27,6 +27,8 @@ import {
 
 interface Props {
   nucleus: string;
+  // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs.
+  includeChildren?: boolean;
   isHome: boolean;
   permissions: PermissionSet;
   refreshKey: number;
@@ -40,7 +42,7 @@ interface Props {
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
@@ -68,13 +70,13 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
 
   useEffect(() => {
     let live = true;
-    fetchPeople(nucleus)
+    fetchPeople(nucleus, includeChildren)
       .then(data => {
         if (live) { setRows(data.people); setMoves(data.move ?? { here: null, out: null, srpAt: null }); setLoadError(''); }
       })
       .catch((e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
-  }, [nucleus, refreshKey, reloads]);
+  }, [nucleus, includeChildren, refreshKey, reloads]);
 
   // While a move is on its way to SRP, re-read every 10 s until it lands (or the card closes).
   const moving = rows ? isMoving(rows) : false;

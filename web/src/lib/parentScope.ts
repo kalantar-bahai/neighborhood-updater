@@ -1,9 +1,11 @@
-import type { PermissionSet } from './clusterNotebook';
+import type { NucleusGroup, PermissionSet } from './clusterNotebook';
 
 // A parent nucleus page shows itself plus its child neighbourhoods ("including", the default) or itself only
 // (design approved by the owner 2026-11-30, issue #189). Browser-safe: no server imports.
 
 export type Scope = 'including' | 'only';
+// What the page shows in "including": the summed activities and circle figures, each with a row per nucleus.
+export type GroupTotals = { activities: NonNullable<NucleusGroup['activities']>; estimates: NonNullable<NucleusGroup['estimates']> };
 const KEY = 'nucleusScope';
 
 export const NO_ACCESS: PermissionSet = {
@@ -13,6 +15,11 @@ export const NO_ACCESS: PermissionSet = {
 
 // The key the page's permissions map uses for a nucleus name.
 export function normName(s: string): string { return (s || '').toLowerCase().trim(); }
+
+// This device's store, or null where the browser refuses it (private windows, blocked site data).
+export function deviceStore(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
 
 // The switch, remembered per device; "including" unless "only" was chosen. A blocked store means the default.
 export function readScope(store: Pick<Storage, 'getItem'> | null): Scope {

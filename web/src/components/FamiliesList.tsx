@@ -18,7 +18,8 @@ type FamilyAction =
 
 const smallBtn = (disabled: boolean) => ({ minHeight: 44, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: disabled ? 'default' : 'pointer', border: '1px solid #cbd5e0', background: 'white', color: disabled ? '#a0aec0' : '#2a4365' }) as const;
 
-export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, onCount }: { nucleus: string; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
+// includeChildren: a parent page's "including" view (#189), each entry saying which nucleus it belongs to.
+export default function FamiliesList({ nucleus, includeChildren = false, refreshKey, canEdit, onChanged, onCount }: { nucleus: string; includeChildren?: boolean; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
   const [families, setFamilies] = useState<FamilyEntry[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [query, setQuery] = useState('');
@@ -56,14 +57,14 @@ export default function FamiliesList({ nucleus, refreshKey, canEdit, onChanged, 
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}`)
+    fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
       .then(async res => {
         const data = await readJsonStrict(res, 'Failed to load families');
         if (live) { setFamilies(data.families); setLoadError(''); setSavingKey(null); onCount?.(data.families.length); }
       })
       .catch((e: unknown) => { if (live) { setLoadError(e instanceof Error ? e.message : String(e)); setSavingKey(null); } });
     return () => { live = false; };
-  }, [nucleus, refreshKey, onCount]);
+  }, [nucleus, includeChildren, refreshKey, onCount]);
 
   if (loadError) return <div style={{ fontSize: 13, color: '#c53030', marginTop: 12 }}>{loadError}</div>;
   if (!families) return <div style={{ fontSize: 13, color: '#718096', marginTop: 12 }}>Loading families…</div>;

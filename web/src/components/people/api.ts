@@ -10,8 +10,9 @@ import type { Details, Moves } from './shared';
 export const SINGLE_ROLES = ['contact'];
 
 // Everyone on the card, and where a person can be moved.
-export function fetchPeople(nucleus: string): Promise<{ people: PersonRow[]; move?: Moves }> {
-  return fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`)
+// includeChildren: a parent page's "including" view (#189), each row saying which nucleus it belongs to.
+export function fetchPeople(nucleus: string, includeChildren = false): Promise<{ people: PersonRow[]; move?: Moves }> {
+  return fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
     .then(res => readJson(res, 'Failed to load people'));
 }
 

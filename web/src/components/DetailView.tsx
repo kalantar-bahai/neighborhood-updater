@@ -31,6 +31,8 @@ import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
+import ScopeSwitch from './detail/ScopeSwitch';
+import { deviceStore, readScope, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
 import { isValidInt, type ActivityNumericField, type EstimateEdit, type EstimateKey, type FormState, type TextFieldKey } from './detail/shared';
 
 interface Props {
@@ -123,20 +125,33 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [named, setNamed] = useState<NamedCounts | null>(detail.namedCounts);
   // The activities card's group totals (owner 2026-11-27), re-read with the counts, so an activity save shows at once.
   const [totals, setTotals] = useState<ActivityTotals | null>(detail.activityTotals);
+  // A parent page (#189): its child neighbourhoods (none until the counts arrive), the switch, remembered on this
+  // device, and the totals over the group shown in "including".
+  const [childTotal, setChildTotal] = useState(0);
+  const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
+  const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
+  const including = scope === 'including' && childTotal > 0;
+  function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); }
   const countsSeq = useRef(0);
-  async function refreshCounts() {
+  // The counts, the child count and (in "including") the group totals. Only the newest answer is kept; on failure
+  // the old figures stay until the next change or a reload.
+  const readCounts = useCallback((forScope: Scope) => {
     const seq = ++countsSeq.current;
-    try {
-      const res = await fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}`);
-      // Keep only the newest answer; on failure the old counts stay until the next change or a reload.
-      if (!res.ok || seq !== countsSeq.current) return;
-      const data = await res.json();
-      if (seq !== countsSeq.current) return;
-      setMemberCount(data.memberCount);
-      setNamed(data.namedCounts);
-      setTotals(data.activityTotals ?? null);
-    } catch { /* as above */ }
-  }
+    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${forScope === 'including' ? '&includeChildren=1' : ''}`)
+      .then(res => (res.ok && seq === countsSeq.current ? res.json() : null))
+      .then(data => {
+        if (!data || seq !== countsSeq.current) return;
+        setMemberCount(data.memberCount);
+        setNamed(data.namedCounts);
+        setTotals(data.activityTotals ?? null);
+        setChildTotal(data.group?.childCount ?? 0);
+        setGroupTotals(data.group?.activities && data.group?.estimates ? { activities: data.group.activities, estimates: data.group.estimates } : null);
+      })
+      .catch(() => { /* as above */ });
+  }, [row.nucleus]);
+  function refreshCounts() { readCounts(scope); }
+  // Read with the page and again when the switch changes.
+  useEffect(() => { readCounts(scope); }, [readCounts, scope]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
   const groupNote = groupCountsNote(named?.nucleiCounted);
@@ -581,6 +596,16 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           <div style={{ minWidth: 0 }}>
             <h1>{row.nucleus}</h1>
             <div className="meta">{row.clusterCode} · {row.cluster} · {row.locality}</div>
+            {/* A child neighbourhood names its parent (#189): a link when the parent is in this user's list. */}
+            {row.parentNucleus && (
+              <div className="meta">
+                Part of{' '}
+                {rows.some(r => r.nucleus === row.parentNucleus)
+                  ? <button type="button" onClick={() => { if (!stay()) onOpenNucleus(row.parentNucleus); }}
+                      style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{row.parentNucleus}</button>
+                  : row.parentNucleus}
+              </div>
+            )}
             <div className="last-updated">{updatedLine}</div>
           </div>
         </div>
@@ -591,6 +616,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       </div>
 
       <div className="container">
+        <ScopeSwitch count={childTotal} scope={scope} onChange={setScope} />
 
         <IdentityCard
           identityOpen={identityOpen} setIdentityOpen={setIdentityOpen} form={form} detail={detail}
@@ -627,13 +653,13 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
         <PeopleSectionCard
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
-          permissions={permissions} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
+          permissions={permissions} includeChildren={including} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
         />
 
         <FamiliesCard
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
-          commitField={commitField} canWrite={canWrite} permissions={permissions} row={row}
+          commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}
           peopleChanged={peopleChanged} setPeopleRefresh={setPeopleRefresh}
         />
