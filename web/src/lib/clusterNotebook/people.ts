@@ -3,6 +3,7 @@ import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from 
 import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
 import type { Household } from './households';
+import type { DevotionalHost, PersonDetailsPatch, PersonFieldSync, Sex } from '../personEdit';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -70,10 +71,25 @@ export async function getNucleusPeople(nucleusName: string): Promise<NucleusPers
 }
 
 interface PersonChecks { backgroundCheckExpiration: string | null; motorVehicleClearance: boolean | null }
-export interface PersonDetails {
-  individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
-  address: string | null; phones: string[]; emails: string[]; srpComments: string | null; checks: PersonChecks | null;
+// Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): what SRP holds as far as we know.
+// birthdateIsEstimated is null when unknown (read from SRP); an estimated birthdate is 1 January of its year.
+export interface PersonValues {
+  firstName: string | null; familyName: string | null; sex: Sex | null;
+  birthdate: string | null; birthdateIsEstimated: boolean | null;
+  address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
 }
+// address, phones and emails are our values and may be ahead of `srp`. srp is null when the person isn't in
+// SRP. fieldSync is the latest state per field; a field sent cleanly is left out.
+export interface PersonDetails extends PersonValues {
+  individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
+  srpComments: string | null; checks: PersonChecks | null;
+  canEdit: boolean; srp: PersonValues | null; fieldSync: PersonFieldSync[];
+}
+const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
+const PERSON_DETAILS_SELECTION = `
+        individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate srpComments
+        checks { backgroundCheckExpiration motorVehicleClearance }
+        ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.
@@ -81,9 +97,7 @@ export async function getPersonDetails(individualId: string, nucleusName: string
   // Confirmed with cluster-notebook 2026-11-24: with no nucleusName, an Administrator or a CSO of the person's
   // cluster may read the details. With a nucleus we send the original `String!` query unchanged, so the People
   // card works whether or not cluster-notebook's nullable change is deployed; only the no-nucleus case needs it.
-  const body = `
-        individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate address phones emails srpComments
-        checks { backgroundCheckExpiration motorVehicleClearance }
+  const body = `${PERSON_DETAILS_SELECTION}
       }
     }
   `;
@@ -97,6 +111,31 @@ export async function getPersonDetails(individualId: string, nucleusName: string
   const variables = nucleusName === null ? { individualId } : { individualId, nucleusName };
   const data = await request<{ personDetails: PersonDetails | null }>(query, variables);
   return data.personDetails;
+}
+
+// One save of a person's basic details (absent = unchanged, null = clear). Confirmed with cluster-notebook
+// 2026-11-29: refusals come back coded (FIRST_NAME_REQUIRED, ADDRESS_REQUIRED, ...); sending the same patch
+// twice is harmless (the second changes nothing). The nucleus is given by id here, unlike personDetails.
+export async function updatePersonDetails(individualId: string, nucleusId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
+  const mutation = `
+    mutation UpdatePersonDetails($individualId: String!, $nucleusId: String!, $patch: PersonDetailsPatch!) {
+      updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch) {${PERSON_DETAILS_SELECTION}
+      }
+    }
+  `;
+  const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, { individualId, nucleusId, patch });
+  return data.updatePersonDetails;
+}
+
+// A nucleus's id, or null when not found.
+export async function getNucleusId(nucleusName: string): Promise<string | null> {
+  const query = `
+    query GetNucleusId($name: String!) {
+      nucleus(name: $name) { id }
+    }
+  `;
+  const data = await request<{ nucleus: { id: string } | null }>(query, { name: nucleusName });
+  return data.nucleus?.id ?? null;
 }
 
 // Confirmed with cluster-notebook 2026-11-19: one result per person. `individual` is null for

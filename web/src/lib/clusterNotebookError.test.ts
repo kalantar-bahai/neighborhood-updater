@@ -69,6 +69,13 @@ describe('clusterNotebookErrorResponse', () => {
     ['NAMED_EXCEED_COUNT', 400, 'More people are named than took part. Raise the number or remove a name.'],
     ['OTHER_CLUSTER', 400, 'Only people in this cluster can be named.'],
     ['SPACE_ARCHIVED', 409, 'This space is archived. Restore it to record again.'],
+    ['FIRST_NAME_REQUIRED', 400, 'Enter a first name.'],
+    ['SEX_REQUIRED', 400, 'Choose their sex.'],
+    ['BIRTHDATE_REQUIRED', 400, 'Enter a birthdate or an estimated birth year.'],
+    ['BIRTHDATE_IMPLAUSIBLE', 400, 'Check the birthdate.'],
+    ['BIRTH_TWO_WAYS', 400, 'Give a birthdate or an estimated birth year, not both.'],
+    ['ADDRESS_REQUIRED', 400, 'Enter an address.'],
+    ['HOUSEHOLD_CHANGE_PENDING', 409, "This household's last change hasn't reached SRP yet. Try the address again later."],
     ['SOMETHING_NEW', 502, 'cluster-notebook GraphQL error: upstream: 3 groups in use'],
   ])('maps coded error %s to status %i with { error, code }', async (code, status, error) => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('cluster-notebook GraphQL error: upstream: 3 groups in use', code, 'upstream: 3 groups in use'));
