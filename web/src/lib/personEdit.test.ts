@@ -137,7 +137,7 @@ describe('fieldSyncNote', () => {
   });
   it('words each sending state', () => {
     expect(fieldSyncNote(sync('ON_ITS_WAY'), null)).toEqual({ tone: 'wait', text: 'On its way to SRP' });
-    expect(fieldSyncNote(sync('NOT_SENT_YET', 'SRP_CANNOT_TAKE_YET'), null)).toEqual({ tone: 'info', text: 'Saved here; not sent to SRP yet' });
+    expect(fieldSyncNote(sync('NOT_SENT_YET', 'SRP_CANNOT_TAKE_YET'), null)).toEqual({ tone: 'wait', text: 'On its way to SRP' });
     expect(fieldSyncNote(sync('HELD', 'HOUSEHOLD_DIFFERS_IN_SRP'), null)).toEqual({ tone: 'error', text: HELD_TEXT });
     expect(fieldSyncNote(sync('FAILED'), null)).toEqual({ tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." });
   });

@@ -123,7 +123,7 @@ export type PersonField = 'FIRST_NAME' | 'FAMILY_NAME' | 'SEX' | 'BIRTHDATE' | '
 export type PersonFieldSyncStatus = 'NOT_IN_SRP' | 'NOT_SENT_YET' | 'ON_ITS_WAY' | 'HELD' | 'CONFLICT' | 'REFUSED' | 'FAILED';
 // The latest state per field; a field sent cleanly has none. After a CONFLICT the field holds SRP's kept value.
 export interface PersonFieldSync { field: PersonField; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
-export type FieldNote = { tone: 'wait' | 'error' | 'info'; text: string };
+export type FieldNote = { tone: 'wait' | 'error'; text: string };
 
 const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
 const HOST_LABEL: Record<'HOST' | 'CO_HOST', string> = { HOST: 'Host', CO_HOST: 'Co-host' };
@@ -155,8 +155,11 @@ export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | n
   if (!s) return null;
   switch (s.status) {
     case 'NOT_IN_SRP': return null;
-    case 'ON_ITS_WAY': return { tone: 'wait', text: 'On its way to SRP' };
-    case 'NOT_SENT_YET': return { tone: 'info', text: 'Saved here; not sent to SRP yet' };
+    // Owner, 2026-11-29 (Q35): a change SRP can't take yet is saved here and shown like any other pending
+    // change, with no extra wording. A 'wait' note is shown as the ⏳ moves use, its text only as the label.
+    case 'ON_ITS_WAY':
+    case 'NOT_SENT_YET':
+      return { tone: 'wait', text: 'On its way to SRP' };
     case 'HELD': return { tone: 'error', text: HELD_TEXT };
     case 'CONFLICT': return { tone: 'error', text: `SRP has: ${srpHas ?? NOTHING}. Your change was not sent.` };
     case 'REFUSED': return { tone: 'error', text: FIELD_REFUSALS[s.code ?? ''] ?? 'SRP refused this change' };
