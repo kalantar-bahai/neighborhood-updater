@@ -89,6 +89,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   SPACE_ARCHIVED: { status: 409, message: 'This space is archived. Restore it to record again.' },
   BAD_INPUT: { status: 400, message: null },
   CLERK_ERROR: { status: 502, message: "The invitation email couldn't be sent. Try again." },
+  // Confirmed with cluster-notebook 2026-11-29 (their #148): invite or resend to an email that already has a login.
+  CLERK_USER_EXISTS: { status: 409, message: 'This email already has a login. Link that login to the person instead of sending an invitation.' },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.

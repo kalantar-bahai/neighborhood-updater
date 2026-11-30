@@ -1,7 +1,7 @@
 import { describe, test, expect, vi } from 'vitest';
 import { adminPersonLine, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
   invitationStatusWord, invitationLine, accountLine, accountRemovedNote, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
-  inviteRequestBody, cancelInvitationConfirm, splitInvitations, findAccounts, findPeople, hidesToLift,
+  inviteRequestBody, cancelInvitationConfirm, splitInvitations, canResendOrCancel, findAccounts, findPeople, hidesToLift,
   logHeadline, logChanges, logRefusal, changeValueText, nextLogCursor, mergeLogPages, createdNote } from './admin';
 import type { AdminPerson, AdminPlace, RoleHolding, Invitation, AccountInfo, PersonDetails, PersonSummary, HiddenPerson, MoveResult, LogEntry } from './clusterNotebook';
 
@@ -108,6 +108,9 @@ describe('invitationStatusWord', () => {
     expect(invitationStatusWord('ACCEPTED')).toBe('accepted');
     expect(invitationStatusWord('EXPIRED')).toBe('expired');
     expect(invitationStatusWord('REVOKED')).toBe('cancelled');
+    // Resent: the old row is revoked and points to the new invitation.
+    expect(invitationStatusWord('REVOKED', 'inv-2')).toBe('replaced by a new invitation');
+    expect(invitationStatusWord('EXPIRED', null)).toBe('expired');
   });
 });
 
@@ -243,6 +246,15 @@ describe('currentRolesLine', () => {
     expect(currentRolesLine([holding('CSO', 'NC-215 Triangle'), holding('CSO', null)]))
       .toBe('Current roles: CSO · NC-215 Triangle; CSO'));
   test('none', () => expect(currentRolesLine([])).toBe('No current roles'));
+});
+
+describe('canResendOrCancel', () => {
+  test('pending and expired invitations can be resent or cancelled; accepted and cancelled ones cannot', () => {
+    expect(canResendOrCancel('PENDING')).toBe(true);
+    expect(canResendOrCancel('EXPIRED')).toBe(true);
+    expect(canResendOrCancel('ACCEPTED')).toBe(false);
+    expect(canResendOrCancel('REVOKED')).toBe(false);
+  });
 });
 
 describe('splitInvitations', () => {

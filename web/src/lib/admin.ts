@@ -79,8 +79,9 @@ export async function lookupIsAdmin(lookup: () => Promise<AdminCluster[]>): Prom
 }
 
 const STATUS_WORDS: Record<InvitationStatus, string> = { PENDING: 'pending', ACCEPTED: 'accepted', EXPIRED: 'expired', REVOKED: 'cancelled' };
-export function invitationStatusWord(s: InvitationStatus): string {
-  return STATUS_WORDS[s];
+// replacedBy: set on a revoked invitation that was resent (confirmed with cluster-notebook 2026-11-29).
+export function invitationStatusWord(s: InvitationStatus, replacedBy: string | null = null): string {
+  return s === 'REVOKED' && replacedBy ? 'replaced by a new invitation' : STATUS_WORDS[s];
 }
 
 const day = (iso: string) => iso.slice(0, 10);
@@ -179,6 +180,12 @@ export function validateInvite(body: Record<string, unknown>): { ok: true; value
     return { ok: false, error: 'Expiry must be a whole number of days from 1 to 90.' };
   }
   return { ok: true, value: { individualId, email, role, entityId, expiresInDays: days, replaceExisting: body.replaceExisting === true } };
+}
+
+// Which invitations get Resend and Cancel. Confirmed with cluster-notebook 2026-11-29: an expired one can be
+// resent (a fresh invitation is sent) or cancelled, as a pending one can.
+export function canResendOrCancel(status: InvitationStatus): boolean {
+  return status === 'PENDING' || status === 'EXPIRED';
 }
 
 // The Invite card shows pending invitations (soonest to expire first) and keeps the rest, newest first, under a

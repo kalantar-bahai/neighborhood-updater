@@ -410,7 +410,11 @@ type Mutation {
   On these routes we show a 403 as "You can't manage access for this person."
 - **Invitation lifecycle.** `PENDING` becomes `ACCEPTED` at first sign-in, `EXPIRED` after `expiresInDays`, or
   `REVOKED` by `revokeInvitation`, by a resend (the old one is revoked, `replacedBy` points at the new one) or by
-  `removeAccess`. Resend and revoke on anything not pending fail with `NOT_PENDING`. We show `REVOKED` as "cancelled".
+  `removeAccess`. Resend and revoke also work on an `EXPIRED` invitation (confirmed 2026-11-29): resend returns the new
+  pending invitation, and revoke succeeds even if Clerk refuses. Both fail with `NOT_PENDING` only on `ACCEPTED` or
+  `REVOKED`. We show `REVOKED` as "cancelled", or as "replaced by a new invitation" when `replacedBy` is set.
+- **`CLERK_USER_EXISTS`** (cluster-notebook #148): invite or resend to an email that already has a login. Nothing is
+  sent; we say to link that login to the person instead.
 - **One account per person.** `accounts.individual_id` is unique. An accepted `replaceExisting: true` invitation
   re-points the account to the new login and re-enables it; without the flag, inviting someone who already has access
   is `ALREADY_HAS_ACCESS` and nothing changes.

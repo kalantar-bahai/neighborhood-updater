@@ -3,7 +3,7 @@
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { AdminPerson, Invitation, RoleHolding } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { adminPersonLine, adminPersonTags, currentRolesLine, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
+import { adminPersonLine, adminPersonTags, currentRolesLine, canResendOrCancel, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import CollapsibleCard from '../CollapsibleCard';
@@ -111,9 +111,10 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
     setBusyFor(i.id, action); setErrorFor(i.id, '');
     const { data, error: failure } = await adminWrite('/api/admin/invitations', 'PATCH', { cluster, id: i.id, action },
       action === 'resend' ? "Couldn't resend the invitation" : "Couldn't cancel the invitation");
-    // NOT_PENDING: it was accepted or expired meanwhile, so the list is out of date; re-read it.
+    // NOT_PENDING: it was accepted or cancelled meanwhile, so the list is out of date; re-read it.
     const reread = !failure || data.code === 'NOT_PENDING';
-    const changed = failure ? data.code === 'NOT_PENDING' : action === 'cancel';
+    // Resending an expired invitation sends a new one and marks the old one replaced (cluster-notebook, 2026-11-29).
+    const changed = failure ? data.code === 'NOT_PENDING' : action === 'cancel' || i.status === 'EXPIRED';
     if (failure) setErrorFor(i.id, failure);
     if (reread) await reload();
     if (changed) onInvitationsChanged?.();
@@ -166,9 +167,9 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
       <div key={i.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
         <div style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{invitationLine(i)}</span>
-          <span style={TAG}>{invitationStatusWord(i.status)}</span>
+          <span style={TAG}>{invitationStatusWord(i.status, i.replacedBy)}</span>
         </div>
-        {i.status === 'PENDING' && (
+        {canResendOrCancel(i.status) && (
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
             <button type="button" disabled={rowBusy} onClick={() => act(i, 'resend')} style={BTN}>{busy[i.id] === 'resend' ? 'Resending…' : 'Resend'}</button>
             <button type="button" disabled={rowBusy} onClick={() => act(i, 'cancel')} style={BTN}>{busy[i.id] === 'cancel' ? 'Cancelling…' : 'Cancel'}</button>
