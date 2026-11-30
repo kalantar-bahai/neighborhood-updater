@@ -96,6 +96,9 @@ describe('validateForm', () => {
     expect(v({ address: '  ' })).toEqual({ address: 'Enter an address' });
     expect(v({ address: '' }, false)).toEqual({});
   });
+  it('lets someone in SRP with no address be saved without one', () => {
+    expect(v({ address: '' }, true, { address: '' })).toEqual({});
+  });
 });
 
 describe('splitName', () => {

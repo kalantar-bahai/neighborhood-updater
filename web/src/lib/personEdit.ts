@@ -86,7 +86,8 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
 
 const MAX_AGE_YEARS = 120;
 
-// `before` decides what can't be cleared: sex and age, once set, stay required (as they always are in SRP).
+// `before` decides what can't be cleared: sex and age, once set, stay required (as they always are in SRP),
+// and so does an SRP person's address.
 export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: boolean; today: string }): FormErrors {
   const errors: FormErrors = {};
   const thisYear = Number(opts.today.slice(0, 4));
@@ -106,7 +107,8 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
     if (!/^\d{4}$/.test(a.year) || year > thisYear || year < thisYear - MAX_AGE_YEARS) errors.birthYear = 'Enter a year like 1990';
   }
 
-  if (opts.inSrp && !f.address.trim()) errors.address = 'Enter an address';
+  // SRP won't take clearing an address (srp-client review, 2026-11-29); someone it has none for may stay without.
+  if (opts.inSrp && before.address.trim() && !f.address.trim()) errors.address = 'Enter an address';
   return errors;
 }
 
