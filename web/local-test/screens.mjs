@@ -128,7 +128,79 @@ const VIEWS = {
     await page.waitForTimeout(1000);
   },
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
+  'edit-details': openEditDetails,
+  'edit-details-errors': async page => {
+    await openEditDetails(page);
+    await dialog(page).getByLabel('First name').fill('');
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  },
+  'edit-details-offline': async page => {
+    await openEditDetails(page);
+    await fillRequired(page);
+    await dialog(page).getByLabel('Family name').fill('Examples');
+    await page.context().setOffline(true);
+    try {
+      await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await dialog(page).getByRole('alert').waitFor();
+    } finally {
+      await page.context().setOffline(false);
+    }
+  },
+  // The made-up cases cluster-notebook's fake SRP keeps (needs FAKE_SRP_ALL_KINDS=1 and WORKER_POLL_SECONDS=5):
+  // each saves, then waits for the screen's re-read to show what SRP did. The fake takes each case once per run.
+  'edit-details-conflict': async page => {
+    await openEditDetails(page, 'Maple Annex', 'Cara Example');
+    await dialog(page).getByRole('button', { name: '+ Add phone' }).click();
+    await dialog(page).getByLabel(/^Phone \d+$/).last().fill(`919-555-0${page.viewportSize().width}`);
+    // The fake conflicts once per run: the second size sees the change go through (the pending mark clears).
+    await saveAndWaitFor(page, /SRP has: /, true);
+  },
+  'edit-details-held': async page => {
+    await openEditDetails(page, 'Cedar Walk', 'Dev Example');
+    await dialog(page).getByLabel('Address').fill(`${page.viewportSize().width} Example Lane`);
+    await saveAndWaitFor(page, /Not in SRP yet: household differs/);
+  },
+  'edit-details-refused': async page => {
+    await openEditDetails(page, 'Birch Row', 'Gil Example');
+    await dialog(page).getByLabel(page.viewportSize().width < 500 ? 'Host' : 'Co-host', { exact: true }).check();
+    await saveAndWaitFor(page, /SRP won't accept this value/);
+  },
+  // Last: it saves, so later views would see the change.
+  'edit-details-saved': async page => {
+    await openEditDetails(page);
+    await fillRequired(page);
+    await dialog(page).getByRole('button', { name: '+ Add phone' }).click();
+    await dialog(page).getByLabel(/^Phone \d+$/).last().fill(`919-555-0${page.viewportSize().width}`); // one per size: the second run must still be a change
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).and(page.locator(':disabled')).waitFor();
+  },
 };
+
+const dialog = page => page.getByRole('dialog');
+// What SRP needs for someone in SRP, in case the fake data leaves them empty.
+async function fillRequired(page) {
+  await dialog(page).getByLabel('Female').check();
+  await dialog(page).getByRole('button', { name: 'Estimated birth year' }).click();
+  await dialog(page).getByLabel('Estimated birth year').fill('1990');
+}
+
+// Saves, then waits (up to a minute: the fake worker sends, and the screen re-reads every 10 s) for a note.
+async function saveAndWaitFor(page, note, orSent = false) {
+  await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  // First the pending mark, so a note left from an earlier run can't count.
+  const pending = dialog(page).getByRole('img', { name: 'On its way to SRP' });
+  await pending.first().waitFor();
+  const noted = dialog(page).getByText(note).waitFor({ timeout: 60_000 });
+  await (orSent ? Promise.any([noted, pending.first().waitFor({ state: 'detached', timeout: 60_000 })]) : noted);
+}
+
+// The People card's person, then their "Edit details" screen.
+async function openEditDetails(page, nucleus = RICH.name, person = RICH.person) {
+  if (nucleus !== RICH.name) await openNucleus(page, nucleus);
+  await page.getByText(person).first().click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByRole('dialog').waitFor();
+}
 
 await clerkSetup({ publishableKey: keys.publishableKey, secretKey: keys.secretKey });
 mkdirSync(out, { recursive: true });

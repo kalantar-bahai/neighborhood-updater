@@ -771,3 +771,18 @@ the nucleus's location:
 4. `inSrp` otherwise (including no parent, or an archived one): the Locality containing `loc`, or null if it has none.
 
 A LOCALITY place has `locality` and `localityId` null and `cluster` set; the app shows `cluster › locality › name`, skipping nulls.
+
+## Editing a person's basic details, confirmed with cluster-notebook 2026-11-29 (issue #172)
+
+Users edit one person at a time from the People card: first and family name, sex, birthdate or estimated birth year, address, phones, emails, and hosting devotionals.
+
+- `personDetails` also returns `firstName familyName sex birthdate birthdateIsEstimated devotionalHost canEdit`, `srp { … }` (what SRP holds, as far as we know; null when the person isn't in SRP) and `fieldSync [{ field status code requestedAt }]` (the latest state per field; a field sent cleanly is left out). `address phones emails` are our values and may be ahead of `srp`.
+- `canEdit` follows the rule for moving a person: edit rights on the neighbourhood of the person's place.
+- `updatePersonDetails(individualId, nucleusId, patch)` takes one patch per save. In the patch, absent means unchanged and null means clear. Only `familyName`, `address` (for someone not in SRP) and `devotionalHost` may be null. `phones` and `emails` are whole lists. The patch takes `birthdate` or `estimatedBirthYear`, never both. Sending the same patch twice is harmless.
+- An estimated birthdate is 1 January of its year, with `birthdateIsEstimated` true. The value is null when unknown (read from SRP): the app then shows the date as a full birthdate and sends nothing unless the user changes it.
+- For someone in a household, `address` is the household's address (every member's).
+- The save is refused (coded) for: `FORBIDDEN NOT_FOUND FIRST_NAME_REQUIRED SEX_REQUIRED BIRTHDATE_REQUIRED BIRTHDATE_IMPLAUSIBLE BIRTH_TWO_WAYS ADDRESS_REQUIRED HOUSEHOLD_CHANGE_PENDING`.
+- `fieldSync.status` is one of `NOT_IN_SRP NOT_SENT_YET ON_ITS_WAY HELD CONFLICT REFUSED FAILED`:
+  - The app shows NOT_SENT_YET exactly like ON_ITS_WAY (owner, 2026-11-29).
+  - CONFLICT means SRP's value was kept; the field and `srp.<field>` then hold it.
+  - FAILED means the worker has stopped retrying; a new edit of the field queues it again.

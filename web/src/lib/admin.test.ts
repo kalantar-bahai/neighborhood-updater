@@ -150,6 +150,7 @@ describe('prefillEmail', () => {
   const details = (emails: string[]): PersonDetails => ({
     individual: summary('Ana', 'Lopez'), estimatedAge: null, isRegistered: null, registrationDate: null,
     address: null, phones: [], emails, srpComments: null, checks: null,
+    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [],
   });
   test('first email, trimmed', () => {
     expect(prefillEmail(details(['  ana@example.org ', 'b@example.org']))).toBe('ana@example.org');
@@ -348,6 +349,9 @@ describe('logChanges and changeValueText', () => {
   });
   test('objects and arrays as compact JSON; numbers as written', () => {
     expect(changeValueText({ a: 1 })).toBe('{"a":1}');
+    // Confirmed with cluster-notebook 2026-11-29: phone and email lists are logged as JSON lists.
+    expect(changeValueText(['919-555-0100', '919-555-0101'])).toBe('919-555-0100, 919-555-0101');
+    expect(changeValueText([])).toBe('(none)');
     expect(changeValueText([1, 'x'])).toBe('[1,"x"]');
     expect(changeValueText(0)).toBe('0');
     expect(changeValueText(undefined)).toBe('—');

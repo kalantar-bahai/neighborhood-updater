@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { HELD_TEXT } from './people';
+import {
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  type PersonFieldSync, type PersonForm, type PersonFormSource,
+} from './personEdit';
+
+const source = (over: Partial<PersonFormSource> = {}): PersonFormSource => ({
+  firstName: 'Ada', familyName: 'Example', sex: 'FEMALE', birthdate: '1990-04-02', birthdateIsEstimated: false,
+  address: '4 Elm St', phones: ['919-555-0100'], emails: ['ada@example.com'], devotionalHost: null, ...over,
+});
+const form = (over: Partial<PersonForm> = {}): PersonForm => ({ ...toForm(source()), ...over });
+const TODAY = '2026-11-29';
+
+describe('toForm', () => {
+  it('turns missing values into empty inputs', () => {
+    const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }));
+    expect(f).toEqual({
+      firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '',
+      address: '', phones: [], emails: [], devotionalHost: null,
+    });
+  });
+  it('shows an estimated birthdate as its year', () => {
+    const f = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }));
+    expect(f).toMatchObject({ ageMode: 'year', birthYear: '1990', birthdate: '' });
+  });
+  it('shows 1 January as a full date when it is not known to be estimated', () => {
+    expect(toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: false }))).toMatchObject({ ageMode: 'birthdate', birthdate: '1990-01-01' });
+    expect(toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: null }))).toMatchObject({ ageMode: 'birthdate', birthdate: '1990-01-01' });
+  });
+});
+
+describe('diffForm', () => {
+  it('sends nothing for an unchanged form', () => {
+    expect(diffForm(form(), form())).toEqual({});
+  });
+  it('trims the first name', () => {
+    expect(diffForm(form(), form({ firstName: ' Adah ' }))).toEqual({ firstName: 'Adah' });
+    expect(diffForm(form(), form({ firstName: ' Ada ' }))).toEqual({});
+  });
+  it('clears an emptied family name', () => {
+    expect(diffForm(form(), form({ familyName: '  ' }))).toEqual({ familyName: null });
+  });
+  it('cleans phone lists and keeps their order', () => {
+    expect(diffForm(form({ phones: [] }), form({ phones: ['919-555-0100', ' ', ' 919-555-0100'] }))).toEqual({ phones: ['919-555-0100'] });
+    expect(diffForm(form({ phones: ['b', 'a'] }), form({ phones: ['b', 'a'] }))).toEqual({});
+    expect(diffForm(form({ phones: ['b', 'a'] }), form({ phones: ['b', 'a', 'b'] }))).toEqual({});
+  });
+  it('sends an empty list when the only email is removed', () => {
+    expect(diffForm(form(), form({ emails: [] }))).toEqual({ emails: [] });
+  });
+  it('sends an estimated year only when it changes', () => {
+    const before = form({ ageMode: 'year', birthdate: '', birthYear: '1990' });
+    expect(diffForm(before, { ...before })).toEqual({});
+    expect(diffForm(form(), form({ ageMode: 'year', birthYear: '1992' }))).toEqual({ estimatedBirthYear: 1992 });
+    expect(diffForm(before, { ...before, ageMode: 'birthdate', birthdate: '1990-04-02' })).toEqual({ birthdate: '1990-04-02' });
+  });
+  it('clears the address and the devotional host', () => {
+    expect(diffForm(form(), form({ address: '' }))).toEqual({ address: null });
+    expect(diffForm(form({ devotionalHost: 'HOST' }), form({ devotionalHost: null }))).toEqual({ devotionalHost: null });
+  });
+});
+
+describe('validateForm', () => {
+  const v = (after: Partial<PersonForm>, inSrp = true, before: Partial<PersonForm> = {}) =>
+    validateForm(form(after), form(before), { inSrp, today: TODAY });
+
+  it('accepts a complete form', () => {
+    expect(v({})).toEqual({});
+  });
+  it('needs a first name', () => {
+    expect(v({ firstName: ' ' })).toEqual({ firstName: 'Enter a first name' });
+  });
+  it('needs sex for someone in SRP, or once it was set', () => {
+    expect(v({ sex: '' })).toEqual({ sex: 'Choose one' });
+    expect(v({ sex: '' }, false, { sex: '' })).toEqual({});
+    expect(v({ sex: '' }, false)).toEqual({ sex: 'Choose one' });
+  });
+  it('needs an age for someone in SRP, or once it was set', () => {
+    const none = { ageMode: 'birthdate' as const, birthdate: '', birthYear: '' };
+    expect(v(none)).toEqual({ birthdate: 'Enter a birthdate or an estimated birth year' });
+    expect(v(none, false, none)).toEqual({});
+    expect(v({ ageMode: 'year', birthdate: '', birthYear: '' }, false)).toEqual({ birthYear: 'Enter a birthdate or an estimated birth year' });
+  });
+  it('checks the birthdate', () => {
+    expect(v({ birthdate: '2027-01-01' })).toEqual({ birthdate: "Birthdate can't be in the future" });
+    expect(v({ birthdate: '1900-01-01' })).toEqual({ birthdate: 'Check the year' });
+  });
+  it('checks the estimated year', () => {
+    for (const birthYear of ['90', '2027', '1900', '19x0']) {
+      expect(v({ ageMode: 'year', birthYear })).toEqual({ birthYear: 'Enter a year like 1990' });
+    }
+    expect(v({ ageMode: 'year', birthYear: '2026' })).toEqual({});
+  });
+  it('keeps the address of someone in SRP', () => {
+    expect(v({ address: '  ' })).toEqual({ address: 'Enter an address' });
+    expect(v({ address: '' }, false)).toEqual({});
+  });
+  it('lets someone in SRP with no address be saved without one', () => {
+    expect(v({ address: '' }, true, { address: '' })).toEqual({});
+  });
+});
+
+describe('splitName', () => {
+  it('splits on the last space', () => {
+    expect(splitName('Ada Example')).toEqual({ firstName: 'Ada', familyName: 'Example' });
+    expect(splitName(' Ada Mae  Example ')).toEqual({ firstName: 'Ada Mae', familyName: 'Example' });
+  });
+  it('offers nothing for a single word', () => {
+    expect(splitName('Ada')).toBeNull();
+    expect(splitName('  ')).toBeNull();
+  });
+});
+
+describe('srpText', () => {
+  const srp = source({ address: null, phones: ['919-555-0100', '919-555-0101'], devotionalHost: 'CO_HOST' });
+  it('words what SRP has for each field', () => {
+    expect(srpText('FIRST_NAME', srp)).toBe('Ada');
+    expect(srpText('SEX', srp)).toBe('Female');
+    expect(srpText('BIRTHDATE', srp)).toBe('1990-04-02');
+    expect(srpText('BIRTHDATE', { ...srp, birthdate: '1990-01-01', birthdateIsEstimated: true })).toBe('about 1990');
+    expect(srpText('PHONES', srp)).toBe('919-555-0100, 919-555-0101');
+    expect(srpText('DEVOTIONAL_HOST', srp)).toBe('Co-host');
+  });
+  it('says when SRP has nothing', () => {
+    expect(srpText('ADDRESS', srp)).toBe('nothing recorded');
+    expect(srpText('EMAILS', { ...srp, emails: [] })).toBe('nothing recorded');
+    expect(srpText('DEVOTIONAL_HOST', { ...srp, devotionalHost: null })).toBe('No');
+    expect(srpText('ADDRESS', null)).toBe('nothing recorded');
+  });
+});
+
+describe('fieldSyncNote', () => {
+  const sync = (status: PersonFieldSync['status'], code: string | null = null): PersonFieldSync =>
+    ({ field: 'ADDRESS', status, code, requestedAt: '2026-11-29T10:00:00Z' });
+
+  it('says nothing for a field sent cleanly or a person only in this app', () => {
+    expect(fieldSyncNote(undefined, null)).toBeNull();
+    expect(fieldSyncNote(sync('NOT_IN_SRP'), null)).toBeNull();
+  });
+  it('words each sending state', () => {
+    expect(fieldSyncNote(sync('ON_ITS_WAY'), null)).toEqual({ tone: 'wait', text: 'On its way to SRP' });
+    expect(fieldSyncNote(sync('NOT_SENT_YET', 'SRP_CANNOT_TAKE_YET'), null)).toEqual({ tone: 'wait', text: 'On its way to SRP' });
+    expect(fieldSyncNote(sync('HELD', 'HOUSEHOLD_DIFFERS_IN_SRP'), null)).toEqual({ tone: 'error', text: HELD_TEXT });
+    expect(fieldSyncNote(sync('FAILED'), null)).toEqual({ tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." });
+  });
+  it('shows what SRP kept after a conflict', () => {
+    expect(fieldSyncNote(sync('CONFLICT', 'SRP_CONFLICT'), '4 Elm St')).toEqual({ tone: 'error', text: 'SRP has: 4 Elm St. Your change was not sent.' });
+  });
+  it("words srp-client's refusals and an unconfirmed send", () => {
+    expect(fieldSyncNote(sync('REFUSED', 'INVALID_VALUE'), null)).toEqual({ tone: 'error', text: "SRP won't accept this value" });
+    expect(fieldSyncNote(sync('REFUSED', 'OUTSIDE_WRITABLE_SCOPE'), null)).toEqual({ tone: 'error', text: "SRP doesn't let us change this person" });
+    expect(fieldSyncNote(sync('REFUSED', 'NOT_IN_SRP_RECORDS'), null)).toEqual({ tone: 'error', text: "SRP doesn't have this person" });
+    expect(fieldSyncNote(sync('REFUSED', 'HOUSEHOLD_MEMBER_ADDRESS'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+    expect(fieldSyncNote(sync('REFUSED', 'SRP_E42'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+    expect(fieldSyncNote(sync('FAILED', 'OUTCOME_UNKNOWN'), null)).toEqual({ tone: 'error', text: 'Not sure SRP took this. Check after the next update.' });
+  });
+  it('never shows a raw refusal code', () => {
+    expect(fieldSyncNote(sync('REFUSED', 'SOME_NEW_CODE'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+  });
+});
+
+describe('saveFailureMessage', () => {
+  it('says nothing was saved only when nothing was sent', () => {
+    expect(saveFailureMessage(new SaveError('offline'))).toBe('No connection. Nothing was saved.');
+    expect(saveFailureMessage(new SaveError('unconfirmed'))).toBe("Couldn't confirm the save. Try again; saving the same change twice is harmless.");
+  });
+  it("passes on the server's words for a refusal", () => {
+    expect(saveFailureMessage(new SaveError('refused', 'Enter an address.', 'ADDRESS_REQUIRED'))).toBe('Enter an address.');
+    expect(saveFailureMessage(new SaveError('refused'))).toBe("Couldn't save.");
+  });
+  it('knows which field a refusal belongs to', () => {
+    expect(CODE_FIELD.ADDRESS_REQUIRED).toBe('address');
+    expect(CODE_FIELD.FIRST_NAME_REQUIRED).toBe('firstName');
+    expect(CODE_FIELD.SEX_REQUIRED).toBe('sex');
+    expect(CODE_FIELD.FORBIDDEN).toBeUndefined();
+  });
+});
+
+describe('saveAnswerError', () => {
+  it('accepts an answer with the details', () => {
+    expect(saveAnswerError(200, { details: { canEdit: true } })).toBeNull();
+  });
+  it('treats a lost or failed answer after sending as unconfirmed', () => {
+    expect(saveAnswerError(200, null)?.kind).toBe('unconfirmed');
+    expect(saveAnswerError(502, { error: 'fetch failed' })?.kind).toBe('unconfirmed');
+    expect(saveAnswerError(504, null)?.kind).toBe('unconfirmed');
+  });
+  it('passes on a refusal with its words and code', () => {
+    const e = saveAnswerError(409, { error: "This household's last change hasn't reached SRP yet.", code: 'HOUSEHOLD_CHANGE_PENDING' });
+    expect(e).toMatchObject({ kind: 'refused', message: "This household's last change hasn't reached SRP yet.", code: 'HOUSEHOLD_CHANGE_PENDING' });
+    expect(saveAnswerError(400, { error: 'Unknown field: nickname' })).toMatchObject({ kind: 'refused', message: 'Unknown field: nickname' });
+    expect(saveAnswerError(403, { error: "You can't edit this person." })?.kind).toBe('refused');
+    expect(saveAnswerError(502, { error: 'x', code: 'SOMETHING_NEW' })?.kind).toBe('refused');
+  });
+});
+
+describe('hasChanges', () => {
+  it('counts a change a save would send', () => {
+    expect(hasChanges(form(), form())).toBe(false);
+    expect(hasChanges(form(), form({ phones: ['919-555-0100', '919-555-0101'] }))).toBe(true);
+  });
+  it('counts emptying sex or the age, so Save can explain why it is needed', () => {
+    expect(hasChanges(form(), form({ sex: '' }))).toBe(true);
+    expect(hasChanges(form(), form({ birthdate: '' }))).toBe(true);
+    expect(hasChanges(form(), form({ ageMode: 'year', birthYear: '' }))).toBe(true);
+    expect(hasChanges(form({ sex: '' }), form({ sex: '' }))).toBe(false);
+  });
+});
+
+describe('isPending', () => {
+  const sync = (status: PersonFieldSync['status']): PersonFieldSync => ({ field: 'PHONES', status, code: null, requestedAt: '2026-11-29T10:00:00Z' });
+  it('is true while any field shows the pending mark', () => {
+    expect(isPending([])).toBe(false);
+    expect(isPending([sync('ON_ITS_WAY')])).toBe(true);
+    expect(isPending([sync('NOT_SENT_YET')])).toBe(true);
+    expect(isPending([sync('CONFLICT'), sync('REFUSED'), sync('HELD'), sync('FAILED'), sync('NOT_IN_SRP')])).toBe(false);
+  });
+});

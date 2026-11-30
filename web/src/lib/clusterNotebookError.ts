@@ -90,6 +90,15 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   BAD_INPUT: { status: 400, message: null },
   CLERK_ERROR: { status: 502, message: "The invitation email couldn't be sent. Try again." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
+  // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
+  // NOT_FOUND and FORBIDDEN are reworded by the person-details route.
+  FIRST_NAME_REQUIRED: { status: 400, message: 'Enter a first name.' },
+  SEX_REQUIRED: { status: 400, message: 'Choose their sex.' },
+  BIRTHDATE_REQUIRED: { status: 400, message: 'Enter a birthdate or an estimated birth year.' },
+  BIRTHDATE_IMPLAUSIBLE: { status: 400, message: 'Check the birthdate.' },
+  BIRTH_TWO_WAYS: { status: 400, message: 'Give a birthdate or an estimated birth year, not both.' },
+  ADDRESS_REQUIRED: { status: 400, message: 'Enter an address.' },
+  HOUSEHOLD_CHANGE_PENDING: { status: 409, message: "This household's last change hasn't reached SRP yet. Try the address again later." },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),

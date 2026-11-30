@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getPersonDetails } from '@/lib/clusterNotebook';
+import { getNucleusId, getPersonDetails, updatePersonDetails } from '@/lib/clusterNotebook';
+import { parsePatch } from '@/lib/personEditBody';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
 // One person's details for the People card's expanded view. 404 also covers "not permitted": cluster-notebook
@@ -18,4 +19,28 @@ export async function GET(req: NextRequest) {
     if (details === null) return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ details });
   });
+}
+
+// Save one person's basic details ("Edit details"), all changed fields in one call. The edit right is on the
+// person (their place's neighbourhood, as for moves), which cluster-notebook checks; this route requires only
+// that the caller can see the nucleus the person was opened from.
+export async function PATCH(req: NextRequest) {
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
+
+  const body = await req.json().catch(() => null);
+  const nucleus = body?.nucleus;
+  const individualId = body?.individualId;
+  if (typeof nucleus !== 'string' || !nucleus || typeof individualId !== 'string' || !individualId) {
+    return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
+  }
+  const patch = parsePatch(body.patch);
+  if ('error' in patch) return NextResponse.json({ error: patch.error }, { status: 400 });
+
+  return withPermission(nucleus, 'read', async () => {
+    const nucleusId = await getNucleusId(nucleus);
+    if (nucleusId === null) return NextResponse.json({ error: 'Nucleus not found.' }, { status: 404 });
+    const details = await updatePersonDetails(individualId, nucleusId, patch);
+    return NextResponse.json({ details });
+  }, { errors: { forbidden: "You can't edit this person.", messages: { NOT_FOUND: 'Person not found.' } } });
 }

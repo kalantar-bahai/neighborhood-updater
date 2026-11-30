@@ -28,7 +28,18 @@ diff -r -x '*.png' local-test/screenshots/before local-test/screenshots/after
 
 Sign in as `ada+clerk_test@example.com` with the code `424242` (no email is sent). The first run creates that user in
 the test application and clones `cluster-notebook` into `../../cluster-notebook-local`. Each run rebuilds the database
-`cn_fake`. Screenshots come from Chromium, so iPhone Safari and keyboard behaviour still need a real phone.
+`cn_fake` and the fake SRP's records. Screenshots come from Chromium, so iPhone Safari and keyboard behaviour still need a real phone.
+
+Settings for `npm run local-test`, all optional:
+
+- `CN_BRANCH=<branch>` runs a cluster-notebook branch that isn't merged yet (default: its `main`).
+- `FAKE_SRP_ALL_KINDS=1` sends every kind of person edit to the fake SRP, so its made-up cases show:
+  - a conflict: Cara Example's phones;
+  - a held household address: Dev Example's;
+  - a refusal: Gil Example's "hosts devotionals".
+- `WORKER_POLL_SECONDS=5` makes the fake worker send within seconds instead of every 5 minutes.
+
+The `edit-details-conflict`, `-held` and `-refused` screens need the last two.
 
 ## Local dev with cluster-notebook
 

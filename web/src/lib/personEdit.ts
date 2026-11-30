@@ -1,0 +1,232 @@
+import { HELD_TEXT } from './people';
+
+// The person edit form (People card, "Edit details"): its values as typed, what a save sends, the checks
+// before sending, and the note under each field. Browser-safe: no server imports.
+
+export type Sex = 'FEMALE' | 'MALE';
+export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
+// How the age is entered: a full birthdate, or an estimated birth year (SRP keeps an estimated year, not an age).
+export type AgeMode = 'birthdate' | 'year';
+
+// The values the form starts from (a subset of PersonDetails).
+export interface PersonFormSource {
+  firstName: string | null; familyName: string | null; sex: Sex | null;
+  // birthdateIsEstimated: null when unknown (a date read from SRP); only true shows the date as a year.
+  birthdate: string | null; birthdateIsEstimated: boolean | null;
+  address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}
+
+export interface PersonForm {
+  firstName: string; familyName: string; sex: Sex | '';
+  ageMode: AgeMode; birthdate: string; birthYear: string;
+  address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}
+
+// Absent = unchanged, null = clear. A birthdate or an estimated birth year, never both.
+export type PersonDetailsPatch = Partial<{
+  firstName: string; familyName: string | null; sex: Sex;
+  birthdate: string; estimatedBirthYear: number;
+  address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+}>;
+
+export type FormErrors = Partial<Record<keyof PersonForm, string>>;
+
+export function toForm(d: PersonFormSource): PersonForm {
+  const estimated = d.birthdate !== null && d.birthdateIsEstimated === true;
+  return {
+    firstName: d.firstName ?? '', familyName: d.familyName ?? '', sex: d.sex ?? '',
+    ageMode: d.birthdate === null || estimated ? 'year' : 'birthdate',
+    birthdate: d.birthdate && !estimated ? d.birthdate : '',
+    birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
+    address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
+  };
+}
+
+// Trimmed, blanks dropped, duplicates dropped keeping the first in place (never reordered).
+function cleanList(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const v = raw.trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// The age as entered, or null when none.
+function age(f: PersonForm): { birthdate: string } | { year: string } | null {
+  if (f.ageMode === 'birthdate') return f.birthdate.trim() ? { birthdate: f.birthdate.trim() } : null;
+  return f.birthYear.trim() ? { year: f.birthYear.trim() } : null;
+}
+
+export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPatch {
+  const patch: PersonDetailsPatch = {};
+  const first = after.firstName.trim();
+  if (first !== before.firstName.trim()) patch.firstName = first;
+  const family = after.familyName.trim();
+  if (family !== before.familyName.trim()) patch.familyName = family || null;
+  if (after.sex !== before.sex && after.sex !== '') patch.sex = after.sex;
+
+  const a = age(after), b = age(before);
+  if (a && JSON.stringify(a) !== JSON.stringify(b)) {
+    if ('birthdate' in a) patch.birthdate = a.birthdate;
+    else patch.estimatedBirthYear = Number(a.year);
+  }
+
+  const address = after.address.trim();
+  if (address !== before.address.trim()) patch.address = address || null;
+  for (const key of ['phones', 'emails'] as const) {
+    const next = cleanList(after[key]);
+    if (!sameList(next, cleanList(before[key]))) patch[key] = next;
+  }
+  if (after.devotionalHost !== before.devotionalHost) patch.devotionalHost = after.devotionalHost;
+  return patch;
+}
+
+const MAX_AGE_YEARS = 120;
+
+// `before` decides what can't be cleared: sex and age, once set, stay required (as they always are in SRP),
+// and so does an SRP person's address.
+export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: boolean; today: string }): FormErrors {
+  const errors: FormErrors = {};
+  const thisYear = Number(opts.today.slice(0, 4));
+  if (!f.firstName.trim()) errors.firstName = 'Enter a first name';
+  if (!f.sex && (opts.inSrp || before.sex)) errors.sex = 'Choose one';
+
+  const a = age(f);
+  const ageField = f.ageMode === 'birthdate' ? 'birthdate' : 'birthYear';
+  if (!a) {
+    if (opts.inSrp || age(before)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
+  } else if ('birthdate' in a) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthdate)) errors.birthdate = 'Check the birthdate';
+    else if (a.birthdate > opts.today) errors.birthdate = "Birthdate can't be in the future";
+    else if (Number(a.birthdate.slice(0, 4)) < thisYear - MAX_AGE_YEARS) errors.birthdate = 'Check the year';
+  } else {
+    const year = Number(a.year);
+    if (!/^\d{4}$/.test(a.year) || year > thisYear || year < thisYear - MAX_AGE_YEARS) errors.birthYear = 'Enter a year like 1990';
+  }
+
+  // SRP won't take clearing an address (srp-client review, 2026-11-29); someone it has none for may stay without.
+  if (opts.inSrp && before.address.trim() && !f.address.trim()) errors.address = 'Enter an address';
+  return errors;
+}
+
+// For someone whose whole name was typed into the first-name field: first = all but the last word.
+export function splitName(firstName: string): { firstName: string; familyName: string } | null {
+  const words = firstName.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  return { firstName: words.slice(0, -1).join(' '), familyName: words[words.length - 1] };
+}
+
+// --- What SRP has, and each field's sending state -------------------------------------------------------
+
+export type PersonField = 'FIRST_NAME' | 'FAMILY_NAME' | 'SEX' | 'BIRTHDATE' | 'ADDRESS' | 'PHONES' | 'EMAILS' | 'DEVOTIONAL_HOST';
+export type PersonFieldSyncStatus = 'NOT_IN_SRP' | 'NOT_SENT_YET' | 'ON_ITS_WAY' | 'HELD' | 'CONFLICT' | 'REFUSED' | 'FAILED';
+// The latest state per field; a field sent cleanly has none. After a CONFLICT the field holds SRP's kept value.
+export interface PersonFieldSync { field: PersonField; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
+export type FieldNote = { tone: 'wait' | 'error'; text: string };
+
+const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
+const HOST_LABEL: Record<'HOST' | 'CO_HOST', string> = { HOST: 'Host', CO_HOST: 'Co-host' };
+const NOTHING = 'nothing recorded';
+
+// One field of a person's values (ours or SRP's), in words. `values` null: SRP doesn't have the person.
+export function srpText(field: PersonField, values: PersonFormSource | null): string {
+  if (!values) return NOTHING;
+  const text = (s: string | null) => (s && s.trim()) || NOTHING;
+  switch (field) {
+    case 'FIRST_NAME': return text(values.firstName);
+    case 'FAMILY_NAME': return text(values.familyName);
+    case 'SEX': return values.sex ? SEX_LABEL[values.sex] : NOTHING;
+    case 'BIRTHDATE':
+      if (!values.birthdate) return NOTHING;
+      return values.birthdateIsEstimated ? `about ${values.birthdate.slice(0, 4)}` : values.birthdate;
+    case 'ADDRESS': return text(values.address);
+    case 'PHONES': return values.phones.length ? values.phones.join(', ') : NOTHING;
+    case 'EMAILS': return values.emails.length ? values.emails.join(', ') : NOTHING;
+    case 'DEVOTIONAL_HOST': return values.devotionalHost ? HOST_LABEL[values.devotionalHost] : 'No';
+  }
+}
+
+// Confirmed with cluster-notebook 2026-11-29 (srp-client's codes). Any other code, SRP's own (SRP_<code>)
+// included, reads as a plain refusal.
+const FIELD_REFUSALS: Record<string, string> = {
+  INVALID_VALUE: "SRP won't accept this value",
+  OUTSIDE_WRITABLE_SCOPE: "SRP doesn't let us change this person",
+  NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
+};
+
+// The note under a field. `srpHas` is srpText of the field, used for a conflict.
+export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | null): FieldNote | null {
+  if (!s) return null;
+  switch (s.status) {
+    case 'NOT_IN_SRP': return null;
+    // Owner, 2026-11-29 (Q35): a change SRP can't take yet is saved here and shown like any other pending
+    // change, with no extra wording. A 'wait' note is shown as the ⏳ moves use, its text only as the label.
+    case 'ON_ITS_WAY':
+    case 'NOT_SENT_YET':
+      return { tone: 'wait', text: 'On its way to SRP' };
+    case 'HELD': return { tone: 'error', text: HELD_TEXT };
+    case 'CONFLICT': return { tone: 'error', text: `SRP has: ${srpHas ?? NOTHING}. Your change was not sent.` };
+    case 'REFUSED': return { tone: 'error', text: FIELD_REFUSALS[s.code ?? ''] ?? 'SRP refused this change' };
+    // Confirmed with cluster-notebook 2026-11-29: FAILED means the worker gave up; a new edit queues it again.
+    // OUTCOME_UNKNOWN: it was sent but not confirmed; the next read from SRP shows what took.
+    case 'FAILED':
+      return s.code === 'OUTCOME_UNKNOWN'
+        ? { tone: 'error', text: 'Not sure SRP took this. Check after the next update.' }
+        : { tone: 'error', text: "Couldn't be sent to SRP. Edit it again to retry." };
+  }
+}
+
+// --- Saving -------------------------------------------------------------------------------------------
+
+// offline: nothing was sent. unconfirmed: sent, but no answer came back (it may have been saved; sending the
+// same patch again is harmless, confirmed with cluster-notebook 2026-11-29). refused: the server said no.
+export class SaveError extends Error {
+  constructor(public kind: 'offline' | 'unconfirmed' | 'refused', message = '', public code?: string) {
+    super(message);
+  }
+}
+
+export function saveFailureMessage(e: SaveError): string {
+  switch (e.kind) {
+    case 'offline': return 'No connection. Nothing was saved.';
+    case 'unconfirmed': return "Couldn't confirm the save. Try again; saving the same change twice is harmless.";
+    case 'refused': return e.message || "Couldn't save.";
+  }
+}
+
+// The field a refusal belongs to, so its words show under that field. BIRTHDATE_* go to whichever age input
+// is shown.
+export const CODE_FIELD: Partial<Record<string, keyof PersonForm>> = {
+  FIRST_NAME_REQUIRED: 'firstName',
+  SEX_REQUIRED: 'sex',
+  BIRTHDATE_REQUIRED: 'birthdate',
+  BIRTHDATE_IMPLAUSIBLE: 'birthdate',
+  BIRTH_TWO_WAYS: 'birthdate',
+  ADDRESS_REQUIRED: 'address',
+  HOUSEHOLD_CHANGE_PENDING: 'address',
+};
+
+// What a save's answer means. A server failure without a code (a 5xx: a timeout or a lost connection on the
+// way to cluster-notebook) may come after the save went through, so it is unconfirmed, not refused.
+export function saveAnswerError(status: number, data: { details?: unknown; error?: string; code?: string } | null): SaveError | null {
+  const ok = status >= 200 && status < 300;
+  if (ok && data?.details) return null;
+  if (ok || (status >= 500 && !data?.code)) return new SaveError('unconfirmed');
+  return new SaveError('refused', data?.error ?? '', data?.code);
+}
+
+// Whether there is anything to save, counting an emptied sex or age: diffForm sends nothing for those, but
+// Save must still be offered so validation can say they are needed.
+export function hasChanges(before: PersonForm, after: PersonForm): boolean {
+  if (Object.keys(diffForm(before, after)).length > 0) return true;
+  return (before.sex !== '' && after.sex === '') || (age(before) !== null && age(after) === null);
+}
+
+// Whether any field shows the pending mark, so the open screen re-reads until it changes (as moves do).
+// NOT_SENT_YET is included: it looks the same to the user (owner, Q35), and once a kind is approved it moves on.
+export function isPending(sync: PersonFieldSync[]): boolean {
+  return sync.some(s => s.status === 'ON_ITS_WAY' || s.status === 'NOT_SENT_YET');
+}

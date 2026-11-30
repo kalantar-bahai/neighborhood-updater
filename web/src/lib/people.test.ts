@@ -140,7 +140,8 @@ describe('detailsView', () => {
   const ind = { id: '1', firstName: 'Ana', middleNames: null, familyName: null, nickname: null, place: null, placeSync: null, inSrp: true };
   const d = (over: Partial<PersonDetails> = {}): PersonDetails => ({
     individual: ind, estimatedAge: null, isRegistered: null, registrationDate: null, address: null,
-    phones: [], emails: [], srpComments: null, checks: null, ...over,
+    phones: [], emails: [], srpComments: null, checks: null,
+    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], ...over,
   });
   const ok = (v: PersonDetails) => {
     const out = detailsView(v, today);

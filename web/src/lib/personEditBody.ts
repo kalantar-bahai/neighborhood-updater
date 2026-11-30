@@ -1,0 +1,34 @@
+import type { PersonDetailsPatch } from './personEdit';
+
+// Checks the patch the browser sends to PATCH /api/person-details before it goes to cluster-notebook:
+// known fields only, right types, and null only where cluster-notebook allows a clear.
+
+const isString = (v: unknown) => typeof v === 'string';
+const isList = (v: unknown) => Array.isArray(v) && v.every(isString);
+const nullable = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
+
+const FIELDS: Record<keyof PersonDetailsPatch, (v: unknown) => boolean> = {
+  firstName: isString,
+  familyName: nullable(isString),
+  sex: v => v === 'FEMALE' || v === 'MALE',
+  birthdate: v => isString(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string),
+  estimatedBirthYear: v => Number.isInteger(v),
+  address: nullable(isString),
+  phones: isList,
+  emails: isList,
+  devotionalHost: v => v === null || v === 'HOST' || v === 'CO_HOST',
+};
+
+export function parsePatch(body: unknown): PersonDetailsPatch | { error: string } {
+  if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).length === 0) {
+    return { error: 'Nothing to save' };
+  }
+  for (const [key, value] of Object.entries(body)) {
+    if (!Object.hasOwn(FIELDS, key)) return { error: `Unknown field: ${key}` };
+    if (!FIELDS[key as keyof PersonDetailsPatch](value)) return { error: `Wrong value for ${key}` };
+  }
+  if ('birthdate' in body && 'estimatedBirthYear' in body) {
+    return { error: 'Give a birthdate or an estimated birth year, not both' };
+  }
+  return body as PersonDetailsPatch;
+}

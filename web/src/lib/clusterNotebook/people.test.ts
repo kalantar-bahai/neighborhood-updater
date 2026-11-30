@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { createIndividual, getMoveContext, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -129,6 +129,8 @@ describe('getPersonDetails', () => {
     estimatedAge: 34, isRegistered: true, registrationDate: '2020-01-02', address: '1 Test St',
     phones: ['555-0100'], emails: ['ana@example.test'], srpComments: null,
     checks: { backgroundCheckExpiration: '2027-01-01', motorVehicleClearance: true },
+    firstName: 'Ana', familyName: 'Lopez', sex: 'FEMALE', birthdate: '1992-01-01', birthdateIsEstimated: true, devotionalHost: null,
+    canEdit: true, srp: null, fieldSync: [{ field: 'ADDRESS', status: 'ON_ITS_WAY', code: null, requestedAt: '2026-11-29T10:00:00Z' }],
   };
 
   test('sends both variables, selects checks, returns the object as given', async () => {
@@ -141,6 +143,9 @@ describe('getPersonDetails', () => {
     expect(q).toContain('query GetPersonDetails($individualId: String!, $nucleusName: String!)');
     expect(q).toContain('personDetails(individualId: $individualId, nucleusName: $nucleusName)');
     expect(q).toContain('checks { backgroundCheckExpiration motorVehicleClearance }');
+    expect(q).toContain('firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost canEdit');
+    expect(q).toContain('srp { firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost }');
+    expect(q).toContain('fieldSync { field status code requestedAt }');
   });
 
   test('with no nucleus, sends a query that has no nucleusName at all', async () => {
@@ -158,6 +163,29 @@ describe('getPersonDetails', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
 
     expect(await getPersonDetails('7', 'Alpha')).toBeNull();
+  });
+});
+
+describe('updatePersonDetails', () => {
+  test('sends the person, the nucleus id and the patch as given, and returns the details', async () => {
+    const saved = { canEdit: true, firstName: 'Ada' };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updatePersonDetails: saved } }));
+
+    expect(await updatePersonDetails('7', 'n1', { firstName: 'Ada', familyName: null, phones: [] })).toEqual(saved);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusId: 'n1', patch: { firstName: 'Ada', familyName: null, phones: [] } });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch)');
+    expect(q).toContain('fieldSync { field status code requestedAt }');
+  });
+});
+
+describe('getNucleusId', () => {
+  test("returns the nucleus's id, or null when not found", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { nucleus: { id: 'n1' } } }));
+    expect(await getNucleusId('Maple Court')).toBe('n1');
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { nucleus: null } }));
+    expect(await getNucleusId('Nowhere')).toBeNull();
   });
 });
 
