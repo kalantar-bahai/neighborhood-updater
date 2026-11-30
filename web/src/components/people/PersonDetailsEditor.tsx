@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -245,10 +245,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Hosts devotionals</legend>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {([[null, 'No'], ['HOST', 'Host'], ['CO_HOST', 'Co-host']] as const).map(([v, text], i) => (
+            {([[true, 'Yes'], [false, 'No']] as const).map(([yes, text], i) => (
               <label key={text} style={CHOICE}>
                 <input id={i === 0 ? inputId('devotionalHost') : undefined} type="radio" name="person-edit-host"
-                  checked={form.devotionalHost === v} disabled={saving} onChange={() => set('devotionalHost', v)} />
+                  checked={(form.devotionalHost !== null) === yes} disabled={saving}
+                  onChange={() => set('devotionalHost', hostChoice(yes, baseline.devotionalHost))} />
                 {text}
               </label>
             ))}

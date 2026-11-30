@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, diffForm, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -120,7 +120,7 @@ describe('srpText', () => {
     expect(srpText('BIRTHDATE', srp)).toBe('1990-04-02');
     expect(srpText('BIRTHDATE', { ...srp, birthdate: '1990-01-01', birthdateIsEstimated: true })).toBe('about 1990');
     expect(srpText('PHONES', srp)).toBe('919-555-0100, 919-555-0101');
-    expect(srpText('DEVOTIONAL_HOST', srp)).toBe('Co-host');
+    expect(srpText('DEVOTIONAL_HOST', srp)).toBe('Yes');
   });
   it('says when SRP has nothing', () => {
     expect(srpText('ADDRESS', srp)).toBe('nothing recorded');
@@ -215,5 +215,26 @@ describe('isPending', () => {
     expect(isPending([sync('ON_ITS_WAY')])).toBe(true);
     expect(isPending([sync('NOT_SENT_YET')])).toBe(true);
     expect(isPending([sync('CONFLICT'), sync('REFUSED'), sync('HELD'), sync('FAILED'), sync('NOT_IN_SRP')])).toBe(false);
+  });
+});
+
+describe('hostChoice (Hosts devotionals: yes/no, owner 2026-11-30)', () => {
+  const coHost = form({ devotionalHost: 'CO_HOST' });
+  it('a Co-host shows as yes and, left alone, sends nothing', () => {
+    expect(coHost.devotionalHost !== null).toBe(true);
+    expect(diffForm(coHost, { ...coHost, devotionalHost: hostChoice(true, coHost.devotionalHost) })).toEqual({});
+  });
+  it('no, then yes again, on a Co-host still sends nothing', () => {
+    const off = { ...coHost, devotionalHost: hostChoice(false, coHost.devotionalHost) };
+    expect(diffForm(coHost, { ...off, devotionalHost: hostChoice(true, coHost.devotionalHost) })).toEqual({});
+  });
+  it('no to yes sends HOST', () => {
+    const none = form({ devotionalHost: null });
+    expect(diffForm(none, { ...none, devotionalHost: hostChoice(true, none.devotionalHost) })).toEqual({ devotionalHost: 'HOST' });
+  });
+  it('yes to no clears it', () => {
+    expect(diffForm(coHost, { ...coHost, devotionalHost: hostChoice(false, coHost.devotionalHost) })).toEqual({ devotionalHost: null });
+    const host = form({ devotionalHost: 'HOST' });
+    expect(diffForm(host, { ...host, devotionalHost: hostChoice(false, host.devotionalHost) })).toEqual({ devotionalHost: null });
   });
 });

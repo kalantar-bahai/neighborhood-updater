@@ -128,7 +128,6 @@ export interface PersonFieldSync { field: PersonField; status: PersonFieldSyncSt
 export type FieldNote = { tone: 'wait' | 'error'; text: string };
 
 const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
-const HOST_LABEL: Record<'HOST' | 'CO_HOST', string> = { HOST: 'Host', CO_HOST: 'Co-host' };
 const NOTHING = 'nothing recorded';
 
 // One field of a person's values (ours or SRP's), in words. `values` null: SRP doesn't have the person.
@@ -145,7 +144,7 @@ export function srpText(field: PersonField, values: PersonFormSource | null): st
     case 'ADDRESS': return text(values.address);
     case 'PHONES': return values.phones.length ? values.phones.join(', ') : NOTHING;
     case 'EMAILS': return values.emails.length ? values.emails.join(', ') : NOTHING;
-    case 'DEVOTIONAL_HOST': return values.devotionalHost ? HOST_LABEL[values.devotionalHost] : 'No';
+    case 'DEVOTIONAL_HOST': return values.devotionalHost ? 'Yes' : 'No';
   }
 }
 
@@ -229,4 +228,10 @@ export function hasChanges(before: PersonForm, after: PersonForm): boolean {
 // NOT_SENT_YET is included: it looks the same to the user (owner, Q35), and once a kind is approved it moves on.
 export function isPending(sync: PersonFieldSync[]): boolean {
   return sync.some(s => s.status === 'ON_ITS_WAY' || s.status === 'NOT_SENT_YET');
+}
+
+// "Hosts devotionals" is yes/no (owner, 2026-11-30). Yes keeps what was recorded (a Co-host stays Co-host, so leaving
+// it on yes sends nothing); yes on someone with nothing recorded records a host; no clears it.
+export function hostChoice(yes: boolean, before: DevotionalHost): DevotionalHost {
+  return yes ? before ?? 'HOST' : null;
 }
