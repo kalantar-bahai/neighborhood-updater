@@ -128,7 +128,48 @@ const VIEWS = {
     await page.waitForTimeout(1000);
   },
   'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
+  'edit-details': openEditDetails,
+  'edit-details-errors': async page => {
+    await openEditDetails(page);
+    await dialog(page).getByLabel('First name').fill('');
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+  },
+  'edit-details-offline': async page => {
+    await openEditDetails(page);
+    await fillRequired(page);
+    await dialog(page).getByLabel('Family name').fill('Examples');
+    await page.context().setOffline(true);
+    try {
+      await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+      await dialog(page).getByRole('alert').waitFor();
+    } finally {
+      await page.context().setOffline(false);
+    }
+  },
+  // Last: it saves, so later views would see the change.
+  'edit-details-saved': async page => {
+    await openEditDetails(page);
+    await fillRequired(page);
+    await dialog(page).getByRole('button', { name: '+ Add phone' }).click();
+    await dialog(page).getByLabel(/^Phone \d+$/).last().fill(`919-555-0${page.viewportSize().width}`); // one per size: the second run must still be a change
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'Save', exact: true }).and(page.locator(':disabled')).waitFor();
+  },
 };
+
+const dialog = page => page.getByRole('dialog');
+// What SRP needs for someone in SRP; the fake data leaves both empty.
+async function fillRequired(page) {
+  await dialog(page).getByLabel('Female').check();
+  await dialog(page).getByLabel('Estimated birth year').fill('1990');
+}
+
+// The People card's person, then their "Edit details" screen.
+async function openEditDetails(page) {
+  await page.getByText(RICH.person).first().click();
+  await page.getByRole('button', { name: 'Edit details' }).click();
+  await page.getByRole('dialog').waitFor();
+}
 
 await clerkSetup({ publishableKey: keys.publishableKey, secretKey: keys.secretKey });
 mkdirSync(out, { recursive: true });

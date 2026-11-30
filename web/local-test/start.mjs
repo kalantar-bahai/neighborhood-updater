@@ -75,7 +75,14 @@ async function main() {
     run('git', ['clone', '--quiet', url, BACKEND_DIR]);
   }
   run('git', ['-C', BACKEND_DIR, 'fetch', '--quiet', 'origin']);
-  run('git', ['-C', BACKEND_DIR, 'merge', '--quiet', '--ff-only', 'origin/main']);
+  // CN_BRANCH runs a cluster-notebook branch that isn't merged yet (a feature that needs it); otherwise main.
+  const branch = process.env.CN_BRANCH;
+  if (branch) {
+    run('git', ['-C', BACKEND_DIR, 'checkout', '--quiet', '--detach', `origin/${branch}`]);
+  } else {
+    run('git', ['-C', BACKEND_DIR, 'checkout', '--quiet', 'main']);
+    run('git', ['-C', BACKEND_DIR, 'merge', '--quiet', '--ff-only', 'origin/main']);
+  }
 
   const env = backendEnv(process.env, keys?.issuer ?? 'https://no-sign-in.invalid');
   const inBackend = { cwd: BACKEND_DIR, env };

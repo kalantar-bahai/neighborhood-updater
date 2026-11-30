@@ -2,7 +2,7 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import { detailsView, initials, type DetailsView } from '@/lib/people';
 
 // Today's local date as YYYY-MM-DD, to compare with SRP's ISO dates.
-function localToday(): string {
+export function localToday(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

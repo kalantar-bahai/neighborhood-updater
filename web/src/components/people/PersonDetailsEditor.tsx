@@ -1,0 +1,241 @@
+import { useRef, useState } from 'react';
+import type { PersonDetails } from '@/lib/clusterNotebook';
+import {
+  CODE_FIELD, SaveError, diffForm, fieldSyncNote, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  type FieldNote, type FormErrors, type PersonField, type PersonForm,
+} from '@/lib/personEdit';
+import { individualDisplayName } from '@/lib/personName';
+import Modal from '../Modal';
+import { localToday } from '../PersonPanel';
+import { saveDetails } from './api';
+import { btn } from './shared';
+
+// "Edit details" (People card): one person's name, sex, age, address, phones, emails and devotional hosting,
+// saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.
+
+const LABEL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#2d3748' };
+const INPUT: React.CSSProperties = { fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0', width: '100%', boxSizing: 'border-box' };
+const CHOICE: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, padding: '8px 12px', border: '1px solid #cbd5e0', borderRadius: 6, cursor: 'pointer' };
+
+// Each form field and the PersonField its sending state is kept under.
+const SYNC_FIELD: Partial<Record<keyof PersonForm, PersonField>> = {
+  firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', birthYear: 'BIRTHDATE',
+  address: 'ADDRESS', phones: 'PHONES', emails: 'EMAILS', devotionalHost: 'DEVOTIONAL_HOST',
+};
+// The order fields appear in, for focusing the first one with an error.
+const ORDER: (keyof PersonForm)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'devotionalHost'];
+const inputId = (f: keyof PersonForm) => `person-edit-${f}`;
+
+// The line under a field: its error, else its sending state. A pending state is the ⏳ moves use (owner, Q35).
+function Note({ error, note }: { error?: string; note: FieldNote | null }) {
+  if (error) return <div style={{ fontSize: 13, color: '#c53030' }}>{error}</div>;
+  if (!note) return null;
+  if (note.tone === 'wait') return <div><span role="img" aria-label={note.text} title={note.text}>⏳</span></div>;
+  return <div style={{ fontSize: 13, color: '#c53030' }}>{note.text}</div>;
+}
+
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, onSaved, onClose }: {
+  nucleus: string; details: PersonDetails; inSrp: boolean;
+  // Members in the person's household (0 when none): from 2 up, the address is the household's.
+  householdSize: number;
+  onSaved: (d: PersonDetails) => void; onClose: () => void;
+}) {
+  const [saved, setSaved] = useState(details);
+  const [baseline, setBaseline] = useState(() => toForm(details));
+  const [form, setForm] = useState(baseline);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [failure, setFailure] = useState('');
+  const [saving, setSaving] = useState(false);
+  // Guards against a second tap before React re-renders with saving set.
+  const sending = useRef(false);
+
+  const patch = diffForm(baseline, form);
+  const dirty = Object.keys(patch).length > 0;
+  const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
+    setForm(f => ({ ...f, [key]: value }));
+    setErrors(e => ({ ...e, [key]: undefined }));
+  };
+
+  const noteFor = (f: keyof PersonForm): FieldNote | null => {
+    const field = SYNC_FIELD[f];
+    const sync = field && saved.fieldSync.find(s => s.field === field);
+    return sync ? fieldSyncNote(sync, srpText(sync.field, saved.srp)) : null;
+  };
+  const errorFor = (f: keyof PersonForm) => errors[f];
+
+  function close() {
+    if (saving) return;
+    if (dirty && !window.confirm('Discard your changes?')) return;
+    onClose();
+  }
+
+  async function save() {
+    if (sending.current || !dirty) return;
+    const found = validateForm(form, baseline, { inSrp, today: localToday() });
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      const first = ORDER.find(f => found[f]);
+      if (first) document.getElementById(inputId(first))?.focus();
+      return;
+    }
+    sending.current = true;
+    setSaving(true);
+    setFailure('');
+    try {
+      const next = await saveDetails(nucleus, details.individual.id, patch);
+      setSaved(next);
+      const nextForm = toForm(next);
+      setBaseline(nextForm);
+      setForm(nextForm);
+      onSaved(next);
+    } catch (e: unknown) {
+      const err = e instanceof SaveError ? e : new SaveError('refused', e instanceof Error ? e.message : '');
+      const field = err.kind === 'refused' && err.code ? CODE_FIELD[err.code] : undefined;
+      if (field) {
+        const shown = field === 'birthdate' && form.ageMode === 'year' ? 'birthYear' : field;
+        setErrors(x => ({ ...x, [shown]: saveFailureMessage(err) }));
+      } else {
+        setFailure(saveFailureMessage(err));
+      }
+    } finally {
+      sending.current = false;
+      setSaving(false);
+    }
+  }
+
+  const split = form.familyName.trim() ? null : splitName(form.firstName);
+  const list = (key: 'phones' | 'emails', type: 'tel' | 'email', addLabel: string, removeLabel: string) => (
+    <>
+      {form[key].map((v, i) => (
+        <div key={i} style={{ display: 'flex', gap: 6 }}>
+          <input id={i === 0 ? inputId(key) : undefined} type={type} value={v} disabled={saving} autoComplete="off"
+            aria-label={`${key === 'phones' ? 'Phone' : 'Email'} ${i + 1}`} style={INPUT}
+            onChange={ev => set(key, form[key].map((x, j) => (j === i ? ev.target.value : x)))} />
+          <button type="button" disabled={saving} aria-label={removeLabel} onClick={() => set(key, form[key].filter((_, j) => j !== i))}
+            style={{ ...btn('white', '#4a5568', '#cbd5e0'), minWidth: 40 }}>✕</button>
+        </div>
+      ))}
+      <button type="button" disabled={saving} onClick={() => set(key, [...form[key], ''])}
+        style={{ ...btn('white', '#3182ce', '#bee3f8'), alignSelf: 'flex-start' }}>{addLabel}</button>
+    </>
+  );
+
+  return (
+    <Modal portal onBackdropClick={close} onEscape={close} role="dialog" aria-modal="true" aria-labelledby="person-edit-title"
+      style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #e2e8f0' }}>
+        <div style={{ flexGrow: 1, minWidth: 0 }}>
+          <div id="person-edit-title" style={{ fontWeight: 700, fontSize: 17 }}>{individualDisplayName(saved.individual)}</div>
+          {!saved.srp && <div style={{ fontSize: 12, color: '#718096' }}>Only in this app, not in SRP</div>}
+        </div>
+        <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
+      </div>
+
+      <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor={inputId('firstName')} style={LABEL}>First name</label>
+          <input id={inputId('firstName')} value={form.firstName} disabled={saving} autoComplete="off" style={INPUT}
+            onChange={ev => set('firstName', ev.target.value)} />
+          <Note error={errorFor('firstName')} note={noteFor('firstName')} />
+          {split && (
+            <button type="button" disabled={saving} style={{ ...btn('white', '#3182ce', 'white'), alignSelf: 'flex-start', padding: 0 }}
+              onClick={() => { set('firstName', split.firstName); set('familyName', split.familyName); }}>
+              Split into first and family name
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor={inputId('familyName')} style={LABEL}>Family name</label>
+          <input id={inputId('familyName')} value={form.familyName} disabled={saving} autoComplete="off" style={INPUT}
+            onChange={ev => set('familyName', ev.target.value)} />
+          <Note error={errorFor('familyName')} note={noteFor('familyName')} />
+        </div>
+
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Sex</legend>
+          <div style={{ display: 'flex', gap: 8 }}>
+            {(['FEMALE', 'MALE'] as const).map((v, i) => (
+              <label key={v} style={CHOICE}>
+                <input id={i === 0 ? inputId('sex') : undefined} type="radio" name="person-edit-sex" checked={form.sex === v} disabled={saving}
+                  onChange={() => set('sex', v)} />
+                {v === 'FEMALE' ? 'Female' : 'Male'}
+              </label>
+            ))}
+          </div>
+          <Note error={errorFor('sex')} note={noteFor('sex')} />
+        </fieldset>
+
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age</legend>
+          <div role="group" aria-label="Enter age as" style={{ display: 'flex' }}>
+            {([['birthdate', 'Birthdate'], ['year', 'Estimated birth year']] as const).map(([mode, text], i) => (
+              <button key={mode} type="button" disabled={saving} aria-pressed={form.ageMode === mode}
+                onClick={() => { set('ageMode', mode); setErrors(e => ({ ...e, birthdate: undefined, birthYear: undefined })); }}
+                style={{
+                  ...btn(form.ageMode === mode ? '#3182ce' : 'white', form.ageMode === mode ? 'white' : '#4a5568', '#3182ce'),
+                  fontSize: 14, padding: '6px 12px',
+                  borderRadius: i === 0 ? '6px 0 0 6px' : '0 6px 6px 0',
+                }}>{text}</button>
+            ))}
+          </div>
+          {form.ageMode === 'birthdate' ? (
+            <input id={inputId('birthdate')} type="date" aria-label="Birthdate" value={form.birthdate} max={localToday()} disabled={saving}
+              style={INPUT} onChange={ev => set('birthdate', ev.target.value)} />
+          ) : (
+            <input id={inputId('birthYear')} inputMode="numeric" aria-label="Estimated birth year" placeholder="e.g. 1990" maxLength={4}
+              value={form.birthYear} disabled={saving} autoComplete="off" style={INPUT} onChange={ev => set('birthYear', ev.target.value)} />
+          )}
+          <Note error={errorFor(form.ageMode === 'birthdate' ? 'birthdate' : 'birthYear')} note={noteFor('birthdate')} />
+        </fieldset>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <label htmlFor={inputId('address')} style={LABEL}>Address</label>
+          {householdSize >= 2 && (
+            <div style={{ fontSize: 13, color: '#4a5568' }}>Household address: changes it for all {householdSize} people in this household.</div>
+          )}
+          <input id={inputId('address')} value={form.address} disabled={saving} autoComplete="off" style={INPUT}
+            onChange={ev => set('address', ev.target.value)} />
+          <Note error={errorFor('address')} note={noteFor('address')} />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={LABEL}>Phones</div>
+          {list('phones', 'tel', '+ Add phone', 'Remove phone')}
+          <Note error={errorFor('phones')} note={noteFor('phones')} />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={LABEL}>Emails</div>
+          {list('emails', 'email', '+ Add email', 'Remove email')}
+          <Note error={errorFor('emails')} note={noteFor('emails')} />
+        </div>
+
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Hosts devotionals</legend>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {([[null, 'No'], ['HOST', 'Host'], ['CO_HOST', 'Co-host']] as const).map(([v, text], i) => (
+              <label key={text} style={CHOICE}>
+                <input id={i === 0 ? inputId('devotionalHost') : undefined} type="radio" name="person-edit-host"
+                  checked={form.devotionalHost === v} disabled={saving} onChange={() => set('devotionalHost', v)} />
+                {text}
+              </label>
+            ))}
+          </div>
+          <Note error={errorFor('devotionalHost')} note={noteFor('devotionalHost')} />
+        </fieldset>
+      </div>
+
+      <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {failure && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{failure}</div>}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" disabled={saving} onClick={close} style={{ ...btn('white', '#4a5568', '#cbd5e0'), fontSize: 15, padding: '8px 14px' }}>Cancel</button>
+          <button type="button" disabled={saving || !dirty} onClick={save}
+            style={{ ...btn('#3182ce', 'white'), fontSize: 15, padding: '8px 18px', fontWeight: 600, opacity: saving || !dirty ? 0.6 : 1 }}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

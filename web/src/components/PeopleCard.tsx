@@ -9,6 +9,7 @@ import { ActivitiesSection } from './people/ActivitiesSection';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
 import { FullListDialog } from './people/FullListDialog';
 import { HideSection } from './people/HideSection';
+import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { btn, type Details, type Editing, type HideConfirm, type Moves, type PendingMove } from './people/shared';
@@ -62,6 +63,8 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
   const [courseOpen, setCourseOpen] = useState<string | null>(null);
   const [fullListFor, setFullListFor] = useState<string | null>(null);
   const [hideError, setHideError] = useState('');
+  // The open person's "Edit details" screen is showing.
+  const [editingDetails, setEditingDetails] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -104,6 +107,7 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
     setHideError('');
     setActivitiesOpen(false);
     setCourseOpen(null);
+    setEditingDetails(false);
     setAdding(false);
     // Read details on each open; a new person isn't one of this nucleus's people yet, so has none here.
     if (e.isNew) { setDetails(null); return; }
@@ -288,6 +292,8 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
 
   // The row whose full activity list is open.
   const fullListRow = fullListFor ? rows.find(r => r.id === fullListFor) : undefined;
+  // The row of the person whose "Edit details" screen is open.
+  const detailsRow = editingDetails && editing ? rows.find(r => r.id === editing.id) : undefined;
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
   // button, then (for editors) Hide or Unhide.
@@ -301,6 +307,11 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
     <PersonPanel name={r.name} nameExtra={<PersonSrpDot inSrp={r.inSrp} />} details={detailsState(e.id)}
       action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {heldDetail(r)}
+      {details?.personId === e.id && details.status === 'ok' && details.details?.canEdit && (
+        <div style={{ alignSelf: 'flex-start' }}>
+          <button type="button" disabled={saving} onClick={() => setEditingDetails(true)} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
+        </div>
+      )}
       <ActivitiesSection participation={rows?.find(x => x.id === e.id)?.participation ?? []}
         activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
@@ -396,6 +407,17 @@ export default function PeopleCard({ nucleus, isHome, permissions, refreshKey, o
         </div>
       )}
       {fullListRow && <FullListDialog row={fullListRow} close={() => setFullListFor(null)} />}
+      {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
+      {editingDetails && editing && detailsRow && details?.personId === editing.id && details.details && (
+        <PersonDetailsEditor nucleus={nucleus} details={details.details} inSrp={detailsRow.inSrp} householdSize={detailsRow.household?.size ?? 0}
+          onClose={() => setEditingDetails(false)}
+          onSaved={next => {
+            // Show the saved values at once, and re-read the list for a changed name.
+            const id = editing.id;
+            if (editingId.current === id) setDetails({ personId: id, status: 'ok', details: next });
+            setReloads(n => n + 1);
+          }} />
+      )}
     </div>
   );
 }
