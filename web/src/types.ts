@@ -20,6 +20,8 @@ export interface NucleusSummary {
   grouping: string;
   cluster: string;
   locality: string;
+  // The Locality's id ('' when not at a Locality or Setting): lets "+ Add" show the locality at once (#179).
+  localityId: string;
   nucleusType: string;
   srpState: SrpState | null;
   srpAction: 'create' | 'rename' | 'delete' | null;
