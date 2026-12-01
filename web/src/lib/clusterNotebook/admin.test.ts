@@ -36,6 +36,8 @@ describe('admin client', () => {
     expect(q).toContain('ageCategory placePath hasAccess');
     expect(q).toContain('individual {');
     expect(q).toContain('pendingInvitation { id expiresAt }');
+    // The finder's second line (#201): the address, null unless the caller may edit that person.
+    expect(q).toMatch(/pendingInvitation \{ id expiresAt \} address/);
   });
 
   test('getPeopleNotInSrp sends the cluster and selects what searchPeople does', async () => {

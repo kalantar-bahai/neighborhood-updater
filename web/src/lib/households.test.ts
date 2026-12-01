@@ -168,7 +168,7 @@ describe('candidates', () => {
   });
   it('sortCandidates by name and by address with null last', () => {
     const c = (id: string, fam: string, first: string, address: string | null): Candidate =>
-      ({ id, name: `${first} ${fam}`, familyTitle: null, fromHouseholdId: null, familyName: fam, firstName: first, address });
+      ({ id, name: `${first} ${fam}`, familyTitle: null, fromHouseholdId: null, familyName: fam, firstName: first, address, ageCategory: null });
     const list = [c('1', 'Zed', 'A', '5 Oak St'), c('2', 'Abe', 'B', null), c('3', 'Mid', 'C', '12 Elm St'), c('4', 'Abe', 'A', '2 Oak St')];
     expect(sortCandidates(list, 'name').map((x) => x.id)).toEqual(['4', '2', '3', '1']);
     expect(sortCandidates(list, 'address').map((x) => x.id)).toEqual(['3', '4', '1', '2']);
@@ -223,7 +223,7 @@ describe('edge cases', () => {
 });
 
 describe('matchesCandidate', () => {
-  const c: Candidate = { id: '1', name: 'Sam Test', familyTitle: null, fromHouseholdId: null, familyName: 'Test', firstName: 'Sam', address: '9 Elm St' };
+  const c: Candidate = { id: '1', name: 'Sam Test', familyTitle: null, fromHouseholdId: null, familyName: 'Test', firstName: 'Sam', address: '9 Elm St', ageCategory: null };
   it('matches name, address, and blank', () => {
     expect(matchesCandidate(c, ' SAM ')).toBe(true);
     expect(matchesCandidate(c, 'elm')).toBe(true);
@@ -308,5 +308,23 @@ describe('candidates on a parent page (#189)', () => {
   it('without neighbourhoods (one nucleus) everyone is offered, as before', () => {
     const plain = entries.map(({ nucleus: _n, ...rest }) => rest as FamilyEntry);
     expect(addCandidates(plain, 'h1').map(c => c.id).sort()).toEqual(['p2', 'p3', 'p4']);
+  });
+});
+
+describe('age categories for the pickers (#201)', () => {
+  it("members and candidates carry the age category from the nucleus's people, when known", () => {
+    const ada = { ...person(mem('a', 'Ada', 'Okoro'), okoro), ageCategory: 'ADULT' } as NucleusPerson;
+    const bola = { ...person(mem('b', 'Bola', 'Okoro'), okoro), ageCategory: 'YOUTH' } as NucleusPerson;
+    const solo = { ...person(mem('d', 'Dara', 'Zed'), null), ageCategory: 'CHILD', address: '4 Example Lane' } as NucleusPerson;
+    const entries = familyEntries([{ ...okoro, address: '12 Example Lane' }], [ada, bola, solo]);
+    expect(entries.find(e => e.key === 'h1')!.members.map(m => m.ageCategory)).toEqual(['ADULT', 'YOUTH']);
+    const cands = addCandidates(entries, 'person:d');
+    expect(cands.map(c => [c.name, c.ageCategory, c.address])).toEqual([['Ada Okoro', 'ADULT', '12 Example Lane'], ['Bola Okoro', 'YOUTH', '12 Example Lane']]);
+    expect(startCandidates(entries, 'person:x').map(c => [c.name, c.ageCategory, c.address])).toEqual([['Dara Zed', 'CHILD', '4 Example Lane']]);
+  });
+  it('unknown age: none', () => {
+    const [e] = familyEntries([lind], []);
+    expect(e.members[0].ageCategory).toBeUndefined();
+    expect(addCandidates([e, ...familyEntries([okoro], [])], 'h1')[0].ageCategory).toBeNull();
   });
 });

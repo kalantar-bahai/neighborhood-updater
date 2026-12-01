@@ -1,4 +1,4 @@
-import type { Household, HouseholdMember, HouseholdSrpState, NucleusPerson } from './clusterNotebook';
+import type { AgeCategory, Household, HouseholdMember, HouseholdSrpState, NucleusPerson } from './clusterNotebook';
 import { individualDisplayName } from './personName';
 
 // Pure helpers for the Families card and the move warning. Browser-safe: types only from clusterNotebook.
@@ -6,6 +6,7 @@ import { individualDisplayName } from './personName';
 type FamilyMember = {
   id: string; name: string; inSrp: boolean; isContact: boolean;
   familyName: string; firstName: string; // the person's own names, for sorting candidates
+  ageCategory?: AgeCategory | null; // from the nucleus's people, when known: the pickers show it (#201)
 };
 export type FamilyEntry = {
   key: string; title: string; address: string | null; size: number; members: FamilyMember[]; hidden: number;
@@ -24,14 +25,18 @@ export function familyTitle(h: Household): string {
   return familyName ? `${familyName} household` : 'Household';
 }
 
-function toMember(m: HouseholdMember, isContact: boolean): FamilyMember {
-  return { id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact, familyName: m.familyName ?? '', firstName: m.firstName ?? '' };
+function toMember(m: HouseholdMember, isContact: boolean, ageCategory?: AgeCategory | null): FamilyMember {
+  return {
+    id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact, familyName: m.familyName ?? '', firstName: m.firstName ?? '',
+    ...(ageCategory ? { ageCategory } : {}),
+  };
 }
 
 // One entry per household plus one per visible household-less person. Members keep the backend's order
 // (contact first). A person whose household wasn't selected (undefined) counts as household-less.
 // `nucleus` on a household or person (read through a parent's group, #189) is carried onto its entry.
 export function familyEntries(households: (Household & { nucleus?: { name: string } })[], people: (NucleusPerson & { nucleus?: { name: string } })[]): FamilyEntry[] {
+  const ages = new Map(people.map((p) => [p.individual.id, p.ageCategory]));
   const entries: FamilyEntry[] = households.map((h) => ({
     key: h.id,
     householdId: h.id,
@@ -40,7 +45,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
     title: familyTitle(h),
     address: h.address?.trim() || null,
     size: h.size,
-    members: h.members.map((m) => toMember(m, m.id === h.contact?.id)),
+    members: h.members.map((m) => toMember(m, m.id === h.contact?.id, ages.get(m.id))),
     hidden: h.size - h.members.length,
     familyName: (h.contact ?? h.members[0])?.familyName ?? '',
     firstName: (h.contact ?? h.members[0])?.firstName ?? '',
@@ -50,7 +55,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
   // Confirmed with cluster-notebook 2026-11-27 (PR #70): namedHouseholds follows the same rule.
   for (const p of people) {
     if (p.hidden || !p.isResident || p.individual.household) continue;
-    const m = toMember(p.individual, false);
+    const m = toMember(p.individual, false, p.ageCategory);
     entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null,
       familyName: p.individual.familyName ?? '', firstName: p.individual.firstName ?? '',
       ...(p.nucleus ? { nucleus: p.nucleus.name } : {}),
@@ -158,7 +163,7 @@ export function canRemoveMember(entry: FamilyEntry, memberId: string): boolean {
 
 export type Candidate = {
   id: string; name: string; familyTitle: string | null; fromHouseholdId: string | null;
-  familyName: string; firstName: string; address: string | null;
+  familyName: string; firstName: string; address: string | null; ageCategory: AgeCategory | null;
 };
 
 const byCandidateName = (a: Candidate, b: Candidate) =>
@@ -179,7 +184,7 @@ function candidatesFrom(entries: FamilyEntry[]): Candidate[] {
     id: m.id, name: m.name,
     familyTitle: e.householdId ? e.title : null,
     fromHouseholdId: e.householdId,
-    familyName: m.familyName, firstName: m.firstName, address: e.address,
+    familyName: m.familyName, firstName: m.firstName, address: e.address, ageCategory: m.ageCategory ?? null,
   }))), 'name');
 }
 

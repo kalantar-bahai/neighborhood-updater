@@ -45,12 +45,14 @@ export function placePath(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster' 
 }
 
 // One search result as the client gets it (GET /api/individuals).
-export function toFoundIndividual(ind: PersonSummary & { household?: Household | null }) {
+export function toFoundIndividual(ind: PersonSummary & { household?: Household | null; ageCategory?: AgeCategory | null; address?: string | null }) {
   return {
     id: ind.id, name: individualDisplayName(ind), place: placePath(ind.place),
     // For a move in: their current place's home nucleus, to ask about their roles there.
     homeNucleus: ind.place?.homeNucleus ?? null, placeId: ind.place?.id ?? null,
     household: ind.household ?? null,
+    // The pickers' two lines (#201): "Name (age)", then the address (null unless the caller may edit them).
+    ageCategory: ind.ageCategory ?? null, address: ind.address ?? null,
   };
 }
 

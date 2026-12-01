@@ -1,11 +1,12 @@
 'use client';
+import PersonChoice, { type ChoiceFields } from './PersonChoice';
 
 import { useState } from 'react';
 import type { Household } from '@/lib/clusterNotebook';
 import { createIndividual } from '@/lib/apiClient';
 import { useDebouncedSearch } from './useDebouncedSearch';
 
-type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null };
+type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
 
 // Search everyone in the cluster (name and place path), or create a new person.
 export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder = 'Find a person in this cluster…' }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; placeholder?: string }) {
@@ -48,8 +49,9 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder =
         <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
           {results.map(p => (
             <button key={p.id} type="button" onClick={() => { setInput(''); setResults([]); onPick(p); }}
-              style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer', fontSize: 13 }}>
-              {p.name}{hiddenIds.includes(p.id) && ' (hidden here)'}{p.place && <span style={{ color: '#718096' }}> · {p.place}</span>}
+              style={{ textAlign: 'left', background: 'none', border: 'none', padding: '6px 2px', cursor: 'pointer', minWidth: 0 }}>
+              <PersonChoice name={p.name} ageCategory={p.ageCategory ?? null} address={p.address ?? null} place={p.place}
+                note={hiddenIds.includes(p.id) ? '(hidden here)' : undefined} />
             </button>
           ))}
           {more && <div style={{ fontSize: 12, color: '#718096', padding: '2px' }}>Keep typing to narrow the list.</div>}

@@ -43,9 +43,9 @@ describe('searchIndividuals', () => {
     expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: null });
   });
 
-  // Confirmed with cluster-notebook 2026-11-18: individuals() is about to return PersonSummary
-  // (names only; no sex, phone, email or ageCategory), so asking for those would fail validation.
-  test('asks only for id and name fields', async () => {
+  // Confirmed with cluster-notebook 2026-11-18: individuals() returns PersonSummary (no sex, phone or email); since
+  // 2026-12-01 (their #163) also ageCategory and address, for the pickers.
+  test('asks for the name, place, age category and address fields', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
 
     await searchIndividuals('Alpha');
@@ -54,7 +54,8 @@ describe('searchIndividuals', () => {
     // Drop the household sub-selection first (it nests), then the one-level place selections.
     const selection = (body.query as string).match(/individuals\([^)]*\)\s*\{([\s\S]*)\}\s*\}/)![1]
       .replace(/household \{[^{}]*(\{[^{}]*\}[^{}]*)*\}/, '').replace(/\{[^}]*\}/g, '').trim().split(/\s+/).sort();
-    expect(selection).toEqual(['familyName', 'firstName', 'id', 'inSrp', 'middleNames', 'nickname', 'place', 'placeSync']);
+    // ageCategory and address (#201; cluster-notebook #163): address is null unless the caller may edit that person.
+    expect(selection).toEqual(['address', 'ageCategory', 'familyName', 'firstName', 'id', 'inSrp', 'middleNames', 'nickname', 'place', 'placeSync']);
     expect(body.query).toMatch(/household \{ id size address srpState srpProblem contact \{[^}]*\} members \{[^}]*\} \}/);
     expect(body.query).toContain('place { id name type locality cluster localityId homeNucleus }');
     expect(body.query).toContain('placeSync { status code }');
