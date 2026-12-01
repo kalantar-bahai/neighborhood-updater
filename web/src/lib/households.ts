@@ -68,8 +68,9 @@ const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivit
 const byName = (a: FamilyEntry, b: FamilyEntry) =>
   cmp(a.familyName, b.familyName) || cmp(a.firstName, b.firstName) || cmp(a.title, b.title);
 
-// Street text first, then house number numerically; no leading number sorts by its whole text.
-function addressKey(address: string | null): { street: string; num: number } | null {
+// Street text first, then house number numerically; no leading number sorts by its whole text. Also Home's address
+// matches (#203).
+export function addressKey(address: string | null): { street: string; num: number } | null {
   const text = address?.trim();
   if (!text) return null;
   const m = /^\s*(\d+)[A-Za-z]?(?:\s*-\s*\d+[A-Za-z]?)?\s+(.*)$/.exec(text);
