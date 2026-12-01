@@ -8,8 +8,9 @@ import { useDebouncedSearch } from './useDebouncedSearch';
 
 type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
 
-// Search everyone in the cluster (name and place path), or create a new person.
-export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder = 'Find a person in this cluster…' }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; placeholder?: string }) {
+// Search everyone in the cluster (name and place path), or create a new person. With onCancel, Esc and a Cancel
+// button close it (owner, 2026-12-01, #205); closing unmounts it, so what was typed is gone.
+export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…' }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string }) {
   const [input, setInput] = useState('');
   const [results, setResults] = useState<Found[]>([]);
   const [more, setMore] = useState(false);
@@ -38,13 +39,23 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, placeholder =
   const query = input.trim();
   return (
     <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: 8, marginBottom: 8 }}>
-      <input
-        autoFocus
-        value={input}
-        onChange={e => { setInput(e.target.value); setResults([]); setMore(false); }}
-        placeholder={placeholder}
-        aria-label="Find a person"
-      />
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <input
+          autoFocus
+          value={input}
+          onChange={e => { setInput(e.target.value); setResults([]); setMore(false); }}
+          onKeyDown={onCancel && (e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCancel(); } })}
+          placeholder={placeholder}
+          aria-label="Find a person"
+          style={{ flex: 1, minWidth: 0 }}
+        />
+        {onCancel && (
+          <button type="button" onClick={onCancel}
+            style={{ flex: 'none', minHeight: 36, padding: '4px 10px', background: 'white', color: '#4a5568', border: '1px solid #cbd5e0', borderRadius: 6, cursor: 'pointer', fontSize: 13 }}>
+            Cancel
+          </button>
+        )}
+      </div>
       {query && (
         <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column' }}>
           {results.map(p => (

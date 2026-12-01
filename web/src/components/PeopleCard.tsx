@@ -383,6 +383,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
         <PersonSearch
           nucleus={nucleus}
           hiddenIds={rows.filter(r => r.hidden).map(r => r.id)}
+          onCancel={() => setAdding(false)}
           onPick={p => {
             // A child neighbourhood's person (on a parent page, #189) is someone new here: the editor sets roles here.
             const existing = rows.find(r => r.id === p.id && (r.nucleus ?? nucleus) === nucleus);
