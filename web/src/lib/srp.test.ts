@@ -172,6 +172,9 @@ describe('createPayload', () => {
   it("a Network or Population child goes under its parent, at the parent's locality", () => {
     expect(createPayload({ ...base, createInSrp: false, parentId: 'p-1', nucleusType: 'Population' }).identity).toEqual({ nucleus: 'Alpha', cluster: 'C', localityId: 'loc-1', nucleusType: 'Population', parentNucleusId: 'p-1' });
   });
+  it('an Area sits at the cluster: never a locality, never SRP', () => {
+    expect(createPayload({ ...base, createInSrp: true, nucleusType: 'Area' }).identity).toEqual({ nucleus: 'Alpha', cluster: 'C', nucleusType: 'Area' });
+  });
   it('a child carries its parent, with or without SRP', () => {
     expect(createPayload({ ...base, createInSrp: false, parentId: 'p-1' }).identity.parentNucleusId).toBe('p-1');
     expect(createPayload({ ...base, createInSrp: true, parentId: 'p-1' }).identity.parentNucleusId).toBe('p-1');

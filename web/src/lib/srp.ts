@@ -126,7 +126,8 @@ export function pendingIdentityLocks(
   return { location: true, type: action === 'create' };
 }
 
-export type NewNucleusType = 'Neighborhood' | 'Network' | 'Population';
+// Area (#199): a cluster-level group of Neighborhoods that can span localities; it sits at the cluster.
+export type NewNucleusType = 'Neighborhood' | 'Network' | 'Population' | 'Area';
 export const NEW_NUCLEUS_TYPES: NewNucleusType[] = ['Neighborhood', 'Network', 'Population'];
 
 type CreateIdentity = { nucleus: string; cluster: string; localityId?: string; srpLocality?: string; nucleusType?: string; parentNucleusId?: string };
@@ -154,7 +155,7 @@ export function createPayload(input: {
     cluster: input.cluster,
   };
   if (input.nucleusType && input.nucleusType !== 'Neighborhood') {
-    if (input.localityId) identity.localityId = input.localityId;
+    if (input.localityId && input.nucleusType !== 'Area') identity.localityId = input.localityId;
     identity.nucleusType = input.nucleusType;
   } else if (input.locality) {
     if (input.createInSrp) identity.srpLocality = input.locality;

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
-import { NEW_NUCLEUS_TYPES, createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
-import { canCreateNucleus, formLocality, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
+import { createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
+import { canCreateNucleus, formLocality, newNucleusTypes, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
 import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
@@ -143,7 +143,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
         <select id="new-nucleus-type" value={nucleusType}
           onChange={e => { setNucleusType(e.target.value as NewNucleusType); setCreateInSrp(false); }}
           style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}>
-          {NEW_NUCLEUS_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          {newNucleusTypes(preset).map(t => <option key={t} value={t}>{t}</option>)}
         </select>
       </div>
 

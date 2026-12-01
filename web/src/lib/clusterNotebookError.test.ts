@@ -77,6 +77,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['ADDRESS_REQUIRED', 400, 'Enter an address.'],
     ['HOUSEHOLD_CHANGE_PENDING', 409, "This household's last change hasn't reached SRP yet. Try the address again later."],
     ['CLERK_USER_EXISTS', 409, 'This email already has a login. Link that login to the person instead of sending an invitation.'],
+    ['AREA_AT_CLUSTER', 400, 'An Area sits at the cluster, not in a locality.'],
     ['SOMETHING_NEW', 502, 'cluster-notebook GraphQL error: upstream: 3 groups in use'],
   ])('maps coded error %s to status %i with { error, code }', async (code, status, error) => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('cluster-notebook GraphQL error: upstream: 3 groups in use', code, 'upstream: 3 groups in use'));

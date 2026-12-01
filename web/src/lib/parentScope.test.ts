@@ -102,8 +102,12 @@ describe('likelyChildCount (the first guess, before the server says)', () => {
     expect(likelyChildCount(rows, 'Maple Annex')).toBe(1);
     expect(likelyChildCount(rows, 'Cedar Walk')).toBe(0);
   });
-  it('a nucleus that is not a Neighborhood has none', () => {
+  it('a nucleus that is not a Neighborhood or an Area has none', () => {
     expect(likelyChildCount(rows, 'Example Network')).toBe(0);
+  });
+  it("an Area counts its Neighborhood children, in any locality, and theirs (#199)", () => {
+    const withArea = [...rows, row('North Area', '', 'Area'), row('Cedar Walk', 'North Area'), row('Birch Row', 'North Area'), row('Birch Corner', 'Birch Row')];
+    expect(likelyChildCount(withArea, 'North Area')).toBe(3);
   });
 });
 
