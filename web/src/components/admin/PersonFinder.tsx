@@ -65,7 +65,7 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
                 style={{ textAlign: 'left', background: 'white', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 8px', fontSize: 14, cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}
               >
                 <span style={{ flex: '1 1 200px', minWidth: 0 }}>
-                  <PersonChoice name={individualDisplayName(p.individual)} ageCategory={p.ageCategory} address={null} place={p.placePath.join(' › ')} />
+                  <PersonChoice name={individualDisplayName(p.individual)} ageCategory={p.ageCategory} address={p.address ?? null} place={p.placePath.join(' › ')} />
                 </span>
                 {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
               </button>

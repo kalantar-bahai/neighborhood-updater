@@ -45,13 +45,16 @@ export { individualDisplayName } from '../personName';
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
 // notebook-wide. `search` is optional token matching across name fields; `limit` caps the result.
 // Each result carries their household (null when none) so a move in can warn who comes along.
-export async function searchIndividuals(nucleusName: string, search?: string, limit?: number): Promise<(PersonSummary & { household?: Household | null })[]> {
+// Confirmed with cluster-notebook 2026-12-01 (their #163): ageCategory and address for the pickers' two lines (#201).
+// address is null unless the caller may edit that person (or none is recorded); both are null on any other list.
+export type FoundPerson = PersonSummary & { household?: Household | null; ageCategory?: AgeCategory | null; address?: string | null };
+export async function searchIndividuals(nucleusName: string, search?: string, limit?: number): Promise<FoundPerson[]> {
   const query = `
     query SearchIndividuals($nucleusName: String!, $search: String, $limit: Int) {
-      individuals(nucleusName: $nucleusName, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} household { ${HOUSEHOLD_FIELDS} } }
+      individuals(nucleusName: $nucleusName, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} ageCategory address household { ${HOUSEHOLD_FIELDS} } }
     }
   `;
-  const data = await request<{ individuals: (PersonSummary & { household?: Household | null })[] }>(query, { nucleusName, search: search ?? null, limit: limit ?? null });
+  const data = await request<{ individuals: FoundPerson[] }>(query, { nucleusName, search: search ?? null, limit: limit ?? null });
   return data.individuals;
 }
 

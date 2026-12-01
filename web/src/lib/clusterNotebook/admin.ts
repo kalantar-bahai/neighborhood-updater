@@ -22,6 +22,9 @@ export async function getAdminClusters(): Promise<AdminCluster[]> {
 export interface AdminPerson { individual: PersonSummary; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
   // Confirmed with cluster-notebook 2026-11-24: the person's pending invitation, if any. Selected only by this admin search.
   pendingInvitation: { id: string; expiresAt: string } | null;
+  // Confirmed with cluster-notebook 2026-12-01 (their #163): selected only by searchPeople, for the finder's second line
+  // (#201); null unless the caller may edit that person.
+  address?: string | null;
   // Confirmed with cluster-notebook 2026-11-25 (5a0b624): selected only by getRoleHoldersWithoutAccess. accessRemovedAt
   // is when the account was disabled (null if enabled or never had one); roles lists every current role.
   roles?: RoleHolding[];
@@ -40,7 +43,7 @@ export async function searchPeople(clusterName: string, search: string, limit = 
   const query = `
     query SearchPeople($clusterName: String!, $search: String!, $limit: Int) {
       searchPeople(clusterName: $clusterName, search: $search, limit: $limit) {
-        ${ADMIN_PERSON_SELECTION}
+        ${ADMIN_PERSON_SELECTION} address
       }
     }
   `;

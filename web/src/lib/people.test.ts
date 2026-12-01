@@ -611,8 +611,11 @@ describe('toFoundIndividual', () => {
   });
   test('maps name and place, with nulls when unplaced', () => {
     expect(toFoundIndividual({ ...base, place: null })).toEqual({
-      id: 'i1', name: 'Ana Lopez', place: '', homeNucleus: null, placeId: null, household: null,
+      id: 'i1', name: 'Ana Lopez', place: '', homeNucleus: null, placeId: null, household: null, ageCategory: null, address: null,
     });
+  });
+  test('passes the age category and the address for the picker (#201)', () => {
+    expect(toFoundIndividual({ ...base, place: null, ageCategory: 'YOUTH', address: '12 Example Lane' })).toMatchObject({ ageCategory: 'YOUTH', address: '12 Example Lane' });
   });
 });
 
