@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, ageText, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -60,6 +60,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   const [errors, setErrors] = useState<FormErrors>({});
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
+  // "Saved." after a save, until the next change (#173).
+  const [justSaved, setJustSaved] = useState(false);
+  // The last save couldn't be confirmed: closing re-reads the person first (#173).
+  const unconfirmed = useRef(false);
   // Guards against a second tap before React re-renders with saving set.
   const sending = useRef(false);
   // Focus goes to the dialog once, when it opens, so Escape and Tab work from the start.
@@ -92,6 +96,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     setErrors(e => ({ ...e, [key]: undefined }));
+    setJustSaved(false);
   };
 
   const noteFor = (f: keyof PersonForm): FieldNote | null => {
@@ -101,9 +106,32 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   };
   const errorFor = (f: keyof PersonForm) => errors[f];
 
-  function close() {
+  // After an unconfirmed save, re-read the person so the panel shows what was really saved, and ask about
+  // discarding only if the typed changes aren't in it (#173).
+  async function close() {
     if (saving || sending.current) return;
-    if (dirty && !window.confirm('Discard your changes?')) return;
+    let confirmed: PersonForm | null = null;
+    if (unconfirmed.current) {
+      // The ref alone blocks a second close or a save meanwhile; disabling the buttons would drop focus out of
+      // the dialog, and Esc with it.
+      sending.current = true;
+      try {
+        const d = await fetchDetails(nucleus, details.individual.id);
+        if (d.status === 'ok' && d.details) {
+          unconfirmed.current = false;
+          setSaved(d.details);
+          confirmed = toForm(d.details);
+          onSaved(d.details);
+        }
+      } catch {
+        // fetchDetails reports a failed read as status 'error' rather than throwing; anything else that throws here
+        // must not trap the user in the dialog either: ask as usual.
+        confirmed = null;
+      } finally {
+        sending.current = false;
+      }
+    }
+    if (askToDiscard(baseline, form, confirmed) && !window.confirm('Discard your changes?')) return;
     onClose();
   }
 
@@ -119,6 +147,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
     sending.current = true;
     setSaving(true);
     setFailure('');
+    setJustSaved(false);
     try {
       const next = await saveDetails(nucleus, details.individual.id, patch);
       setSaved(next);
@@ -126,8 +155,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
       setBaseline(nextForm);
       setForm(nextForm);
       onSaved(next);
+      unconfirmed.current = false;
+      setJustSaved(true);
     } catch (e: unknown) {
       const err = e instanceof SaveError ? e : new SaveError('refused', e instanceof Error ? e.message : '');
+      if (err.kind === 'unconfirmed') unconfirmed.current = true;
       const field = err.kind === 'refused' && err.code ? CODE_FIELD[err.code] : undefined;
       if (field) {
         const shown = field === 'birthdate' && form.ageMode === 'year' ? 'birthYear' : field;
@@ -151,7 +183,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
           <input id={i === 0 ? inputId(key) : undefined} type={type} value={v} disabled={saving} autoComplete="off"
             aria-label={`${key === 'phones' ? 'Phone' : 'Email'} ${i + 1}`} style={INPUT}
             onChange={ev => set(key, form[key].map((x, j) => (j === i ? ev.target.value : x)))} />
-          <button type="button" disabled={saving} aria-label={removeLabel} onClick={() => set(key, form[key].filter((_, j) => j !== i))}
+          <button type="button" disabled={saving} aria-label={`${removeLabel} ${i + 1}`} onClick={() => set(key, form[key].filter((_, j) => j !== i))}
             style={{ ...btn('white', '#4a5568', '#cbd5e0'), minWidth: 40 }}>✕</button>
         </div>
       ))}
@@ -273,7 +305,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
 
       <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {failure && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{failure}</div>}
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
+          <span role="status" style={{ fontSize: 13, color: '#2f855a', marginRight: 'auto' }}>{justSaved ? 'Saved.' : ''}</span>
           <button type="button" disabled={saving} onClick={close} style={{ ...btn('white', '#4a5568', '#cbd5e0'), fontSize: 15, padding: '8px 14px' }}>Cancel</button>
           <button type="button" disabled={saving || !dirty} onClick={save}
             style={{ ...btn('#3182ce', 'white'), fontSize: 15, padding: '8px 18px', fontWeight: 600, opacity: saving || !dirty ? 0.6 : 1 }}>

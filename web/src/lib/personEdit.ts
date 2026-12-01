@@ -96,8 +96,13 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
 
   const a = age(f);
   const ageField = f.ageMode === 'birthdate' ? 'birthdate' : 'birthYear';
+  // An age already on record and left alone isn't checked: an old value the checks reject must not block saving
+  // other changes (#173).
+  const ageUnchanged = a !== null && JSON.stringify(a) === JSON.stringify(age(before));
   if (!a) {
     if (opts.inSrp || age(before)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
+  } else if (ageUnchanged) {
+    // nothing to check
   } else if ('birthdate' in a) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthdate)) errors.birthdate = 'Check the birthdate';
     else if (a.birthdate > opts.today) errors.birthdate = "Birthdate can't be in the future";
@@ -110,6 +115,13 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
   // SRP won't take clearing an address (srp-client review, 2026-11-29); someone it has none for may stay without.
   if (opts.inSrp && before.address.trim() && !f.address.trim()) errors.address = 'Enter an address';
   return errors;
+}
+
+// Whether closing asks "Discard your changes?". After a save that couldn't be confirmed, `confirmed` is the form
+// read back from the server: when it already holds what was typed, the save went through and there's nothing to
+// lose (#173).
+export function askToDiscard(baseline: PersonForm, form: PersonForm, confirmed: PersonForm | null): boolean {
+  return hasChanges(confirmed ?? baseline, form);
 }
 
 // For someone whose whole name was typed into the first-name field: first = all but the last word.
