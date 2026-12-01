@@ -161,6 +161,17 @@ describe('createPayload', () => {
     expect('srpLocality' in r.identity).toBe(false);
     expect('nucleusType' in r.identity).toBe(false);
   });
+  // Owner, 2026-12-01 (#197): a Network or Population sits where its "+ Add" was, and is never created in SRP.
+  it('a Network or Population from a locality goes to that locality by id, typed, never to SRP', () => {
+    expect(createPayload({ ...base, createInSrp: true, nucleusType: 'Network' })).toEqual({ identity: { nucleus: 'Alpha', cluster: 'C', localityId: 'loc-1', nucleusType: 'Network' } });
+    expect(createPayload({ ...base, createInSrp: false, nucleusType: 'Population' }).identity).toEqual({ nucleus: 'Alpha', cluster: 'C', localityId: 'loc-1', nucleusType: 'Population' });
+  });
+  it('a Network or Population with no locality stays at the cluster', () => {
+    expect(createPayload({ ...base, locality: '', localityId: '', createInSrp: false, nucleusType: 'Network' }).identity).toEqual({ nucleus: 'Alpha', cluster: 'C', nucleusType: 'Network' });
+  });
+  it("a Network or Population child goes under its parent, at the parent's locality", () => {
+    expect(createPayload({ ...base, createInSrp: false, parentId: 'p-1', nucleusType: 'Population' }).identity).toEqual({ nucleus: 'Alpha', cluster: 'C', localityId: 'loc-1', nucleusType: 'Population', parentNucleusId: 'p-1' });
+  });
   it('a child carries its parent, with or without SRP', () => {
     expect(createPayload({ ...base, createInSrp: false, parentId: 'p-1' }).identity.parentNucleusId).toBe('p-1');
     expect(createPayload({ ...base, createInSrp: true, parentId: 'p-1' }).identity.parentNucleusId).toBe('p-1');
