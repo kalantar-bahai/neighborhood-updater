@@ -112,8 +112,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
     if (saving || sending.current) return;
     let confirmed: PersonForm | null = null;
     if (unconfirmed.current) {
+      // The ref alone blocks a second close or a save meanwhile; disabling the buttons would drop focus out of
+      // the dialog, and Esc with it.
       sending.current = true;
-      setSaving(true);
       try {
         const d = await fetchDetails(nucleus, details.individual.id);
         if (d.status === 'ok' && d.details) {
@@ -122,9 +123,12 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
           confirmed = toForm(d.details);
           onSaved(d.details);
         }
+      } catch {
+        // fetchDetails reports a failed read as status 'error' rather than throwing; anything else that throws here
+        // must not trap the user in the dialog either: ask as usual.
+        confirmed = null;
       } finally {
         sending.current = false;
-        setSaving(false);
       }
     }
     if (askToDiscard(baseline, form, confirmed) && !window.confirm('Discard your changes?')) return;
