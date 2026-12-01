@@ -32,9 +32,9 @@ export default function RolesCard({ cluster }: { cluster: string }) {
   const pickedId = useRef<string | null>(null);
 
   const name = person ? individualDisplayName(person.individual) : '';
-  // No details from cluster-notebook reads as "not in SRP".
+  // No details from cluster-notebook (the caller may not read them) shows no details block.
   const detailsState = loading ? { status: 'loading' as const }
-    : loaded ? { status: 'ready' as const, view: loaded.details ? personDetailsView(loaded.details) : { inSrp: false as const } }
+    : loaded?.details ? { status: 'ready' as const, view: personDetailsView(loaded.details) }
     : null;
 
   // Reads by id, never by name. Returns whether it worked.

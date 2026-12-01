@@ -6,6 +6,7 @@ import {
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
 import Modal from '../Modal';
+import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { btn } from './shared';
@@ -46,6 +47,14 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   onSaved: (d: PersonDetails) => void; onClose: () => void;
 }) {
   const [saved, setSaved] = useState(details);
+  // Keep Save in reach while typing on a phone (owner, 2026-12-01): the dialog fits above the keyboard, and the field
+  // being typed in stays in view as the keyboard opens.
+  const area = useVisibleArea();
+  const areaHeight = area?.height;
+  useEffect(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el.closest('[aria-labelledby="person-edit-title"]')) el.scrollIntoView({ block: 'nearest' });
+  }, [areaHeight]);
   const [baseline, setBaseline] = useState(() => toForm(details));
   const [form, setForm] = useState(baseline);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -152,7 +161,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   );
 
   return (
-    <Modal portal onBackdropClick={close} onEscape={close} role="dialog" aria-modal="true" aria-labelledby="person-edit-title"
+    <Modal portal area={area} onBackdropClick={close} onEscape={close} role="dialog" aria-modal="true" aria-labelledby="person-edit-title"
       style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #e2e8f0' }}>
         <div style={{ flexGrow: 1, minWidth: 0 }}>

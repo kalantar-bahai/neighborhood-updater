@@ -292,10 +292,10 @@ export function namedToShow(estimate: string, named: number | undefined): number
 type CheckPill = { text: string; tone: 'ok' | 'danger' };
 
 // What the details panel shows: only values SRP has. `summary` sits under the name ("Age 34 · Registered"); each phone and email is its own (tappable) line; `empty` when SRP has nothing at all.
-export type DetailsView =
-  | { inSrp: false }
-  | { inSrp: true; summary: string | null; checks: CheckPill[]; phones: string[]; emails: string[];
-      address: string | null; empty: boolean };
+// A person's details as the panel shows them. Someone only in this app shows theirs like anyone else; the red dot
+// already marks them (owner, 2026-12-01).
+export type DetailsView = { summary: string | null; checks: CheckPill[]; phones: string[]; emails: string[];
+  address: string | null; empty: boolean };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -317,7 +317,6 @@ export function initials(name: string): string {
 
 // Dates are ISO strings, so plain string comparison decides "expired".
 export function detailsView(d: PersonDetails, today: string): DetailsView {
-  if (!d.individual.inSrp) return { inSrp: false };
   // Only a positive shows: "not registered" and "not cleared" read like no record (owner, 2026-11-20).
   // No registration date and no valid-to date on a current check; only an expired check keeps its date
   // (owner, 2026-11-25).
@@ -334,7 +333,6 @@ export function detailsView(d: PersonDetails, today: string): DetailsView {
   if (d.checks?.motorVehicleClearance) checks.push({ text: 'Can drive', tone: 'ok' });
   const address = d.address?.trim() ? d.address : null;
   return {
-    inSrp: true,
     summary: summaryParts.length ? summaryParts.join(' · ') : null,
     checks, phones: d.phones, emails: d.emails, address,
     empty: !summaryParts.length && !checks.length && !d.phones.length && !d.emails.length && !address,

@@ -1,29 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useVisibleArea } from './useVisibleArea';
 import { createPortal } from 'react-dom';
 import { FAMILY_SORTS, inFamilyText, matchesCandidate, sortCandidates, type Candidate, type FamilySort } from '@/lib/households';
 import PersonChoice from './PersonChoice';
-
-// The part of the screen the keyboard leaves visible. A phone keyboard covers a position: fixed sheet rather than
-// pushing it up, which hid the matches (owner, 2026-11-28), so the sheet is laid out inside this area instead.
-type VisibleArea = { top: number; height: number } | null;
-function visibleArea(): VisibleArea {
-  const vv = typeof window === 'undefined' ? null : window.visualViewport;
-  return vv ? { top: vv.offsetTop, height: vv.height } : null;
-}
-function useVisibleArea(): VisibleArea {
-  const [area, setArea] = useState<VisibleArea>(visibleArea);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => setArea(visibleArea());
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); };
-  }, []);
-  return area;
-}
 
 // A bottom sheet for choosing a person to add to, or start, a family. Portaled because cards clip overflow.
 export default function FamilyPicker({ title, note, candidates, onPick, onClose }: {
