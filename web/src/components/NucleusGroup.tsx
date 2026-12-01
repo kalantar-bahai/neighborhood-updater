@@ -18,7 +18,7 @@ export function NucleusGroupRows({ nodes, onSelect, openState, keyPrefix, addChi
   return nodes.map(n => n.children.length
     ? <NucleusGroup key={n.row.nucleus} label={n.row.nucleus} row={n.row} nodes={n.children} onSelect={onSelect}
         openState={openState} keyPrefix={keyPrefix} addChild={addChild} nested />
-    : <NucleusListRow key={n.row.nucleus} r={n.row} isPocket onSelect={onSelect} />);
+    : <NucleusListRow key={n.row.nucleus} r={n.row} isPocket onSelect={onSelect} addChild={addChild} />);
 }
 
 // Which bars are open, kept by the page (AppClient, per page) so that leaving and coming back finds them as they
