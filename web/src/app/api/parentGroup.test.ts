@@ -66,8 +66,21 @@ describe('nucleus/counts GET', () => {
     expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', false, {});
     expect(body.group).toEqual({ childCount: 1, nuclei: [] });
     body = await (await counts.GET(get('nucleus/counts', '?name=Maple%20Court&includeChildren=1'))).json();
-    expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', true, { counts: true });
+    expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', true, { counts: true, named: true });
     expect(body.memberCount).toBe(2);
+  });
+  it("a parent page's own view (includeChildren=0) reads the group without children, for its own named counts", async () => {
+    vi.mocked(cn.getNucleusCounts).mockResolvedValue({ memberCount: 2, namedCounts: {} } as never);
+    vi.mocked(cn.getNucleusGroup).mockResolvedValue({ childCount: 1, nuclei: [], namedCounts: { inConversation: 1 } } as never);
+    const body = await (await counts.GET(get('nucleus/counts', '?name=Maple%20Court&includeChildren=0'))).json();
+    expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', false, { named: true });
+    expect(body.group.namedCounts).toEqual({ inConversation: 1 });
+  });
+  it('with children, the group carries its named counts too', async () => {
+    vi.mocked(cn.getNucleusCounts).mockResolvedValue({ memberCount: 2, namedCounts: {} } as never);
+    vi.mocked(cn.getNucleusGroup).mockResolvedValue({ childCount: 1, nuclei: [] } as never);
+    await counts.GET(get('nucleus/counts', '?name=Maple%20Court&includeChildren=1'));
+    expect(cn.getNucleusGroup).toHaveBeenLastCalledWith('Maple Court', true, { counts: true, named: true });
   });
   it('a failing group read leaves the counts working, with no group', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});

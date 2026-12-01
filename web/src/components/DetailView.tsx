@@ -32,7 +32,7 @@ import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
 import ScopeSwitch from './detail/ScopeSwitch';
-import { breakdownRows, deviceStore, groupEstimate, likelyChildCount, readScope, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
+import { breakdownRows, deviceStore, likelyChildCount, readScope, shownFigure, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
 import { TotalsCaption } from './detail/TotalsBreakdown';
 import type { EstimateFigures } from '@/lib/clusterNotebook';
 type NucleusGroupActivities = GroupTotals['activities'];
@@ -136,25 +136,27 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const including = scope === 'including' && childTotal > 0;
   function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); setTotalsPrompt(null); }
   const countsSeq = useRef(0);
-  // The counts, the child count and, once the page is known to have children and shows "including", the group
-  // totals: a page without children never asks for them. Only the newest answer is kept; on failure the old figures
-  // stay until the next change or a reload.
-  const readCounts = useCallback((withChildren: boolean) => {
+  // The counts and the child count; on a parent page also the figures for the switch's side (#193): "with" the
+  // group's totals and "(x)" counts, "own" this nucleus's own "(x)" counts (the plain read counts the children too).
+  // A page without children never asks for either. Only the newest answer is kept; on failure the old figures stay
+  // until the next change or a reload.
+  const readCounts = useCallback((side: 'with' | 'own' | null) => {
     const seq = ++countsSeq.current;
-    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${withChildren ? '&includeChildren=1' : ''}`)
+    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${side === 'with' ? '&includeChildren=1' : side === 'own' ? '&includeChildren=0' : ''}`)
       .then(res => (res.ok && seq === countsSeq.current ? res.json() : null))
       .then(data => {
         if (!data || seq !== countsSeq.current) return;
         setMemberCount(data.memberCount);
-        setNamed(data.namedCounts);
+        setNamed(data.group?.namedCounts ?? data.namedCounts);
         setChildTotal(data.group?.childCount ?? 0);
         setGroupTotals(data.group?.activities && data.group?.estimates ? { activities: data.group.activities, estimates: data.group.estimates } : null);
       })
       .catch(() => { /* as above */ });
   }, [row.nucleus]);
-  function refreshCounts() { readCounts(including); }
-  // Read with the page, and again when "including" starts or stops (the child count arriving, or the switch).
-  useEffect(() => { readCounts(including); }, [readCounts, including]);
+  const countsSide = including ? 'with' : childTotal > 0 ? 'own' : null;
+  function refreshCounts() { readCounts(countsSide); }
+  // Read with the page, and again when the side changes (the child count arriving, or the switch).
+  useEffect(() => { readCounts(countsSide); }, [readCounts, countsSide]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
   const groupNote = groupCountsNote(named?.nucleiCounted);
@@ -254,9 +256,10 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [estimateEdit, setEstimateEdit] = useState<EstimateEdit | null>(null);
   // In "including" (#189) the circle shows the group's totals, read only: a tap says how to change a figure.
   const showTotals = including && groupTotals !== null;
-  const [totalsPrompt, setTotalsPrompt] = useState<'circle' | 'activities' | null>(null);
+  const [totalsPrompt, setTotalsPrompt] = useState<'circle' | 'activities' | 'overview' | null>(null);
   // While the totals load (or if they fail), "including" shows nothing editable: blank figures and a note.
-  const est = (key: EstimateKey) => (showTotals ? groupEstimate(key, groupTotals.estimates.totals) : including ? '' : form[key]);
+  // The circle and the Overview show the same figures: the group's totals in "including", this nucleus's own otherwise.
+  const est = (key: EstimateKey) => shownFigure(key, including, groupTotals?.estimates.totals ?? null, form[key]);
   const totalsPending = including && !showTotals && <p style={{ fontSize: 12, color: '#718096', margin: '6px 0 0' }}>Loading totals…</p>;
   const editEstimate = (key: EstimateKey) => including ? () => setTotalsPrompt('circle')
     : canWrite ? () => setEstimateEdit({ key, value: form[key], error: '' }) : undefined;
@@ -265,6 +268,11 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     ['protagonists', 'Promoting'], ['devotionalHosts', 'Devotional hosts'], ['inEducationalActivities', 'In ed. activity'],
     ['educationalFacilitators', 'Facilitating'], ['helpingOthers', 'Helping others'], ['accompanying', 'Accompanying'],
   ];
+  const overviewNote = totalsPending || showTotals && (
+    <TotalsCaption count={childTotal} title="Overview: each neighbourhood" prompt={totalsPrompt === 'overview'}
+      columns={CIRCLE_COLUMNS.map(([, label]) => label)}
+      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
+  );
   const circleNote = totalsPending || showTotals && (
     <TotalsCaption count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
@@ -712,6 +720,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
         <OverviewCard
           overviewOpen={overviewOpen} setOverviewOpen={setOverviewOpen} groupNoteLine={groupNoteLine} form={form}
+          figure={est} totals={including} totalsNote={overviewNote} onReadOnlyTap={() => setTotalsPrompt('overview')}
           set={set} commitField={commitField} canWrite={canWrite} nc={nc} permissions={permissions}
           setShowPromotersModal={setShowPromotersModal} setShowProtagonistsModal={setShowProtagonistsModal}
           setShowAccompaniersModal={setShowAccompaniersModal}

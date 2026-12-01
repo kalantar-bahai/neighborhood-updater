@@ -1,6 +1,6 @@
 import { request } from './request';
 import { HOUSEHOLD_FIELDS, type Household } from './households';
-import { ACTIVITY_COUNTS, type ActivityTotals } from './nuclei';
+import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, type ActivityTotals, type NamedCounts } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
 
 // A parent nucleus with its child neighbourhoods (issue #189). Confirmed with cluster-notebook 2026-11-30 (their #157):
@@ -26,6 +26,8 @@ export interface NucleusGroup {
   people?: GroupPerson[]; households?: GroupHousehold[];
   activities?: ActivityTotals & { byNucleus: NucleusActivityTotals[] };
   estimates?: { totals: EstimateFigures; byNucleus: { nucleus: NucleusRef; figures: EstimateFigures }[] };
+  // The "(x)" counts of named people over the group: this nucleus alone with includeChildren false (#193).
+  namedCounts?: NamedCounts;
 }
 
 const REF = 'nucleus { id name }';
@@ -34,7 +36,7 @@ const FIGURES = ESTIMATE_KEYS.join(' ');
 
 // Only the parts asked for are selected, so a list reads no more than it needs.
 export async function getNucleusGroup(
-  name: string, includeChildren: boolean, parts: { people?: boolean; households?: boolean; counts?: boolean },
+  name: string, includeChildren: boolean, parts: { people?: boolean; households?: boolean; counts?: boolean; named?: boolean },
 ): Promise<NucleusGroup | null> {
   const selection = [
     'childCount nuclei { id name }',
@@ -42,6 +44,7 @@ export async function getNucleusGroup(
     parts.households ? `households { ${HOUSEHOLD_FIELDS} ${REF} }` : '',
     parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } }` : '',
     parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } } }` : '',
+    parts.named ? NAMED_COUNTS_SELECTION : '',
   ].filter(Boolean).join(' ');
   const query = `
     query NucleusGroup($name: String!, $includeChildren: Boolean!) {
