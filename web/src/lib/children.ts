@@ -25,15 +25,16 @@ export function childTree(rows: NucleusSummary[], name: string): ChildNode[] {
   return walk(name);
 }
 
-// The top of `r`'s parent chain within `rows` (`r` itself when its parent isn't there). The home page buckets a
-// child by this nucleus's locality, so a grandchild sits in the same locality as the bar it nests under.
-export function rootOf(rows: NucleusSummary[], r: NucleusSummary): NucleusSummary {
+// The nucleus whose locality a nucleus is listed under on Home: the top of its parent chain within `rows` (itself when
+// its parent isn't there), so a grandchild sits in the same locality as the bar it nests under; except that it stops
+// below an Area (#199). An Area sits at the cluster and groups neighbourhoods across localities, so each stays in its own.
+export function localityRoot(rows: NucleusSummary[], r: NucleusSummary): NucleusSummary {
   const byName = new Map(rows.map(x => [x.nucleus, x]));
   const seen = new Set([r.nucleus]);
   let top = r;
   for (;;) {
     const parent = byName.get((top.parentNucleus || '').trim());
-    if (!parent || seen.has(parent.nucleus)) return top;
+    if (!parent || seen.has(parent.nucleus) || parent.nucleusType === 'Area') return top;
     seen.add(parent.nucleus);
     top = parent;
   }

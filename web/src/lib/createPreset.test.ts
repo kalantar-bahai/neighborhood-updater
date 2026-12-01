@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { NucleusSummary } from '@/types';
 import type { LocalityOption } from './clusterNotebook';
-import { canCreateNucleus, childPreset, formLocality, localityIdOf, localityPreset, presetLocalityId } from './createPreset';
+import { canCreateNucleus, childPreset, newNucleusTypes, formLocality, localityIdOf, localityPreset, presetLocalityId } from './createPreset';
 
 const row = (id: string, nucleus: string, cluster: string, locality: string, localityId = ''): NucleusSummary =>
   ({ id, nucleus, cluster, locality, localityId, parentNucleus: '' } as NucleusSummary);
@@ -98,5 +98,14 @@ describe('canCreateNucleus', () => {
     expect(canCreateNucleus({ ...ready, cluster: '' })).toBe(false);
     expect(canCreateNucleus({ ...ready, locality: '' })).toBe(false);
     expect(canCreateNucleus({ ...ready, creating: true })).toBe(false);
+  });
+});
+
+describe('newNucleusTypes (#199)', () => {
+  test("Area only from the cluster's \"+ Add\"", () => {
+    expect(newNucleusTypes({ cluster: 'Orange' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
+    expect(newNucleusTypes({ cluster: 'Orange', locality: 'Carrboro' })).toEqual(['Neighborhood', 'Network', 'Population']);
+    expect(newNucleusTypes({ cluster: 'Orange', parent: 'Elm Park', parentId: 'n-1' })).toEqual(['Neighborhood', 'Network', 'Population']);
+    expect(newNucleusTypes(undefined)).toEqual(['Neighborhood', 'Network', 'Population']);
   });
 });

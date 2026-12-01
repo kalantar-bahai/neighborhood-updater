@@ -547,6 +547,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     pending: pendingLocks.location || pendingLocks.type,
     canChangeIdentity: permissions.canChangeIdentity,
     locationType: row.locationType,
+    nucleusType: row.nucleusType,
   });
   const currentLocalityId = detail.locationOptions.find(l => l.name === form.locality)?.id ?? '';
   const locationSetting = row.locationType === 'SETTING'

@@ -6,7 +6,7 @@ import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
-import { childTree, rootOf, type ChildNode } from '@/lib/children';
+import { childTree, localityRoot, type ChildNode } from '@/lib/children';
 import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
 
@@ -62,9 +62,10 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   // own locality if the parent isn't found in this same cluster (shouldn't happen
   // for real data).
   function renderLocalityGroups(clusterRows: NucleusSummary[], keyPrefix: string, clusterName: string) {
-    // The top of a child's chain (any depth), so grandchildren bucket with the nucleus they nest under.
+    // The top of a child's chain (any depth), so grandchildren bucket with the nucleus they nest under; below an Area,
+    // each neighbourhood stays in its own locality (#199).
     function effectiveLocality(r: NucleusSummary): string {
-      return (rootOf(clusterRows, r).locality || '').trim();
+      return (localityRoot(clusterRows, r).locality || '').trim();
     }
 
     const localityOrder: string[] = [];

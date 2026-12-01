@@ -1,5 +1,6 @@
 import type { NucleusSummary } from '@/types';
 import type { LocalityOption } from './clusterNotebook';
+import { NEW_NUCLEUS_TYPES, type NewNucleusType } from './srp';
 
 // What a "+ Add" already knows from where it was tapped (owner, 2026-11-27): a cluster bar gives the cluster, a
 // locality bar the locality too, a parent the parent and its locality. The new-nucleus form shows these fixed.
@@ -63,4 +64,10 @@ export function canCreateNucleus(f: { name: string; cluster: string; locality: s
   const neighborhood = (f.nucleusType ?? 'Neighborhood') === 'Neighborhood';
   if (!f.name.trim() || !f.cluster.trim() || (neighborhood && !f.locality) || f.creating) return false;
   return !neighborhood || !f.createInSrp || (f.namesChecked && !f.clash);
+}
+
+// The types a "+ Add" offers: an Area (#199) only from the cluster's own "+ Add", since it sits at the cluster.
+export function newNucleusTypes(preset: CreatePreset | undefined): NewNucleusType[] {
+  const atCluster = !!preset && !preset.locality && !preset.parent;
+  return atCluster ? [...NEW_NUCLEUS_TYPES, 'Area'] : NEW_NUCLEUS_TYPES;
 }

@@ -15,15 +15,16 @@ export function identityControls(input: {
   pending: boolean;
   canChangeIdentity: boolean;
   locationType: string;
+  nucleusType?: string;
 }): IdentityControls {
   if (!input.canChangeIdentity || input.pending || input.inSrp) return { place: 'readonly', typeOptions: null };
   if (input.isHome) return { place: 'locality', typeOptions: ['Neighborhood', 'Network', 'Population'] };
-  return {
-    place: 'location',
-    typeOptions: input.locationType === 'LOCALITY'
-      ? ['', 'Neighborhood', 'Network', 'Population']
-      : ['', 'Network', 'Population'],
-  };
+  // An Area (#199) exists only at the Cluster: cluster-notebook refuses it elsewhere (AREA_AT_CLUSTER), so it is
+  // offered there only, and an Area's place stays fixed.
+  if (input.locationType !== 'LOCALITY') {
+    return { place: input.nucleusType === 'Area' ? 'readonly' : 'location', typeOptions: ['', 'Network', 'Population', 'Area'] };
+  }
+  return { place: 'location', typeOptions: ['', 'Neighborhood', 'Network', 'Population'] };
 }
 
 type TypeChangePrompt =
