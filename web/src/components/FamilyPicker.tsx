@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FAMILY_SORTS, inFamilyText, matchesCandidate, sortCandidates, type Candidate, type FamilySort } from '@/lib/households';
+import PersonChoice from './PersonChoice';
 
 // The part of the screen the keyboard leaves visible. A phone keyboard covers a position: fixed sheet rather than
 // pushing it up, which hid the matches (owner, 2026-11-28), so the sheet is laid out inside this area instead.
@@ -62,7 +63,8 @@ export default function FamilyPicker({ title, note, candidates, onPick, onClose 
         <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', marginTop: 8 }}>
           {shown.length === 0 && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>No one to choose.</div>}
           {shown.map(c => {
-            const second = c.fromHouseholdId && c.familyTitle ? inFamilyText(c.familyTitle) : c.address;
+            // Someone in another family also says which: adding them moves them out of it (#201: with the address).
+            const second = [c.fromHouseholdId && c.familyTitle ? inFamilyText(c.familyTitle) : null, c.address].filter(Boolean).join(' · ') || null;
             return (
               <button
                 key={c.id}
@@ -70,8 +72,7 @@ export default function FamilyPicker({ title, note, candidates, onPick, onClose 
                 onClick={() => onPick(c)}
                 style={{ display: 'block', width: '100%', minHeight: 44, padding: '6px 4px', background: 'none', border: 'none', borderBottom: '1px solid #e2e8f0', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}
               >
-                <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>{c.name}</span>
-                {second && <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{second}</span>}
+                <PersonChoice name={c.name} ageCategory={c.ageCategory} address={null} place={null} second={second} />
               </button>
             );
           })}

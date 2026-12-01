@@ -7,6 +7,7 @@ import { workersWriteBody } from '@/lib/savePayloads';
 import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import Modal from './Modal';
+import PersonChoice, { type ChoiceFields } from './PersonChoice';
 
 interface Props {
   title: string;
@@ -49,7 +50,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   const [list, setList] = useState<Worker[]>(workers);
   const [input, setInput] = useState('');
   // place: the person's Cluster › Locality › Setting path, since names repeat across localities.
-  const [suggestions, setSuggestions] = useState<(Worker & { place?: string })[]>([]);
+  const [suggestions, setSuggestions] = useState<(Worker & ChoiceFields)[]>([]);
   const [more, setMore] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const [searching, setSearching] = useState(false);
@@ -71,7 +72,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   // input's onChange (handleInputChange below), not in an effect -- a useEffect body
   // should react to committed state, not synchronously set more state on
   // every render (react-hooks/set-state-in-effect).
-  useDebouncedSearch<Worker & { place?: string }>(input, nucleus, {
+  useDebouncedSearch<Worker & ChoiceFields>(input, nucleus, {
     start: () => setSearching(true),
     found: (people, more) => { setSuggestions(people); setMore(more); setHighlighted(0); },
     failed: setError,
@@ -248,9 +249,9 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
                 key={s.id}
                 onClick={() => addWorker(s)}
                 onMouseEnter={() => setHighlighted(i)}
-                style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white' }}
+                style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white', minWidth: 0 }}
               >
-                {s.name}{s.place && <span style={{ color: '#718096' }}> · {s.place}</span>}
+                <PersonChoice name={s.name} ageCategory={s.ageCategory ?? null} address={s.address ?? null} place={s.place ?? null} />
               </div>
             ))}
             {more && <div style={{ padding: '6px 10px', fontSize: 12, color: '#718096' }}>Keep typing to narrow the list.</div>}

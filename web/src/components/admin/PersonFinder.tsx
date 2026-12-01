@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
-import { adminPersonLine, adminPersonTags } from '@/lib/admin';
+import { adminPersonTags } from '@/lib/admin';
 import { INPUT, TAG } from './styles';
+import PersonChoice from '../PersonChoice';
+import { individualDisplayName } from '@/lib/personName';
 
 const DEBOUNCE_MS = 300;
 
@@ -60,9 +62,11 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
                 key={p.individual.id}
                 type="button"
                 onClick={() => onPick(p)}
-                style={{ textAlign: 'left', background: 'white', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 8px', fontSize: 14, cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+                style={{ textAlign: 'left', background: 'white', border: '1px solid #cbd5e0', borderRadius: 6, padding: '6px 8px', fontSize: 14, cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}
               >
-                <span>{adminPersonLine(p)}</span>
+                <span style={{ flex: '1 1 200px', minWidth: 0 }}>
+                  <PersonChoice name={individualDisplayName(p.individual)} ageCategory={p.ageCategory} address={null} place={p.placePath.join(' › ')} />
+                </span>
                 {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
               </button>
             );

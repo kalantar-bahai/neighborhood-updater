@@ -7,6 +7,7 @@ import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { useDebouncedSearch } from './useDebouncedSearch';
+import PersonChoice, { type ChoiceFields } from './PersonChoice';
 
 interface Props {
   nucleus: string;
@@ -55,7 +56,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
 
   const [newRole, setNewRole] = useState('');
   const [input, setInput] = useState('');
-  const [suggestions, setSuggestions] = useState<Worker[]>([]);
+  const [suggestions, setSuggestions] = useState<(Worker & ChoiceFields)[]>([]);
   const [highlighted, setHighlighted] = useState(0);
   const [searching, setSearching] = useState(false);
   // The trimmed query whose search has finished (success or failure); null after
@@ -110,7 +111,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
     setDropdownPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
   }
 
-  useDebouncedSearch<Worker>(input, nucleus, {
+  useDebouncedSearch<Worker & ChoiceFields>(input, nucleus, {
     start: () => { setSearching(true); positionDropdown(); },
     found: people => { setSuggestions(people); setHighlighted(0); },
     failed: setActionError,
@@ -269,9 +270,9 @@ export default function ManageAccessCard({ nucleus }: Props) {
                   key={s.id}
                   onClick={() => addPerson(s)}
                   onMouseEnter={() => setHighlighted(i)}
-                  style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white' }}
+                  style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white', minWidth: 0 }}
                 >
-                  {s.name}
+                  <PersonChoice name={s.name} ageCategory={s.ageCategory ?? null} address={s.address ?? null} place={s.place ?? null} />
                 </div>
               ))}
             </div>,
