@@ -807,3 +807,16 @@ A parent nucleus page shows, by default, itself plus its child neighbourhoods; a
 - Hide and personal details follow the caller's rights on the row's own nucleus. Edits work as before, on the row's nucleus.
 - A household belongs to the group nucleus where its contact lives. `Household.nucleus` is also set through `namedHouseholds`.
 - `people`, `namedHouseholds`, `namedCounts`, `activityTotals` and the estimate fields on `Nucleus` are unchanged. The app reads through `group` only for "including" (and for `childCount`), so pages without children read as before.
+
+## Which nucleus an address is in, agreed with cluster-notebook 2026-12-01 (issue #203)
+
+Home's search also matches addresses, so with hundreds of nuclei a user can find which nucleus an address belongs to.
+
+- `addressSearch(clusterName: String!, search: String!, limit: Int): [AddressHit!]!`, where
+  `AddressHit { address  nucleus { id name } (null)  placeName  peopleCount }`.
+  - It covers the people placed in the cluster: a household member's address is the contact's.
+  - Results are grouped by address and nucleus; words are matched in any order, ignoring case.
+- **Visibility:** only addresses of people the caller may edit are matched (the pickers' rule, owner-approved 2026-12-01). Open to any signed-in user; it returns [] where they may edit no one.
+- **No nucleus:** people at a Locality or the Cluster give `nucleus: null`, and `placeName` names where they are. The app shows "… → Chapel Hill (no nucleus)".
+- **Cost:** a fixed number of queries whatever the cluster's size; no index.
+- **App:** one call per cluster of the user's nuclei, 300 ms after typing stops, 2+ characters, limit 20.

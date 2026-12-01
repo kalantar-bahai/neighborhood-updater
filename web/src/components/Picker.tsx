@@ -9,6 +9,8 @@ import { localityPreset, type CreatePreset } from '@/lib/createPreset';
 import { childTree, localityRoot, type ChildNode } from '@/lib/children';
 import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
+import { addressHitLine } from '@/lib/addressSearch';
+import { useAddressSearch } from './useAddressSearch';
 
 interface Props {
   rows: NucleusSummary[];
@@ -34,6 +36,11 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
   const matches = searchNuclei(rows, query);
+  // Addresses too (#203): which nucleus an address is in, across the clusters of the user's nuclei.
+  const clusters = [...new Set(rows.map(r => r.cluster).filter(Boolean))].sort();
+  const addressResult = useAddressSearch(query, clusters);
+  const addressQuery = query.trim();
+  const addressHits = addressResult.forQuery === addressQuery ? addressResult.hits : null;
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
@@ -153,7 +160,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       </PageHeader>
 
       <div style={{ padding: '8px 0' }}>
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search nuclei…" aria-label="Search nuclei"
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search nuclei or addresses…" aria-label="Search nuclei"
           style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
       </div>
 
@@ -163,6 +170,27 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
           <div style={{ fontSize: 12, color: '#718096', padding: '6px 4px' }}>
             {matches.length === 0 ? 'No nucleus matches.' : matches.length === 1 ? '1 nucleus' : `${matches.length} nuclei`}
           </div>
+          {addressQuery.length >= 2 && (
+            <div aria-live="polite">
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', padding: '8px 4px 4px' }}>Addresses</div>
+              {addressHits === null && !addressResult.failed && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>Searching addresses…</div>}
+              {addressResult.failed && addressResult.forQuery === addressQuery && <div style={{ fontSize: 12, color: '#c53030', padding: '2px 4px' }}>Couldn&apos;t search addresses.</div>}
+              {addressHits?.length === 0 && !addressResult.failed && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>No address matches.</div>}
+              {addressHits?.map(h => {
+                const line = addressHitLine(h);
+                const body = (
+                  <>
+                    <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>{line.address}</span>
+                    <span style={{ display: 'block', fontSize: 12, color: '#718096', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>→ {line.target}</span>
+                  </>
+                );
+                return line.nucleus
+                  ? <button key={`${h.address}|${line.nucleus}`} type="button" className="picker-item" onClick={() => onSelect(line.nucleus!)}
+                      style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', minWidth: 0 }}>{body}</button>
+                  : <div key={`${h.address}|-|${h.placeName}`} className="picker-item" style={{ display: 'block', cursor: 'default', minWidth: 0 }}>{body}</div>;
+              })}
+            </div>
+          )}
         </div>
       )}
 

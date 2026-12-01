@@ -15,3 +15,5 @@ export { getSpaceKinds, getParticipationSpaces, getParticipationSpace, createPar
 export type { SpaceMode, SpaceKind, ParticipationRecord, ParticipationSpace, SpaceDetail } from './clusterNotebook/participation';
 export { getNucleusGroup, ESTIMATE_KEYS } from './clusterNotebook/group';
 export type { NucleusRef, GroupPerson, GroupHousehold, NucleusGroup, EstimateFigures, NucleusActivityTotals } from './clusterNotebook/group';
+export { searchAddresses } from './clusterNotebook/addresses';
+export type { AddressHit } from './clusterNotebook/addresses';
