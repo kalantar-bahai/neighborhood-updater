@@ -167,7 +167,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
         <div style={{ flexGrow: 1, minWidth: 0 }}>
           <div id="person-edit-title" tabIndex={-1} ref={el => { if (el && !opened.current) { opened.current = true; el.focus({ preventScroll: true }); } }}
             style={{ fontWeight: 700, fontSize: 17, outline: 'none' }}>{individualDisplayName(saved.individual)}</div>
-          {!saved.srp && <div style={{ fontSize: 12, color: '#718096' }}>Only in this app, not in SRP</div>}
         </div>
         <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
       </div>
