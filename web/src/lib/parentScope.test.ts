@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, breakdownRows, childTag, groupEstimate, likelyChildCount, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, childTag, groupEstimate, likelyChildCount, shownFigure, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -104,5 +104,22 @@ describe('likelyChildCount (the first guess, before the server says)', () => {
   });
   it('a nucleus that is not a Neighborhood has none', () => {
     expect(likelyChildCount(rows, 'Example Network')).toBe(0);
+  });
+});
+
+describe('shownFigure (the circle and the Overview follow the switch, #193)', () => {
+  const totals = { population: 421, households: 120, connectedPopulation: 50, connectedHouseholds: 15, inConversation: 5,
+    inCommunityActivities: null, protagonists: null, devotionalHosts: null, inEducationalActivities: null,
+    educationalFacilitators: null, helpingOthers: null, accompanying: null };
+  it('"including" shows the totals', () => {
+    expect(shownFigure('totalPop', true, totals, '400')).toBe('421');
+    expect(shownFigure('inConversation', true, totals, '')).toBe('5');
+  });
+  it('"this neighbourhood only" (or no children) shows this nucleus\'s own figure', () => {
+    expect(shownFigure('totalPop', false, totals, '400')).toBe('400');
+    expect(shownFigure('totalPop', false, null, '400')).toBe('400');
+  });
+  it('"including" while the totals load shows nothing, never the own figure', () => {
+    expect(shownFigure('totalPop', true, null, '400')).toBe('');
   });
 });

@@ -283,8 +283,30 @@ try {
     }
   }
 
-  // One save, read back after a reload.
+  // A parent page's circle follows the switch (#193): its figures and "(x)" counts differ between "Including" and
+  // "This neighbourhood only" (Maple Court's named counts include Maple Annex's people), and come back on return.
+  {
+    await page.evaluate(() => { try { localStorage.removeItem('nucleusScope'); } catch { /* none */ } });
+    await openNucleus(page, RICH.name);
+    const circle = async () => (await card(page, 'Concentric Circles').locator('svg text').allTextContents()).join(' ');
+    const flip = async name => {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByRole('group', { name: 'Show' }).getByRole('button', { name }).click();
+      await settle(page);
+    };
+    const including = await circle();
+    await flip('This neighbourhood only');
+    const only = await circle();
+    await flip(/^Including/);
+    const back = await circle();
+    if (including === only) errors.push('scope: the circle shows the same figures in both views');
+    if (back !== including) errors.push('scope: the circle did not return to the totals');
+    console.log(`Scope check: including and only differ: ${including !== only}; back to totals: ${back === including}`);
+  }
+
+  // One save, read back after a reload: in "This neighbourhood only", where Maple Court's own figures are edited.
   const total = () => page.locator('div', { has: page.locator(':scope > label', { hasText: /^Total Population$/ }) }).last().locator('input');
+  await page.evaluate(() => { try { localStorage.setItem('nucleusScope', 'only'); } catch { /* none */ } });
   await openNucleus(page, RICH.name);
   await total().fill('321');
   await total().press('Enter');

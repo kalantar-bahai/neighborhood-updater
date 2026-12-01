@@ -87,3 +87,10 @@ export function likelyChildCount(rows: { nucleus: string; parentNucleus: string;
   walk(name);
   return count;
 }
+
+// What a figure of the circle or the Overview shows (#193): the group's total in "including" (blank while it loads,
+// never this nucleus's own, which would read as the total), this nucleus's own otherwise.
+export function shownFigure(key: Parameters<typeof groupEstimate>[0], including: boolean, totals: EstimateFigures | null, own: string): string {
+  if (!including) return own;
+  return totals ? groupEstimate(key, totals) : '';
+}

@@ -13,11 +13,15 @@ export async function GET(req: NextRequest) {
   if (!name) return NextResponse.json({ error: 'Missing name' }, { status: 400 });
 
   return withPermission(name, 'read', async () => {
-    const withChildren = req.nextUrl.searchParams.get('includeChildren') === '1';
+    // includeChildren=1: a parent page's "including" (totals and named counts over the group); =0: a parent page's
+    // own view (its named counts without the children, #193); absent: only the child count, for the switch.
+    const scopeParam = req.nextUrl.searchParams.get('includeChildren');
+    const withChildren = scopeParam === '1';
+    const parts = withChildren ? { counts: true, named: true } : scopeParam === '0' ? { named: true } : {};
     // The group read never holds up the counts: if it fails, the page just shows no switch (and no totals).
     const [counts, group] = await Promise.all([
       getNucleusCounts(name),
-      getNucleusGroup(name, withChildren, withChildren ? { counts: true } : {}).catch((e: unknown) => {
+      getNucleusGroup(name, withChildren, parts).catch((e: unknown) => {
         console.error('nucleus group read failed:', e instanceof Error ? e.message : e);
         return null;
       }),

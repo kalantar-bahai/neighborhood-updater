@@ -44,6 +44,15 @@ describe('getNucleusGroup', () => {
     expect(q).toContain('byNucleus { nucleus { id name } figures {');
   });
 
+  test("asks for the group's named counts when wanted (with or without children)", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { childCount: 1, nuclei: [] } } } }));
+    await getNucleusGroup('Maple Court', false, { named: true });
+    const { q, vars } = sent();
+    expect(vars.includeChildren).toBe(false);
+    expect(q).toContain('namedCounts { inConversation');
+    expect(q).not.toContain('estimates');
+  });
+
   test('null when the nucleus is not found', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
     expect(await getNucleusGroup('Nowhere', true, {})).toBeNull();
