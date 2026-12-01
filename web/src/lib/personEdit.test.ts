@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, ageText, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource,
 } from './personEdit';
 
@@ -67,6 +67,14 @@ describe('validateForm', () => {
 
   it('accepts a complete form', () => {
     expect(v({})).toEqual({});
+  });
+  // #173: an old value already on record that the checks reject must not block saving other changes.
+  it('lets an unchanged birthdate or birth year on record through, but still checks one that was changed', () => {
+    const old = { ageMode: 'birthdate' as const, birthdate: '1890-05-01', birthYear: '' };
+    expect(v({ ...old, address: '12 Example Lane' }, true, old)).toEqual({});
+    expect(v({ ...old, birthdate: '1891-05-01' }, true, old)).toEqual({ birthdate: 'Check the year' });
+    const oldYear = { ageMode: 'year' as const, birthdate: '', birthYear: '1880' };
+    expect(v({ ...oldYear, address: '12 Example Lane' }, true, oldYear)).toEqual({});
   });
   it('needs a first name', () => {
     expect(v({ firstName: ' ' })).toEqual({ firstName: 'Enter a first name' });
@@ -259,5 +267,18 @@ describe('ageText (shown, never sent)', () => {
     expect(at({ ageMode: 'year', birthYear: '' })).toBeNull();
     expect(at({ ageMode: 'year', birthYear: '19' })).toBeNull();
     expect(at({ ageMode: 'year', birthYear: '2027' })).toBeNull();
+  });
+});
+
+describe('askToDiscard (#173)', () => {
+  const before = form({ address: '10 Example Lane' });
+  const typed = form({ address: '12 Example Lane' });
+  it('asks when there are unsaved changes', () => {
+    expect(askToDiscard(before, typed, null)).toBe(true);
+    expect(askToDiscard(before, before, null)).toBe(false);
+  });
+  it('after an unconfirmed save, the re-read decides: no question if the change went through', () => {
+    expect(askToDiscard(before, typed, typed)).toBe(false);
+    expect(askToDiscard(before, typed, before)).toBe(true);
   });
 });

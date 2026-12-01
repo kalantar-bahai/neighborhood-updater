@@ -73,7 +73,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   const [fullListFor, setFullListFor] = useState<string | null>(null);
   const [hideError, setHideError] = useState('');
   // The open person's "Edit details" screen is showing.
-  const [editingDetails, setEditingDetails] = useState(false);
+  // The person whose "Edit details" screen is open, as they were when it opened: the screen stays open even if they
+  // drop off the list meanwhile (#173), e.g. someone else hides them.
+  const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string; inSrp: boolean; householdSize: number } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -116,7 +118,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     setHideError('');
     setActivitiesOpen(false);
     setCourseOpen(null);
-    setEditingDetails(false);
+    setDetailsFor(null);
     setAdding(false);
     // Read details on each open; a new person isn't one of this nucleus's people yet, so has none here.
     if (e.isNew) { setDetails(null); return; }
@@ -306,8 +308,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
 
   // The row whose full activity list is open.
   const fullListRow = fullListFor ? rows.find(r => r.id === fullListFor) : undefined;
-  // The row of the person whose "Edit details" screen is open.
-  const detailsRow = editingDetails && editing ? rows.find(r => r.id === editing.id) : undefined;
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
   // button, then (for editors) Hide or Unhide.
@@ -323,7 +323,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       {heldDetail(r)}
       {details?.personId === e.id && details.status === 'ok' && details.details?.canEdit && (
         <div style={{ alignSelf: 'flex-start' }}>
-          <button type="button" disabled={saving} onClick={() => setEditingDetails(true)} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
+          <button type="button" disabled={saving} onClick={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
         </div>
       )}
       <ActivitiesSection participation={rows?.find(x => x.id === e.id)?.participation ?? []}
@@ -436,12 +436,12 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       )}
       {fullListRow && <FullListDialog row={fullListRow} close={() => setFullListFor(null)} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
-      {editingDetails && editing && detailsRow && details?.personId === editing.id && details.details && (
-        <PersonDetailsEditor nucleus={nucleusOf(detailsRow.id)} details={details.details} inSrp={detailsRow.inSrp} householdSize={detailsRow.household?.size ?? 0}
-          onClose={() => setEditingDetails(false)}
+      {detailsFor && details?.personId === detailsFor.id && details.details && (
+        <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize}
+          onClose={() => setDetailsFor(null)}
           onSaved={next => {
             // Show the saved values at once, and re-read the list for a changed name.
-            const id = editing.id;
+            const id = detailsFor.id;
             if (editingId.current === id) setDetails({ personId: id, status: 'ok', details: next });
             setReloads(n => n + 1);
           }} />
