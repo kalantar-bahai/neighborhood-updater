@@ -22,7 +22,7 @@ export function PersonPanel({ name, nameExtra, details, action, onHeaderClick, c
   name: string; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
   onHeaderClick?: () => void; children?: React.ReactNode;
 }) {
-  const summary = details?.status === 'ready' && details.view.inSrp ? details.view.summary : null;
+  const summary = details?.status === 'ready' ? details.view.summary : null;
   return (
     <div className="pd-panel">
       <div className={`pd-header${onHeaderClick ? ' pd-header-sticky' : ''}`} onClick={onHeaderClick}>
@@ -49,8 +49,8 @@ const CHECK_ICON = {
 // A person's SRP details under the PersonPanel header: check pills, then contact (each phone and email its
 // own tappable line).
 function PersonDetailsBlock({ view }: { view: DetailsView }) {
-  if (!view.inSrp) return <div className="pd-muted">Not in SRP; nothing synced</div>;
-  if (view.empty) return <div className="pd-muted">Nothing recorded in SRP</div>;
+  // Blank fields say it; no line for it (owner, 2026-12-01).
+  if (view.empty) return null;
   const hasContact = view.phones.length > 0 || view.emails.length > 0 || view.address !== null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

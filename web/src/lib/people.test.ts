@@ -143,16 +143,14 @@ describe('detailsView', () => {
     phones: [], emails: [], srpComments: null, checks: null,
     firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], ...over,
   });
-  const ok = (v: PersonDetails) => {
-    const out = detailsView(v, today);
-    if (!out.inSrp) throw new Error('expected inSrp');
-    return out;
-  };
-  test('not in SRP', () => {
-    expect(detailsView(d({ individual: { ...ind, inSrp: false } }), today)).toEqual({ inSrp: false });
+  const ok = (v: PersonDetails) => detailsView(v, today);
+  // The red dot already marks them (owner, 2026-12-01): their details show like anyone else's, no extra text.
+  test('a person only in this app shows their details like anyone else', () => {
+    expect(ok(d({ individual: { ...ind, inSrp: false }, phones: ['555-0100'], address: '12 Example Lane' })))
+      .toMatchObject({ phones: ['555-0100'], address: '12 Example Lane', empty: false });
   });
   test('nothing recorded', () => {
-    expect(ok(d())).toEqual({ inSrp: true, summary: null, checks: [], phones: [], emails: [], address: null, empty: true });
+    expect(ok(d())).toEqual({ summary: null, checks: [], phones: [], emails: [], address: null, empty: true });
   });
   test('summary keeps only present parts', () => {
     expect(ok(d({ estimatedAge: 17, isRegistered: true, registrationDate: '2019-03-02' })).summary).toBe('Age 17 · Registered');
