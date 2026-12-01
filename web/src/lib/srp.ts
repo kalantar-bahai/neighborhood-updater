@@ -126,6 +126,9 @@ export function pendingIdentityLocks(
   return { location: true, type: action === 'create' };
 }
 
+export type NewNucleusType = 'Neighborhood' | 'Network' | 'Population';
+export const NEW_NUCLEUS_TYPES: NewNucleusType[] = ['Neighborhood', 'Network', 'Population'];
+
 type CreateIdentity = { nucleus: string; cluster: string; localityId?: string; srpLocality?: string; nucleusType?: string; parentNucleusId?: string };
 
 // Without SRP the nucleus is created, then given its Locality and typed Neighborhood in one updateNucleus, which
@@ -141,12 +144,19 @@ export function createPayload(input: {
   // A child's parent, by id: createNucleus places the nucleus under it in the same all-or-nothing call, so a refusal
   // (PARENT_FORBIDDEN, PARENT_OTHER_CLUSTER) creates nothing. Confirmed with cluster-notebook 2026-11-27 (their #60).
   parentId?: string;
+  // Owner, 2026-12-01 (#197). A Network or Population is never created in SRP. It sits where its "+ Add" was: at the
+  // locality given (by id; only a Neighborhood makes a Setting there), else at the cluster; a child, under its parent.
+  // Confirmed with cluster-notebook 2026-12-01: the creator may set either, at a Locality of the cluster or none.
+  nucleusType?: NewNucleusType;
 }): { identity: CreateIdentity } {
   const identity: CreateIdentity = {
     nucleus: input.name.trim(),
     cluster: input.cluster,
   };
-  if (input.locality) {
+  if (input.nucleusType && input.nucleusType !== 'Neighborhood') {
+    if (input.localityId) identity.localityId = input.localityId;
+    identity.nucleusType = input.nucleusType;
+  } else if (input.locality) {
     if (input.createInSrp) identity.srpLocality = input.locality;
     else {
       identity.localityId = input.localityId;

@@ -57,9 +57,10 @@ export function formLocality(preset: CreatePreset | undefined, localities: Local
   return { name, fixed };
 }
 
-// Create needs a name, a cluster and a locality. Only "Create in SRP" waits for the localities list, which the name
-// check (findNameClash) reads.
-export function canCreateNucleus(f: { name: string; cluster: string; locality: string; creating: boolean; createInSrp: boolean; clash: string | null; namesChecked: boolean }): boolean {
-  if (!f.name.trim() || !f.cluster.trim() || !f.locality || f.creating) return false;
-  return !f.createInSrp || (f.namesChecked && !f.clash);
+// Create needs a name and a cluster; a Neighborhood also a locality (a Network or Population may sit at the cluster,
+// #197). Only "Create in SRP" (Neighborhoods only) waits for the localities list, which the name check reads.
+export function canCreateNucleus(f: { name: string; cluster: string; locality: string; creating: boolean; createInSrp: boolean; clash: string | null; namesChecked: boolean; nucleusType?: string }): boolean {
+  const neighborhood = (f.nucleusType ?? 'Neighborhood') === 'Neighborhood';
+  if (!f.name.trim() || !f.cluster.trim() || (neighborhood && !f.locality) || f.creating) return false;
+  return !neighborhood || !f.createInSrp || (f.namesChecked && !f.clash);
 }

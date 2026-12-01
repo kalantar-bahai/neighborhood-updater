@@ -89,6 +89,10 @@ describe('canCreateNucleus', () => {
     expect(canCreateNucleus({ ...ready, createInSrp: true, namesChecked: true })).toBe(true);
     expect(canCreateNucleus({ ...ready, createInSrp: true, namesChecked: true, clash: 'Elm Park' })).toBe(false);
   });
+  test('a Network or Population needs no locality (it may sit at the cluster)', () => {
+    expect(canCreateNucleus({ ...ready, locality: '', nucleusType: 'Network' })).toBe(true);
+    expect(canCreateNucleus({ ...ready, locality: '', nucleusType: 'Neighborhood' })).toBe(false);
+  });
   test('needs a name, a cluster and a locality, and not already creating', () => {
     expect(canCreateNucleus({ ...ready, name: '  ' })).toBe(false);
     expect(canCreateNucleus({ ...ready, cluster: '' })).toBe(false);

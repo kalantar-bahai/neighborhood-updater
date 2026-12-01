@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
-import { createPayload, findNameClash } from '@/lib/srp';
+import { NEW_NUCLEUS_TYPES, createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
 import { canCreateNucleus, formLocality, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
 import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
@@ -35,6 +35,9 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const [loadingLocalities, setLoadingLocalities] = useState(!!preset);
   const [localityError, setLocalityError] = useState('');
   const [createInSrp, setCreateInSrp] = useState(false);
+  // Neighborhood by default; a Network or Population is never created in SRP and needs no locality (owner, #197).
+  const [nucleusType, setNucleusType] = useState<NewNucleusType>('Neighborhood');
+  const neighborhood = nucleusType === 'Neighborhood';
   const latestCluster = useRef('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +47,10 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const { name: locality, fixed: localityFixed } = formLocality(preset, localities, localityId);
   const clash = findNameClash(nucleus, selectedLocality);
   const namesChecked = !loadingLocalities && !localityError;
-  const canCreate = canCreateNucleus({ name: nucleus, cluster, locality, creating, createInSrp, clash, namesChecked });
+  const canCreate = canCreateNucleus({ name: nucleus, cluster, locality, creating, createInSrp, clash, namesChecked, nucleusType });
+  // A Network or Population sits where its "+ Add" was: the preset locality (a locality bar, or a parent's), else the
+  // cluster. It is never placed by choosing a locality here.
+  const placeHere = neighborhood || localityFixed;
 
   async function handleClusterChange(next: string) {
     setCluster(next);
@@ -91,7 +97,10 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
     setCreating(true);
     setError('');
     try {
-      const res = await sendJson('/api/nucleus', 'PUT', { formData: createPayload({ name: nucleus, cluster, locality, localityId, createInSrp, parentId: preset?.parentId }) });
+      const res = await sendJson('/api/nucleus', 'PUT', { formData: createPayload({
+        name: nucleus, cluster, locality: placeHere ? locality : '', localityId: placeHere ? localityId : '',
+        createInSrp: neighborhood && createInSrp, parentId: preset?.parentId, nucleusType,
+      }) });
       const data = await readJsonStrict(res, 'Create failed');
       onCreated(nucleus.trim(), data.notice ?? undefined);
     } catch (e: unknown) {
@@ -107,7 +116,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 420, width: '100%' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{preset?.parent ? 'New Child Neighborhood' : 'New Neighborhood'}</div>
+        <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{preset?.parent ? `New Child ${nucleusType}` : `New ${nucleusType}`}</div>
         <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
       </div>
 
@@ -129,6 +138,15 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
         </div>
       )}
 
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label htmlFor="new-nucleus-type">Type</label>
+        <select id="new-nucleus-type" value={nucleusType}
+          onChange={e => { setNucleusType(e.target.value as NewNucleusType); setCreateInSrp(false); }}
+          style={{ width: '100%', padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' }}>
+          {NEW_NUCLEUS_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
+
       {preset?.parent && (
         <div className="field" style={{ marginBottom: 12 }}>
           <label>Parent Nucleus</label>
@@ -148,7 +166,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
         </select>}
       </div>
 
-      <div className="field" style={{ marginBottom: 12 }}>
+      {placeHere && <div className="field" style={{ marginBottom: 12 }}>
         <label>Locality</label>
         {localityFixed ? <div style={FIXED}>{locality}</div> : <select
           value={localityId}
@@ -169,9 +187,11 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
           <div style={{ fontSize: 12, color: '#718096', marginTop: 4 }}>Choose a locality for this neighborhood.</div>
         )}
         {localityError && <div style={{ color: '#e53e3e', fontSize: 13, marginTop: 4 }}>{localityError}</div>}
-      </div>
+      </div>}
 
-      <div style={{ marginBottom: 16 }}>
+      {!neighborhood ? (
+        <div style={{ fontSize: 12, color: '#718096', marginBottom: 16 }}>Only a Neighborhood can be created in SRP.</div>
+      ) : <div style={{ marginBottom: 16 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: locality ? '#2d3748' : '#a0aec0' }}>
           <input
             type="checkbox"
@@ -183,7 +203,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
         </label>
         {!locality && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Choose a locality to create this in SRP</div>}
         {createInSrp && loadingLocalities && <div style={{ fontSize: 12, color: '#718096', marginTop: 2 }}>Checking the names already in this locality…</div>}
-      </div>
+      </div>}
 
       {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 12 }}>{error}</div>}
 
