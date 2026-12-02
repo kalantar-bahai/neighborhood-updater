@@ -388,3 +388,25 @@ describe('contacts', () => {
     for (const code of ['CONTACT_EMPTY', 'CONTACT_NAME_TOO_LONG', 'CONTACT_VALUE_TOO_LONG', 'CONTACT_NOT_FOUND']) expect(CODE_FIELD[code]).toBe('contacts');
   });
 });
+
+describe('itemSyncNote (stage 2b)', () => {
+  const row = (definitionId: string | null, status: PersonFieldSync['status'], code: string | null = null): PersonFieldSync =>
+    ({ field: definitionId ? 'ITEM' : 'ADDRESS', definitionId, status, code, requestedAt: '2026-12-02T10:00:00Z' });
+
+  it("picks the item's own row", () => {
+    const sync = [row(null, 'ON_ITS_WAY'), row('d1', 'REFUSED', 'COMMENTS_LAYOUT'), row('d2', 'NOT_SENT_YET', 'SRP_CANNOT_TAKE_YET')];
+    expect(itemSyncNote(sync, 'd1')).toEqual({ tone: 'error', text: "SRP's comment needs tidying in SRP before this item can be sent" });
+    expect(itemSyncNote(sync, 'd2')).toEqual({ tone: 'wait', text: 'On its way to SRP' });
+    expect(itemSyncNote(sync, 'd3')).toBeNull();
+  });
+  it('words a conflict without claiming what SRP has', () => {
+    expect(itemSyncNote([row('d1', 'CONFLICT')], 'd1')).toEqual({ tone: 'error', text: 'SRP has a different value. Your change was not sent.' });
+  });
+  it('shows ⏳ for an item on its way now that COMMENTS is switched on', () => {
+    expect(itemSyncNote([row('d1', 'ON_ITS_WAY')], 'd1')).toEqual({ tone: 'wait', text: 'On its way to SRP' });
+  });
+  it('counts item rows as pending', () => {
+    expect(isPending([row('d1', 'NOT_SENT_YET')])).toBe(true);
+    expect(isPending([row('d1', 'ON_ITS_WAY')])).toBe(true);
+  });
+});

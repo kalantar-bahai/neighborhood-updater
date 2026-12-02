@@ -249,7 +249,7 @@ const FIELD_REFUSALS: Record<string, string> = {
   OUTSIDE_WRITABLE_SCOPE: "SRP doesn't let us change this person",
   NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
   // Confirmed with cluster-notebook 2026-12-02 (their #188), on an ITEM row.
-  COMMENTS_LAYOUT: "SRP's comment needs tidying in SRP first",
+  COMMENTS_LAYOUT: "SRP's comment needs tidying in SRP before this item can be sent",
 };
 
 // The note under a field. `srpHas` is srpText of the field, used for a conflict.
