@@ -3,6 +3,7 @@ import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from 
 import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
 import type { Household } from './households';
+import type { AddressParts } from '../addressGroups';
 import type { DevotionalHost, PersonDetailsPatch, PersonFieldSync, Sex } from '../personEdit';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
@@ -34,6 +35,7 @@ export interface NucleusPerson {
   // spaces, archived spaces included.
   participates: boolean; inSpaces: boolean; facilitates: boolean; participation: Participation[];
   hidden: boolean; hide: PersonHide | null;
+  addressParts?: AddressParts | null;
 }
 const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted';
 
@@ -58,7 +60,7 @@ export async function searchIndividuals(nucleusName: string, search?: string, li
   return data.individuals;
 }
 
-export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
+export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address addressParts { number street streetKey building buildingKey unit } roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
 
 // Everyone connected to the nucleus: role holders here, plus residents on a home nucleus.
 // Includes hidden people (flagged `hidden`); `hide` is only filled for callers who can edit.

@@ -45,6 +45,17 @@ describe('people GET', () => {
     expect(cn.getNucleusGroup).not.toHaveBeenCalled();
     expect(body.people[0].nucleus).toBe('Maple Court');
   });
+  it('sends the address book for the same people (stage 4a), empty when there is none', async () => {
+    const book = { streets: [{ name: 'Elm Street', key: 'elm st' }], buildings: [] };
+    vi.mocked(cn.getNucleusPeople).mockResolvedValue([person('p1', 'Ada', 'Maple Court')] as never);
+    vi.mocked(cn.getAddressBook).mockResolvedValue(book);
+    expect((await (await people.GET(get('people', '?nucleus=Maple%20Court'))).json()).addressBook).toEqual(book);
+    expect(cn.getAddressBook).toHaveBeenCalledWith('Maple Court', false);
+    vi.mocked(cn.getAddressBook).mockResolvedValue(null);
+    vi.mocked(cn.getNucleusGroup).mockResolvedValue({ childCount: 1, nuclei: [], people: [] } as never);
+    expect((await (await people.GET(get('people', '?nucleus=Maple%20Court&includeChildren=1'))).json()).addressBook).toEqual({ streets: [], buildings: [] });
+    expect(cn.getAddressBook).toHaveBeenLastCalledWith('Maple Court', true);
+  });
 });
 
 describe('families GET', () => {

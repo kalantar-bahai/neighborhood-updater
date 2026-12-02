@@ -13,6 +13,7 @@ import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { childTag, itemPermissions } from '@/lib/parentScope';
+import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type HideConfirm, type Moves, type PendingMove } from './people/shared';
 import {
   AGE_FILTERS, editorRoleList, canEditRole, filterPeople, isMoving,
@@ -56,6 +57,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   const [filter, setFilter] = useState('all');
   const [age, setAge] = useState<'all' | AgeCategory>('all');
   const [search, setSearch] = useState('');
+  // By name, or grouped by street and building (stage 4a).
+  const [sortBy, setSortBy] = useState<'name' | 'address'>('name');
+  const [book, setBook] = useState<AddressBook>({ streets: [], buildings: [] });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
   const [resident, setResident] = useState(false);
@@ -81,7 +85,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     let live = true;
     fetchPeople(nucleus, includeChildren)
       .then(data => {
-        if (live) { setRows(data.people); setMoves(data.move ?? { here: null, out: null, srpAt: null }); setLoadError(''); }
+        if (live) { setRows(data.people); setMoves(data.move ?? { here: null, out: null, srpAt: null }); setBook(data.addressBook ?? { streets: [], buildings: [] }); setLoadError(''); }
       })
       .catch((e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
@@ -372,6 +376,10 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
         <select value={age} onChange={e => setAge(e.target.value as 'all' | AgeCategory)} aria-label="Filter by age" style={{ width: 'auto' }}>
           {AGE_FILTERS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
         </select>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value as 'name' | 'address')} aria-label="Sort people" style={{ width: 'auto' }}>
+          <option value="name">By name</option>
+          <option value="address">By address</option>
+        </select>
         <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search names…" aria-label="Search names" style={{ flex: 1, minWidth: 120 }} />
         {canAdd && (
           <button type="button" disabled={saving} onClick={() => { setAdding(a => !a); close(); }} style={btn('#3182ce', 'white')}>+ Add</button>
@@ -407,24 +415,29 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
         <div style={{ fontSize: 13, color: '#718096' }}>No one is connected to this nucleus yet.</div>
       ) : (
         <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-          {shown.map(r => {
-            const note = syncNote(r.placeSync);
-            const open = editing && !editing.isNew && editing.id === r.id ? editing : null;
-            return (
-              <div key={r.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
-                {!open && (
-                  <div onClick={!saving ? () => startEdit(fromRow(r)) : undefined}
-                    style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}>
-                    <span style={{ fontSize: 14 }}>{r.name}<PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
-                    <RoleMarks row={r} isHome={isHome} />
+          {(sortBy === 'address' ? groupByAddress(shown, book) : [{ key: 'all', title: '', rows: shown }] as AddressGroup<PersonRow>[]).map(g => (
+            <div key={g.key}>
+              {g.title && <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', background: '#f7fafc', padding: '4px 6px', marginTop: 4 }}>{g.title}</div>}
+              {g.rows.map(r => {
+                const note = syncNote(r.placeSync);
+                const open = editing && !editing.isNew && editing.id === r.id ? editing : null;
+                return (
+                  <div key={r.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+                    {!open && (
+                      <div onClick={!saving ? () => startEdit(fromRow(r)) : undefined}
+                        style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}>
+                        <span style={{ fontSize: 14 }}>{r.name}<PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
+                        <RoleMarks row={r} isHome={isHome} />
+                      </div>
+                    )}
+                    {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
+                    {note?.tone === 'held' && !open && <div style={{ fontSize: 12, color: '#744210' }}>{note.text}</div>}
+                    {open && panel(open, r)}
                   </div>
-                )}
-                {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
-                {note?.tone === 'held' && !open && <div style={{ fontSize: 12, color: '#744210' }}>{note.text}</div>}
-                {open && panel(open, r)}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ))}
           {shown.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}
         </div>
       )}
@@ -437,7 +450,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       {fullListRow && <FullListDialog row={fullListRow} close={() => setFullListFor(null)} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
-        <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize}
+        <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
           onClose={() => setDetailsFor(null)}
           onSaved={next => {
             // Show the saved values at once, and re-read the list for a changed name.

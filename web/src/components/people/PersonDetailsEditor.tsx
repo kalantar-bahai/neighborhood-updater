@@ -10,6 +10,8 @@ import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { btn } from './shared';
+import { suggestAddresses } from '@/lib/addressSuggest';
+import type { AddressBook } from '@/lib/addressGroups';
 
 // "Edit details" (People card): one person's name, sex, age, address, phones, emails and devotional hosting,
 // saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.
@@ -40,8 +42,10 @@ function Note({ id, error, note }: { id: string; error?: string; note: FieldNote
   return <div id={id} style={{ fontSize: 13, color: '#c53030' }}>{note.text}</div>;
 }
 
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, onSaved, onClose }: {
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, onSaved, onClose }: {
   nucleus: string; details: PersonDetails; inSrp: boolean;
+  // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
+  addressBook?: AddressBook;
   // Members in the person's household (0 when none): from 2 up, the address is the household's.
   householdSize: number;
   onSaved: (d: PersonDetails) => void; onClose: () => void;
@@ -66,6 +70,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
   const unconfirmed = useRef(false);
   // Guards against a second tap before React re-renders with saving set.
   const sending = useRef(false);
+  // Suggestions show while the address is being typed in; tapping one keeps the spelling the same (stage 4a).
+  const [addressFocus, setAddressFocus] = useState(false);
   // Focus goes to the dialog once, when it opens, so Escape and Tab work from the start.
   const opened = useRef(false);
 
@@ -271,7 +277,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, on
             <div style={{ fontSize: 13, color: '#4a5568' }}>Household address: changes it for all {householdSize} people in this household.</div>
           )}
           <input id={inputId('address')} {...describe('address', errorFor('address'))} value={form.address} disabled={saving} autoComplete="off" style={INPUT}
-            onChange={ev => set('address', ev.target.value)} />
+            onChange={ev => set('address', ev.target.value)} onFocus={() => setAddressFocus(true)} onBlur={() => setAddressFocus(false)} />
+          {addressFocus && addressBook && (
+            <div role="group" aria-label="Suggestions" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {suggestAddresses(addressBook, form.address).map(a => (
+                // mousedown: keep the input focused, so the tap lands before the list goes away.
+                <button key={a} type="button" disabled={saving} onMouseDown={ev => ev.preventDefault()} onClick={() => set('address', a)}
+                  style={{ ...btn('white', '#2b6cb0', '#bee3f8'), fontSize: 14, padding: '6px 10px' }}>{a}</button>
+              ))}
+            </div>
+          )}
           <Note id={noteId('address')} error={errorFor('address')} note={noteFor('address')} />
         </div>
 

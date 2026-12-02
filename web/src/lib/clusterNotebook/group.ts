@@ -2,6 +2,7 @@ import { request } from './request';
 import { HOUSEHOLD_FIELDS, type Household } from './households';
 import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, type ActivityTotals, type NamedCounts } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
+import type { AddressBook } from '../addressGroups';
 
 // A parent nucleus with its child neighbourhoods (issue #189). Confirmed with cluster-notebook 2026-11-30 (their #157):
 // - children are the Neighborhood descendants the caller may read, walking through Neighborhoods only; a nucleus that
@@ -55,3 +56,15 @@ export async function getNucleusGroup(
   return data.nucleus?.group ?? null;
 }
 
+
+// Confirmed with cluster-notebook 2026-12-02 (their #181): the group's streets and buildings, each key once under its
+// most used spelling, from the people whose details the caller may see (empty otherwise). Merges (stage 4b) feed it.
+export async function getAddressBook(name: string, includeChildren: boolean): Promise<AddressBook | null> {
+  const query = `
+    query AddressBook($name: String!, $includeChildren: Boolean!) {
+      nucleus(name: $name) { group(includeChildren: $includeChildren) { addressBook { streets { name key } buildings { name key } } } }
+    }
+  `;
+  const data = await request<{ nucleus: { group: { addressBook: AddressBook } } | null }>(query, { name, includeChildren });
+  return data.nucleus?.group.addressBook ?? null;
+}
