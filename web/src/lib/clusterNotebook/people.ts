@@ -7,6 +7,7 @@ import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
 import { CAUTION_SELECTION, type Caution } from './cautions';
 import type { DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '../personEdit';
+import type { NucleusRef } from './group';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -104,6 +105,8 @@ export interface PersonDetails extends PersonValues {
   contacts: PersonContact[]; canEditContacts: boolean;
   // Stage 5 (cluster-notebook #190): null when none is set. canEditCaution: may set one (an Administrator or CSO).
   caution?: Caution | null; canEditCaution?: boolean;
+  // The person's nucleus, for a link from Home's search (#220); null when they're in none.
+  homeNucleus?: NucleusRef | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -113,7 +116,8 @@ const PERSON_DETAILS_SELECTION = `
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
         items { definitionId name kind value values options { key label } canEdit }
         contacts { id relationship name phone email } canEditContacts
-        caution { ${CAUTION_SELECTION} } canEditCaution`;
+        caution { ${CAUTION_SELECTION} } canEditCaution
+        homeNucleus { id name }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.
@@ -140,14 +144,25 @@ export async function getPersonDetails(individualId: string, nucleusName: string
 // One save of a person's basic details (absent = unchanged, null = clear). Confirmed with cluster-notebook
 // 2026-11-29: refusals come back coded (FIRST_NAME_REQUIRED, ADDRESS_REQUIRED, ...); sending the same patch
 // twice is harmless (the second changes nothing). The nucleus is given by id here, unlike personDetails.
-export async function updatePersonDetails(individualId: string, nucleusId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
-  const mutation = `
+// Confirmed with cluster-notebook 2026-12-02 (#220): nucleusId may be left out (a person opened from Home's search);
+// the rule is the same, canEdit. With a nucleus we send the original `String!` mutation unchanged, so saving works
+// whether or not that change is deployed; only the no-nucleus case needs it.
+export async function updatePersonDetails(individualId: string, nucleusId: string | null, patch: PersonDetailsPatch): Promise<PersonDetails> {
+  const mutation = nucleusId === null
+    ? `
+    mutation UpdatePersonDetails($individualId: String!, $patch: PersonDetailsPatch!) {
+      updatePersonDetails(individualId: $individualId, patch: $patch) {${PERSON_DETAILS_SELECTION}
+      }
+    }
+  `
+    : `
     mutation UpdatePersonDetails($individualId: String!, $nucleusId: String!, $patch: PersonDetailsPatch!) {
       updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch) {${PERSON_DETAILS_SELECTION}
       }
     }
   `;
-  const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, { individualId, nucleusId, patch });
+  const variables = nucleusId === null ? { individualId, patch } : { individualId, nucleusId, patch };
+  const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, variables);
   return data.updatePersonDetails;
 }
 
@@ -269,4 +284,17 @@ export async function unhideIndividual(individualId: string, nucleusName: string
   `;
   const data = await request<{ unhideIndividual: NucleusPerson | null }>(mutation, { individualId, nucleusName });
   return data.unhideIndividual;
+}
+
+// Home's person search (#220). Confirmed with cluster-notebook 2026-12-02: every word typed must appear in the first
+// name, family name or nickname, ignoring case and accents; ordered by family name, then first name; only people the
+// caller may open (hidden people included); limit 1-50, `more` when there are more; under 2 characters, nothing.
+export interface PersonMatch { individual: PersonSummary & { household?: { size: number } | null }; homeNucleus: NucleusRef | null }
+export async function findPeople(search: string, limit: number): Promise<{ people: PersonMatch[]; more: boolean }> {
+  const query = `
+    query FindPeople($search: String!, $limit: Int) {
+      findPeople(search: $search, limit: $limit) { people { individual { ${PERSON_SUMMARY_SELECTION} household { size } } homeNucleus { id name } } more }
+    }
+  `;
+  return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, { search, limit })).findPeople;
 }

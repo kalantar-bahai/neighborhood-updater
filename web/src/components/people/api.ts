@@ -17,11 +17,13 @@ export function fetchPeople(nucleus: string, includeChildren = false): Promise<{
     .then(res => readJson(res, 'Failed to load people'));
 }
 
-// One person's details. Never throws: a failure comes back as status 'error'.
-export async function fetchDetails(nucleus: string, personId: string): Promise<Details> {
+// One person's details. Never throws: a failure comes back as status 'error'. With no nucleus (Home's person search,
+// #220), the server decides who may read them.
+export async function fetchDetails(nucleus: string | null, personId: string): Promise<Details> {
   let next: Details;
   try {
-    const res = await fetch(`/api/person-details?nucleus=${encodeURIComponent(nucleus)}&individualId=${encodeURIComponent(personId)}`);
+    const at = nucleus === null ? '' : `nucleus=${encodeURIComponent(nucleus)}&`;
+    const res = await fetch(`/api/person-details?${at}individualId=${encodeURIComponent(personId)}`);
     if (res.status === 404) {
       next = { personId, status: 'none' };
     } else if (res.ok) {
@@ -81,11 +83,11 @@ export async function rolesAt(nucleus: string, personId: string): Promise<string
 
 // Save one person's changed details in one call (Edit details). Throws SaveError: 'offline' when nothing was
 // sent, 'unconfirmed' when no answer came back, 'refused' with the server's words and code otherwise.
-export async function saveDetails(nucleus: string, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
+export async function saveDetails(nucleus: string | null, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
   let res: Response;
   try {
-    res = await sendJson('/api/person-details', 'PATCH', { nucleus, individualId, patch });
+    res = await sendJson('/api/person-details', 'PATCH', { ...(nucleus === null ? {} : { nucleus }), individualId, patch });
   } catch {
     throw new SaveError('unconfirmed');
   }
@@ -97,10 +99,10 @@ export async function saveDetails(nucleus: string, individualId: string, patch: 
 
 // Set (warning given) or clear (null) a person's caution (stage 5), apart from the main Save. Returns the caution now
 // set, or null once cleared; throws with the server's words on a refusal.
-export async function saveCaution(nucleus: string, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
+export async function saveCaution(nucleus: string | null, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
   const res = set
-    ? await sendJson('/api/person-caution', 'POST', { nucleus, individualId, warning: set.warning, reason: set.reason })
-    : await sendJson('/api/person-caution', 'DELETE', { nucleus, individualId });
+    ? await sendJson('/api/person-caution', 'POST', { ...(nucleus === null ? {} : { nucleus }), individualId, warning: set.warning, reason: set.reason })
+    : await sendJson('/api/person-caution', 'DELETE', { ...(nucleus === null ? {} : { nucleus }), individualId });
   const data = await readJson(res, set ? "Couldn't save the caution" : "Couldn't remove the caution");
   return set ? data.caution : null;
 }
