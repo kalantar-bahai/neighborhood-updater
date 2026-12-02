@@ -5,7 +5,7 @@ import { KIND_LABELS, emptyDefinitionForm, programRef, roleChoices, moveDefiniti
 const def = (over: Partial<ItemDefinition> = {}): ItemDefinition => ({
   id: 'd1', name: 'Grade band', kind: 'CHOICE', options: [{ key: 'lo', label: 'Lower', srpTag: 'lower' }],
   appliesToPlaces: ['p1'], appliesToAges: ['CHILD'], seeRoles: null, editRoles: ['accompanier'],
-  srpTag: null, srpVariants: ['Lower'], position: 2, retired: false, retiredAt: null, valueCount: 3, ...over,
+  srpTag: null, srpVariants: ['Lower'], position: 2, retired: false, retiredAt: null, valueCount: 3, display: 'CHECKBOXES', ...over,
 });
 const form = (over: Partial<DefinitionForm> = {}): DefinitionForm => ({ ...emptyDefinitionForm(1), name: 'School', kind: 'VALUE', ...over });
 
@@ -18,7 +18,7 @@ describe('KIND_LABELS', () => {
 describe('toDefinitionForm / toDefinitionInput', () => {
   it('round-trips a definition', () => {
     const d = def();
-    const { id: _id, retired: _r, retiredAt: _ra, valueCount: _v, ...input } = d;
+    const { id: _id, retired: _r, retiredAt: _ra, valueCount: _v, display: _d, ...input } = d;
     expect(toDefinitionInput(toDefinitionForm(d))).toEqual(input);
   });
   it('trims, turns blanks into null, and splits variants one per line', () => {
@@ -29,6 +29,13 @@ describe('toDefinitionForm / toDefinitionInput', () => {
     expect(toDefinitionInput(form({ options: [{ label: 'x', srpTag: '' }] })).options).toEqual([]);
     const f = form({ kind: 'PROGRAMS', options: [{ key: 'a', label: ' Camp A ', srpTag: ' ' }, { label: '  ', srpTag: '' }] });
     expect(toDefinitionInput(f).options).toEqual([{ key: 'a', label: 'Camp A', srpTag: null }]);
+  });
+  it('sends how a multi-choice list is shown (cluster-notebook #211), and leaves it out for other kinds', () => {
+    const tags = def({ kind: 'PROGRAMS', display: 'TAGS' });
+    expect(toDefinitionForm(tags).display).toBe('TAGS');
+    expect(toDefinitionInput(toDefinitionForm(tags)).display).toBe('TAGS');
+    expect(toDefinitionInput(form({ kind: 'PROGRAMS' })).display).toBe('CHECKBOXES');
+    expect('display' in toDefinitionInput(form({ kind: 'CHOICE', display: 'TAGS' }))).toBe(false);
   });
   it('sends null roles for "anyone who can edit the person"', () => {
     expect(toDefinitionInput(form({ seeAll: true, seeRoles: ['contact'], editAll: false, editRoles: ['contact'] })))

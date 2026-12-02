@@ -342,6 +342,13 @@ describe('diffForm with items', () => {
   it('counts an item change as a change to save', () => {
     expect(hasChanges(base, edit('v', { value: 'Other School' }))).toBe(true);
   });
+  it('sends new options typed in a tag picker with the chosen keys, trimmed and without repeats (ignoring case)', () => {
+    expect(diffForm(base, edit('p', { newOptions: [' Tagalog ', 'tagalog', '  '] })))
+      .toEqual({ items: [{ definitionId: 'p', values: ['x', 'y'], newOptions: ['Tagalog'] }] });
+    expect(diffForm(base, edit('p', { values: [], newOptions: ['Tagalog'] })))
+      .toEqual({ items: [{ definitionId: 'p', values: [], newOptions: ['Tagalog'] }] });
+    expect(diffForm(base, edit('p', { newOptions: [] }))).toEqual({});
+  });
 });
 
 // Entries by year (Summer of Service, cluster-notebook #206). Made-up programs and names.

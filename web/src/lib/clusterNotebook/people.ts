@@ -118,7 +118,7 @@ const PERSON_DETAILS_SELECTION = `
         checks { backgroundCheckExpiration motorVehicleClearance }
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field definitionId status code requestedAt }
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
-        items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } }
+        items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } display }
         contacts { id relationship name phone email } canEditContacts
         caution { ${CAUTION_SELECTION} } canEditCaution
         homeNucleus { id name }

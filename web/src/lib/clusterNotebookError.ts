@@ -133,7 +133,11 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-02 (their #190): cautions.
   CAUTION_WARNING_REQUIRED: { status: 400, message: 'Enter a warning.' },
   CAUTION_TOO_LONG: { status: 400, message: 'The warning can be 200 characters and the reason 1,000 at most.' },
-  ITEM_TAG_IN_USE: { status: 409, message: 'Another item already uses one of these SRP tags.' },
+  // Confirmed with cluster-notebook 2026-12-02 (their #211): shown as they word them. ITEM_TAG_IN_USE names the item
+  // that has the tag ("That tag is already used by Race."); the other two refuse a new option typed in a tag picker.
+  ITEM_TAG_IN_USE: { status: 409, message: null },
+  ITEM_BAD_NEW_OPTION: { status: 400, message: null },
+  ITEM_NEW_OPTION_NOT_ALLOWED: { status: 409, message: null },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),
