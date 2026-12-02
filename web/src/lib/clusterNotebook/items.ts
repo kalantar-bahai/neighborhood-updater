@@ -1,6 +1,7 @@
 import { request } from './request';
 import type { AgeCategory } from './people';
 import type { ItemKind } from '../personEdit';
+import type { EntryChoice, YearEntry } from '../itemEntries';
 
 // Comment item definitions (person edit stage 2a), agreed with cluster-notebook 2026-12-02 (their #177). Administrator
 // or CSO of the cluster only. appliesToPlaces empty: the whole cluster; appliesToAges empty: all ages; seeRoles or
@@ -12,13 +13,16 @@ export interface ItemDefinitionInput {
   appliesToPlaces: string[]; appliesToAges: AgeCategory[];
   seeRoles: string[] | null; editRoles: string[] | null;
   srpTag: string | null; srpVariants: string[]; position: number;
+  // ENTRIES only (cluster-notebook #206): the combinations offered when adding, besides those people already have. Left
+  // out for other kinds. program: an option's key or its tag. An age category here is ignored.
+  known?: Omit<YearEntry, 'ageCategory'>[];
 }
-export interface ItemDefinition extends Omit<ItemDefinitionInput, 'options'> {
-  id: string; options: (ItemOptionDef & { key: string })[];
+export interface ItemDefinition extends Omit<ItemDefinitionInput, 'options' | 'known'> {
+  id: string; options: (ItemOptionDef & { key: string })[]; known?: YearEntry[];
   retired: boolean; retiredAt: string | null; valueCount: number;
 }
 
-const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount';
+const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory }';
 
 export async function itemDefinitions(clusterName: string, includeRetired: boolean): Promise<ItemDefinition[]> {
   const query = `
@@ -63,4 +67,24 @@ export async function restoreItemDefinition(id: string): Promise<ItemDefinition>
     }
   `;
   return (await request<{ restoreItemDefinition: ItemDefinition }>(mutation, { id })).restoreItemDefinition;
+}
+
+// Quick fill for an ENTRIES item (cluster-notebook #206): the years that have entries, newest first, and a year's
+// combinations. Anyone who can edit the item may ask; a FORBIDDEN answer means typing the entry in instead.
+export async function itemEntryYears(definitionId: string): Promise<number[]> {
+  const query = `
+    query ItemEntryYears($definitionId: String!) {
+      itemEntryYears(definitionId: $definitionId)
+    }
+  `;
+  return (await request<{ itemEntryYears: number[] }>(query, { definitionId })).itemEntryYears;
+}
+
+export async function itemEntryChoices(definitionId: string, year: number): Promise<EntryChoice[]> {
+  const query = `
+    query ItemEntryChoices($definitionId: String!, $year: Int!) {
+      itemEntryChoices(definitionId: $definitionId, year: $year) { program name session people }
+    }
+  `;
+  return (await request<{ itemEntryChoices: EntryChoice[] }>(query, { definitionId, year })).itemEntryChoices;
 }

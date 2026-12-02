@@ -46,6 +46,17 @@ describe('parsePatch', () => {
 });
 
 describe('parsePatch: items', () => {
+  it('accepts entries by year (cluster-notebook #206), with or without an age category, and an empty list', () => {
+    const entries = [{ year: 2026, program: 'p1', name: 'Oak', session: 2, ageCategory: 'YOUTH' }, { year: 2025, program: 'p2', name: null, session: null }];
+    expect(parsePatch({ items: [{ definitionId: 'd1', entries }] })).toEqual({ items: [{ definitionId: 'd1', entries }] });
+    expect(parsePatch({ items: [{ definitionId: 'd1', entries: [] }] })).toEqual({ items: [{ definitionId: 'd1', entries: [] }] });
+  });
+  it('refuses entries of the wrong shape', () => {
+    for (const entries of [null, 'x', [{ year: '2026', program: 'p1' }], [{ year: 2026 }], [{ year: 2026, program: 'p1', session: '2' }],
+      [{ year: 2026, program: 'p1', ageCategory: 'ELDER' }], [{ year: 2026, program: 'p1', other: 1 }]]) {
+      expect(parsePatch({ items: [{ definitionId: 'd1', entries }] })).toEqual({ error: 'Wrong value for items' });
+    }
+  });
   it('accepts changed items', () => {
     const items = [{ definitionId: 'd1', value: 'x' }, { definitionId: 'd2', value: null }, { definitionId: 'd3', values: ['a'] }, { definitionId: 'd4', values: null }];
     expect(parsePatch({ items })).toEqual({ items });

@@ -1,4 +1,5 @@
 import { HELD_TEXT } from './people';
+import { entryInput, sortEntries, type YearEntry, type YearEntryInput } from './itemEntries';
 
 // The person edit form (People card, "Edit details"): its values as typed, what a save sends, the checks
 // before sending, and the note under each field. Browser-safe: no server imports.
@@ -33,18 +34,21 @@ export interface PersonFormSource {
 
 // Comment items (confirmed with cluster-notebook 2026-12-02, their #177): the items that apply to the person and that
 // the viewer may see, in admin order. MARKER: value "true" or null. VALUE: free text. CHOICE: an option key.
-// PROGRAMS: option keys in `values`.
-export type ItemKind = 'MARKER' | 'VALUE' | 'CHOICE' | 'PROGRAMS';
+// PROGRAMS: option keys in `values`. ENTRIES (cluster-notebook #206): entries by year in `entries`, its options the programs.
+export type ItemKind = 'MARKER' | 'VALUE' | 'CHOICE' | 'PROGRAMS' | 'ENTRIES';
 export interface PersonItem {
   definitionId: string; name: string; kind: ItemKind; value: string | null; values: string[] | null;
   options: { key: string; label: string }[]; canEdit: boolean;
+  // ENTRIES only; null when none are set.
+  entries?: YearEntry[] | null;
 }
 // cluster-notebook's cap on an item's value, after trimming (ITEM_VALUE_TOO_LONG).
 export const ITEM_VALUE_MAX = 200;
 // An editable item as typed: '' for no value (a MARKER is 'true' or '').
-export interface ItemEntry { kind: ItemKind; value: string; values: string[] }
-// One changed item: `value` for MARKER, VALUE and CHOICE, `values` for PROGRAMS; null clears it.
-export type ItemValueInput = { definitionId: string; value?: string | null; values?: string[] | null };
+export interface ItemEntry { kind: ItemKind; value: string; values: string[]; entries?: YearEntry[] }
+// One changed item: `value` for MARKER, VALUE and CHOICE, `values` for PROGRAMS; null clears it. `entries` for ENTRIES: the
+// whole list in order, empty clears it.
+export type ItemValueInput = { definitionId: string; value?: string | null; values?: string[] | null; entries?: YearEntryInput[] };
 
 export interface PersonForm {
   firstName: string; familyName: string; sex: Sex | '';
@@ -75,7 +79,9 @@ export function toForm(d: PersonFormSource): PersonForm {
     birthdate: d.birthdate && !estimated ? d.birthdate : '',
     birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
-    items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, { kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])] }])),
+    items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, {
+      kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])], ...(i.kind === 'ENTRIES' ? { entries: sortEntries(i.entries ?? []) } : {}),
+    }])),
     contacts: (d.contacts ?? []).map(c => ({ key: c.id, id: c.id, relationship: c.relationship, name: c.name ?? '', phone: c.phone ?? '', email: c.email ?? '' })),
   };
 }
@@ -133,7 +139,10 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
   for (const [definitionId, a] of Object.entries(after.items)) {
     const b = before.items[definitionId];
     if (!b) continue;
-    if (a.kind === 'PROGRAMS') {
+    if (a.kind === 'ENTRIES') {
+      const next = (a.entries ?? []).map(entryInput);
+      if (JSON.stringify(next) !== JSON.stringify((b.entries ?? []).map(entryInput))) items.push({ definitionId, entries: next });
+    } else if (a.kind === 'PROGRAMS') {
       const next = [...new Set(a.values)];
       const prev = new Set(b.values);
       if (next.length !== prev.size || next.some(v => !prev.has(v))) items.push({ definitionId, values: next.length ? next : null });

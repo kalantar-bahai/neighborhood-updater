@@ -344,6 +344,28 @@ describe('diffForm with items', () => {
   });
 });
 
+// Entries by year (Summer of Service, cluster-notebook #206). Made-up programs and names.
+describe('ENTRIES items', () => {
+  const camp = { year: 2025, program: 'p1', name: 'Oak', session: 1, ageCategory: 'YOUTH' as const };
+  const team = { year: 2026, program: 'p2', name: null, session: null, ageCategory: null };
+  const sos = (entries: PersonItem['entries']) => item({ definitionId: 's', kind: 'ENTRIES', entries, options: [{ key: 'p1', label: 'Camp' }, { key: 'p2', label: 'Team' }] });
+
+  it('reads the entries newest year first, and none as an empty list', () => {
+    expect(withItems([sos([camp, team])]).items.s).toEqual({ kind: 'ENTRIES', value: '', values: [], entries: [team, camp] });
+    expect(withItems([sos(null)]).items.s.entries).toEqual([]);
+  });
+  it('sends the whole list in order when it changes, leaving out an age category not chosen', () => {
+    const base = withItems([sos([camp])]);
+    const added = { ...base, items: { s: { ...base.items.s, entries: [team, camp] } } };
+    expect(diffForm(base, base)).toEqual({});
+    expect(diffForm(base, added)).toEqual({ items: [{ definitionId: 's', entries: [{ year: 2026, program: 'p2', name: null, session: null }, camp] }] });
+  });
+  it('clears with an empty list', () => {
+    const base = withItems([sos([camp])]);
+    expect(diffForm(base, { ...base, items: { s: { ...base.items.s, entries: [] } } })).toEqual({ items: [{ definitionId: 's', entries: [] }] });
+  });
+});
+
 describe('contacts', () => {
   const mother = { id: 'c1', relationship: 'MOTHER' as const, name: 'Ada Example', phone: '919-555-0100', email: null };
   const withContacts = form({ contacts: toForm(source({ contacts: [mother] })).contacts });

@@ -928,3 +928,13 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 - A CHOICE with an `srpTag` needs a distinct `srpTag` on every option, and no option's tag may equal another option's label (`ITEM_BAD_OPTIONS`). It is written `#TAG=<option srpTag>`.
 - `PersonDetails.comment { segments { text definitionId } }`: `definitionId` is null for text not converted to an item.
 - `comment` and `srpComments` are null unless the caller is an Administrator or CSO of the cluster.
+
+## Entries by year (Summer of Service), confirmed with cluster-notebook 2026-12-02 (their #206, PR #207; issue #231)
+
+- `ItemKind` gains `ENTRIES`. `PersonItem.entries: [ItemEntry!]` (null when none); its `options` are the programs. `ItemEntry { year: Int!, program: String! (option key), name: String, session: Int, ageCategory: AgeCategory }`. `ageCategory` is the stored category; null means it wasn't known when the entry was made.
+- The person's own category, for filling it in when adding, is `PersonDetails.individual.ageCategory`.
+- Saving: `ItemValueInput.entries: [ItemEntryInput!]`, the whole list in order; an empty list clears it. `ItemEntryInput { year!, program!, name, session, ageCategory }`; leaving out `ageCategory` means the person's own.
+- Checks (`ITEM_BAD_VALUE`): year 1900–2100; a program of the item; name `^[A-Za-z0-9]*[A-Za-z][A-Za-z0-9]*$`, 40 at most (it becomes part of SRP's tag); session 1–99; no duplicates. A duplicate is the same year, program, name (ignoring case) and session; no name and no session count as values.
+- Quick fill: `itemEntryYears(definitionId): [Int!]!`, newest first. `itemEntryChoices(definitionId, year): [{ program, name, session, people }]`: the year's combinations people have (people = count) and that year's known entries (people 0 when nobody has them yet), ordered by program in option order, then name ignoring case (none first), then session (none first). Both are FORBIDDEN unless the caller could see the item for someone in its cluster; the app then offers typing the entry in.
+- Admin: `ItemDefinition.known: [ItemEntry!]!`; `ItemDefinitionInput.known` is optional (default []), left out for other kinds (a non-empty list there is `ITEM_BAD_OPTIONS`). A known entry's program is an option's key or its tag, so a program added in the same save can be used. Its `ageCategory` is ignored, it is checked like a person's entry, and duplicates are merged. An ENTRIES item needs an SRP tag on the item and on every program (`ITEM_BAD_OPTIONS`).
+- SRP: like any tagged item, an `ITEM` fieldSync row with its definitionId when an edit changes its tags, with the same statuses and codes. Changing only an age category doesn't touch SRP.

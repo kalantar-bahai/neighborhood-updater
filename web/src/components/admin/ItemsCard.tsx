@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { AdminPlace, AgeCategory, ItemDefinition } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import {
-  KIND_LABELS, emptyDefinitionForm, hasOptions, moveDefinition, roleChoices, toDefinitionForm, toDefinitionInput, validateDefinition,
+  KIND_LABELS, emptyDefinitionForm, hasOptions, moveDefinition, programRef, roleChoices, toDefinitionForm, toDefinitionInput, validateDefinition,
   type DefinitionErrors, type DefinitionForm,
 } from '@/lib/itemDefinitions';
 import { AGE_LABELS } from '@/lib/people';
@@ -222,7 +222,7 @@ function DefinitionEditor({ cluster, editing, places, onDone, onCancel, onRetire
 
         {hasOptions(form.kind) && (
           <fieldset style={FIELDSET}>
-            <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Options</legend>
+            <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>{form.kind === 'ENTRIES' ? 'Programs' : 'Options'}</legend>
             {form.options.map((o, i) => {
               const inUse = Boolean(o.key && editing.options.has(o.key) && editing.valueCount > 0);
               return (
@@ -239,6 +239,41 @@ function DefinitionEditor({ cluster, editing, places, onDone, onCancel, onRetire
             <button type="button" disabled={saving} onClick={() => set('options', [...form.options, { label: '', srpTag: '' }])}
               style={{ ...BTN, color: '#2b6cb0', alignSelf: 'flex-start' }}>+ Add option</button>
             {errors.options && <div style={ERROR}>{errors.options}</div>}
+          </fieldset>
+        )}
+
+        {form.kind === 'ENTRIES' && (
+          <fieldset style={FIELDSET}>
+            <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Offered when adding</legend>
+            <div style={{ fontSize: 13, color: '#718096' }}>Year · program · name · session (#). Combinations people already have are offered too.</div>
+            {form.known.map((k, i) => {
+              const setRow = (over: Partial<typeof k>) => set('known', form.known.map((x, j) => (j === i ? { ...x, ...over } : x)));
+              return (
+                <div key={i} style={{ display: 'flex', gap: 4 }}>
+                  <input aria-label={`Offered ${i + 1} year`} inputMode="numeric" maxLength={4} placeholder="year" value={k.year} disabled={saving} autoComplete="off"
+                    style={{ ...INPUT, flex: '0 0 62px', padding: '8px 6px' }} onChange={ev => setRow({ year: ev.target.value })} />
+                  <select aria-label={`Offered ${i + 1} program`} value={k.program} disabled={saving} style={{ ...INPUT, flex: '1 1 0', minWidth: 0, padding: '8px 4px' }} onChange={ev => setRow({ program: ev.target.value })}>
+                    <option value="" />
+                    {form.options.map(o => programRef(o)).some(r => r === k.program) || !k.program ? null : <option value={k.program}>{k.program}</option>}
+                    {form.options.map((o, j) => {
+                      const ref = programRef(o);
+                      return ref && o.label.trim() ? <option key={j} value={ref}>{o.label.trim()}</option> : null;
+                    })}
+                  </select>
+                  <input aria-label={`Offered ${i + 1} name`} placeholder="name" value={k.name} maxLength={40} disabled={saving} autoComplete="off"
+                    style={{ ...INPUT, flex: '1 1 0', minWidth: 0, padding: '8px 6px' }} onChange={ev => setRow({ name: ev.target.value })} />
+                  <input aria-label={`Offered ${i + 1} session`} inputMode="numeric" maxLength={2} placeholder="#" value={k.session} disabled={saving} autoComplete="off"
+                    style={{ ...INPUT, flex: '0 0 40px', padding: '8px 4px', textAlign: 'center' }} onChange={ev => setRow({ session: ev.target.value })} />
+                  <button type="button" disabled={saving} aria-label={`Remove offered ${i + 1}`} onClick={() => set('known', form.known.filter((_, j) => j !== i))}
+                    style={{ ...BTN, minWidth: 36, padding: '0 6px' }}>✕</button>
+                </div>
+              );
+            })}
+            <button type="button" disabled={saving}
+              onClick={() => set('known', [...form.known, { year: String(new Date().getFullYear()), program: '', name: '', session: '' }])}
+              style={{ ...BTN, color: '#2b6cb0', alignSelf: 'flex-start' }}>+ Add combination</button>
+            <div style={{ fontSize: 13, color: '#718096' }}>A new program can be picked once it has a tag.</div>
+            {errors.known && <div style={ERROR}>{errors.known}</div>}
           </fieldset>
         )}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDefinition } from './clusterNotebook';
-import { KIND_LABELS, emptyDefinitionForm, roleChoices, moveDefinition, toDefinitionForm, toDefinitionInput, validateDefinition, type DefinitionForm } from './itemDefinitions';
+import { KIND_LABELS, emptyDefinitionForm, programRef, roleChoices, moveDefinition, toDefinitionForm, toDefinitionInput, validateDefinition, type DefinitionForm } from './itemDefinitions';
 
 const def = (over: Partial<ItemDefinition> = {}): ItemDefinition => ({
   id: 'd1', name: 'Grade band', kind: 'CHOICE', options: [{ key: 'lo', label: 'Lower', srpTag: 'lower' }],
@@ -11,7 +11,7 @@ const form = (over: Partial<DefinitionForm> = {}): DefinitionForm => ({ ...empty
 
 describe('KIND_LABELS', () => {
   it('names every kind', () => {
-    expect(Object.keys(KIND_LABELS).sort()).toEqual(['CHOICE', 'MARKER', 'PROGRAMS', 'VALUE']);
+    expect(Object.keys(KIND_LABELS).sort()).toEqual(['CHOICE', 'ENTRIES', 'MARKER', 'PROGRAMS', 'VALUE']);
   });
 });
 
@@ -96,5 +96,38 @@ describe('roleChoices', () => {
   it('offers the item roles, then any other role already on the definition', () => {
     const roles = roleChoices(['ABM-Assistant', 'contact']).map(r => r.role);
     expect(roles).toEqual(['accompanier', 'contact', 'ATC', 'ATC-Collaborator', 'CIC', 'CIC-Collaborator', 'LSA', 'abm-assistant', 'ABM-Assistant']);
+  });
+});
+
+// Entries by year (Summer of Service, cluster-notebook #206). Made-up programs and names.
+describe('ENTRIES definitions', () => {
+  const programs = [{ key: 'p1', label: 'Camp', srpTag: 'CMP' }, { label: 'Service Team', srpTag: 'TEAM' }];
+  const sos = (over: Partial<DefinitionForm> = {}) => form({ name: 'Summer of Service', kind: 'ENTRIES', srpTag: 'SOS', options: programs, ...over });
+  const row = (over: Partial<DefinitionForm['known'][number]> = {}) => ({ year: '2026', program: 'p1', name: 'Oak', session: '2', ...over });
+
+  it('reads and sends the known list; leaves it out for other kinds', () => {
+    const d = def({ kind: 'ENTRIES', srpTag: 'SOS', known: [{ year: 2026, program: 'p1', name: 'Oak', session: 2, ageCategory: null }, { year: 2025, program: 'p1', name: null, session: null, ageCategory: null }] });
+    const f = toDefinitionForm(d);
+    expect(f.known).toEqual([row(), row({ year: '2025', name: '', session: '' })]);
+    expect(toDefinitionInput(f).known).toEqual([{ year: 2026, program: 'p1', name: 'Oak', session: 2 }, { year: 2025, program: 'p1', name: null, session: null }]);
+    expect(toDefinitionInput(form({ known: [row()] }))).not.toHaveProperty('known');
+    expect(toDefinitionForm(def()).known).toEqual([]);
+  });
+  it('names a program by its key, or a new one by its tag', () => {
+    expect(programRef(programs[0])).toBe('p1');
+    expect(programRef(programs[1])).toBe('TEAM');
+    expect(programRef({ srpTag: ' ' })).toBeNull();
+  });
+  it('passes a tagged item with tagged programs and good known entries', () => {
+    expect(validateDefinition(sos({ known: [row(), row({ program: 'TEAM', name: '', session: '' })] }))).toEqual({});
+  });
+  it('needs an SRP tag on the item and on every program', () => {
+    expect(validateDefinition(sos({ srpTag: '' }))).toEqual({ srpTag: 'Entries by year need an SRP tag' });
+    expect(validateDefinition(sos({ options: [programs[0], { label: 'Team', srpTag: '' }] }))).toEqual({ options: 'Give every program a tag' });
+  });
+  it('checks each known entry like a person\'s, naming the row', () => {
+    expect(validateDefinition(sos({ known: [row(), row({ year: '1800' })] }))).toEqual({ known: 'Row 2: Enter a year from 1900 to 2100' });
+    expect(validateDefinition(sos({ known: [row({ program: 'gone' })] }))).toEqual({ known: 'Row 1: Choose a program' });
+    expect(validateDefinition(sos({ known: [row(), row({ name: 'OAK' })] }))).toEqual({ known: 'Row 2: Already listed' });
   });
 });

@@ -91,7 +91,8 @@ export interface PersonValues {
 // address, phones and emails are our values and may be ahead of `srp`. srp is null when the person isn't in
 // SRP. fieldSync is the latest state per field; a field sent cleanly is left out.
 export interface PersonDetails extends PersonValues {
-  individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
+  // ageCategory: filled in when adding an entry by year (confirmed with cluster-notebook 2026-12-02, their #206).
+  individual: PersonSummary & { ageCategory?: AgeCategory | null }; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
   srpComments: string | null; checks: PersonChecks | null;
   canEdit: boolean; srp: PersonValues | null; fieldSync: PersonFieldSync[];
   // Stage 4: what was recognised in the address, and where it is (the latest recorded for that building or street
@@ -113,11 +114,11 @@ export interface PersonDetails extends PersonValues {
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
-        individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate srpComments
+        individual { ${PERSON_SUMMARY_SELECTION} ageCategory } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field definitionId status code requestedAt }
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
-        items { definitionId name kind value values options { key label } canEdit }
+        items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } }
         contacts { id relationship name phone email } canEditContacts
         caution { ${CAUTION_SELECTION} } canEditCaution
         homeNucleus { id name }

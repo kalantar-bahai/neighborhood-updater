@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { createItemDefinition, itemDefinitions, restoreItemDefinition, retireItemDefinition, updateItemDefinition, type ItemDefinitionInput } from './items';
+import { createItemDefinition, itemDefinitions, itemEntryChoices, itemEntryYears, restoreItemDefinition, retireItemDefinition, updateItemDefinition, type ItemDefinitionInput } from './items';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
 });
 
-const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount';
+const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory }';
 const def = { id: 'd1', name: 'School', kind: 'VALUE', options: [], appliesToPlaces: [], appliesToAges: [], seeRoles: null, editRoles: null, srpTag: '#SCH=', srpVariants: [], position: 1, retired: false, retiredAt: null, valueCount: 0 };
 const input: ItemDefinitionInput = { name: 'School', kind: 'VALUE', options: [], appliesToPlaces: [], appliesToAges: [], seeRoles: null, editRoles: null, srpTag: '#SCH=', srpVariants: [], position: 1 };
 const sent = () => {
@@ -50,5 +50,23 @@ describe('item definitions (stage 2a, cluster-notebook #177)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { restoreItemDefinition: def } }));
     expect((await restoreItemDefinition('d1')).retired).toBe(false);
     expect(sent().query).toContain(`restoreItemDefinition(id: $id) { ${SELECTION} }`);
+  });
+});
+
+describe('quick fill for entries by year (cluster-notebook #206)', () => {
+  test('lists the years with entries', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { itemEntryYears: [2026, 2025] } }));
+    expect(await itemEntryYears('d1')).toEqual([2026, 2025]);
+    const { variables, query } = sent();
+    expect(variables).toEqual({ definitionId: 'd1' });
+    expect(query).toContain('itemEntryYears(definitionId: $definitionId)');
+  });
+  test('lists the combinations for a year', async () => {
+    const choice = { program: 'p1', name: 'Oak', session: 2, people: 0 };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { itemEntryChoices: [choice] } }));
+    expect(await itemEntryChoices('d1', 2026)).toEqual([choice]);
+    const { variables, query } = sent();
+    expect(variables).toEqual({ definitionId: 'd1', year: 2026 });
+    expect(query).toContain('itemEntryChoices(definitionId: $definitionId, year: $year) { program name session people }');
   });
 });

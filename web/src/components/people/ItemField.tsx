@@ -20,6 +20,8 @@ export function itemText(item: PersonItem): string | null {
     case 'VALUE': return item.value?.trim() || null;
     case 'CHOICE': return item.value ? label(item.value) : null;
     case 'PROGRAMS': return item.values?.length ? item.values.map(label).join(', ') : null;
+    // Shown by EntriesField, not here.
+    case 'ENTRIES': return item.entries?.length ? `${item.entries.length}` : null;
   }
 }
 
@@ -96,5 +98,7 @@ function ItemInput({ item, entry, disabled, describedBy, onChange }: {
           </div>
         </fieldset>
       );
+    case 'ENTRIES':
+      return null;
   }
 }
