@@ -13,7 +13,8 @@ const LABEL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#2d3
 const ERROR: React.CSSProperties = { fontSize: 13, color: '#c53030' };
 
 export function CautionField({ nucleus, individualId, caution, canAdd, disabled, onChanged }: {
-  nucleus: string; individualId: string; caution: Caution | null;
+  // null: opened from Home's search (#220).
+  nucleus: string | null; individualId: string; caution: Caution | null;
   // May set a caution where there is none.
   canAdd: boolean;
   disabled: boolean;

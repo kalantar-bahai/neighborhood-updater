@@ -99,10 +99,10 @@ export async function saveDetails(nucleus: string | null, individualId: string, 
 
 // Set (warning given) or clear (null) a person's caution (stage 5), apart from the main Save. Returns the caution now
 // set, or null once cleared; throws with the server's words on a refusal.
-export async function saveCaution(nucleus: string, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
+export async function saveCaution(nucleus: string | null, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
   const res = set
-    ? await sendJson('/api/person-caution', 'POST', { nucleus, individualId, warning: set.warning, reason: set.reason })
-    : await sendJson('/api/person-caution', 'DELETE', { nucleus, individualId });
+    ? await sendJson('/api/person-caution', 'POST', { ...(nucleus === null ? {} : { nucleus }), individualId, warning: set.warning, reason: set.reason })
+    : await sendJson('/api/person-caution', 'DELETE', { ...(nucleus === null ? {} : { nucleus }), individualId });
   const data = await readJson(res, set ? "Couldn't save the caution" : "Couldn't remove the caution");
   return set ? data.caution : null;
 }
