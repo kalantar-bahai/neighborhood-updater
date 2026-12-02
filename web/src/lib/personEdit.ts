@@ -14,12 +14,30 @@ export interface PersonFormSource {
   // birthdateIsEstimated: null when unknown (a date read from SRP); only true shows the date as a year.
   birthdate: string | null; birthdateIsEstimated: boolean | null;
   address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+  items?: PersonItem[];
 }
+
+// Comment items (confirmed with cluster-notebook 2026-12-02, their #177): the items that apply to the person and that
+// the viewer may see, in admin order. MARKER: value "true" or null. VALUE: free text. CHOICE: an option key.
+// PROGRAMS: option keys in `values`.
+export type ItemKind = 'MARKER' | 'VALUE' | 'CHOICE' | 'PROGRAMS';
+export interface PersonItem {
+  definitionId: string; name: string; kind: ItemKind; value: string | null; values: string[] | null;
+  options: { key: string; label: string }[]; canEdit: boolean;
+}
+// cluster-notebook's cap on an item's value, after trimming (ITEM_VALUE_TOO_LONG).
+export const ITEM_VALUE_MAX = 200;
+// An editable item as typed: '' for no value (a MARKER is 'true' or '').
+export interface ItemEntry { kind: ItemKind; value: string; values: string[] }
+// One changed item: `value` for MARKER, VALUE and CHOICE, `values` for PROGRAMS; null clears it.
+export type ItemValueInput = { definitionId: string; value?: string | null; values?: string[] | null };
 
 export interface PersonForm {
   firstName: string; familyName: string; sex: Sex | '';
   ageMode: AgeMode; birthdate: string; birthYear: string;
   address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+  // Editable items only, keyed by definitionId: a read-only item is shown, never sent.
+  items: Record<string, ItemEntry>;
 }
 
 // Absent = unchanged, null = clear. A birthdate or an estimated birth year, never both.
@@ -27,9 +45,10 @@ export type PersonDetailsPatch = Partial<{
   firstName: string; familyName: string | null; sex: Sex;
   birthdate: string; estimatedBirthYear: number;
   address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
+  items: ItemValueInput[];
 }>;
 
-export type FormErrors = Partial<Record<keyof PersonForm, string>>;
+export type FormErrors = Partial<Record<Exclude<keyof PersonForm, 'items'>, string>>;
 
 export function toForm(d: PersonFormSource): PersonForm {
   const estimated = d.birthdate !== null && d.birthdateIsEstimated === true;
@@ -39,6 +58,7 @@ export function toForm(d: PersonFormSource): PersonForm {
     birthdate: d.birthdate && !estimated ? d.birthdate : '',
     birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
+    items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, { kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])] }])),
   };
 }
 
@@ -81,6 +101,21 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
     if (!sameList(next, cleanList(before[key]))) patch[key] = next;
   }
   if (after.devotionalHost !== before.devotionalHost) patch.devotionalHost = after.devotionalHost;
+
+  const items: ItemValueInput[] = [];
+  for (const [definitionId, a] of Object.entries(after.items)) {
+    const b = before.items[definitionId];
+    if (!b) continue;
+    if (a.kind === 'PROGRAMS') {
+      const next = [...new Set(a.values)];
+      const prev = new Set(b.values);
+      if (next.length !== prev.size || next.some(v => !prev.has(v))) items.push({ definitionId, values: next.length ? next : null });
+    } else {
+      const value = a.value.trim();
+      if (value !== b.value.trim()) items.push({ definitionId, value: value || null });
+    }
+  }
+  if (items.length) patch.items = items;
   return patch;
 }
 
@@ -210,7 +245,7 @@ export function saveFailureMessage(e: SaveError): string {
 
 // The field a refusal belongs to, so its words show under that field. BIRTHDATE_* go to whichever age input
 // is shown.
-export const CODE_FIELD: Partial<Record<string, keyof PersonForm>> = {
+export const CODE_FIELD: Partial<Record<string, keyof FormErrors>> = {
   FIRST_NAME_REQUIRED: 'firstName',
   SEX_REQUIRED: 'sex',
   BIRTHDATE_REQUIRED: 'birthdate',

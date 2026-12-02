@@ -5,7 +5,7 @@ import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
 import type { Household } from './households';
 import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
-import type { DevotionalHost, PersonDetailsPatch, PersonFieldSync, Sex } from '../personEdit';
+import type { DevotionalHost, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '../personEdit';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -93,13 +93,17 @@ export interface PersonDetails extends PersonValues {
   // Stage 4: what was recognised in the address, and where it is (the latest recorded for that building or street
   // and number; null when none). Confirmed with cluster-notebook 2026-12-02 (their #181, #183).
   addressParts?: AddressParts | null; location?: AddressLocation | null;
+  // Confirmed with cluster-notebook 2026-12-02 (their #177): only items that apply to the person and that the caller
+  // may see, live definitions only, in admin order.
+  items: PersonItem[];
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
         individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }
-        addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }`;
+        addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
+        items { definitionId name kind value values options { key label } canEdit }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

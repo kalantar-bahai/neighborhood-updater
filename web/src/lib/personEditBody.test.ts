@@ -35,3 +35,18 @@ describe('parsePatch', () => {
     expect(parsePatch({ birthdate: '1990-04-02', estimatedBirthYear: 1990 })).toEqual({ error: 'Give a birthdate or an estimated birth year, not both' });
   });
 });
+
+describe('parsePatch: items', () => {
+  it('accepts changed items', () => {
+    const items = [{ definitionId: 'd1', value: 'x' }, { definitionId: 'd2', value: null }, { definitionId: 'd3', values: ['a'] }, { definitionId: 'd4', values: null }];
+    expect(parsePatch({ items })).toEqual({ items });
+  });
+  it('refuses a malformed item', () => {
+    expect(parsePatch({ items: 'x' })).toEqual({ error: 'Wrong value for items' });
+    expect(parsePatch({ items: [] })).toEqual({ error: 'Wrong value for items' });
+    expect(parsePatch({ items: [{ value: 'x' }] })).toEqual({ error: 'Wrong value for items' });
+    expect(parsePatch({ items: [{ definitionId: 'd1', value: 1 }] })).toEqual({ error: 'Wrong value for items' });
+    expect(parsePatch({ items: [{ definitionId: 'd1', values: [1] }] })).toEqual({ error: 'Wrong value for items' });
+    expect(parsePatch({ items: [{ definitionId: 'd1', other: 'x' }] })).toEqual({ error: 'Wrong value for items' });
+  });
+});

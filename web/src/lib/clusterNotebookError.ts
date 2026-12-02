@@ -108,6 +108,11 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   BAD_LOCATION: { status: 400, message: "That location can't be used. Try again." },
   ADDRESS_NAME_REQUIRED: { status: 400, message: 'Enter both names.' },
   ADDRESS_MERGE_SAME: { status: 409, message: 'Those are already the same name.' },
+  // Confirmed with cluster-notebook 2026-12-02 (their #177): comment items in a save. ITEM_NOT_EDITABLE refuses the whole
+  // save (the item's rules changed while the screen was open).
+  ITEM_NOT_EDITABLE: { status: 409, message: "One of these items can't be changed now. Close and open again." },
+  ITEM_BAD_VALUE: { status: 400, message: "One of these items has a value it can't take." },
+  ITEM_VALUE_TOO_LONG: { status: 400, message: 'An item can be 200 characters at most.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),

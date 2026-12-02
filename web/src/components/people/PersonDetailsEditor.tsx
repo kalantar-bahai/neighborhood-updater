@@ -9,12 +9,13 @@ import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
+import { ItemField } from './ItemField';
 import { btn } from './shared';
 import { suggestAddresses } from '@/lib/addressSuggest';
 import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
 import { sendJson } from '@/lib/apiClient';
 
-// "Edit details" (People card): one person's name, sex, age, address, phones, emails and devotional hosting,
+// "Edit details" (People card): one person's name, sex, age, address, phones, emails, devotional hosting and items,
 // saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.
 
 const LABEL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#2d3748' };
@@ -22,18 +23,18 @@ const INPUT: React.CSSProperties = { fontSize: 16, padding: '8px 10px', borderRa
 const CHOICE: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, fontSize: 15, padding: '8px 12px', border: '1px solid #cbd5e0', borderRadius: 6, cursor: 'pointer' };
 
 // Each form field and the PersonField its sending state is kept under.
-const SYNC_FIELD: Partial<Record<keyof PersonForm, PersonField>> = {
+const SYNC_FIELD: Partial<Record<keyof FormErrors, PersonField>> = {
   firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', birthYear: 'BIRTHDATE',
   address: 'ADDRESS', phones: 'PHONES', emails: 'EMAILS', devotionalHost: 'DEVOTIONAL_HOST',
 };
 // The order fields appear in, for focusing the first one with an error.
-const ORDER: (keyof PersonForm)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'devotionalHost'];
+const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'devotionalHost'];
 // How often to re-read while a change is on its way to SRP (the same as moves).
 const POLL_MS = 10_000;
-const inputId = (f: keyof PersonForm) => `person-edit-${f}`;
-const noteId = (f: keyof PersonForm) => `person-edit-${f}-note`;
+const inputId = (f: keyof FormErrors) => `person-edit-${f}`;
+const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 // Ties an input to its note, so a screen reader reads the error when the input gets focus.
-const describe = (f: keyof PersonForm, error: string | undefined) => ({ 'aria-describedby': noteId(f), 'aria-invalid': Boolean(error) });
+const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-describedby': noteId(f), 'aria-invalid': Boolean(error) });
 
 // The line under a field: its error, else its sending state. A pending state is the ⏳ moves use (owner, Q35).
 function Note({ id, error, note }: { id: string; error?: string; note: FieldNote | null }) {
@@ -105,16 +106,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const dirty = hasChanges(baseline, form);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
-    setErrors(e => ({ ...e, [key]: undefined }));
+    if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
     setJustSaved(false);
   };
 
-  const noteFor = (f: keyof PersonForm): FieldNote | null => {
+  const noteFor = (f: keyof FormErrors): FieldNote | null => {
     const field = SYNC_FIELD[f];
     const sync = field && saved.fieldSync.find(s => s.field === field);
     return sync ? fieldSyncNote(sync, srpText(sync.field, saved.srp)) : null;
   };
-  const errorFor = (f: keyof PersonForm) => errors[f];
+  const errorFor = (f: keyof FormErrors) => errors[f];
 
   // After an unconfirmed save, re-read the person so the panel shows what was really saved, and ask about
   // discarding only if the typed changes aren't in it (#173).
@@ -359,6 +360,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           </div>
           <Note id={noteId('devotionalHost')} error={errorFor('devotionalHost')} note={noteFor('devotionalHost')} />
         </fieldset>
+
+        {saved.items.map(item => (
+          <ItemField key={item.definitionId} item={item} entry={form.items[item.definitionId]} disabled={saving}
+            onChange={next => set('items', { ...form.items, [item.definitionId]: next })} />
+        ))}
       </div>
 
       <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>

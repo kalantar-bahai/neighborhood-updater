@@ -138,6 +138,7 @@ describe('getPersonDetails', () => {
     checks: { backgroundCheckExpiration: '2027-01-01', motorVehicleClearance: true },
     firstName: 'Ana', familyName: 'Lopez', sex: 'FEMALE', birthdate: '1992-01-01', birthdateIsEstimated: true, devotionalHost: null,
     canEdit: true, srp: null, fieldSync: [{ field: 'ADDRESS', status: 'ON_ITS_WAY', code: null, requestedAt: '2026-11-29T10:00:00Z' }],
+    items: [],
   };
 
   test('sends both variables, selects checks, returns the object as given', async () => {
@@ -154,6 +155,7 @@ describe('getPersonDetails', () => {
     expect(q).toContain('srp { firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost }');
     expect(q).toContain('fieldSync { field status code requestedAt }');
     expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
+    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
   });
 
   test('with no nucleus, sends a query that has no nucleusName at all', async () => {
@@ -185,6 +187,7 @@ describe('updatePersonDetails', () => {
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch)');
     expect(q).toContain('fieldSync { field status code requestedAt }');
+    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
   });
 });
 
