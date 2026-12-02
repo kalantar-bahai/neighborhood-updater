@@ -211,10 +211,12 @@ export function splitName(firstName: string): { firstName: string; familyName: s
 
 // --- What SRP has, and each field's sending state -------------------------------------------------------
 
-export type PersonField = 'FIRST_NAME' | 'FAMILY_NAME' | 'SEX' | 'BIRTHDATE' | 'ADDRESS' | 'PHONES' | 'EMAILS' | 'DEVOTIONAL_HOST';
+// ITEM: one comment item mapped to SRP, named by definitionId (stage 2b).
+export type PersonField = 'FIRST_NAME' | 'FAMILY_NAME' | 'SEX' | 'BIRTHDATE' | 'ADDRESS' | 'PHONES' | 'EMAILS' | 'DEVOTIONAL_HOST' | 'ITEM';
 export type PersonFieldSyncStatus = 'NOT_IN_SRP' | 'NOT_SENT_YET' | 'ON_ITS_WAY' | 'HELD' | 'CONFLICT' | 'REFUSED' | 'FAILED';
 // The latest state per field; a field sent cleanly has none. After a CONFLICT the field holds SRP's kept value.
-export interface PersonFieldSync { field: PersonField; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
+// Confirmed with cluster-notebook 2026-12-02 (their #188): definitionId is set on ITEM rows only.
+export interface PersonFieldSync { field: PersonField; definitionId?: string | null; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
 export type FieldNote = { tone: 'wait' | 'error'; text: string };
 
 const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
@@ -235,6 +237,8 @@ export function srpText(field: PersonField, values: PersonFormSource | null): st
     case 'PHONES': return values.phones.length ? values.phones.join(', ') : NOTHING;
     case 'EMAILS': return values.emails.length ? values.emails.join(', ') : NOTHING;
     case 'DEVOTIONAL_HOST': return values.devotionalHost ? 'Yes' : 'No';
+    // An item's SRP value isn't read back; itemSyncNote words its notes without it.
+    case 'ITEM': return NOTHING;
   }
 }
 
@@ -244,6 +248,8 @@ const FIELD_REFUSALS: Record<string, string> = {
   INVALID_VALUE: "SRP won't accept this value",
   OUTSIDE_WRITABLE_SCOPE: "SRP doesn't let us change this person",
   NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
+  // Confirmed with cluster-notebook 2026-12-02 (their #188), on an ITEM row.
+  COMMENTS_LAYOUT: "SRP's comment needs tidying in SRP first",
 };
 
 // The note under a field. `srpHas` is srpText of the field, used for a conflict.
@@ -316,6 +322,13 @@ export function saveAnswerError(status: number, data: { details?: unknown; error
 export function hasChanges(before: PersonForm, after: PersonForm): boolean {
   if (Object.keys(diffForm(before, after)).length > 0) return true;
   return (before.sex !== '' && after.sex === '') || (age(before) !== null && age(after) === null);
+}
+
+// The note under one item (stage 2b): its own ITEM row. A conflict can't say what SRP has: its value isn't read back.
+export function itemSyncNote(sync: PersonFieldSync[], definitionId: string): FieldNote | null {
+  const s = sync.find(x => x.field === 'ITEM' && x.definitionId === definitionId);
+  if (s?.status === 'CONFLICT') return { tone: 'error', text: 'SRP has a different value. Your change was not sent.' };
+  return fieldSyncNote(s, null);
 }
 
 // Whether any field shows the pending mark, so the open screen re-reads until it changes (as moves do).

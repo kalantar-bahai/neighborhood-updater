@@ -915,3 +915,16 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 - From a search result, the popup always reads `personDetails` without a nucleus. The person's home nucleus may be one whose details the caller can't see, for example when they were found through a role elsewhere.
 - `updatePersonDetails(individualId, patch, nucleusId?)`: `nucleusId` is optional, and the rule is still canEdit. With a nucleus, the app still sends the original `String!` mutation. `PATCH /api/person-details` and `POST /api/person-location` without `nucleus` leave the check to the server.
 - `PersonMatch.individual` is the same PersonSummary, so `household { size }` can be selected.
+
+## Items sent to SRP (person edit stage 2b), confirmed with cluster-notebook 2026-12-02 (their #188; issue #226)
+
+- `PersonField` gains `ITEM`, and `PersonFieldSync` gains `definitionId` (null on basic fields). There is one ITEM row per mapped item that a waiting edit changed, with the usual statuses. Until the owner switches COMMENTS on, they read `NOT_SENT_YET` (`SRP_CANNOT_TAKE_YET`).
+- `REFUSED` with code `COMMENTS_LAYOUT` on an ITEM row means SRP's comment needs tidying in SRP first.
+- Save refusals:
+  - `ITEM_VALUE_NOT_TAGGABLE`: a tagged VALUE takes one word, with no spaces, no `#` and no trailing punctuation.
+  - `COMMENT_TOO_LONG`: SRP's comment would pass 4,000 characters.
+- Definition refusal: `ITEM_TAG_IN_USE`, when a tag or variant is already used by another item in the cluster, retired ones included.
+- Tags now start and end with a letter or digit.
+- A CHOICE with an `srpTag` needs a distinct `srpTag` on every option, and no option's tag may equal another option's label (`ITEM_BAD_OPTIONS`). It is written `#TAG=<option srpTag>`.
+- `PersonDetails.comment { segments { text definitionId } }`: `definitionId` is null for text not converted to an item.
+- `comment` and `srpComments` are null unless the caller is an Administrator or CSO of the cluster.

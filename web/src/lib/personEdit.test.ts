@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource, type PersonItem,
 } from './personEdit';
 

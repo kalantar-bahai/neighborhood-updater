@@ -113,6 +113,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ITEM_NOT_EDITABLE: { status: 409, message: "One of these items can't be changed now. Close and open again." },
   ITEM_BAD_VALUE: { status: 400, message: "One of these items has a value it can't take." },
   ITEM_VALUE_TOO_LONG: { status: 400, message: 'An item can be 200 characters at most.' },
+  // Confirmed with cluster-notebook 2026-12-02 (their #188): items written into SRP's comment. Wording with the owner.
+  ITEM_VALUE_NOT_TAGGABLE: { status: 400, message: 'An item sent to SRP takes one word: no spaces, no #, no punctuation at the end.' },
+  COMMENT_TOO_LONG: { status: 400, message: 'Comment too long for SRP.' },
   // Confirmed with cluster-notebook 2026-12-02 (their #177): item definitions (Admin page).
   ITEM_NAME_REQUIRED: { status: 400, message: 'Enter a name.' },
   ITEM_NAME_TOO_LONG: { status: 400, message: 'The name can be 80 characters at most.' },
@@ -130,6 +133,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-02 (their #190): cautions.
   CAUTION_WARNING_REQUIRED: { status: 400, message: 'Enter a warning.' },
   CAUTION_TOO_LONG: { status: 400, message: 'The warning can be 200 characters and the reason 1,000 at most.' },
+  ITEM_TAG_IN_USE: { status: 409, message: 'Another item already uses one of these SRP tags.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),

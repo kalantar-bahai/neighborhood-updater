@@ -37,6 +37,21 @@ describe('toDefinitionForm / toDefinitionInput', () => {
 });
 
 describe('validateDefinition', () => {
+  it('needs a tag to end in a letter or digit (stage 2b)', () => {
+    expect(validateDefinition(form({ srpTag: 'SCH-' }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpTag: 'SCH.' }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpTag: 'A' }))).toEqual({});
+    expect(validateDefinition(form({ srpVariants: 'sch_' }))).toEqual({ srpVariants: 'Letters and digits, with - _ . only between them' });
+  });
+  it('needs a distinct tag on every option of a tagged list, none equal to another option\'s name (stage 2b)', () => {
+    const choice = (options: { label: string; srpTag: string }[], srpTag = 'GB') => validateDefinition(form({ kind: 'CHOICE', srpTag, options }));
+    expect(choice([{ label: 'Lower', srpTag: 'lo' }, { label: 'Upper', srpTag: 'hi' }])).toEqual({});
+    expect(choice([{ label: 'Lower', srpTag: 'lo' }, { label: 'Upper', srpTag: '' }])).toEqual({ options: 'Give every option a tag' });
+    expect(choice([{ label: 'Lower', srpTag: 'lo' }, { label: 'Upper', srpTag: 'LO' }])).toEqual({ options: 'Two options have the same tag' });
+    expect(choice([{ label: 'Lower', srpTag: 'upper' }, { label: 'Upper', srpTag: 'hi' }])).toEqual({ options: "A tag is another option's name" });
+    expect(choice([{ label: 'Lower', srpTag: 'lower' }, { label: 'Upper', srpTag: 'upper' }])).toEqual({});
+    expect(choice([{ label: 'Lower', srpTag: '' }, { label: 'Upper', srpTag: '' }], '')).toEqual({});
+  });
   it('passes a plain text item', () => {
     expect(validateDefinition(form())).toEqual({});
   });
@@ -52,12 +67,12 @@ describe('validateDefinition', () => {
   it('takes SRP tags as letters, digits, - _ . without #', () => {
     expect(validateDefinition(form({ srpTag: 'SCH' }))).toEqual({});
     expect(validateDefinition(form({ srpTag: 'sos-camp_1.2' }))).toEqual({});
-    expect(validateDefinition(form({ srpTag: '#SCH' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
-    expect(validateDefinition(form({ srpTag: 'SCH=' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
-    expect(validateDefinition(form({ srpTag: '-SCH' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
-    expect(validateDefinition(form({ srpTag: 'x'.repeat(41) }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
-    expect(validateDefinition(form({ srpVariants: 'sch\n#School' }))).toEqual({ srpVariants: 'Letters, digits, - _ . only, without #' });
-    expect(validateDefinition(form({ kind: 'CHOICE', options: [{ label: 'A', srpTag: '#a' }] }))).toEqual({ options: 'Tags: letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ srpTag: '#SCH' }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpTag: 'SCH=' }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpTag: '-SCH' }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpTag: 'x'.repeat(41) }))).toEqual({ srpTag: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ srpVariants: 'sch\n#School' }))).toEqual({ srpVariants: 'Letters and digits, with - _ . only between them' });
+    expect(validateDefinition(form({ kind: 'CHOICE', options: [{ label: 'A', srpTag: '#a' }] }))).toEqual({ options: 'Tags: letters and digits, with - _ . only between them' });
   });
   it('needs a role when limited to roles', () => {
     expect(validateDefinition(form({ seeAll: false, seeRoles: [] }))).toEqual({ seeRoles: 'Choose a role' });
