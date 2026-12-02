@@ -862,3 +862,26 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
 - Roles for seeRoles/editRoles (exact strings): accompanier, contact, ATC, ATC-Collaborator, CIC, CIC-Collaborator, LSA,
   abm-assistant. Administrator and CSO of the cluster always may, so they aren't offered.
 - appliesToPlaces: any place id from `adminPlaces`; the app offers localities and nuclei.
+
+## Contacts (person edit stage 3), confirmed with cluster-notebook 2026-12-02 (issue #221)
+
+A person's contacts (usually a child's parents). They are kept in our app only and never sent to SRP.
+
+- `enum ContactRelationship { MOTHER FATHER GUARDIAN OTHER }`
+- `type PersonContact { id: String!, relationship: ContactRelationship!, name: String, phone: String, email: String }`. Each contact has one phone and one email.
+- `PersonDetails` gains `contacts: [PersonContact!]!` (in order) and `canEditContacts: Boolean!`.
+  - The list is empty when `canEditContacts` is false.
+  - Who may see and edit contacts is fixed: anyone who may edit the person, and an Administrator or CSO always.
+  - The planned `contactSettings` / `setContactSettings` were dropped.
+- `PersonDetailsPatch.contacts: [ContactInput!]` (`ContactInput { id: String, relationship: ContactRelationship!, name, phone, email }`) goes in the same `updatePersonDetails` save. It is the whole list, in order, like phones:
+  - a contact with an id is kept and updated;
+  - a contact without an id is added;
+  - a contact left out is removed (archived).
+
+  The app sends the list only when it changed. Empty values are sent as null, and a new row left blank is dropped.
+- Refusals, by `extensions.code`:
+  - `CONTACT_EMPTY`: a contact needs a name, phone or email.
+  - `CONTACT_NAME_TOO_LONG`: the name is over 80 characters.
+  - `CONTACT_VALUE_TOO_LONG`: a phone or email is over 200 characters.
+  - `CONTACT_NOT_FOUND`: the id is unknown.
+  - `FORBIDDEN`.

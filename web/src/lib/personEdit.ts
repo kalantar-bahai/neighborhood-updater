@@ -7,6 +7,18 @@ export type Sex = 'FEMALE' | 'MALE';
 export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
 // How the age is entered: a full birthdate, or an estimated birth year (SRP keeps an estimated year, not an age).
 export type AgeMode = 'birthdate' | 'year';
+// Confirmed with cluster-notebook 2026-12-02 (stage 3): a person's contacts (usually a child's parents), kept in our
+// app only, never sent to SRP. One phone and one email each; a name, phone or email is needed.
+export type Relationship = 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER';
+export const RELATIONSHIP_LABELS: Record<Relationship, string> = { MOTHER: 'Mother', FATHER: 'Father', GUARDIAN: 'Guardian', OTHER: 'Other' };
+export interface PersonContact { id: string; relationship: Relationship; name: string | null; phone: string | null; email: string | null }
+// A row as typed. id null: added in this dialog. relationship '': not chosen yet (a new row). key: React's, never sent.
+export interface ContactRow { key: string; id: string | null; relationship: Relationship | ''; name: string; phone: string; email: string }
+export interface ContactInput { id: string | null; relationship: Relationship; name: string | null; phone: string | null; email: string | null }
+export const CONTACT_NAME_MAX = 80;
+export const CONTACT_VALUE_MAX = 200;
+let newContacts = 0;
+export const emptyContact = (): ContactRow => ({ key: `new-${++newContacts}`, id: null, relationship: '', name: '', phone: '', email: '' });
 
 // The values the form starts from (a subset of PersonDetails).
 export interface PersonFormSource {
@@ -15,6 +27,8 @@ export interface PersonFormSource {
   birthdate: string | null; birthdateIsEstimated: boolean | null;
   address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
   items?: PersonItem[];
+  // Absent from SRP's values; empty when the viewer can't edit contacts.
+  contacts?: PersonContact[];
 }
 
 // Comment items (confirmed with cluster-notebook 2026-12-02, their #177): the items that apply to the person and that
@@ -38,6 +52,7 @@ export interface PersonForm {
   address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
   // Editable items only, keyed by definitionId: a read-only item is shown, never sent.
   items: Record<string, ItemEntry>;
+  contacts: ContactRow[];
 }
 
 // Absent = unchanged, null = clear. A birthdate or an estimated birth year, never both.
@@ -46,6 +61,8 @@ export type PersonDetailsPatch = Partial<{
   birthdate: string; estimatedBirthYear: number;
   address: string | null; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
   items: ItemValueInput[];
+  // The whole list in order: with an id a contact is kept, without one added, and one left out removed.
+  contacts: ContactInput[];
 }>;
 
 export type FormErrors = Partial<Record<Exclude<keyof PersonForm, 'items'>, string>>;
@@ -59,6 +76,7 @@ export function toForm(d: PersonFormSource): PersonForm {
     birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
     items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, { kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])] }])),
+    contacts: (d.contacts ?? []).map(c => ({ key: c.id, id: c.id, relationship: c.relationship, name: c.name ?? '', phone: c.phone ?? '', email: c.email ?? '' })),
   };
 }
 
@@ -73,6 +91,15 @@ function cleanList(list: string[]): string[] {
 }
 
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+const isBlankContact = (c: ContactRow) => !c.name.trim() && !c.phone.trim() && !c.email.trim();
+// A new row nobody filled in is dropped; any other row is sent (validateContacts has checked it).
+function cleanContacts(rows: ContactRow[]): ContactInput[] {
+  return rows.filter(c => !(c.id === null && c.relationship === '' && isBlankContact(c))).map(c => ({
+    id: c.id, relationship: c.relationship as Relationship,
+    name: c.name.trim() || null, phone: c.phone.trim() || null, email: c.email.trim() || null,
+  }));
+}
 
 // The age as entered, or null when none.
 function age(f: PersonForm): { birthdate: string } | { year: string } | null {
@@ -116,6 +143,8 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
     }
   }
   if (items.length) patch.items = items;
+  const contacts = cleanContacts(after.contacts);
+  if (JSON.stringify(contacts) !== JSON.stringify(cleanContacts(before.contacts))) patch.contacts = contacts;
   return patch;
 }
 
@@ -149,6 +178,20 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
 
   // SRP won't take clearing an address (srp-client review, 2026-11-29); someone it has none for may stay without.
   if (opts.inSrp && before.address.trim() && !f.address.trim()) errors.address = 'Enter an address';
+  return errors;
+}
+
+// Each contact row's problem, by its index. Limits confirmed with cluster-notebook 2026-12-02.
+export function validateContacts(rows: ContactRow[]): Record<number, string> {
+  const errors: Record<number, string> = {};
+  rows.forEach((c, i) => {
+    if (isBlankContact(c)) {
+      if (c.id !== null || c.relationship !== '') errors[i] = 'Enter a name, phone or email';
+    } else if (c.relationship === '') errors[i] = 'Choose one';
+    else if (c.name.trim().length > CONTACT_NAME_MAX) errors[i] = 'Name too long';
+    else if (c.phone.trim().length > CONTACT_VALUE_MAX) errors[i] = 'Phone too long';
+    else if (c.email.trim().length > CONTACT_VALUE_MAX) errors[i] = 'Email too long';
+  });
   return errors;
 }
 
@@ -253,6 +296,10 @@ export const CODE_FIELD: Partial<Record<string, keyof FormErrors>> = {
   BIRTH_TWO_WAYS: 'birthdate',
   ADDRESS_REQUIRED: 'address',
   HOUSEHOLD_CHANGE_PENDING: 'address',
+  CONTACT_EMPTY: 'contacts',
+  CONTACT_NAME_TOO_LONG: 'contacts',
+  CONTACT_VALUE_TOO_LONG: 'contacts',
+  CONTACT_NOT_FOUND: 'contacts',
 };
 
 // What a save's answer means. A server failure without a code (a 5xx: a timeout or a lost connection on the
