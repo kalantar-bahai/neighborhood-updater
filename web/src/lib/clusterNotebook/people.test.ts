@@ -153,6 +153,7 @@ describe('getPersonDetails', () => {
     expect(q).toContain('firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost canEdit');
     expect(q).toContain('srp { firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost }');
     expect(q).toContain('fieldSync { field status code requestedAt }');
+    expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
   });
 
   test('with no nucleus, sends a query that has no nucleusName at all', async () => {

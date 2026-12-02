@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByAddress, type AddressParts } from './addressGroups';
+import { canRecordLocation, groupByAddress, type AddressParts } from './addressGroups';
 
 const parts = (over: Partial<AddressParts>): AddressParts => ({ number: null, street: null, streetKey: null, building: null, buildingKey: null, unit: null, ...over });
 const row = (name: string, p: AddressParts | null) => ({ name, addressParts: p });
@@ -40,5 +40,15 @@ describe('groupByAddress', () => {
   });
   it('gives no Other group when every address is recognised', () => {
     expect(groupByAddress([rows[0]], book).map(g => g.title)).toEqual(['Elm Street']);
+  });
+});
+
+describe('canRecordLocation (stage 4b)', () => {
+  it('needs a building, or a street with a number', () => {
+    expect(canRecordLocation(parts({ building: 'Elm Apts', buildingKey: 'elm apartments' }))).toBe(true);
+    expect(canRecordLocation(parts({ number: '4', street: 'Elm St', streetKey: 'elm st' }))).toBe(true);
+    expect(canRecordLocation(parts({ street: 'Elm St', streetKey: 'elm st' }))).toBe(false);
+    expect(canRecordLocation(null)).toBe(false);
+    expect(canRecordLocation(undefined)).toBe(false);
   });
 });

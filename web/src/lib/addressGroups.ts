@@ -44,3 +44,9 @@ export function groupByAddress<R extends { name: string; addressParts?: AddressP
   if (other.length) out.push({ key: 'other', title: 'Other', rows: other.sort((a, b) => byText(a.name, b.name)) });
   return out;
 }
+
+// Whether a location can be recorded for this address (stage 4b): cluster-notebook needs a building, or a street with a
+// house number (ADDRESS_NOT_RECOGNISED otherwise).
+export function canRecordLocation(p: AddressParts | null | undefined): boolean {
+  return Boolean(p && (p.buildingKey || (p.streetKey && p.number)));
+}
