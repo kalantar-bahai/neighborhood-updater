@@ -158,7 +158,8 @@ describe('getPersonDetails', () => {
     expect(q).toContain('comment { segments { text definitionId } }');
     expect(q).toContain('homeNucleus { id name }');
     expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
-    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
+    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } }');
+    expect(q).toContain('ageCategory } estimatedAge');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
     expect(q).toContain('caution { warning reason setAt canEdit } canEditCaution');
   });
@@ -201,7 +202,7 @@ describe('updatePersonDetails', () => {
     expect(q).toContain('updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch)');
     expect(q).toContain('fieldSync { field definitionId status code requestedAt }');
     expect(q).toContain('comment { segments { text definitionId } }');
-    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
+    expect(q).toContain('items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } }');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
   });
 });

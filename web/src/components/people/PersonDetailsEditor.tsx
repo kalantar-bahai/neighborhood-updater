@@ -10,6 +10,7 @@ import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { ItemField } from './ItemField';
+import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
 import { CommentSegments } from './CommentSegments';
 import { btn } from './shared';
@@ -376,10 +377,15 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <Note id={noteId('devotionalHost')} error={errorFor('devotionalHost')} note={noteFor('devotionalHost')} />
         </fieldset>
 
-        {saved.items.map(item => (
-          <ItemField key={item.definitionId} item={item} entry={form.items[item.definitionId]} disabled={saving}
-            note={itemSyncNote(saved.fieldSync, item.definitionId)} onChange={next => set('items', { ...form.items, [item.definitionId]: next })} />
-        ))}
+        {saved.items.map(item => {
+          const props = {
+            item, entry: form.items[item.definitionId], disabled: saving, note: itemSyncNote(saved.fieldSync, item.definitionId),
+            onChange: (next: PersonForm['items'][string]) => set('items', { ...form.items, [item.definitionId]: next }),
+          };
+          return item.kind === 'ENTRIES'
+            ? <EntriesField key={item.definitionId} {...props} ownAge={saved.individual.ageCategory ?? null} thisYear={Number(localToday().slice(0, 4))} />
+            : <ItemField key={item.definitionId} {...props} />;
+        })}
 
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
       </div>

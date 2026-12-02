@@ -6,12 +6,22 @@ import type { PersonDetailsPatch } from './personEdit';
 const isString = (v: unknown) => typeof v === 'string';
 const isList = (v: unknown) => Array.isArray(v) && v.every(isString);
 const nullable = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
-const ITEM_KEYS = new Set(['definitionId', 'value', 'values']);
+const ITEM_KEYS = new Set(['definitionId', 'value', 'values', 'entries']);
+// An entry by year (cluster-notebook #206); ageCategory left out means the person's own.
+const ENTRY_KEYS = new Set(['year', 'program', 'name', 'session', 'ageCategory']);
+const isEntry = (v: unknown) => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const e = v as Record<string, unknown>;
+  return Object.keys(e).every(k => ENTRY_KEYS.has(k)) && Number.isInteger(e.year) && isString(e.program)
+    && (e.name === undefined || nullable(isString)(e.name)) && (e.session === undefined || e.session === null || Number.isInteger(e.session))
+    && (e.ageCategory === undefined || ['CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'].includes(e.ageCategory as string));
+};
 const isItem = (v: unknown) => {
   if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
   return Object.keys(o).every(k => ITEM_KEYS.has(k)) && typeof o.definitionId === 'string' && o.definitionId !== ''
-    && (!('value' in o) || nullable(isString)(o.value)) && (!('values' in o) || nullable(isList)(o.values));
+    && (!('value' in o) || nullable(isString)(o.value)) && (!('values' in o) || nullable(isList)(o.values))
+    && (!('entries' in o) || (Array.isArray(o.entries) && o.entries.every(isEntry)));
 };
 const CONTACT_KEYS = ['id', 'relationship', 'name', 'phone', 'email'];
 const isContact = (v: unknown) => {

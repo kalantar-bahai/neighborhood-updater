@@ -5,6 +5,7 @@ import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow }
 import type { Caution, PersonDetails } from '@/lib/clusterNotebook';
 import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
+import type { EntryChoice } from '@/lib/itemEntries';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
 
@@ -106,3 +107,19 @@ export async function saveCaution(nucleus: string | null, individualId: string, 
   const data = await readJson(res, set ? "Couldn't save the caution" : "Couldn't remove the caution");
   return set ? data.caution : null;
 }
+
+// Quick fill for an item of entries by year (cluster-notebook #206). Null when it can't be had (refused, offline or
+// failed): Edit details then offers typing the entry in, which always works.
+async function entryQuickFill<T>(query: string, key: 'years' | 'choices'): Promise<T | null> {
+  try {
+    const res = await fetch(`/api/item-entries?${query}`);
+    if (!res.ok) return null;
+    return ((await res.json())[key] as T) ?? null;
+  } catch {
+    return null;
+  }
+}
+export const fetchEntryYears = (definitionId: string) =>
+  entryQuickFill<number[]>(`definitionId=${encodeURIComponent(definitionId)}`, 'years');
+export const fetchEntryChoices = (definitionId: string, year: number) =>
+  entryQuickFill<EntryChoice[]>(`definitionId=${encodeURIComponent(definitionId)}&year=${year}`, 'choices');
