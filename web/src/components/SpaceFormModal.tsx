@@ -57,6 +57,7 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
       portal
       onBackdropClick={onClose}
       onEscape={onClose}
+      role="dialog" aria-modal="true" aria-label={initial ? 'Edit space' : 'Add a space'}
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 440, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

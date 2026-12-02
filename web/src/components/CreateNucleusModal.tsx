@@ -113,6 +113,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
     <Modal
       onBackdropClick={onClose}
       onEscape={onClose}
+      role="dialog" aria-modal="true" aria-label={preset?.parent ? `New Child ${nucleusType}` : `New ${nucleusType}`}
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 420, width: '100%' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>

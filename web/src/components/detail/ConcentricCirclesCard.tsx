@@ -72,6 +72,8 @@ export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardO
           light
           portal
           onBackdropClick={() => setEstimateEdit(null)}
+          onEscape={() => setEstimateEdit(null)}
+          role="dialog" aria-modal="true" aria-label={ESTIMATE_LABELS[estimateEdit.key]}
           onSubmit={e => { e.preventDefault(); saveEstimate(); }}
           style={{ background: 'white', borderRadius: 8, padding: 16, width: '100%', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 10 }}
         >

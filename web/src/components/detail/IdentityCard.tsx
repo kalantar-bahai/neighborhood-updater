@@ -197,6 +197,7 @@ export default function IdentityCard({ identityOpen, setIdentityOpen, form, deta
           light
           portal
           onBackdropClick={() => setMembersIn(null)}
+          onEscape={() => setMembersIn(null)}
           role="dialog" aria-modal="true" aria-labelledby="members-in-text"
           style={{ background: 'white', borderRadius: 8, padding: 16, width: '100%', maxWidth: 360, display: 'flex', flexDirection: 'column', gap: 10 }}
         >
