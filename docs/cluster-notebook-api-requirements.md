@@ -820,3 +820,13 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
 - **No nucleus:** people at a Locality or the Cluster give `nucleus: null`, and `placeName` names where they are. The app shows "… → Chapel Hill (no nucleus)".
 - **Cost:** a fixed number of queries whatever the cluster's size; no index.
 - **App:** one call per cluster of the user's nuclei, 300 ms after typing stops, 2+ characters, limit 20.
+
+## Addresses (person edit stage 4a), confirmed with cluster-notebook 2026-12-02 (their #181; issue #216)
+
+- `NucleusPerson.addressParts` and `PersonDetails.addressParts`: `AddressParts {number street streetKey building buildingKey unit}`,
+  null when the address is hidden or nothing in it is recognised ("Other"). A building has no street: with a house
+  number it's a street, without one a building, unless a street word says otherwise ("Elm St, Apt 3"). Keys are
+  normalised for grouping ("S. Elm St" / "South Elm Street"; "Elm Apts" / "Elm Apartments"); street and building are as written.
+- `nucleus.group(includeChildren).addressBook {streets [AddressName {name key}] buildings [AddressName {name key}]}`: each key
+  once under its most used spelling, from the group's people whose details the caller may see (empty otherwise),
+  sorted by name. Group headers use the book's name for the key. Stage 4b's merges feed the same book.
