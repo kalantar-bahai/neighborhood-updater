@@ -17,11 +17,13 @@ export function fetchPeople(nucleus: string, includeChildren = false): Promise<{
     .then(res => readJson(res, 'Failed to load people'));
 }
 
-// One person's details. Never throws: a failure comes back as status 'error'.
-export async function fetchDetails(nucleus: string, personId: string): Promise<Details> {
+// One person's details. Never throws: a failure comes back as status 'error'. With no nucleus (Home's person search,
+// #220), the server decides who may read them.
+export async function fetchDetails(nucleus: string | null, personId: string): Promise<Details> {
   let next: Details;
   try {
-    const res = await fetch(`/api/person-details?nucleus=${encodeURIComponent(nucleus)}&individualId=${encodeURIComponent(personId)}`);
+    const at = nucleus === null ? '' : `nucleus=${encodeURIComponent(nucleus)}&`;
+    const res = await fetch(`/api/person-details?${at}individualId=${encodeURIComponent(personId)}`);
     if (res.status === 404) {
       next = { personId, status: 'none' };
     } else if (res.ok) {

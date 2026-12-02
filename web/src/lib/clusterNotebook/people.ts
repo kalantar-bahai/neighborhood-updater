@@ -7,6 +7,7 @@ import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
 import { CAUTION_SELECTION, type Caution } from './cautions';
 import type { DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '../personEdit';
+import type { NucleusRef } from './group';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -104,6 +105,8 @@ export interface PersonDetails extends PersonValues {
   contacts: PersonContact[]; canEditContacts: boolean;
   // Stage 5 (cluster-notebook #190): null when none is set. canEditCaution: may set one (an Administrator or CSO).
   caution?: Caution | null; canEditCaution?: boolean;
+  // The person's nucleus, for a link from Home's search (#220); null when they're in none.
+  homeNucleus?: NucleusRef | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -113,7 +116,8 @@ const PERSON_DETAILS_SELECTION = `
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
         items { definitionId name kind value values options { key label } canEdit }
         contacts { id relationship name phone email } canEditContacts
-        caution { ${CAUTION_SELECTION} } canEditCaution`;
+        caution { ${CAUTION_SELECTION} } canEditCaution
+        homeNucleus { id name }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.
@@ -269,4 +273,17 @@ export async function unhideIndividual(individualId: string, nucleusName: string
   `;
   const data = await request<{ unhideIndividual: NucleusPerson | null }>(mutation, { individualId, nucleusName });
   return data.unhideIndividual;
+}
+
+// Home's person search (#220). Confirmed with cluster-notebook 2026-12-02: every word typed must appear in the first
+// name, family name or nickname, ignoring case and accents; ordered by family name, then first name; only people the
+// caller may open (hidden people included); limit 1-50, `more` when there are more; under 2 characters, nothing.
+export interface PersonMatch { individual: PersonSummary & { household?: { size: number } | null }; homeNucleus: NucleusRef | null }
+export async function findPeople(search: string, limit: number): Promise<{ people: PersonMatch[]; more: boolean }> {
+  const query = `
+    query FindPeople($search: String!, $limit: Int) {
+      findPeople(search: $search, limit: $limit) { people { individual { ${PERSON_SUMMARY_SELECTION} household { size } } homeNucleus { id name } } more }
+    }
+  `;
+  return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, { search, limit })).findPeople;
 }

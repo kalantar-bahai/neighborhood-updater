@@ -901,3 +901,14 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
   - `NOT_FOUND`;
   - `CAUTION_WARNING_REQUIRED`;
   - `CAUTION_TOO_LONG` (a warning over 200 characters or a reason over 1,000, after trimming).
+
+## Home: search for a person, confirmed with cluster-notebook 2026-12-02 (issue #220)
+
+- `findPeople(search: String!, limit: Int = 10): PersonMatches!`, where `PersonMatches { people: [PersonMatch!]!, more: Boolean! }` and `PersonMatch { individual: PersonSummary!, homeNucleus: NucleusRef }` (null means no nucleus).
+  - Every word typed must appear in the first name, family name or nickname, ignoring case and accents.
+  - Results are ordered by family name, then first name.
+  - `limit` runs from 1 to 50, and `more` means there are more matches the caller may see.
+  - Fewer than 2 characters returns nothing. `FORBIDDEN` when not signed in.
+  - Only people the caller may open are returned, hidden people included. There is no app-side permission check (`/api/people-search`, which needs only a signed-in user).
+- `PersonDetails.homeNucleus: NucleusRef` gives the popup its link to the nucleus.
+- `personDetails` without a nucleus opens anyone the search returns, and returns null for anyone else. `GET /api/person-details` without `nucleus` relies on that.

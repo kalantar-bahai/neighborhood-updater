@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -155,6 +155,7 @@ describe('getPersonDetails', () => {
     expect(q).toContain('firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost canEdit');
     expect(q).toContain('srp { firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost }');
     expect(q).toContain('fieldSync { field status code requestedAt }');
+    expect(q).toContain('homeNucleus { id name }');
     expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
     expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
@@ -332,5 +333,18 @@ describe('hideIndividual / unhideIndividual', () => {
 
     mockFetch.mockResolvedValue(jsonResponse({ data: { unhideIndividual: null } }));
     expect(await unhideIndividual('7', 'Nowhere')).toBeNull();
+  });
+});
+
+describe('findPeople (#220)', () => {
+  test('sends the text and limit and returns the matches as given', async () => {
+    const answer = { people: [{ individual: { id: 'p1' }, homeNucleus: null }], more: false };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { findPeople: answer } }));
+    expect(await findPeople('ada ex', 5)).toEqual(answer);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ search: 'ada ex', limit: 5 });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('findPeople(search: $search, limit: $limit) { people { individual {');
+    expect(q).toContain('household { size } } homeNucleus { id name } } more }');
   });
 });

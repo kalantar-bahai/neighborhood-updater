@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getNucleusId, getPersonDetails, updatePersonDetails } from '@/lib/clusterNotebook';
 import { parsePatch } from '@/lib/personEditBody';
+import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
 // One person's details for the People card's expanded view. 404 also covers "not permitted": cluster-notebook
@@ -12,7 +13,19 @@ export async function GET(req: NextRequest) {
 
   const nucleus = req.nextUrl.searchParams.get('nucleus');
   const individualId = req.nextUrl.searchParams.get('individualId');
-  if (!nucleus || !individualId) return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
+  if (!individualId) return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
+
+  // Without a nucleus (Home's person search, #220): confirmed with cluster-notebook 2026-12-02, it opens anyone the
+  // search returns, and null for anyone else, so the server's answer is the permission check.
+  if (!nucleus) {
+    try {
+      const details = await getPersonDetails(individualId, null);
+      if (details === null) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+      return NextResponse.json({ details });
+    } catch (e: unknown) {
+      return clusterNotebookErrorResponse(e);
+    }
+  }
 
   return withPermission(nucleus, 'read', async () => {
     const details = await getPersonDetails(individualId, nucleus);

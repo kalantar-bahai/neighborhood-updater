@@ -11,6 +11,9 @@ import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
 import { addressHitLine } from '@/lib/addressSearch';
 import { useAddressSearch } from './useAddressSearch';
+import { usePeopleSearch } from './usePeopleSearch';
+import { PersonPopup } from './PersonPopup';
+import { PEOPLE_FIRST, PEOPLE_MORE, personHit } from '@/lib/personSearch';
 
 interface Props {
   rows: NucleusSummary[];
@@ -41,6 +44,12 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const addressResult = useAddressSearch(query, clusters);
   const addressQuery = query.trim();
   const addressHits = addressResult.forQuery === addressQuery ? addressResult.hits : null;
+  // People too (#220): only those the user may open, a few first, then "More" for this search.
+  const [moreFor, setMoreFor] = useState('');
+  const peopleLimit = moreFor === addressQuery ? PEOPLE_MORE : PEOPLE_FIRST;
+  const peopleResult = usePeopleSearch(query, peopleLimit);
+  const peopleShown = peopleResult.forQuery === addressQuery ? peopleResult : null;
+  const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number } | null>(null);
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
@@ -172,6 +181,28 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
           </div>
           {addressQuery.length >= 2 && (
             <div aria-live="polite">
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', padding: '8px 4px 4px' }}>People</div>
+              {peopleShown === null && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>Searching people…</div>}
+              {peopleShown?.failed && <div style={{ fontSize: 12, color: '#c53030', padding: '2px 4px' }}>Couldn&apos;t search people.</div>}
+              {peopleShown && !peopleShown.failed && peopleShown.people.length === 0 && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>No person matches.</div>}
+              {peopleShown?.people.map(m => {
+                const hit = personHit(m);
+                return (
+                  <button key={hit.id} type="button" className="picker-item" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', minWidth: 0 }}
+                    onClick={() => setOpenPerson({ id: hit.id, name: hit.name, nucleus: hit.nucleus, householdSize: m.individual.household?.size ?? 0 })}>
+                    <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>{hit.name}</span>
+                    <span style={{ display: 'block', fontSize: 12, color: '#718096', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>→ {hit.where}</span>
+                  </button>
+                );
+              })}
+              {peopleShown?.more && peopleShown.limit < PEOPLE_MORE && (
+                <button type="button" onClick={() => setMoreFor(addressQuery)}
+                  style={{ background: 'none', border: 'none', padding: '6px 4px', fontSize: 13, color: '#2b6cb0', cursor: 'pointer' }}>More</button>
+              )}
+            </div>
+          )}
+          {addressQuery.length >= 2 && (
+            <div aria-live="polite">
               <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', padding: '8px 4px 4px' }}>Addresses</div>
               {addressHits === null && !addressResult.failed && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>Searching addresses…</div>}
               {addressResult.failed && addressResult.forQuery === addressQuery && <div style={{ fontSize: 12, color: '#c53030', padding: '2px 4px' }}>Couldn&apos;t search addresses.</div>}
@@ -192,6 +223,10 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
             </div>
           )}
         </div>
+      )}
+
+      {openPerson && (
+        <PersonPopup person={openPerson} onClose={() => setOpenPerson(null)} onOpenNucleus={name => { setOpenPerson(null); onSelect(name); }} />
       )}
 
       {!searching && groupingOrder.map(gName => {
