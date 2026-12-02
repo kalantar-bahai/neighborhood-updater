@@ -12,6 +12,7 @@ import * as addressMerges from './address-merges/route';
 import * as clusters from './clusters/route';
 import * as hidden from './hidden/route';
 import * as invitations from './invitations/route';
+import * as items from './items/route';
 import * as log from './log/route';
 import * as move from './move/route';
 import * as noAccount from './no-account/route';
@@ -32,6 +33,7 @@ const behind = () => [
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
+  cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
 ] as unknown as Mock[];
 
 const cluster = 'North';
@@ -49,6 +51,10 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'invitations GET', clusterScoped: true, call: () => invitations.GET(get('admin/invitations', `?cluster=${cluster}`)) },
   { name: 'invitations POST', clusterScoped: true, call: () => invitations.POST(send('admin/invitations', 'POST', { cluster, individualId: 'i1' })) },
   { name: 'invitations PATCH', clusterScoped: true, call: () => invitations.PATCH(send('admin/invitations', 'PATCH', { cluster, id: 'v1', action: 'resend' })) },
+  { name: 'items GET', clusterScoped: true, call: () => items.GET(get('admin/items', `?cluster=${cluster}`)) },
+  { name: 'items POST', clusterScoped: true, call: () => items.POST(send('admin/items', 'POST', { cluster, input: { name: 'School' } })) },
+  { name: 'items PATCH', clusterScoped: true, call: () => items.PATCH(send('admin/items', 'PATCH', { cluster, id: 'd1', input: { name: 'School' } })) },
+  { name: 'items PATCH retire', clusterScoped: true, call: () => items.PATCH(send('admin/items', 'PATCH', { cluster, id: 'd1', action: 'retire' })) },
   { name: 'log GET', clusterScoped: true, call: () => log.GET(get('admin/log', `?cluster=${cluster}`)) },
   { name: 'move POST', clusterScoped: true, call: () => move.POST(send('admin/move', 'POST', { cluster, individualId: 'i1', locationId: 'l1' })) },
   { name: 'no-account GET', clusterScoped: true, call: () => noAccount.GET(get('admin/no-account', `?cluster=${cluster}`)) },
