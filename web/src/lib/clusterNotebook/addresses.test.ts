@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { searchAddresses } from './addresses';
+import { addressAliases, mergeAddressNames, recordLocation, searchAddresses, unmergeAddressNames } from './addresses';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -23,5 +23,44 @@ describe('searchAddresses (#203)', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ clusterName: 'NC-215 Triangle', search: 'example lane', limit: 20 });
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('addressSearch(clusterName: $clusterName, search: $search, limit: $limit) { address nucleus { id name } placeName peopleCount }');
+  });
+});
+
+const sent = () => {
+  const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+  return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
+};
+
+describe('address merges and locations (stage 4b, cluster-notebook #183)', () => {
+  test('lists a cluster\'s merges', async () => {
+    const aliases = [{ kind: 'STREET', aliasName: 'Elmwood St', aliasKey: 'elmwood st', name: 'Elm Street', key: 'elm st' }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { addressAliases: aliases } }));
+    expect(await addressAliases('NC-215 Triangle')).toEqual(aliases);
+    const { q, vars } = sent();
+    expect(vars).toEqual({ clusterName: 'NC-215 Triangle' });
+    expect(q).toContain('addressAliases(clusterName: $clusterName) { kind aliasName aliasKey name key }');
+  });
+  test('merges one name into another, as typed', async () => {
+    const alias = { kind: 'BUILDING', aliasName: 'Elm Apts', aliasKey: 'elm apartments', name: 'Elm Towers', key: 'elm towers' };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { mergeAddressNames: alias } }));
+    expect(await mergeAddressNames('NC-215 Triangle', 'BUILDING', 'Elm Apts', 'Elm Towers')).toEqual(alias);
+    const { q, vars } = sent();
+    expect(vars).toEqual({ clusterName: 'NC-215 Triangle', kind: 'BUILDING', alias: 'Elm Apts', name: 'Elm Towers' });
+    expect(q).toContain('mergeAddressNames(clusterName: $clusterName, kind: $kind, alias: $alias, name: $name) { kind aliasName aliasKey name key }');
+  });
+  test('undoes a merge', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { unmergeAddressNames: true } }));
+    expect(await unmergeAddressNames('NC-215 Triangle', 'STREET', 'Elmwood St')).toBe(true);
+    const { q, vars } = sent();
+    expect(vars).toEqual({ clusterName: 'NC-215 Triangle', kind: 'STREET', alias: 'Elmwood St' });
+    expect(q).toContain('unmergeAddressNames(clusterName: $clusterName, kind: $kind, alias: $alias)');
+  });
+  test('records where a person\'s address is', async () => {
+    const loc = { lat: 35.9, lng: -79.05, accuracy: 12, recordedAt: '2026-12-02T15:00:00Z' };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { recordLocation: loc } }));
+    expect(await recordLocation('p1', 35.9, -79.05, 12)).toEqual(loc);
+    const { q, vars } = sent();
+    expect(vars).toEqual({ individualId: 'p1', lat: 35.9, lng: -79.05, accuracy: 12 });
+    expect(q).toContain('recordLocation(individualId: $individualId, lat: $lat, lng: $lng, accuracy: $accuracy) { lat lng accuracy recordedAt }');
   });
 });

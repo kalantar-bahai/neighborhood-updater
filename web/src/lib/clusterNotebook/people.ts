@@ -4,6 +4,7 @@ import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
 import type { Household } from './households';
 import type { AddressParts } from '../addressGroups';
+import type { AddressLocation } from './addresses';
 import type { DevotionalHost, PersonDetailsPatch, PersonFieldSync, Sex } from '../personEdit';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
@@ -89,12 +90,16 @@ export interface PersonDetails extends PersonValues {
   individual: PersonSummary; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
   srpComments: string | null; checks: PersonChecks | null;
   canEdit: boolean; srp: PersonValues | null; fieldSync: PersonFieldSync[];
+  // Stage 4: what was recognised in the address, and where it is (the latest recorded for that building or street
+  // and number; null when none). Confirmed with cluster-notebook 2026-12-02 (their #181, #183).
+  addressParts?: AddressParts | null; location?: AddressLocation | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
         individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
-        ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }`;
+        ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }
+        addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

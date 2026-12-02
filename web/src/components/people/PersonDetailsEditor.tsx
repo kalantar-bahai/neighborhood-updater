@@ -11,7 +11,8 @@ import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { btn } from './shared';
 import { suggestAddresses } from '@/lib/addressSuggest';
-import type { AddressBook } from '@/lib/addressGroups';
+import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
+import { sendJson } from '@/lib/apiClient';
 
 // "Edit details" (People card): one person's name, sex, age, address, phones, emails and devotional hosting,
 // saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.
@@ -72,6 +73,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const sending = useRef(false);
   // Suggestions show while the address is being typed in; tapping one keeps the spelling the same (stage 4a).
   const [addressFocus, setAddressFocus] = useState(false);
+  // "Record location here" (stage 4b): waiting for the phone's position or the save, and what went wrong.
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState('');
   // Focus goes to the dialog once, when it opens, so Escape and Tab work from the start.
   const opened = useRef(false);
 
@@ -140,6 +144,32 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     if (askToDiscard(baseline, form, confirmed) && !window.confirm('Discard your changes?')) return;
     onClose();
   }
+
+  // The phone's position, with the person's permission, for the address as saved (shared by its building, or its
+  // street and number). Separate from Save: it records at once.
+  function recordLocation() {
+    if (locating) return;
+    if (!('geolocation' in navigator)) { setLocationError('Location not available'); return; }
+    setLocating(true);
+    setLocationError('');
+    navigator.geolocation.getCurrentPosition(async pos => {
+      try {
+        const res = await sendJson('/api/person-location', 'POST', {
+          nucleus, individualId: details.individual.id, lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.location) { setLocationError(data.error || "Couldn't record the location."); return; }
+        const next = { ...saved, location: data.location };
+        setSaved(next);
+        onSaved(next);
+      } catch {
+        setLocationError('No connection. Nothing was recorded.');
+      } finally {
+        setLocating(false);
+      }
+    }, () => { setLocating(false); setLocationError('Location not available'); }, { enableHighAccuracy: true, timeout: 20_000, maximumAge: 0 });
+  }
+  const canLocate = saved.canEdit && canRecordLocation(saved.addressParts) && form.address.trim() === baseline.address.trim();
 
   async function save() {
     if (sending.current || !dirty) return;
@@ -288,6 +318,19 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             </div>
           )}
           <Note id={noteId('address')} error={errorFor('address')} note={noteFor('address')} />
+          {canLocate && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" disabled={saving || locating} onClick={recordLocation} style={btn('white', '#2b6cb0', '#bee3f8')}>
+                {locating ? 'Recording…' : 'Record location here'}
+              </button>
+              {saved.location && (
+                <span style={{ fontSize: 13, color: '#718096' }}>
+                  Recorded {new Date(saved.location.recordedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                </span>
+              )}
+            </div>
+          )}
+          {locationError && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{locationError}</div>}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

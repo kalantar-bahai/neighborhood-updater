@@ -103,6 +103,11 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   BIRTH_TWO_WAYS: { status: 400, message: 'Give a birthdate or an estimated birth year, not both.' },
   ADDRESS_REQUIRED: { status: 400, message: 'Enter an address.' },
   HOUSEHOLD_CHANGE_PENDING: { status: 409, message: "This household's last change hasn't reached SRP yet. Try the address again later." },
+  // Confirmed with cluster-notebook 2026-12-02 (their #183): address merges and locations.
+  ADDRESS_NOT_RECOGNISED: { status: 400, message: 'This address needs a house number or a building name.' },
+  BAD_LOCATION: { status: 400, message: "That location can't be used. Try again." },
+  ADDRESS_NAME_REQUIRED: { status: 400, message: 'Enter both names.' },
+  ADDRESS_MERGE_SAME: { status: 409, message: 'Those are already the same name.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),

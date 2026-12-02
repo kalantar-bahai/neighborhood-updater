@@ -22,6 +22,7 @@ import * as individuals from './individuals/route';
 import * as roles from './roles/route';
 import * as people from './people/route';
 import * as personDetails from './person-details/route';
+import * as personLocation from './person-location/route';
 import * as hide from './hide/route';
 import * as move from './move/route';
 import * as locations from './locations/route';
@@ -44,7 +45,7 @@ const writes = () => [
   cn.hideIndividual, cn.unhideIndividual, cn.moveIndividuals, cn.pushNucleusToSrp, cn.createHousehold,
   cn.addHouseholdMember, cn.removeHouseholdMember, cn.setHouseholdContact, cn.retryHouseholdSrp,
   cn.takeSrpHousehold, cn.createParticipationSpace, cn.updateParticipationSpace, cn.createParticipationRecord,
-  cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails,
+  cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails, cn.recordLocation,
 ] as unknown as Mock[];
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
@@ -70,6 +71,7 @@ const cases: Case[] = [
   { name: 'roles GET', call: () => roles.GET(get('roles', '?nucleus=Alpha')), deny: perms({ canAssignRoles: false }), guarded: reads },
   { name: 'people GET', call: () => people.GET(get('people', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'person-details GET', call: () => personDetails.GET(get('person-details', '?nucleus=Alpha&individualId=i1')), deny: noRead, guarded: reads },
+  { name: 'person-location POST', call: () => personLocation.POST(send('person-location', 'POST', { nucleus: 'Alpha', individualId: 'i1', lat: 35.9, lng: -79, accuracy: 10 })), deny: noRead, guarded: writes },
   { name: 'person-details PATCH', call: () => personDetails.PATCH(send('person-details', 'PATCH', { nucleus: 'Alpha', individualId: 'i1', patch: { firstName: 'Ada' } })), deny: noRead, guarded: writes },
   { name: 'hide POST', call: () => hide.POST(send('hide', 'POST', { nucleus: 'Alpha', individualId: 'i1', hidden: true })), deny: noWrite, guarded: writes },
   { name: 'move POST', call: () => move.POST(send('move', 'POST', { nucleus: 'Alpha', individualId: 'i1', locationId: 'l1' })), deny: noWrite, guarded: writes },
@@ -223,6 +225,35 @@ describe('nucleus/push-srp POST permission entity', () => {
     vi.mocked(cn.pushNucleusToSrp).mockResolvedValue(true as never);
     expect((await post()).status).toBe(200);
     expect(vi.mocked(cn.pushNucleusToSrp).mock.calls).toEqual([['Alpha']]);
+  });
+});
+
+describe('person-location POST (stage 4b)', () => {
+  const post = (body: unknown) => personLocation.POST(send('person-location', 'POST', body));
+  const valid = { nucleus: 'Alpha', individualId: 'i1', lat: 35.9, lng: -79.05, accuracy: 12 };
+  beforeEach(() => { vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canRead: true })); });
+
+  it('records the location and returns it', async () => {
+    const loc = { lat: 35.9, lng: -79.05, accuracy: 12, recordedAt: '2026-12-02T15:00:00Z' };
+    vi.mocked(cn.recordLocation).mockResolvedValue(loc);
+    const res = await post(valid);
+    expect(await res.json()).toEqual({ location: loc });
+    expect(cn.recordLocation).toHaveBeenCalledWith('i1', 35.9, -79.05, 12);
+  });
+  it('refuses a missing person or a bad position without calling the backend', async () => {
+    expect((await post({ ...valid, individualId: '' })).status).toBe(400);
+    expect((await post({ ...valid, lat: 'x' })).status).toBe(400);
+    expect((await post({ ...valid, lng: 200 })).status).toBe(400);
+    expect((await post({ ...valid, accuracy: -1 })).status).toBe(400);
+    expect(cn.recordLocation).not.toHaveBeenCalled();
+  });
+  it('words a refusal', async () => {
+    vi.mocked(cn.recordLocation).mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    expect(await (await post(valid)).json()).toEqual({ error: "You can't edit this person." });
+    vi.mocked(cn.recordLocation).mockRejectedValueOnce(new cn.ClusterNotebookCodedError('m', 'ADDRESS_NOT_RECOGNISED', 'u'));
+    const res = await post(valid);
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe('ADDRESS_NOT_RECOGNISED');
   });
 });
 

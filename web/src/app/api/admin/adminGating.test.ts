@@ -8,6 +8,7 @@ import * as cn from '@/lib/clusterNotebook';
 import { requireAdmin } from '@/lib/adminAccess';
 import { get, send } from '../routeTestSupport';
 import * as accounts from './accounts/route';
+import * as addressMerges from './address-merges/route';
 import * as clusters from './clusters/route';
 import * as hidden from './hidden/route';
 import * as invitations from './invitations/route';
@@ -30,6 +31,7 @@ const behind = () => [
   cn.getInvitations, cn.inviteIndividual, cn.resendInvitation, cn.revokeInvitation, cn.getChangeLog,
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
+  cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
 ] as unknown as Mock[];
 
 const cluster = 'North';
@@ -38,6 +40,9 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'accounts GET', clusterScoped: true, call: () => accounts.GET(get('admin/accounts', `?cluster=${cluster}`)) },
   { name: 'accounts DELETE', clusterScoped: true, call: () => accounts.DELETE(send('admin/accounts', 'DELETE', { cluster, individualId: 'i1' })) },
   { name: 'accounts PATCH', clusterScoped: true, call: () => accounts.PATCH(send('admin/accounts', 'PATCH', { cluster, individualId: 'i1', action: 'restore' })) },
+  { name: 'address-merges GET', clusterScoped: true, call: () => addressMerges.GET(get('admin/address-merges', `?cluster=${cluster}`)) },
+  { name: 'address-merges POST', clusterScoped: true, call: () => addressMerges.POST(send('admin/address-merges', 'POST', { cluster, kind: 'STREET', alias: 'Elmwood St', name: 'Elm Street' })) },
+  { name: 'address-merges DELETE', clusterScoped: true, call: () => addressMerges.DELETE(send('admin/address-merges', 'DELETE', { cluster, kind: 'STREET', alias: 'Elmwood St' })) },
   { name: 'clusters GET', clusterScoped: false, call: () => clusters.GET() },
   { name: 'hidden GET', clusterScoped: true, call: () => hidden.GET(get('admin/hidden', `?cluster=${cluster}`)) },
   { name: 'hidden POST', clusterScoped: true, call: () => hidden.POST(send('admin/hidden', 'POST', { cluster, individualId: 'i1', nucleusName: 'Alpha' })) },

@@ -830,3 +830,14 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
 - `nucleus.group(includeChildren).addressBook {streets [AddressName {name key}] buildings [AddressName {name key}]}`: each key
   once under its most used spelling, from the group's people whose details the caller may see (empty otherwise),
   sorted by name. Group headers use the book's name for the key. Stage 4b's merges feed the same book.
+
+## Address merges and locations (person edit stage 4b), confirmed with cluster-notebook 2026-12-02 (their #183; issue #218)
+
+- Merges (Administrator/CSO of the cluster): `addressAliases(clusterName)` → `[AddressAlias {kind aliasName aliasKey name key}]`;
+  `mergeAddressNames(clusterName, kind: STREET|BUILDING, alias, name)` with both names as typed; `unmergeAddressNames(clusterName,
+  kind, alias)` → Boolean (false when there was no such merge). Merges stay flat and change grouping and suggestions only
+  (`addressParts` keys and `addressBook`), never an address. Codes: ADDRESS_NAME_REQUIRED, ADDRESS_MERGE_SAME, NOT_FOUND.
+- `recordLocation(individualId, lat, lng, accuracy)` → `AddressLocation {lat lng accuracy recordedAt}`, for whoever may edit the
+  person. ADDRESS_NOT_RECOGNISED when the address names no building and no street with a number; BAD_LOCATION.
+- `PersonDetails.location`: the latest recorded for that address, shared by everyone at the same building, or the same street
+  and number. Not on NucleusPerson or Household (not needed yet).
