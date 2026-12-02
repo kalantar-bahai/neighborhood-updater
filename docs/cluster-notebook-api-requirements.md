@@ -951,7 +951,7 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
   - The order of `values` in the answer follows what was sent; it isn't sorted into option order.
 - **Tags:** the label keeps what was typed. The server derives the tag by folding accents and keeping spaces, and the result must pass the tag rule: letters, digits, spaces and `_ . / -`, starting and ending with a letter or digit, 40 characters at most. SRP gets `#Espanol;`.
 - **Refusals,** shown as worded by the server:
-  - ITEM_BAD_NEW_OPTION: "An option can use letters, digits, spaces and . / - _ (at most 40 characters)."
+  - ITEM_BAD_NEW_OPTION: "An option can use letters, digits, spaces and . / - _ (at most 40 characters), starting and ending with a letter or digit."
   - ITEM_TAG_IN_USE: names the other item, for example "That tag is already used by Race."
 - **Who sees the options:** `PersonDetails.items[].options` is served to anyone who can see the item, so suggestions need no admin rights.
 - **Sync:** a person's new value gives the usual ITEM fieldSync row. Creating the option is a definition change: audited, never queued for SRP.
