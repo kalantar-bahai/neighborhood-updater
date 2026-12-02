@@ -71,9 +71,40 @@ export function draftEntry(d: EntryDraft): YearEntry {
 export const emptyDraft = (year: number, ageCategory: AgeCategory | null): EntryDraft =>
   ({ year: String(year), program: '', name: '', session: '', ageCategory: ageCategory ?? '' });
 
-export function choiceEntry(year: number, c: EntryChoice, ageCategory: AgeCategory | null): YearEntry {
-  return { year, program: c.program, name: c.name, session: c.session, ageCategory };
+// The dropdowns when adding (owner, 2026-12-02: one entry at a time from year, program, name and session, not a button
+// per combination). Each offers what that year's combinations have for the choices made so far, with how many people.
+export interface Counted<T> { value: T; people: number }
+
+// The programs used that year first; each group keeps the item's option order. No count: summed over combinations it
+// would count a person once per entry.
+export function programOrder<O extends Option>(programs: O[], choices: EntryChoice[]): O[] {
+  const used = new Set(choices.map(c => c.program));
+  return [...programs.filter(o => used.has(o.key)), ...programs.filter(o => !used.has(o.key))];
 }
+
+function tally<T>(values: { key: string; value: T; people: number }[]): Counted<T>[] {
+  const out = new Map<string, Counted<T>>();
+  for (const v of values) {
+    const seen = out.get(v.key);
+    if (seen) seen.people += v.people; else out.set(v.key, { value: v.value, people: v.people });
+  }
+  return [...out.values()];
+}
+
+// null is "no name". Names that differ only in case are one name, shown as first seen. people is summed over sessions,
+// so someone in two sessions of one name that year counts twice (rare).
+export function nameChoices(choices: EntryChoice[], program: string): Counted<string | null>[] {
+  return tally(choices.filter(c => c.program === program).map(c => ({ key: (c.name ?? '').toLowerCase(), value: c.name, people: c.people })));
+}
+
+// name as typed or picked; blank is no name.
+export function sessionChoices(choices: EntryChoice[], program: string, name: string): Counted<number | null>[] {
+  const want = name.trim().toLowerCase();
+  return tally(choices.filter(c => c.program === program && (c.name ?? '').toLowerCase() === want)
+    .map(c => ({ key: String(c.session), value: c.session, people: c.people })));
+}
+
+export const peopleText = (n: number) => (n === 0 ? 'no one yet' : `${n} ${n === 1 ? 'person' : 'people'}`);
 
 export function entryInput(e: YearEntry): YearEntryInput {
   const { ageCategory, ...rest } = e;
