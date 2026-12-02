@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ENTRY_YEAR_MAX, ENTRY_YEAR_MIN, choiceEntry, draftEntry, emptyDraft, entryInput, entryText, sameEntry, sortEntries, validateDraft, yearChoices,
+  ENTRY_YEAR_MAX, ENTRY_YEAR_MIN, draftEntry, emptyDraft, entryInput, entryText, nameChoices, peopleText, programOrder,
+  sameEntry, sessionChoices, sortEntries, validateDraft, yearChoices,
   type YearEntry,
 } from './itemEntries';
 
@@ -68,14 +69,10 @@ describe('validateDraft', () => {
   });
 });
 
-describe('draftEntry and choiceEntry', () => {
+describe('draftEntry', () => {
   it('trims and turns blanks into null', () => {
     expect(draftEntry({ year: ' 2025 ', program: 'p2', name: ' ', session: '', ageCategory: '' }))
       .toEqual({ year: 2025, program: 'p2', name: null, session: null, ageCategory: null });
-  });
-  it('makes a quick choice into an entry with the age category given', () => {
-    expect(choiceEntry(2026, { program: 'p1', name: 'Oak', session: 2, people: 3 }, 'CHILD'))
-      .toEqual({ year: 2026, program: 'p1', name: 'Oak', session: 2, ageCategory: 'CHILD' });
   });
   it('starts a free entry from the year and age category picked', () => {
     expect(emptyDraft(2026, 'YOUTH')).toEqual({ year: '2026', program: '', name: '', session: '', ageCategory: 'YOUTH' });
@@ -86,6 +83,25 @@ describe('entryInput', () => {
   it('leaves the age category out when none is chosen, so the person’s own is used', () => {
     expect(entryInput(e({ ageCategory: null, name: null }))).toEqual({ year: 2026, program: 'p1', name: null, session: 2 });
     expect(entryInput(e())).toEqual({ year: 2026, program: 'p1', name: 'Oak', session: 2, ageCategory: 'YOUTH' });
+  });
+});
+
+describe('dropdown choices', () => {
+  const c = (program: string, name: string | null, session: number | null, people: number) => ({ program, name, session, people });
+  const choices = [c('p1', 'Oak', 1, 2), c('p1', 'Oak', 2, 3), c('p1', null, null, 1), c('p1', 'oak', 3, 0), c('p2', 'Elm', null, 0)];
+  it('lists the programs used that year first, keeping option order', () => {
+    expect(programOrder([{ key: 'p0', label: 'Team' }, ...programs], choices).map(o => o.key)).toEqual(['p1', 'p2', 'p0']);
+  });
+  it('lists the names for a program, one per name ignoring case, with the people summed', () => {
+    expect(nameChoices(choices, 'p1')).toEqual([{ value: 'Oak', people: 5 }, { value: null, people: 1 }]);
+    expect(nameChoices(choices, 'p3')).toEqual([]);
+  });
+  it('lists the sessions for a program and name (ignoring case; blank is no name)', () => {
+    expect(sessionChoices(choices, 'p1', 'OAK')).toEqual([{ value: 1, people: 2 }, { value: 2, people: 3 }, { value: 3, people: 0 }]);
+    expect(sessionChoices(choices, 'p1', '')).toEqual([{ value: null, people: 1 }]);
+  });
+  it('says how many people have it', () => {
+    expect([0, 1, 4].map(peopleText)).toEqual(['no one yet', '1 person', '4 people']);
   });
 });
 
