@@ -12,7 +12,8 @@ export const hasOptions = (kind: ItemKind) => kind === 'CHOICE' || kind === 'PRO
 const NAME_MAX = 80;
 // cluster-notebook's rule for an SRP tag, a variant or an option's tag (2026-12-02): stored without the '#' or '=', which
 // it writes itself (#hispanic, #SCH=Elm School).
-const TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+// Confirmed with cluster-notebook 2026-12-02 (their #188): a tag starts and ends with a letter or digit.
+const TAG = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,38}[A-Za-z0-9])?$/;
 const badTag = (t: string) => t.trim() !== '' && !TAG.test(t.trim());
 
 export interface DefinitionForm {
@@ -74,10 +75,18 @@ export function validateDefinition(f: DefinitionForm): DefinitionErrors {
     else if (labels.some(l => !l)) errors.options = 'Name every option';
     else if (labels.some(l => l.length > NAME_MAX)) errors.options = `Option names: ${NAME_MAX} characters at most`;
     else if (new Set(labels).size < labels.length) errors.options = 'Two options have the same name';
-    else if (options.some(o => badTag(o.srpTag))) errors.options = 'Tags: letters, digits, - _ . only, without #';
+    else if (options.some(o => badTag(o.srpTag))) errors.options = 'Tags: letters and digits, with - _ . only between them';
+    else if (f.kind === 'CHOICE' && f.srpTag.trim()) {
+      // Confirmed with cluster-notebook 2026-12-02 (their #188): a tagged CHOICE is written #TAG=<option tag>, so every
+      // option needs its own tag, and none may read as another option's name.
+      const tags = options.map(o => o.srpTag.trim().toLowerCase());
+      if (tags.some(t => !t)) errors.options = 'Give every option a tag';
+      else if (new Set(tags).size < tags.length) errors.options = 'Two options have the same tag';
+      else if (tags.some((t, i) => labels.some((l, j) => j !== i && l === t))) errors.options = "A tag is another option's name";
+    }
   }
-  if (badTag(f.srpTag)) errors.srpTag = 'Letters, digits, - _ . only, without #';
-  if (f.srpVariants.split('\n').some(badTag)) errors.srpVariants = 'Letters, digits, - _ . only, without #';
+  if (badTag(f.srpTag)) errors.srpTag = 'Letters and digits, with - _ . only between them';
+  if (f.srpVariants.split('\n').some(badTag)) errors.srpVariants = 'Letters and digits, with - _ . only between them';
   if (!f.seeAll && f.seeRoles.length === 0) errors.seeRoles = 'Choose a role';
   if (!f.editAll && f.editRoles.length === 0) errors.editRoles = 'Choose a role';
   return errors;

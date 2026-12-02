@@ -154,7 +154,8 @@ describe('getPersonDetails', () => {
     expect(q).toContain('checks { backgroundCheckExpiration motorVehicleClearance }');
     expect(q).toContain('firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost canEdit');
     expect(q).toContain('srp { firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost }');
-    expect(q).toContain('fieldSync { field status code requestedAt }');
+    expect(q).toContain('fieldSync { field definitionId status code requestedAt }');
+    expect(q).toContain('comment { segments { text definitionId } }');
     expect(q).toContain('homeNucleus { id name }');
     expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
     expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
@@ -198,7 +199,8 @@ describe('updatePersonDetails', () => {
     expect(body.variables).toEqual({ individualId: '7', nucleusId: 'n1', patch: { firstName: 'Ada', familyName: null, phones: [] } });
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch)');
-    expect(q).toContain('fieldSync { field status code requestedAt }');
+    expect(q).toContain('fieldSync { field definitionId status code requestedAt }');
+    expect(q).toContain('comment { segments { text definitionId } }');
     expect(q).toContain('items { definitionId name kind value values options { key label } canEdit }');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
   });

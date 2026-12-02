@@ -1,4 +1,5 @@
-import { ITEM_VALUE_MAX, type ItemEntry, type PersonItem } from '@/lib/personEdit';
+import { ITEM_VALUE_MAX, type FieldNote, type ItemEntry, type PersonItem } from '@/lib/personEdit';
+import { Note } from './FieldNote';
 
 // One comment item in "Edit details" (stage 2a). An item the viewer may edit takes its form entry; one they may only
 // see shows its value as text, and is left out when it has none.
@@ -22,8 +23,24 @@ export function itemText(item: PersonItem): string | null {
   }
 }
 
-export function ItemField({ item, entry, disabled, onChange }: {
-  item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; onChange: (next: ItemEntry) => void;
+// An item with its sending state underneath (stage 2b: items mapped to SRP), as basic fields have.
+export function ItemField({ note, ...props }: {
+  item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; note: FieldNote | null; onChange: (next: ItemEntry) => void;
+}) {
+  // A read-only item with nothing in it isn't shown at all.
+  if (!props.entry && itemText(props.item) === null) return null;
+  return (
+    <div style={COLUMN}>
+      <ItemInput {...props} describedBy={noteId(props.item)} />
+      <Note id={noteId(props.item)} note={note} />
+    </div>
+  );
+}
+
+const noteId = (item: PersonItem) => `person-edit-item-${item.definitionId}-note`;
+
+function ItemInput({ item, entry, disabled, describedBy, onChange }: {
+  item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; describedBy: string; onChange: (next: ItemEntry) => void;
 }) {
   if (!entry) {
     const text = itemText(item);
@@ -39,7 +56,7 @@ export function ItemField({ item, entry, disabled, onChange }: {
     case 'MARKER':
       return (
         <label style={{ ...CHOICE, alignSelf: 'flex-start' }}>
-          <input id={inputId(item)} type="checkbox" checked={entry.value === 'true'} disabled={disabled}
+          <input id={inputId(item)} aria-describedby={describedBy} type="checkbox" checked={entry.value === 'true'} disabled={disabled}
             onChange={ev => onChange({ ...entry, value: ev.target.checked ? 'true' : '' })} />
           {item.name}
         </label>
@@ -48,7 +65,7 @@ export function ItemField({ item, entry, disabled, onChange }: {
       return (
         <div style={COLUMN}>
           <label htmlFor={inputId(item)} style={LABEL}>{item.name}</label>
-          <input id={inputId(item)} value={entry.value} maxLength={ITEM_VALUE_MAX} disabled={disabled} autoComplete="off" style={INPUT}
+          <input id={inputId(item)} aria-describedby={describedBy} value={entry.value} maxLength={ITEM_VALUE_MAX} disabled={disabled} autoComplete="off" style={INPUT}
             onChange={ev => onChange({ ...entry, value: ev.target.value })} />
         </div>
       );
@@ -56,7 +73,7 @@ export function ItemField({ item, entry, disabled, onChange }: {
       return (
         <div style={COLUMN}>
           <label htmlFor={inputId(item)} style={LABEL}>{item.name}</label>
-          <select id={inputId(item)} value={entry.value} disabled={disabled} style={INPUT} onChange={ev => onChange({ ...entry, value: ev.target.value })}>
+          <select id={inputId(item)} aria-describedby={describedBy} value={entry.value} disabled={disabled} style={INPUT} onChange={ev => onChange({ ...entry, value: ev.target.value })}>
             <option value="" />
             {/* A value whose option was removed still shows, so saving something else doesn't clear it unseen. */}
             {entry.value && !item.options.some(o => o.key === entry.value) && <option value={entry.value}>{entry.value}</option>}
@@ -71,7 +88,7 @@ export function ItemField({ item, entry, disabled, onChange }: {
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {item.options.map((o, i) => (
               <label key={o.key} style={CHOICE}>
-                <input id={i === 0 ? inputId(item) : undefined} type="checkbox" checked={entry.values.includes(o.key)} disabled={disabled}
+                <input id={i === 0 ? inputId(item) : undefined} aria-describedby={describedBy} type="checkbox" checked={entry.values.includes(o.key)} disabled={disabled}
                   onChange={ev => onChange({ ...entry, values: ev.target.checked ? [...entry.values, o.key] : entry.values.filter(v => v !== o.key) })} />
                 {o.label}
               </label>

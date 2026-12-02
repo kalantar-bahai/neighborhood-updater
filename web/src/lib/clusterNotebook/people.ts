@@ -107,17 +107,21 @@ export interface PersonDetails extends PersonValues {
   caution?: Caution | null; canEditCaution?: boolean;
   // The person's nucleus, for a link from Home's search (#220); null when they're in none.
   homeNucleus?: NucleusRef | null;
+  // Confirmed with cluster-notebook 2026-12-02 (their #188): SRP's comment in pieces; definitionId null for text not
+  // converted to an item. Null unless the caller is an Administrator or CSO of the cluster (so is srpComments).
+  comment?: { segments: { text: string; definitionId: string | null }[] } | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
         individual { ${PERSON_SUMMARY_SELECTION} } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
-        ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }
+        ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field definitionId status code requestedAt }
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
         items { definitionId name kind value values options { key label } canEdit }
         contacts { id relationship name phone email } canEditContacts
         caution { ${CAUTION_SELECTION} } canEditCaution
-        homeNucleus { id name }`;
+        homeNucleus { id name }
+        comment { segments { text definitionId } }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

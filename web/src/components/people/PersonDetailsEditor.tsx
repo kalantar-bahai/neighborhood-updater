@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
+  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -10,6 +10,8 @@ import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { ItemField } from './ItemField';
+import { Note } from './FieldNote';
+import { CommentSegments } from './CommentSegments';
 import { btn } from './shared';
 import { ContactsField, contactInputId } from './ContactsField';
 import { CautionField } from './CautionField';
@@ -38,13 +40,6 @@ const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 // Ties an input to its note, so a screen reader reads the error when the input gets focus.
 const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-describedby': noteId(f), 'aria-invalid': Boolean(error) });
 
-// The line under a field: its error, else its sending state. A pending state is the ⏳ moves use (owner, Q35).
-function Note({ id, error, note }: { id: string; error?: string; note: FieldNote | null }) {
-  if (error) return <div id={id} style={{ fontSize: 13, color: '#c53030' }}>{error}</div>;
-  if (!note) return <div id={id} hidden />;
-  if (note.tone === 'wait') return <div id={id}><span role="img" aria-label={note.text} title={note.text}>⏳</span></div>;
-  return <div id={id} style={{ fontSize: 13, color: '#c53030' }}>{note.text}</div>;
-}
 
 export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, onSaved, onClose }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
@@ -383,8 +378,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         {saved.items.map(item => (
           <ItemField key={item.definitionId} item={item} entry={form.items[item.definitionId]} disabled={saving}
-            onChange={next => set('items', { ...form.items, [item.definitionId]: next })} />
+            note={itemSyncNote(saved.fieldSync, item.definitionId)} onChange={next => set('items', { ...form.items, [item.definitionId]: next })} />
         ))}
+
+        {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
       </div>
 
       <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
