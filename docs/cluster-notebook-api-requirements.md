@@ -938,3 +938,21 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 - Quick fill: `itemEntryYears(definitionId): [Int!]!`, newest first. `itemEntryChoices(definitionId, year): [{ program, name, session, people }]`: the year's combinations people have (people = count) and that year's known entries (people 0 when nobody has them yet), ordered by program in option order, then name ignoring case (none first), then session (none first). Both are FORBIDDEN unless the caller could see the item for someone in its cluster; the app then offers typing the entry in.
 - Admin: `ItemDefinition.known: [ItemEntry!]!`; `ItemDefinitionInput.known` is optional (default []), left out for other kinds (a non-empty list there is `ITEM_BAD_OPTIONS`). A known entry's program is an option's key or its tag, so a program added in the same save can be used. Its `ageCategory` is ignored, it is checked like a person's entry, and duplicates are merged. An ENTRIES item needs an SRP tag on the item and on every program (`ITEM_BAD_OPTIONS`).
 - SRP: like any tagged item, an `ITEM` fieldSync row with its definitionId when an edit changes its tags, with the same statuses and codes. Changing only an age category doesn't touch SRP.
+
+## Multi-choice items as tags, confirmed with cluster-notebook 2026-12-02 (their PR #211; issue #234)
+
+- **Display:** `enum ItemDisplay { CHECKBOXES, TAGS }`, read as `PersonItem.display` and `ItemDefinition.display`. The default is CHECKBOXES.
+  - `ItemDefinitionInput.display` is admin-only, like the rest of the definition, and allowed only on PROGRAMS (ITEM_BAD_OPTIONS otherwise).
+  - Left out or null, the current setting is kept. The app sends it only for PROGRAMS.
+- **New options:** `ItemValueInput.newOptions: [String!]`, sent with `values`, the keys already chosen.
+  - Each label is first matched to an option of the item, ignoring case, spacing and accents, and against its tag and variants. A match is simply chosen, so "Espanol" chooses "Español".
+  - The rest are created and chosen in the same `updatePersonDetails` write, so an abandoned edit leaves nothing behind.
+  - Allowed only on items shown as TAGS, and only to whoever may edit the item for this person. Otherwise ITEM_NEW_OPTION_NOT_ALLOWED.
+  - The order of `values` in the answer follows what was sent; it isn't sorted into option order.
+- **Tags:** the label keeps what was typed. The server derives the tag by folding accents and keeping spaces, and the result must pass the tag rule: letters, digits, spaces and `_ . / -`, starting and ending with a letter or digit, 40 characters at most. SRP gets `#Espanol;`.
+- **Refusals,** shown as worded by the server:
+  - ITEM_BAD_NEW_OPTION: "An option can use letters, digits, spaces and . / - _ (at most 40 characters)."
+  - ITEM_TAG_IN_USE: names the other item, for example "That tag is already used by Race."
+- **Who sees the options:** `PersonDetails.items[].options` is served to anyone who can see the item, so suggestions need no admin rights.
+- **Sync:** a person's new value gives the usual ITEM fieldSync row. Creating the option is a definition change: audited, never queued for SRP.
+- **Tidying:** admins rename or remove options on the Items card. There is no merge yet.

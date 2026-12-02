@@ -1,5 +1,6 @@
 import { ITEM_VALUE_MAX, type FieldNote, type ItemEntry, type PersonItem } from '@/lib/personEdit';
 import { Note } from './FieldNote';
+import { TagPicker } from './TagPicker';
 
 // One comment item in "Edit details" (stage 2a). An item the viewer may edit takes its form entry; one they may only
 // see shows its value as text, and is left out when it has none.
@@ -84,6 +85,7 @@ function ItemInput({ item, entry, disabled, describedBy, onChange }: {
         </div>
       );
     case 'PROGRAMS':
+      if (item.display === 'TAGS') return <TagPicker item={item} entry={entry} disabled={disabled} inputId={inputId(item)} describedBy={describedBy} onChange={onChange} />;
       return (
         <fieldset style={FIELDSET}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>{item.name}</legend>

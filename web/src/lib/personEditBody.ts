@@ -6,7 +6,7 @@ import type { PersonDetailsPatch } from './personEdit';
 const isString = (v: unknown) => typeof v === 'string';
 const isList = (v: unknown) => Array.isArray(v) && v.every(isString);
 const nullable = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
-const ITEM_KEYS = new Set(['definitionId', 'value', 'values', 'entries']);
+const ITEM_KEYS = new Set(['definitionId', 'value', 'values', 'entries', 'newOptions']);
 // An entry by year (cluster-notebook #206); ageCategory left out means the person's own.
 const ENTRY_KEYS = new Set(['year', 'program', 'name', 'session', 'ageCategory']);
 const isEntry = (v: unknown) => {
@@ -21,7 +21,8 @@ const isItem = (v: unknown) => {
   const o = v as Record<string, unknown>;
   return Object.keys(o).every(k => ITEM_KEYS.has(k)) && typeof o.definitionId === 'string' && o.definitionId !== ''
     && (!('value' in o) || nullable(isString)(o.value)) && (!('values' in o) || nullable(isList)(o.values))
-    && (!('entries' in o) || (Array.isArray(o.entries) && o.entries.every(isEntry)));
+    && (!('entries' in o) || (Array.isArray(o.entries) && o.entries.every(isEntry)))
+    && (!('newOptions' in o) || isList(o.newOptions));
 };
 const CONTACT_KEYS = ['id', 'relationship', 'name', 'phone', 'email'];
 const isContact = (v: unknown) => {

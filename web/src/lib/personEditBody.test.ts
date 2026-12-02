@@ -57,6 +57,13 @@ describe('parsePatch: items', () => {
       expect(parsePatch({ items: [{ definitionId: 'd1', entries }] })).toEqual({ error: 'Wrong value for items' });
     }
   });
+  it('accepts new options from a tag picker (cluster-notebook #211) as a list of labels', () => {
+    const item = { definitionId: 'd1', values: [], newOptions: ['Tagalog'] };
+    expect(parsePatch({ items: [item] })).toEqual({ items: [item] });
+    for (const newOptions of [null, 'Tagalog', [1]]) {
+      expect(parsePatch({ items: [{ definitionId: 'd1', newOptions }] })).toEqual({ error: 'Wrong value for items' });
+    }
+  });
   it('accepts changed items', () => {
     const items = [{ definitionId: 'd1', value: 'x' }, { definitionId: 'd2', value: null }, { definitionId: 'd3', values: ['a'] }, { definitionId: 'd4', values: null }];
     expect(parsePatch({ items })).toEqual({ items });

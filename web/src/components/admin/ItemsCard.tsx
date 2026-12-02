@@ -8,7 +8,7 @@ import {
   type DefinitionErrors, type DefinitionForm,
 } from '@/lib/itemDefinitions';
 import { AGE_LABELS } from '@/lib/people';
-import type { ItemKind } from '@/lib/personEdit';
+import type { ItemDisplay, ItemKind } from '@/lib/personEdit';
 import CollapsibleCard from '../CollapsibleCard';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
@@ -219,6 +219,16 @@ function DefinitionEditor({ cluster, editing, places, onDone, onCancel, onRetire
             {(Object.keys(KIND_LABELS) as ItemKind[]).map(k => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
           </select>
         </div>
+
+        {form.kind === 'PROGRAMS' && (
+          <div style={FIELD}>
+            <label htmlFor="item-display" style={LABEL}>Show as</label>
+            <select id="item-display" value={form.display} disabled={saving} style={INPUT} onChange={ev => set('display', ev.target.value as ItemDisplay)}>
+              <option value="CHECKBOXES">Checkboxes (a short, fixed list)</option>
+              <option value="TAGS">Tags (type to find; people can add options)</option>
+            </select>
+          </div>
+        )}
 
         {hasOptions(form.kind) && (
           <fieldset style={FIELDSET}>

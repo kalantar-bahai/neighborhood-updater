@@ -12,7 +12,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', mockFetch);
 });
 
-const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory }';
+const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory } display';
 const def = { id: 'd1', name: 'School', kind: 'VALUE', options: [], appliesToPlaces: [], appliesToAges: [], seeRoles: null, editRoles: null, srpTag: '#SCH=', srpVariants: [], position: 1, retired: false, retiredAt: null, valueCount: 0 };
 const input: ItemDefinitionInput = { name: 'School', kind: 'VALUE', options: [], appliesToPlaces: [], appliesToAges: [], seeRoles: null, editRoles: null, srpTag: '#SCH=', srpVariants: [], position: 1 };
 const sent = () => {

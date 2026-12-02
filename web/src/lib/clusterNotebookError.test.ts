@@ -79,7 +79,6 @@ describe('clusterNotebookErrorResponse', () => {
     ['CAUTION_TOO_LONG', 400, 'The warning can be 200 characters and the reason 1,000 at most.'],
     ['ITEM_VALUE_NOT_TAGGABLE', 400, 'An item sent to SRP takes one word: no spaces, no #, no punctuation at the end.'],
     ['COMMENT_TOO_LONG', 400, 'Comment too long for SRP.'],
-    ['ITEM_TAG_IN_USE', 409, 'Another item already uses one of these SRP tags.'],
     ['HOUSEHOLD_CHANGE_PENDING', 409, "This household's last change hasn't reached SRP yet. Try the address again later."],
     ['CONTACT_EMPTY', 400, 'Each contact needs a name, phone or email.'],
     ['CONTACT_NAME_TOO_LONG', 400, 'A contact name is too long.'],
@@ -101,7 +100,7 @@ describe('clusterNotebookErrorResponse', () => {
     expect(await res.json()).toEqual({ error: "You can't move 2 of its members (another cluster, or no permission). Nothing changed.", code: 'MOVE_REFUSED' });
   });
 
-  test.each(['SRP_IS_NEIGHBOURHOOD'])('%s shows the raw upstream text without the log prefix', async (code) => {
+  test.each(['SRP_IS_NEIGHBOURHOOD', 'ITEM_TAG_IN_USE', 'ITEM_BAD_NEW_OPTION', 'ITEM_NEW_OPTION_NOT_ALLOWED'])('%s shows the raw upstream text without the log prefix', async (code) => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('cluster-notebook GraphQL error: raw text', code, 'raw text'));
     expect((await res.json()).error).toBe('raw text');
   });

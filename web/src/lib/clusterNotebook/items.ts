@@ -1,6 +1,6 @@
 import { request } from './request';
 import type { AgeCategory } from './people';
-import type { ItemKind } from '../personEdit';
+import type { ItemDisplay, ItemKind } from '../personEdit';
 import type { EntryChoice, YearEntry } from '../itemEntries';
 
 // Comment item definitions (person edit stage 2a), agreed with cluster-notebook 2026-12-02 (their #177). Administrator
@@ -16,13 +16,16 @@ export interface ItemDefinitionInput {
   // ENTRIES only (cluster-notebook #206): the combinations offered when adding, besides those people already have. Left
   // out for other kinds. program: an option's key or its tag. An age category here is ignored.
   known?: Omit<YearEntry, 'ageCategory'>[];
+  // PROGRAMS only (cluster-notebook #211): checkboxes, or a tag picker where whoever may edit the item adds options.
+  // Left out for other kinds (refused there); left out keeps the current setting.
+  display?: ItemDisplay;
 }
-export interface ItemDefinition extends Omit<ItemDefinitionInput, 'options' | 'known'> {
-  id: string; options: (ItemOptionDef & { key: string })[]; known?: YearEntry[];
+export interface ItemDefinition extends Omit<ItemDefinitionInput, 'options' | 'known' | 'display'> {
+  id: string; options: (ItemOptionDef & { key: string })[]; known?: YearEntry[]; display: ItemDisplay;
   retired: boolean; retiredAt: string | null; valueCount: number;
 }
 
-const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory }';
+const SELECTION = 'id name kind options { key label srpTag } appliesToPlaces appliesToAges seeRoles editRoles srpTag srpVariants position retired retiredAt valueCount known { year program name session ageCategory } display';
 
 export async function itemDefinitions(clusterName: string, includeRetired: boolean): Promise<ItemDefinition[]> {
   const query = `

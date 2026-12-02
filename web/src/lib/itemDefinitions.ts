@@ -1,5 +1,5 @@
 import type { AgeCategory, ItemDefinition, ItemDefinitionInput } from './clusterNotebook';
-import type { ItemKind } from './personEdit';
+import type { ItemDisplay, ItemKind } from './personEdit';
 import { validateDraft, type YearEntry } from './itemEntries';
 
 // The admin page's form for one comment item definition (stage 2a): its values as typed, what is sent, and the checks
@@ -30,6 +30,8 @@ export interface DefinitionForm {
   position: number;
   // ENTRIES: the combinations offered when adding, as typed. program: programRef of an option.
   known: KnownRow[];
+  // PROGRAMS: checkboxes, or a tag picker where people add options (cluster-notebook #211).
+  display: ItemDisplay;
 }
 export interface KnownRow { year: string; program: string; name: string; session: string }
 export type DefinitionErrors = Partial<Record<'name' | 'options' | 'srpTag' | 'srpVariants' | 'seeRoles' | 'editRoles' | 'known', string>>;
@@ -41,7 +43,7 @@ export const programRef = (o: { key?: string; srpTag: string }): string | null =
 export function emptyDefinitionForm(position: number): DefinitionForm {
   return {
     name: '', kind: 'MARKER', options: [], places: [], ages: [],
-    seeAll: true, seeRoles: [], editAll: true, editRoles: [], srpTag: '', srpVariants: '', position, known: [],
+    seeAll: true, seeRoles: [], editAll: true, editRoles: [], srpTag: '', srpVariants: '', position, known: [], display: 'CHECKBOXES',
   };
 }
 
@@ -54,6 +56,7 @@ export function toDefinitionForm(d: ItemDefinition): DefinitionForm {
     editAll: d.editRoles === null, editRoles: [...(d.editRoles ?? [])],
     srpTag: d.srpTag ?? '', srpVariants: d.srpVariants.join('\n'), position: d.position,
     known: (d.known ?? []).map(k => ({ year: String(k.year), program: k.program, name: k.name ?? '', session: k.session === null ? '' : String(k.session) })),
+    display: d.display ?? 'CHECKBOXES',
   };
 }
 
@@ -71,6 +74,8 @@ export function toDefinitionInput(f: DefinitionForm): ItemDefinitionInput {
     position: f.position,
     // Left out for other kinds (a list there is refused).
     ...(f.kind === 'ENTRIES' ? { known: f.known.map(knownEntry) } : {}),
+    // Left out for other kinds too (refused there).
+    ...(f.kind === 'PROGRAMS' ? { display: f.display } : {}),
   };
 }
 

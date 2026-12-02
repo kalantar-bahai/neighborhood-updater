@@ -41,14 +41,20 @@ export interface PersonItem {
   options: { key: string; label: string }[]; canEdit: boolean;
   // ENTRIES only; null when none are set.
   entries?: YearEntry[] | null;
+  // PROGRAMS: checkboxes, or a tag picker where new options can be added (cluster-notebook #211).
+  display?: ItemDisplay;
 }
+export type ItemDisplay = 'CHECKBOXES' | 'TAGS';
 // cluster-notebook's cap on an item's value, after trimming (ITEM_VALUE_TOO_LONG).
 export const ITEM_VALUE_MAX = 200;
 // An editable item as typed: '' for no value (a MARKER is 'true' or '').
-export interface ItemEntry { kind: ItemKind; value: string; values: string[]; entries?: YearEntry[] }
+// newOptions: labels typed in a tag picker, not yet options.
+export interface ItemEntry { kind: ItemKind; value: string; values: string[]; entries?: YearEntry[]; newOptions?: string[] }
 // One changed item: `value` for MARKER, VALUE and CHOICE, `values` for PROGRAMS; null clears it. `entries` for ENTRIES: the
-// whole list in order, empty clears it.
-export type ItemValueInput = { definitionId: string; value?: string | null; values?: string[] | null; entries?: YearEntryInput[] };
+// whole list in order, empty clears it. `newOptions` (PROGRAMS shown as TAGS): labels to add as options and choose.
+export type ItemValueInput = {
+  definitionId: string; value?: string | null; values?: string[] | null; entries?: YearEntryInput[]; newOptions?: string[];
+};
 
 export interface PersonForm {
   firstName: string; familyName: string; sex: Sex | '';
@@ -92,6 +98,16 @@ function cleanList(list: string[]): string[] {
   for (const raw of list) {
     const v = raw.trim();
     if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+// New option labels: trimmed, inner spaces collapsed, blanks and repeats (ignoring case) dropped.
+function cleanLabels(list: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of list) {
+    const v = raw.trim().replace(/\s+/g, ' ');
+    if (v && !out.some(o => o.toLowerCase() === v.toLowerCase())) out.push(v);
   }
   return out;
 }
@@ -145,7 +161,10 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
     } else if (a.kind === 'PROGRAMS') {
       const next = [...new Set(a.values)];
       const prev = new Set(b.values);
-      if (next.length !== prev.size || next.some(v => !prev.has(v))) items.push({ definitionId, values: next.length ? next : null });
+      const added = cleanLabels(a.newOptions ?? []);
+      // New options are created (or matched) and chosen with the keys sent (cluster-notebook #211).
+      if (added.length) items.push({ definitionId, values: next, newOptions: added });
+      else if (next.length !== prev.size || next.some(v => !prev.has(v))) items.push({ definitionId, values: next.length ? next : null });
     } else {
       const value = a.value.trim();
       if (value !== b.value.trim()) items.push({ definitionId, value: value || null });
