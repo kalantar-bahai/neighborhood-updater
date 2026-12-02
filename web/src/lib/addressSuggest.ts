@@ -1,7 +1,7 @@
 // Address suggestions while typing (person edit stage 4), worked out on the phone from the neighbourhood's address book
 // (Nucleus.addressBook, loaded with the page), so typing never waits on the network. Browser-safe.
 
-export interface AddressBook { streets: string[]; buildings: { name: string; street: string | null }[] }
+import type { AddressBook } from './addressGroups';
 
 // A leading house number: 12, 12B, 10-12.
 const NUMBER = /^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.*)$/;
@@ -25,7 +25,7 @@ export function suggestAddresses(book: AddressBook, typed: string, limit = 5): s
   const number = m ? m[1] : '';
   const want = words(m ? m[2] : text);
   if (want.length === 0) return [];
-  const names = [...book.streets, ...book.buildings.map(b => b.name)];
+  const names = [...book.streets, ...book.buildings].map(n => n.name);
   // Already a known street or building, typed in full: nothing more to offer.
   if (names.some(n => (number ? `${number} ${n}` : n).toLowerCase() === text.toLowerCase())) return [];
   const first: string[] = [], later: string[] = [];

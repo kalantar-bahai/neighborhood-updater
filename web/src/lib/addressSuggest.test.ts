@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { suggestAddresses } from './addressSuggest';
 
 // Made-up neighbourhood.
+const named = (...names: string[]) => names.map(name => ({ name, key: name.toLowerCase() }));
 const book = {
-  streets: ['Elm Street', 'South Elm Street', 'Example Lane', 'Maple Court Drive', 'Oak Avenue'],
-  buildings: [{ name: 'Elm Apartments', street: 'Elm Street' }, { name: 'Maple Towers', street: 'Maple Court Drive' }],
+  streets: named('Elm Street', 'South Elm Street', 'Example Lane', 'Maple Court Drive', 'Oak Avenue'),
+  buildings: named('Elm Apartments', 'Maple Towers'),
 };
 
 describe('suggestAddresses', () => {
@@ -33,7 +34,7 @@ describe('suggestAddresses', () => {
     expect(suggestAddresses(book, 'e', 2)).toHaveLength(2);
   });
   it('is fast enough to run on every keystroke', () => {
-    const big = { streets: Array.from({ length: 1000 }, (_, i) => `Street ${i} Example Road`), buildings: [] };
+    const big = { streets: named(...Array.from({ length: 1000 }, (_, i) => `Street ${i} Example Road`)), buildings: [] };
     const start = performance.now();
     for (let i = 0; i < 20; i++) suggestAddresses(big, '7 street 9');
     expect((performance.now() - start) / 20).toBeLessThan(5);

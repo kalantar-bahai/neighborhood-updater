@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getMoveContext, getNucleusGroup, getNucleusPeople, type NucleusPerson, type NucleusRef } from '@/lib/clusterNotebook';
+import { getAddressBook, getMoveContext, getNucleusGroup, getNucleusPeople, type NucleusPerson, type NucleusRef } from '@/lib/clusterNotebook';
 import { editableRoles, moveTargets, toPersonRow } from '@/lib/people';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
@@ -15,16 +15,21 @@ export async function GET(req: NextRequest) {
 
   return withPermission(nucleus, 'read', async (permissions) => {
     const withChildren = req.nextUrl.searchParams.get('includeChildren') === '1';
-    const [people, ctx] = await Promise.all([
+    const [people, ctx, book] = await Promise.all([
       withChildren
         ? getNucleusGroup(nucleus, true, { people: true }).then(g => g?.people ?? null)
         : getNucleusPeople(nucleus),
       getMoveContext(nucleus),
+      // Address suggestions and grouping (stage 4a), from the same people.
+      getAddressBook(nucleus, withChildren),
     ]);
     if (people === null || ctx === null) return NextResponse.json({ error: 'Nucleus not found' }, { status: 404 });
     const rows = (people as (NucleusPerson & { nucleus?: NucleusRef })[]).map(p => ({ ...toPersonRow(p), nucleus: p.nucleus?.name ?? nucleus }));
     // move: where moving in and out go (phase 2). editableRoles: lets the card ask about someone's
     // roles here when they move away from this nucleus via another nucleus's "+ Add".
-    return NextResponse.json({ people: rows, move: moveTargets(ctx), editableRoles: editableRoles(permissions, rows) });
+    return NextResponse.json({
+      people: rows, move: moveTargets(ctx), editableRoles: editableRoles(permissions, rows),
+      addressBook: book ?? { streets: [], buildings: [] },
+    });
   });
 }

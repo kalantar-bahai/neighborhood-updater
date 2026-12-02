@@ -1,5 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
+import type { AddressParts } from './addressGroups';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync } from './clusterNotebook';
 import { individualDisplayName } from './personName';
 import { INFORMAL_WORKER_TYPES } from './config';
@@ -9,6 +10,8 @@ export type PersonRow = {
   id: string; name: string; familyFirst: string; roles: string[]; isResident: boolean;
   place: PlaceSummary | null; placeSync: PlaceSync | null; inSrp: boolean;
   ageCategory: AgeCategory | null; devotionalHost: DevotionalHostRole | null;
+  // What was recognised in the address, for grouping by street and building (stage 4a); null when nothing was.
+  addressParts?: AddressParts | null;
   participates: boolean; inSpaces: boolean; facilitates: boolean; participation: Participation[];
   hidden: boolean; hide: PersonHide | null;
   // Who else moves with them (null: no household).
@@ -158,7 +161,7 @@ export function toPersonRow(p: NucleusPerson): PersonRow {
     place: ind.place, placeSync: ind.placeSync, inSrp: ind.inSrp,
     ageCategory: p.ageCategory, devotionalHost: p.devotionalHost,
     participates: p.participates, inSpaces: p.inSpaces, facilitates: p.facilitates, participation: p.participation,
-    hidden: p.hidden, hide: p.hide, household: ind.household,
+    hidden: p.hidden, hide: p.hide, household: ind.household, addressParts: p.addressParts ?? null,
   };
 }
 

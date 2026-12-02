@@ -100,6 +100,12 @@ describe('createIndividual', () => {
 });
 
 describe('getNucleusPeople', () => {
+  test('asks for what was recognised in each address (stage 4a)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { people: [] } } }));
+    await getNucleusPeople('Maple Court');
+    const q = (JSON.parse(mockFetch.mock.calls[0][1].body as string).query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('address addressParts { number street streetKey building buildingKey unit }');
+  });
   test('returns the people connected to the nucleus', async () => {
     const person: NucleusPerson = {
       individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
@@ -114,7 +120,7 @@ describe('getNucleusPeople', () => {
     expect(result).toEqual([person]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } household { id size address srpState srpProblem contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } } } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } household { id size address srpState srpProblem contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address addressParts { number street streetKey building buildingKey unit } roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } } } }');
   });
 
   test('returns null when the nucleus is not found', async () => {

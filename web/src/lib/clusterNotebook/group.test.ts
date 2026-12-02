@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { getNucleusGroup } from './group';
+import { getAddressBook, getNucleusGroup } from './group';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -56,5 +56,20 @@ describe('getNucleusGroup', () => {
   test('null when the nucleus is not found', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
     expect(await getNucleusGroup('Nowhere', true, {})).toBeNull();
+  });
+});
+
+describe('getAddressBook (stage 4a, cluster-notebook #181)', () => {
+  test('reads the group\'s streets and buildings, with or without the children', async () => {
+    const book = { streets: [{ name: 'Elm Street', key: 'elm st' }], buildings: [{ name: 'Elm Apartments', key: 'elm apartments' }] };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { addressBook: book } } } }));
+    expect(await getAddressBook('Maple Court', true)).toEqual(book);
+    const { q, vars } = sent();
+    expect(vars).toEqual({ name: 'Maple Court', includeChildren: true });
+    expect(q).toContain('group(includeChildren: $includeChildren) { addressBook { streets { name key } buildings { name key } } }');
+  });
+  test('is null for an unknown nucleus', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+    expect(await getAddressBook('Nowhere', false)).toBeNull();
   });
 });

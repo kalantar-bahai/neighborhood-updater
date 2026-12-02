@@ -209,7 +209,13 @@ describe('toPersonRow', () => {
       individual: { id: '7', firstName: 'Ana', middleNames: null, familyName: 'Lopez', nickname: 'Annie', place: null, placeSync: null, inSrp: true },
       roles: ['promoter'], isResident: true, ageCategory: null, devotionalHost: null, ...noActivity, ...noHide, ...noAddr,
     });
-    expect(r).toEqual({ id: '7', name: 'Ana Lopez (Annie)', familyFirst: 'Lopez, Ana (Annie)', roles: ['promoter'], isResident: true, place: null, placeSync: null, inSrp: true, ageCategory: null, devotionalHost: null, ...noActivity, ...noHide });
+    expect(r).toEqual({ id: '7', name: 'Ana Lopez (Annie)', familyFirst: 'Lopez, Ana (Annie)', roles: ['promoter'], isResident: true, place: null, placeSync: null, inSrp: true, ageCategory: null, devotionalHost: null, ...noActivity, ...noHide, addressParts: null });
+  });
+  test('what was recognised in the address passes through (stage 4a)', () => {
+    const ind = { id: '6', firstName: 'Bo', middleNames: null, familyName: null, nickname: null, place: null, placeSync: null, inSrp: true };
+    const addressParts = { number: '4', street: 'Elm St', streetKey: 'elm st', building: null, buildingKey: null, unit: null };
+    const r = toPersonRow({ individual: ind, roles: [], isResident: false, ageCategory: null, devotionalHost: null, ...noActivity, ...noHide, address: '4 Elm St', addressParts });
+    expect(r.addressParts).toEqual(addressParts);
   });
   test('age category and devotional host pass through', () => {
     const ind = { id: '5', firstName: 'Cy', middleNames: null, familyName: null, nickname: null, place: null, placeSync: null, inSrp: true };
