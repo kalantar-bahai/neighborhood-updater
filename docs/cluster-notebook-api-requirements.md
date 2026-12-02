@@ -841,3 +841,19 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
   person. ADDRESS_NOT_RECOGNISED when the address names no building and no street with a number; BAD_LOCATION.
 - `PersonDetails.location`: the latest recorded for that address, shared by everyone at the same building, or the same street
   and number. Not on NucleusPerson or Household (not needed yet).
+
+## Comment items (person edit stage 2a), agreed with cluster-notebook 2026-12-02 (their #177; issue #212)
+
+- `PersonDetails.items: [PersonItem {definitionId name kind value values options { key label } canEdit}]`: only items
+  that apply to the person and that the caller may see, live definitions only, in admin order. The app filters nothing.
+- Kinds: `MARKER` (value `"true"` or null), `VALUE` (free text, at most 200 characters after trimming), `CHOICE`
+  (value is an option key), `PROGRAMS` (`values` holds option keys).
+- `PersonDetailsPatch.items: [ItemValueInput {definitionId value values}]`, changed items only, in the same single
+  `updatePersonDetails` save. Null clears. The app sends `value` for MARKER/VALUE/CHOICE and `values` for PROGRAMS.
+- Refusals (the whole save is refused): `ITEM_NOT_EDITABLE`, `ITEM_BAD_VALUE`, `ITEM_VALUE_TOO_LONG`.
+- Definitions (Administrator/CSO, gated by `administeredClusters`): `itemDefinitions(clusterName, includeRetired)`,
+  `createItemDefinition(clusterName, input)`, `updateItemDefinition(id, input)` (the whole definition; an option's
+  `key` keeps that option), `retireItemDefinition(id)`, `restoreItemDefinition(id)`. Codes: `ITEM_NAME_REQUIRED`,
+  `ITEM_NAME_TOO_LONG` (80), `ITEM_NAME_IN_USE`, `ITEM_BAD_OPTIONS`, `ITEM_BAD_PLACE`, `ITEM_BAD_TAG`, `UNKNOWN_ROLE`,
+  `KIND_IN_USE`, `OPTION_IN_USE`.
+- Admin-only fields (`srpComments`, later `comment` and `caution.reason`) are null for everyone else, never an error.

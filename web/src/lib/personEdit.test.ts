@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
   CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
-  type PersonFieldSync, type PersonForm, type PersonFormSource,
+  type PersonFieldSync, type PersonForm, type PersonFormSource, type PersonItem,
 } from './personEdit';
 
 const source = (over: Partial<PersonFormSource> = {}): PersonFormSource => ({
@@ -17,7 +17,7 @@ describe('toForm', () => {
     const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }));
     expect(f).toEqual({
       firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '',
-      address: '', phones: [], emails: [], devotionalHost: null,
+      address: '', phones: [], emails: [], devotionalHost: null, items: {},
     });
   });
   it('shows an estimated birthdate as its year', () => {
@@ -280,5 +280,66 @@ describe('askToDiscard (#173)', () => {
   it('after an unconfirmed save, the re-read decides: no question if the change went through', () => {
     expect(askToDiscard(before, typed, typed)).toBe(false);
     expect(askToDiscard(before, typed, before)).toBe(true);
+  });
+});
+
+// Comment items (stage 2a, cluster-notebook #177). Made-up definitions.
+const item = (over: Partial<PersonItem> = {}): PersonItem => ({
+  definitionId: 'd1', name: 'School', kind: 'VALUE', value: null, values: [], options: [], canEdit: true, ...over,
+});
+const withItems = (items: PersonItem[]) => toForm({ ...source(), items });
+
+describe('items in the form', () => {
+  it('keeps only items the viewer may edit, with their values', () => {
+    const f = withItems([
+      item({ definitionId: 'v', value: 'Example School' }),
+      item({ definitionId: 'm', kind: 'MARKER', value: 'true' }),
+      item({ definitionId: 'c', kind: 'CHOICE', value: null, options: [{ key: 'a', label: 'A' }] }),
+      item({ definitionId: 'p', kind: 'PROGRAMS', value: null, values: ['x'], options: [{ key: 'x', label: 'X' }] }),
+      item({ definitionId: 'ro', value: 'kept', canEdit: false }),
+    ]);
+    expect(f.items).toEqual({
+      v: { kind: 'VALUE', value: 'Example School', values: [] },
+      m: { kind: 'MARKER', value: 'true', values: [] },
+      c: { kind: 'CHOICE', value: '', values: [] },
+      p: { kind: 'PROGRAMS', value: '', values: ['x'] },
+    });
+  });
+  it('treats missing values from the server as empty', () => {
+    const f = withItems([item({ kind: 'PROGRAMS', values: null as unknown as string[] })]);
+    expect(f.items.d1).toEqual({ kind: 'PROGRAMS', value: '', values: [] });
+  });
+});
+
+describe('diffForm with items', () => {
+  const base = withItems([
+    item({ definitionId: 'v', value: 'Example School' }),
+    item({ definitionId: 'm', kind: 'MARKER', value: null }),
+    item({ definitionId: 'p', kind: 'PROGRAMS', values: ['x', 'y'] }),
+  ]);
+  const edit = (id: string, over: Partial<PersonForm['items'][string]>) => ({ ...base, items: { ...base.items, [id]: { ...base.items[id], ...over } } });
+
+  it('sends nothing when no item changed', () => {
+    expect(diffForm(base, base)).toEqual({});
+  });
+  it('sends only the changed item, trimmed', () => {
+    expect(diffForm(base, edit('v', { value: ' Other School ' }))).toEqual({ items: [{ definitionId: 'v', value: 'Other School' }] });
+    expect(diffForm(base, edit('v', { value: ' Example School ' }))).toEqual({});
+  });
+  it('clears an emptied value with null', () => {
+    expect(diffForm(base, edit('v', { value: '  ' }))).toEqual({ items: [{ definitionId: 'v', value: null }] });
+  });
+  it('turns a marker on and off', () => {
+    const on = edit('m', { value: 'true' });
+    expect(diffForm(base, on)).toEqual({ items: [{ definitionId: 'm', value: 'true' }] });
+    expect(diffForm(on, base)).toEqual({ items: [{ definitionId: 'm', value: null }] });
+  });
+  it('compares programs as a set and clears an empty list with null', () => {
+    expect(diffForm(base, edit('p', { values: ['y', 'x'] }))).toEqual({});
+    expect(diffForm(base, edit('p', { values: ['x'] }))).toEqual({ items: [{ definitionId: 'p', values: ['x'] }] });
+    expect(diffForm(base, edit('p', { values: [] }))).toEqual({ items: [{ definitionId: 'p', values: null }] });
+  });
+  it('counts an item change as a change to save', () => {
+    expect(hasChanges(base, edit('v', { value: 'Other School' }))).toBe(true);
   });
 });
