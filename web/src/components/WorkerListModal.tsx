@@ -188,6 +188,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     <Modal
       onBackdropClick={onClose}
       onEscape={onClose}
+      role="dialog" aria-modal="true" aria-label={title}
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 480, width: '100%', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>

@@ -88,6 +88,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
       portal
       onBackdropClick={backdropClose}
       onEscape={onClose}
+      role="dialog" aria-modal="true" aria-label={`${space.name}${record ? ' · edit' : ''}`}
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 440, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
