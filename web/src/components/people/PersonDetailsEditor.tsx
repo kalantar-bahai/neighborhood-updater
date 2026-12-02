@@ -12,6 +12,7 @@ import { fetchDetails, saveDetails } from './api';
 import { ItemField } from './ItemField';
 import { btn } from './shared';
 import { ContactsField, contactInputId } from './ContactsField';
+import { CautionField } from './CautionField';
 import { suggestAddresses } from '@/lib/addressSuggest';
 import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
 import { sendJson } from '@/lib/apiClient';
@@ -249,6 +250,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       </div>
 
       <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
+          disabled={saving} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('firstName')} style={LABEL}>First name</label>
           <input id={inputId('firstName')} {...describe('firstName', errorFor('firstName'))} value={form.firstName} disabled={saving} autoComplete="off" style={INPUT}

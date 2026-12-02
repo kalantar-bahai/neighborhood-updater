@@ -2,7 +2,7 @@ import type { AddressBook } from '@/lib/addressGroups';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
-import type { PersonDetails } from '@/lib/clusterNotebook';
+import type { Caution, PersonDetails } from '@/lib/clusterNotebook';
 import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
 
@@ -93,4 +93,14 @@ export async function saveDetails(nucleus: string, individualId: string, patch: 
   const failed = saveAnswerError(res.status, data);
   if (failed) throw failed;
   return data.details;
+}
+
+// Set (warning given) or clear (null) a person's caution (stage 5), apart from the main Save. Returns the caution now
+// set, or null once cleared; throws with the server's words on a refusal.
+export async function saveCaution(nucleus: string, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
+  const res = set
+    ? await sendJson('/api/person-caution', 'POST', { nucleus, individualId, warning: set.warning, reason: set.reason })
+    : await sendJson('/api/person-caution', 'DELETE', { nucleus, individualId });
+  const data = await readJson(res, set ? "Couldn't save the caution" : "Couldn't remove the caution");
+  return set ? data.caution : null;
 }

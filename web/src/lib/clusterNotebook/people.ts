@@ -5,6 +5,7 @@ import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
 import type { Household } from './households';
 import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
+import { CAUTION_SELECTION, type Caution } from './cautions';
 import type { DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '../personEdit';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
@@ -37,6 +38,8 @@ export interface NucleusPerson {
   participates: boolean; inSpaces: boolean; facilitates: boolean; participation: Participation[];
   hidden: boolean; hide: PersonHide | null;
   addressParts?: AddressParts | null;
+  // Confirmed with cluster-notebook 2026-12-02 (their #190): the caution's warning, for a ⚠ in lists; null when none.
+  cautionWarning?: string | null;
 }
 const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted';
 
@@ -61,7 +64,7 @@ export async function searchIndividuals(nucleusName: string, search?: string, li
   return data.individuals;
 }
 
-export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address addressParts { number street streetKey building buildingKey unit } roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
+export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address addressParts { number street streetKey building buildingKey unit } cautionWarning roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
 
 // Everyone connected to the nucleus: role holders here, plus residents on a home nucleus.
 // Includes hidden people (flagged `hidden`); `hide` is only filled for callers who can edit.
@@ -99,6 +102,8 @@ export interface PersonDetails extends PersonValues {
   // Confirmed with cluster-notebook 2026-12-02 (stage 3): in order; empty when canEditContacts is false. Who may
   // see and edit them is fixed: anyone who may edit the person, and an Administrator or CSO always.
   contacts: PersonContact[]; canEditContacts: boolean;
+  // Stage 5 (cluster-notebook #190): null when none is set. canEditCaution: may set one (an Administrator or CSO).
+  caution?: Caution | null; canEditCaution?: boolean;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -107,7 +112,8 @@ const PERSON_DETAILS_SELECTION = `
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field status code requestedAt }
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
         items { definitionId name kind value values options { key label } canEdit }
-        contacts { id relationship name phone email } canEditContacts`;
+        contacts { id relationship name phone email } canEditContacts
+        caution { ${CAUTION_SELECTION} } canEditCaution`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

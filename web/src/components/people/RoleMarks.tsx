@@ -8,6 +8,7 @@ export function RoleMarks({ row, isHome }: { row: PersonRow; isHome: boolean }) 
   const note = syncNote(row.placeSync);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      {row.cautionWarning && <span role="img" aria-label={`Caution: ${row.cautionWarning}`} title={row.cautionWarning}>⚠️</span>}
       {isHome && row.isResident && <span role="img" aria-label={RESIDENT.label} title={RESIDENT.label}>{RESIDENT.icon}</span>}
       {note?.tone === 'wait' && <span role="img" aria-label={note.text} title={note.text}>⏳</span>}
       {sortRoles(row.roles).map(role => {

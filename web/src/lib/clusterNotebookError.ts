@@ -127,6 +127,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   CONTACT_NAME_TOO_LONG: { status: 400, message: 'A contact name is too long.' },
   CONTACT_VALUE_TOO_LONG: { status: 400, message: 'A contact phone or email is too long.' },
   CONTACT_NOT_FOUND: { status: 409, message: 'A contact was removed meanwhile. Close and open again.' },
+  // Confirmed with cluster-notebook 2026-12-02 (their #190): cautions.
+  CAUTION_WARNING_REQUIRED: { status: 400, message: 'Enter a warning.' },
+  CAUTION_TOO_LONG: { status: 400, message: 'The warning can be 200 characters and the reason 1,000 at most.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),
