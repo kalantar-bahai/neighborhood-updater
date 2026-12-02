@@ -349,7 +349,7 @@ describe('contacts', () => {
   const withContacts = form({ contacts: toForm(source({ contacts: [mother] })).contacts });
 
   it('reads contacts into rows, nulls as empty inputs', () => {
-    expect(toForm(source({ contacts: [mother] })).contacts).toEqual([{ id: 'c1', relationship: 'MOTHER', name: 'Ada Example', phone: '919-555-0100', email: '' }]);
+    expect(toForm(source({ contacts: [mother] })).contacts).toEqual([{ key: 'c1', id: 'c1', relationship: 'MOTHER', name: 'Ada Example', phone: '919-555-0100', email: '' }]);
     expect(toForm(source()).contacts).toEqual([]);
   });
   it('sends no contacts key when they are unchanged', () => {
@@ -364,6 +364,9 @@ describe('contacts', () => {
   });
   it('sends an empty list when the last contact is removed', () => {
     expect(diffForm(withContacts, { ...withContacts, contacts: [] })).toEqual({ contacts: [] });
+  });
+  it('gives each new row its own key', () => {
+    expect(emptyContact().key).not.toBe(emptyContact().key);
   });
   it('drops a new row left empty', () => {
     expect(diffForm(withContacts, { ...withContacts, contacts: [...withContacts.contacts, emptyContact()] })).toEqual({});

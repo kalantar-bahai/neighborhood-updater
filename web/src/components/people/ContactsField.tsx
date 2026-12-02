@@ -27,7 +27,7 @@ export function ContactsField({ rows, rowErrors, firstId, disabled, onChange }: 
         const errorId = `person-edit-contact-${n}-note`;
         const a11y = { 'aria-describedby': errorId, 'aria-invalid': Boolean(error) };
         return (
-          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid #e2e8f0', borderRadius: 6 }}>
+          <div key={c.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 8, border: '1px solid #e2e8f0', borderRadius: 6 }}>
             <div style={{ display: 'flex', gap: 6 }}>
               <select id={contactInputId(firstId, i)} {...a11y} aria-label={`Contact ${n} relationship`} value={c.relationship} disabled={disabled}
                 onChange={ev => update(i, { relationship: ev.target.value as Relationship | '' })} style={{ ...INPUT, flex: 1, minWidth: 0 }}>

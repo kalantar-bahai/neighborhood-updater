@@ -12,12 +12,13 @@ export type AgeMode = 'birthdate' | 'year';
 export type Relationship = 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER';
 export const RELATIONSHIP_LABELS: Record<Relationship, string> = { MOTHER: 'Mother', FATHER: 'Father', GUARDIAN: 'Guardian', OTHER: 'Other' };
 export interface PersonContact { id: string; relationship: Relationship; name: string | null; phone: string | null; email: string | null }
-// A row as typed. id null: added in this dialog. relationship '': not chosen yet (a new row).
-export interface ContactRow { id: string | null; relationship: Relationship | ''; name: string; phone: string; email: string }
+// A row as typed. id null: added in this dialog. relationship '': not chosen yet (a new row). key: React's, never sent.
+export interface ContactRow { key: string; id: string | null; relationship: Relationship | ''; name: string; phone: string; email: string }
 export interface ContactInput { id: string | null; relationship: Relationship; name: string | null; phone: string | null; email: string | null }
 export const CONTACT_NAME_MAX = 80;
 export const CONTACT_VALUE_MAX = 200;
-export const emptyContact = (): ContactRow => ({ id: null, relationship: '', name: '', phone: '', email: '' });
+let newContacts = 0;
+export const emptyContact = (): ContactRow => ({ key: `new-${++newContacts}`, id: null, relationship: '', name: '', phone: '', email: '' });
 
 // The values the form starts from (a subset of PersonDetails).
 export interface PersonFormSource {
@@ -75,7 +76,7 @@ export function toForm(d: PersonFormSource): PersonForm {
     birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
     items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, { kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])] }])),
-    contacts: (d.contacts ?? []).map(c => ({ id: c.id, relationship: c.relationship, name: c.name ?? '', phone: c.phone ?? '', email: c.email ?? '' })),
+    contacts: (d.contacts ?? []).map(c => ({ key: c.id, id: c.id, relationship: c.relationship, name: c.name ?? '', phone: c.phone ?? '', email: c.email ?? '' })),
   };
 }
 
