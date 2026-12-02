@@ -43,6 +43,9 @@ describe('newOptionProblem', () => {
       expect(newOptionProblem(ok)).toBeNull();
     }
   });
+  it('says a new option starts and ends with a letter or digit, as the server does', () => {
+    expect(NEW_OPTION_MESSAGE).toContain('starting and ending with a letter or digit');
+  });
   it('refuses what cannot form a tag, with the server’s wording', () => {
     for (const bad of ['', '  ', "N'ko", 'a,b', '#x', 'x;', '-x', 'x-', 'Ελληνικά', '中文', 'x'.repeat(41)]) {
       expect(newOptionProblem(bad)).toBe(NEW_OPTION_MESSAGE);

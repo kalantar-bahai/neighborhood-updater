@@ -6,7 +6,7 @@ type Option = { key: string; label: string };
 // Confirmed with cluster-notebook 2026-12-02 (their #211): a new label is matched to an option ignoring case, spacing and
 // accents ("Espanol" selects "Español"); its tag is the label with accents folded, which must be letters, digits, spaces
 // and _ . / -, start and end with a letter or digit, 40 at most.
-export const NEW_OPTION_MESSAGE = 'An option can use letters, digits, spaces and . / - _ (at most 40 characters).';
+export const NEW_OPTION_MESSAGE = 'An option can use letters, digits, spaces and . / - _ (at most 40 characters), starting and ending with a letter or digit.';
 const TAG = /^[A-Za-z0-9](?:[A-Za-z0-9 _./-]*[A-Za-z0-9])?$/;
 const TAG_MAX = 40;
 
