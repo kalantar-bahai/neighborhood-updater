@@ -12,6 +12,8 @@ export type PersonRow = {
   ageCategory: AgeCategory | null; devotionalHost: DevotionalHostRole | null;
   // What was recognised in the address, for grouping by street and building (stage 4a); null when nothing was.
   addressParts?: AddressParts | null;
+  // The caution's warning, shown as ⚠ first in the marks (stage 5); null when none.
+  cautionWarning?: string | null;
   participates: boolean; inSpaces: boolean; facilitates: boolean; participation: Participation[];
   hidden: boolean; hide: PersonHide | null;
   // Who else moves with them (null: no household).
@@ -162,6 +164,7 @@ export function toPersonRow(p: NucleusPerson): PersonRow {
     ageCategory: p.ageCategory, devotionalHost: p.devotionalHost,
     participates: p.participates, inSpaces: p.inSpaces, facilitates: p.facilitates, participation: p.participation,
     hidden: p.hidden, hide: p.hide, household: ind.household, addressParts: p.addressParts ?? null,
+    cautionWarning: p.cautionWarning ?? null,
   };
 }
 

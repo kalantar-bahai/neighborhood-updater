@@ -75,6 +75,8 @@ describe('clusterNotebookErrorResponse', () => {
     ['BIRTHDATE_IMPLAUSIBLE', 400, 'Check the birthdate.'],
     ['BIRTH_TWO_WAYS', 400, 'Give a birthdate or an estimated birth year, not both.'],
     ['ADDRESS_REQUIRED', 400, 'Enter an address.'],
+    ['CAUTION_WARNING_REQUIRED', 400, 'Enter a warning.'],
+    ['CAUTION_TOO_LONG', 400, 'The warning can be 200 characters and the reason 1,000 at most.'],
     ['HOUSEHOLD_CHANGE_PENDING', 409, "This household's last change hasn't reached SRP yet. Try the address again later."],
     ['CONTACT_EMPTY', 400, 'Each contact needs a name, phone or email.'],
     ['CONTACT_NAME_TOO_LONG', 400, 'A contact name is too long.'],

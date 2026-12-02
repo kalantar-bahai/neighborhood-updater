@@ -23,6 +23,7 @@ import * as roles from './roles/route';
 import * as people from './people/route';
 import * as personDetails from './person-details/route';
 import * as personLocation from './person-location/route';
+import * as personCaution from './person-caution/route';
 import * as hide from './hide/route';
 import * as move from './move/route';
 import * as locations from './locations/route';
@@ -45,7 +46,7 @@ const writes = () => [
   cn.hideIndividual, cn.unhideIndividual, cn.moveIndividuals, cn.pushNucleusToSrp, cn.createHousehold,
   cn.addHouseholdMember, cn.removeHouseholdMember, cn.setHouseholdContact, cn.retryHouseholdSrp,
   cn.takeSrpHousehold, cn.createParticipationSpace, cn.updateParticipationSpace, cn.createParticipationRecord,
-  cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails, cn.recordLocation,
+  cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails, cn.recordLocation, cn.setCaution, cn.clearCaution,
 ] as unknown as Mock[];
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
@@ -71,6 +72,8 @@ const cases: Case[] = [
   { name: 'roles GET', call: () => roles.GET(get('roles', '?nucleus=Alpha')), deny: perms({ canAssignRoles: false }), guarded: reads },
   { name: 'people GET', call: () => people.GET(get('people', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'person-details GET', call: () => personDetails.GET(get('person-details', '?nucleus=Alpha&individualId=i1')), deny: noRead, guarded: reads },
+  { name: 'person-caution POST', call: () => personCaution.POST(send('person-caution', 'POST', { nucleus: 'Alpha', individualId: 'i1', warning: 'Call first', reason: null })), deny: noRead, guarded: writes },
+  { name: 'person-caution DELETE', call: () => personCaution.DELETE(send('person-caution', 'DELETE', { nucleus: 'Alpha', individualId: 'i1' })), deny: noRead, guarded: writes },
   { name: 'person-location POST', call: () => personLocation.POST(send('person-location', 'POST', { nucleus: 'Alpha', individualId: 'i1', lat: 35.9, lng: -79, accuracy: 10 })), deny: noRead, guarded: writes },
   { name: 'person-details PATCH', call: () => personDetails.PATCH(send('person-details', 'PATCH', { nucleus: 'Alpha', individualId: 'i1', patch: { firstName: 'Ada' } })), deny: noRead, guarded: writes },
   { name: 'hide POST', call: () => hide.POST(send('hide', 'POST', { nucleus: 'Alpha', individualId: 'i1', hidden: true })), deny: noWrite, guarded: writes },
@@ -254,6 +257,41 @@ describe('person-location POST (stage 4b)', () => {
     const res = await post(valid);
     expect(res.status).toBe(400);
     expect((await res.json()).code).toBe('ADDRESS_NOT_RECOGNISED');
+  });
+});
+
+describe('person-caution (stage 5)', () => {
+  const post = (body: unknown) => personCaution.POST(send('person-caution', 'POST', body));
+  const del = (body: unknown) => personCaution.DELETE(send('person-caution', 'DELETE', body));
+  const valid = { nucleus: 'Alpha', individualId: 'i1', warning: ' Call the CSO first ', reason: ' ' };
+  beforeEach(() => { vi.mocked(getNucleusPermissions).mockResolvedValue(perms({ canRead: true })); });
+
+  it('sets a caution, trimmed, a blank reason as null', async () => {
+    const caution = { warning: 'Call the CSO first', reason: null, setAt: '2026-12-02T15:00:00Z', canEdit: true };
+    vi.mocked(cn.setCaution).mockResolvedValue(caution);
+    expect(await (await post(valid)).json()).toEqual({ caution });
+    expect(cn.setCaution).toHaveBeenCalledWith('i1', 'Call the CSO first', null);
+  });
+  it('clears a caution', async () => {
+    vi.mocked(cn.clearCaution).mockResolvedValue(true);
+    expect(await (await del({ nucleus: 'Alpha', individualId: 'i1' })).json()).toEqual({ cleared: true });
+    expect(cn.clearCaution).toHaveBeenCalledWith('i1');
+  });
+  it('refuses a missing person, an empty or too long warning, or a too long reason without calling the backend', async () => {
+    expect((await post({ ...valid, individualId: '' })).status).toBe(400);
+    expect((await post({ ...valid, warning: '  ' })).status).toBe(400);
+    expect((await post({ ...valid, warning: 'x'.repeat(201) })).status).toBe(400);
+    expect((await post({ ...valid, reason: 'x'.repeat(1001) })).status).toBe(400);
+    expect((await post({ ...valid, reason: 3 })).status).toBe(400);
+    expect((await del({ nucleus: 'Alpha' })).status).toBe(400);
+    expect(cn.setCaution).not.toHaveBeenCalled();
+    expect(cn.clearCaution).not.toHaveBeenCalled();
+  });
+  it('words a refusal', async () => {
+    vi.mocked(cn.setCaution).mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    const res = await post(valid);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'Only an Administrator or CSO can change a caution.' });
   });
 });
 

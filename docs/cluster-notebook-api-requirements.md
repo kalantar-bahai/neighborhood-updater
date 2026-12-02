@@ -885,3 +885,19 @@ A person's contacts (usually a child's parents). They are kept in our app only a
   - `CONTACT_VALUE_TOO_LONG`: a phone or email is over 200 characters.
   - `CONTACT_NOT_FOUND`: the id is unknown.
   - `FORBIDDEN`.
+
+## Cautions (person edit stage 5), confirmed with cluster-notebook 2026-12-02 (their #190; issue #228)
+
+A short warning on a person ("call the CSO before visiting"), kept in our app only and never sent to SRP.
+
+- `type Caution { warning: String!, reason: String, setAt: DateTime!, canEdit: Boolean! }`:
+  - `reason` is null unless the caller is an Administrator or CSO of the person's cluster;
+  - `canEdit` is true only for them.
+- `PersonDetails.caution: Caution` (null when none is set) and `PersonDetails.canEditCaution: Boolean!`, which is true for an Administrator or CSO of the person's cluster even when no caution is set.
+- `NucleusPerson.cautionWarning: String` (null when none), for the ⚠ in lists. It is loaded once for the whole list.
+- `setCaution(individualId, warning, reason): Caution!` replaces any caution; the same values change nothing. `clearCaution(individualId): Boolean!` returns false when none was set.
+- Codes:
+  - `FORBIDDEN` (not an Administrator or CSO);
+  - `NOT_FOUND`;
+  - `CAUTION_WARNING_REQUIRED`;
+  - `CAUTION_TOO_LONG` (a warning over 200 characters or a reason over 1,000, after trimming).
