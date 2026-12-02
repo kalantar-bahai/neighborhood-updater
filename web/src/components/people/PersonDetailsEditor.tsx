@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -11,11 +11,12 @@ import { localToday } from '../PersonPanel';
 import { fetchDetails, saveDetails } from './api';
 import { ItemField } from './ItemField';
 import { btn } from './shared';
+import { ContactsField, contactInputId } from './ContactsField';
 import { suggestAddresses } from '@/lib/addressSuggest';
 import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
 import { sendJson } from '@/lib/apiClient';
 
-// "Edit details" (People card): one person's name, sex, age, address, phones, emails, devotional hosting and items,
+// "Edit details" (People card): one person's name, sex, age, address, phones, emails, contacts, devotional hosting and items,
 // saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.
 
 const LABEL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#2d3748' };
@@ -28,7 +29,7 @@ const SYNC_FIELD: Partial<Record<keyof FormErrors, PersonField>> = {
   address: 'ADDRESS', phones: 'PHONES', emails: 'EMAILS', devotionalHost: 'DEVOTIONAL_HOST',
 };
 // The order fields appear in, for focusing the first one with an error.
-const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'devotionalHost'];
+const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'contacts', 'devotionalHost'];
 // How often to re-read while a change is on its way to SRP (the same as moves).
 const POLL_MS = 10_000;
 const inputId = (f: keyof FormErrors) => `person-edit-${f}`;
@@ -64,6 +65,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [baseline, setBaseline] = useState(() => toForm(details));
   const [form, setForm] = useState(baseline);
   const [errors, setErrors] = useState<FormErrors>({});
+  // Each contact row's problem, by index (validateContacts).
+  const [contactErrors, setContactErrors] = useState<Record<number, string>>({});
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
   // "Saved." after a save, until the next change (#173).
@@ -107,6 +110,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
+    if (key === 'contacts') setContactErrors({});
     setJustSaved(false);
   };
 
@@ -175,10 +179,14 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   async function save() {
     if (sending.current || !dirty) return;
     const found = validateForm(form, baseline, { inSrp, today: localToday() });
-    if (Object.keys(found).length > 0) {
+    const badContacts = validateContacts(form.contacts);
+    const firstBadContact = Object.keys(badContacts).map(Number).sort((a, b) => a - b)[0];
+    if (Object.keys(found).length > 0 || firstBadContact !== undefined) {
       setErrors(found);
-      const first = ORDER.find(f => found[f]);
-      if (first) document.getElementById(inputId(first))?.focus();
+      setContactErrors(badContacts);
+      const first = ORDER.find(f => found[f] || (f === 'contacts' && firstBadContact !== undefined));
+      if (first === 'contacts') document.getElementById(contactInputId(inputId('contacts'), firstBadContact))?.focus();
+      else if (first) document.getElementById(inputId(first))?.focus();
       return;
     }
     sending.current = true;
@@ -345,6 +353,14 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           {list('emails', 'email', '+ Add email', 'Remove email')}
           <Note id={noteId('emails')} error={errorFor('emails')} note={noteFor('emails')} />
         </div>
+
+        {saved.canEditContacts && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={LABEL}>Contacts</div>
+            <ContactsField rows={form.contacts} rowErrors={contactErrors} firstId={inputId('contacts')} disabled={saving} onChange={rows => set('contacts', rows)} />
+            <Note id={noteId('contacts')} error={errorFor('contacts')} note={null} />
+          </div>
+        )}
 
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Hosts devotionals</legend>

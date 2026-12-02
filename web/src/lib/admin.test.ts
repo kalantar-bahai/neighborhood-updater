@@ -153,7 +153,7 @@ describe('prefillEmail', () => {
   const details = (emails: string[]): PersonDetails => ({
     individual: summary('Ana', 'Lopez'), estimatedAge: null, isRegistered: null, registrationDate: null,
     address: null, phones: [], emails, srpComments: null, checks: null,
-    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], items: [],
+    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], items: [], contacts: [], canEditContacts: false,
   });
   test('first email, trimmed', () => {
     expect(prefillEmail(details(['  ana@example.org ', 'b@example.org']))).toBe('ana@example.org');

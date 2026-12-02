@@ -13,6 +13,14 @@ const isItem = (v: unknown) => {
   return Object.keys(o).every(k => ITEM_KEYS.has(k)) && typeof o.definitionId === 'string' && o.definitionId !== ''
     && (!('value' in o) || nullable(isString)(o.value)) && (!('values' in o) || nullable(isList)(o.values));
 };
+const CONTACT_KEYS = ['id', 'relationship', 'name', 'phone', 'email'];
+const isContact = (v: unknown) => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const c = v as Record<string, unknown>;
+  return Object.keys(c).every(k => CONTACT_KEYS.includes(k))
+    && ['MOTHER', 'FATHER', 'GUARDIAN', 'OTHER'].includes(c.relationship as string)
+    && ['id', 'name', 'phone', 'email'].every(k => c[k] === undefined || nullable(isString)(c[k]));
+};
 
 const FIELDS: Record<keyof PersonDetailsPatch, (v: unknown) => boolean> = {
   firstName: isString,
@@ -25,6 +33,7 @@ const FIELDS: Record<keyof PersonDetailsPatch, (v: unknown) => boolean> = {
   emails: isList,
   devotionalHost: v => v === null || v === 'HOST' || v === 'CO_HOST',
   items: v => Array.isArray(v) && v.length > 0 && v.every(isItem),
+  contacts: v => Array.isArray(v) && v.every(isContact),
 };
 
 export function parsePatch(body: unknown): PersonDetailsPatch | { error: string } {

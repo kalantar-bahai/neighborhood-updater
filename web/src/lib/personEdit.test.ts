@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource, type PersonItem,
 } from './personEdit';
 
@@ -17,7 +17,7 @@ describe('toForm', () => {
     const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }));
     expect(f).toEqual({
       firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '',
-      address: '', phones: [], emails: [], devotionalHost: null, items: {},
+      address: '', phones: [], emails: [], devotionalHost: null, items: {}, contacts: [],
     });
   });
   it('shows an estimated birthdate as its year', () => {
@@ -341,5 +341,47 @@ describe('diffForm with items', () => {
   });
   it('counts an item change as a change to save', () => {
     expect(hasChanges(base, edit('v', { value: 'Other School' }))).toBe(true);
+  });
+});
+
+describe('contacts', () => {
+  const mother = { id: 'c1', relationship: 'MOTHER' as const, name: 'Ada Example', phone: '919-555-0100', email: null };
+  const withContacts = form({ contacts: toForm(source({ contacts: [mother] })).contacts });
+
+  it('reads contacts into rows, nulls as empty inputs', () => {
+    expect(toForm(source({ contacts: [mother] })).contacts).toEqual([{ id: 'c1', relationship: 'MOTHER', name: 'Ada Example', phone: '919-555-0100', email: '' }]);
+    expect(toForm(source()).contacts).toEqual([]);
+  });
+  it('sends no contacts key when they are unchanged', () => {
+    expect(diffForm(withContacts, { ...withContacts, contacts: withContacts.contacts.map(c => ({ ...c, name: ' Ada Example ' })) })).toEqual({});
+  });
+  it('sends the whole list, trimmed, empty values as null, when one changes', () => {
+    const after = { ...withContacts, contacts: [{ ...withContacts.contacts[0], email: ' ada@example.com ' }, { ...emptyContact(), relationship: 'OTHER' as const, name: 'Ben Example' }] };
+    expect(diffForm(withContacts, after)).toEqual({ contacts: [
+      { id: 'c1', relationship: 'MOTHER', name: 'Ada Example', phone: '919-555-0100', email: 'ada@example.com' },
+      { id: null, relationship: 'OTHER', name: 'Ben Example', phone: null, email: null },
+    ] });
+  });
+  it('sends an empty list when the last contact is removed', () => {
+    expect(diffForm(withContacts, { ...withContacts, contacts: [] })).toEqual({ contacts: [] });
+  });
+  it('drops a new row left empty', () => {
+    expect(diffForm(withContacts, { ...withContacts, contacts: [...withContacts.contacts, emptyContact()] })).toEqual({});
+    expect(hasChanges(withContacts, { ...withContacts, contacts: [...withContacts.contacts, emptyContact()] })).toBe(false);
+    expect(validateContacts([emptyContact()])).toEqual({});
+  });
+  it('asks for a name, phone or email, and for the relationship', () => {
+    expect(validateContacts([{ ...emptyContact(), relationship: 'FATHER' }])).toEqual({ 0: 'Enter a name, phone or email' });
+    expect(validateContacts([{ ...withContacts.contacts[0], name: ' ', phone: '' }])).toEqual({ 0: 'Enter a name, phone or email' });
+    expect(validateContacts([{ ...emptyContact(), name: 'Ben Example' }])).toEqual({ 0: 'Choose one' });
+  });
+  it('checks the lengths cluster-notebook allows', () => {
+    expect(validateContacts([{ ...emptyContact(), relationship: 'OTHER', name: 'x'.repeat(CONTACT_NAME_MAX + 1) }])).toEqual({ 0: 'Name too long' });
+    expect(validateContacts([{ ...emptyContact(), relationship: 'OTHER', phone: '1'.repeat(CONTACT_VALUE_MAX + 1) }])).toEqual({ 0: 'Phone too long' });
+    expect(validateContacts([{ ...emptyContact(), relationship: 'OTHER', email: 'x'.repeat(CONTACT_VALUE_MAX + 1) }])).toEqual({ 0: 'Email too long' });
+    expect(validateContacts([{ ...emptyContact(), relationship: 'OTHER', name: 'x'.repeat(CONTACT_NAME_MAX) }])).toEqual({});
+  });
+  it('puts contact refusals under the list', () => {
+    for (const code of ['CONTACT_EMPTY', 'CONTACT_NAME_TOO_LONG', 'CONTACT_VALUE_TOO_LONG', 'CONTACT_NOT_FOUND']) expect(CODE_FIELD[code]).toBe('contacts');
   });
 });

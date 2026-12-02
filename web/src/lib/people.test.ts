@@ -141,7 +141,7 @@ describe('detailsView', () => {
   const d = (over: Partial<PersonDetails> = {}): PersonDetails => ({
     individual: ind, estimatedAge: null, isRegistered: null, registrationDate: null, address: null,
     phones: [], emails: [], srpComments: null, checks: null,
-    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], items: [], ...over,
+    firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, devotionalHost: null, canEdit: false, srp: null, fieldSync: [], items: [], contacts: [], canEditContacts: false, ...over,
   });
   const ok = (v: PersonDetails) => detailsView(v, today);
   // The red dot already marks them (owner, 2026-12-01): their details show like anyone else's, no extra text.

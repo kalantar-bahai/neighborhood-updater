@@ -122,6 +122,11 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ITEM_BAD_TAG: { status: 400, message: 'Check the SRP tags.' },
   KIND_IN_USE: { status: 409, message: "The kind can't change once people have values." },
   OPTION_IN_USE: { status: 409, message: 'An option people have chosen can only be renamed.' },
+  // Confirmed with cluster-notebook 2026-12-02 (stage 3): why a save of a person's contacts is refused.
+  CONTACT_EMPTY: { status: 400, message: 'Each contact needs a name, phone or email.' },
+  CONTACT_NAME_TOO_LONG: { status: 400, message: 'A contact name is too long.' },
+  CONTACT_VALUE_TOO_LONG: { status: 400, message: 'A contact phone or email is too long.' },
+  CONTACT_NOT_FOUND: { status: 409, message: 'A contact was removed meanwhile. Close and open again.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),
