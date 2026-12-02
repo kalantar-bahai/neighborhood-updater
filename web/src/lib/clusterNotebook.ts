@@ -17,3 +17,5 @@ export { getAddressBook, getNucleusGroup, ESTIMATE_KEYS } from './clusterNoteboo
 export type { NucleusRef, GroupPerson, GroupHousehold, NucleusGroup, EstimateFigures, NucleusActivityTotals } from './clusterNotebook/group';
 export { addressAliases, mergeAddressNames, recordLocation, searchAddresses, unmergeAddressNames } from './clusterNotebook/addresses';
 export type { AddressAlias, AddressHit, AddressLocation, AddressNameKind } from './clusterNotebook/addresses';
+export { itemDefinitions, createItemDefinition, updateItemDefinition, retireItemDefinition, restoreItemDefinition } from './clusterNotebook/items';
+export type { ItemDefinition, ItemDefinitionInput, ItemOptionDef } from './clusterNotebook/items';

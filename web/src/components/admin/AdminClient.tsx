@@ -10,6 +10,7 @@ import NoAccountCard from './NoAccountCard';
 import AccountsCard from './AccountsCard';
 import LogCard from './LogCard';
 import AddressesCard from './AddressesCard';
+import ItemsCard from './ItemsCard';
 
 interface AdminCluster { id: string; name: string }
 
@@ -83,7 +84,7 @@ export default function AdminClient() {
   const single = state.clusters.length === 1;
   return (
     <div className="picker-container" style={{ paddingBottom: 40 }}>
-      <Header sub="Invitations, accounts, roles and hidden people" />
+      <Header sub="Invitations, accounts, roles, items and hidden people" />
       {state.clusters.map(c => {
         const isOpen = single || openClusters.has(c.name);
         return (
@@ -103,6 +104,7 @@ export default function AdminClient() {
                   onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />
                 <AccountsCard key={`accounts:${c.name}`} cluster={c.name} me={state.me} />
                 <RolesCard key={`roles:${c.name}`} cluster={c.name} />
+                <ItemsCard key={`items:${c.name}`} cluster={c.name} />
                 <AddressesCard key={`addresses:${c.name}`} cluster={c.name} />
                 <HiddenCard key={`hidden:${c.name}`} cluster={c.name} />
                 <NotInSrpCard key={`notinsrp:${c.name}`} cluster={c.name} />

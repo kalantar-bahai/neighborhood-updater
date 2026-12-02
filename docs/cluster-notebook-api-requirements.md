@@ -857,3 +857,8 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
   `ITEM_NAME_TOO_LONG` (80), `ITEM_NAME_IN_USE`, `ITEM_BAD_OPTIONS`, `ITEM_BAD_PLACE`, `ITEM_BAD_TAG`, `UNKNOWN_ROLE`,
   `KIND_IN_USE`, `OPTION_IN_USE`.
 - Admin-only fields (`srpComments`, later `comment` and `caution.reason`) are null for everyone else, never an error.
+- SRP tags (definition, option and each variant): a letter or digit first, then letters, digits, `-`, `_` or `.`, at
+  most 40 characters, with no `#` or `=`; cluster-notebook writes those (`#hispanic`, `#SCH=Elm School`).
+- Roles for seeRoles/editRoles (exact strings): accompanier, contact, ATC, ATC-Collaborator, CIC, CIC-Collaborator, LSA,
+  abm-assistant. Administrator and CSO of the cluster always may, so they aren't offered.
+- appliesToPlaces: any place id from `adminPlaces`; the app offers localities and nuclei.

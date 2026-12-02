@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemDefinition } from './clusterNotebook';
+import { KIND_LABELS, emptyDefinitionForm, roleChoices, moveDefinition, toDefinitionForm, toDefinitionInput, validateDefinition, type DefinitionForm } from './itemDefinitions';
+
+const def = (over: Partial<ItemDefinition> = {}): ItemDefinition => ({
+  id: 'd1', name: 'Grade band', kind: 'CHOICE', options: [{ key: 'lo', label: 'Lower', srpTag: 'lower' }],
+  appliesToPlaces: ['p1'], appliesToAges: ['CHILD'], seeRoles: null, editRoles: ['accompanier'],
+  srpTag: null, srpVariants: ['Lower'], position: 2, retired: false, retiredAt: null, valueCount: 3, ...over,
+});
+const form = (over: Partial<DefinitionForm> = {}): DefinitionForm => ({ ...emptyDefinitionForm(1), name: 'School', kind: 'VALUE', ...over });
+
+describe('KIND_LABELS', () => {
+  it('names every kind', () => {
+    expect(Object.keys(KIND_LABELS).sort()).toEqual(['CHOICE', 'MARKER', 'PROGRAMS', 'VALUE']);
+  });
+});
+
+describe('toDefinitionForm / toDefinitionInput', () => {
+  it('round-trips a definition', () => {
+    const d = def();
+    const { id: _id, retired: _r, retiredAt: _ra, valueCount: _v, ...input } = d;
+    expect(toDefinitionInput(toDefinitionForm(d))).toEqual(input);
+  });
+  it('trims, turns blanks into null, and splits variants one per line', () => {
+    const f = form({ name: '  School ', srpTag: '  ', srpVariants: ' sch\n\nSchool \nsch ' });
+    expect(toDefinitionInput(f)).toMatchObject({ name: 'School', srpTag: null, srpVariants: ['sch', 'School'] });
+  });
+  it('sends no options for a kind without a list, and drops blank new options', () => {
+    expect(toDefinitionInput(form({ options: [{ label: 'x', srpTag: '' }] })).options).toEqual([]);
+    const f = form({ kind: 'PROGRAMS', options: [{ key: 'a', label: ' Camp A ', srpTag: ' ' }, { label: '  ', srpTag: '' }] });
+    expect(toDefinitionInput(f).options).toEqual([{ key: 'a', label: 'Camp A', srpTag: null }]);
+  });
+  it('sends null roles for "anyone who can edit the person"', () => {
+    expect(toDefinitionInput(form({ seeAll: true, seeRoles: ['contact'], editAll: false, editRoles: ['contact'] })))
+      .toMatchObject({ seeRoles: null, editRoles: ['contact'] });
+  });
+});
+
+describe('validateDefinition', () => {
+  it('passes a plain text item', () => {
+    expect(validateDefinition(form())).toEqual({});
+  });
+  it('needs a name of at most 80 characters', () => {
+    expect(validateDefinition(form({ name: ' ' }))).toEqual({ name: 'Enter a name' });
+    expect(validateDefinition(form({ name: 'x'.repeat(81) }))).toEqual({ name: '80 characters at most' });
+  });
+  it('needs options for a list, each named once', () => {
+    expect(validateDefinition(form({ kind: 'CHOICE', options: [] }))).toEqual({ options: 'Add an option' });
+    expect(validateDefinition(form({ kind: 'CHOICE', options: [{ label: 'A', srpTag: '' }, { label: ' a ', srpTag: '' }] }))).toEqual({ options: 'Two options have the same name' });
+    expect(validateDefinition(form({ kind: 'CHOICE', options: [{ label: 'x'.repeat(81), srpTag: '' }] }))).toEqual({ options: 'Option names: 80 characters at most' });
+  });
+  it('takes SRP tags as letters, digits, - _ . without #', () => {
+    expect(validateDefinition(form({ srpTag: 'SCH' }))).toEqual({});
+    expect(validateDefinition(form({ srpTag: 'sos-camp_1.2' }))).toEqual({});
+    expect(validateDefinition(form({ srpTag: '#SCH' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ srpTag: 'SCH=' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ srpTag: '-SCH' }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ srpTag: 'x'.repeat(41) }))).toEqual({ srpTag: 'Letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ srpVariants: 'sch\n#School' }))).toEqual({ srpVariants: 'Letters, digits, - _ . only, without #' });
+    expect(validateDefinition(form({ kind: 'CHOICE', options: [{ label: 'A', srpTag: '#a' }] }))).toEqual({ options: 'Tags: letters, digits, - _ . only, without #' });
+  });
+  it('needs a role when limited to roles', () => {
+    expect(validateDefinition(form({ seeAll: false, seeRoles: [] }))).toEqual({ seeRoles: 'Choose a role' });
+    expect(validateDefinition(form({ editAll: false, editRoles: [] }))).toEqual({ editRoles: 'Choose a role' });
+  });
+});
+
+describe('moveDefinition', () => {
+  const list = [def({ id: 'a', position: 1 }), def({ id: 'b', position: 2 }), def({ id: 'c', position: 5 })];
+  it('swaps positions with the neighbour', () => {
+    const moves = moveDefinition(list, 'c', -1);
+    expect(moves.map(m => [m.id, m.input.position])).toEqual([['c', 2], ['b', 5]]);
+  });
+  it('does nothing at either end', () => {
+    expect(moveDefinition(list, 'a', -1)).toEqual([]);
+    expect(moveDefinition(list, 'c', 1)).toEqual([]);
+  });
+});
+
+describe('roleChoices', () => {
+  it('offers the item roles, then any other role already on the definition', () => {
+    const roles = roleChoices(['ABM-Assistant', 'contact']).map(r => r.role);
+    expect(roles).toEqual(['accompanier', 'contact', 'ATC', 'ATC-Collaborator', 'CIC', 'CIC-Collaborator', 'LSA', 'abm-assistant', 'ABM-Assistant']);
+  });
+});
