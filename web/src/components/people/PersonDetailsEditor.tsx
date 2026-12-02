@@ -47,7 +47,8 @@ function Note({ id, error, note }: { id: string; error?: string; note: FieldNote
 }
 
 export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, onSaved, onClose }: {
-  nucleus: string; details: PersonDetails; inSrp: boolean;
+  // null: opened from Home's search (#220), read and saved without a nucleus.
+  nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
   addressBook?: AddressBook;
   // Members in the person's household (0 when none): from 2 up, the address is the household's.

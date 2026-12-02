@@ -83,11 +83,11 @@ export async function rolesAt(nucleus: string, personId: string): Promise<string
 
 // Save one person's changed details in one call (Edit details). Throws SaveError: 'offline' when nothing was
 // sent, 'unconfirmed' when no answer came back, 'refused' with the server's words and code otherwise.
-export async function saveDetails(nucleus: string, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
+export async function saveDetails(nucleus: string | null, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
   let res: Response;
   try {
-    res = await sendJson('/api/person-details', 'PATCH', { nucleus, individualId, patch });
+    res = await sendJson('/api/person-details', 'PATCH', { ...(nucleus === null ? {} : { nucleus }), individualId, patch });
   } catch {
     throw new SaveError('unconfirmed');
   }

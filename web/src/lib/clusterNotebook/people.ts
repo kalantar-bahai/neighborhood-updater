@@ -144,14 +144,25 @@ export async function getPersonDetails(individualId: string, nucleusName: string
 // One save of a person's basic details (absent = unchanged, null = clear). Confirmed with cluster-notebook
 // 2026-11-29: refusals come back coded (FIRST_NAME_REQUIRED, ADDRESS_REQUIRED, ...); sending the same patch
 // twice is harmless (the second changes nothing). The nucleus is given by id here, unlike personDetails.
-export async function updatePersonDetails(individualId: string, nucleusId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
-  const mutation = `
+// Confirmed with cluster-notebook 2026-12-02 (#220): nucleusId may be left out (a person opened from Home's search);
+// the rule is the same, canEdit. With a nucleus we send the original `String!` mutation unchanged, so saving works
+// whether or not that change is deployed; only the no-nucleus case needs it.
+export async function updatePersonDetails(individualId: string, nucleusId: string | null, patch: PersonDetailsPatch): Promise<PersonDetails> {
+  const mutation = nucleusId === null
+    ? `
+    mutation UpdatePersonDetails($individualId: String!, $patch: PersonDetailsPatch!) {
+      updatePersonDetails(individualId: $individualId, patch: $patch) {${PERSON_DETAILS_SELECTION}
+      }
+    }
+  `
+    : `
     mutation UpdatePersonDetails($individualId: String!, $nucleusId: String!, $patch: PersonDetailsPatch!) {
       updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch) {${PERSON_DETAILS_SELECTION}
       }
     }
   `;
-  const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, { individualId, nucleusId, patch });
+  const variables = nucleusId === null ? { individualId, patch } : { individualId, nucleusId, patch };
+  const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, variables);
   return data.updatePersonDetails;
 }
 

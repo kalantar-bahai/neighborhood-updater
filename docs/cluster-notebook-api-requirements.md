@@ -912,3 +912,6 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
   - Only people the caller may open are returned, hidden people included. There is no app-side permission check (`/api/people-search`, which needs only a signed-in user).
 - `PersonDetails.homeNucleus: NucleusRef` gives the popup its link to the nucleus.
 - `personDetails` without a nucleus opens anyone the search returns, and returns null for anyone else. `GET /api/person-details` without `nucleus` relies on that.
+- From a search result, the popup always reads `personDetails` without a nucleus. The person's home nucleus may be one whose details the caller can't see, for example when they were found through a role elsewhere.
+- `updatePersonDetails(individualId, patch, nucleusId?)`: `nucleusId` is optional, and the rule is still canEdit. With a nucleus, the app still sends the original `String!` mutation. `PATCH /api/person-details` and `POST /api/person-location` without `nucleus` leave the check to the server.
+- `PersonMatch.individual` is the same PersonSummary, so `household { size }` can be selected.

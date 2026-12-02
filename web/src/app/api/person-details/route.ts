@@ -42,13 +42,22 @@ export async function PATCH(req: NextRequest) {
   if (signedOut) return signedOut;
 
   const body = await req.json().catch(() => null);
-  const nucleus = body?.nucleus;
+  const nucleus = body?.nucleus ?? null;
   const individualId = body?.individualId;
-  if (typeof nucleus !== 'string' || !nucleus || typeof individualId !== 'string' || !individualId) {
+  if ((nucleus !== null && (typeof nucleus !== 'string' || !nucleus)) || typeof individualId !== 'string' || !individualId) {
     return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
   }
   const patch = parsePatch(body.patch);
   if ('error' in patch) return NextResponse.json({ error: patch.error }, { status: 400 });
+
+  // Without a nucleus (a person opened from Home's search, #220): cluster-notebook checks canEdit on the person.
+  if (nucleus === null) {
+    try {
+      return NextResponse.json({ details: await updatePersonDetails(individualId, null, patch) });
+    } catch (e: unknown) {
+      return clusterNotebookErrorResponse(e, { forbidden: "You can't edit this person.", messages: { NOT_FOUND: 'Person not found.' } });
+    }
+  }
 
   return withPermission(nucleus, 'read', async () => {
     const nucleusId = await getNucleusId(nucleus);

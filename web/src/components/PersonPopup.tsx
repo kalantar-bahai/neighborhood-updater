@@ -19,12 +19,14 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 
   useEffect(() => {
     let live = true;
-    // The person's own nucleus when they have one, as the People card reads them; else none.
-    fetchDetails(person.nucleus, person.id).then(d => { if (live) setLoaded(d); });
+    // Always without a nucleus: confirmed with cluster-notebook 2026-12-02, that follows the search's own rule, while
+    // the person's home nucleus may be one whose details the caller can't see (found through a role elsewhere).
+    fetchDetails(null, person.id).then(d => { if (live) setLoaded(d); });
     return () => { live = false; };
-  }, [person.id, person.nucleus]);
+  }, [person.id]);
 
   const details: PersonDetails | null = loaded?.status === 'ok' && loaded.details ? loaded.details : null;
+  const nucleus = details?.homeNucleus?.name ?? person.nucleus;
   const state: DetailsState = !loaded ? { status: 'loading' }
     : loaded.status === 'error' ? { status: 'error', error: loaded.error || "Couldn't load details" }
     : details ? { status: 'ready', view: personDetailsView(details) }
@@ -36,21 +38,21 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
         <PersonPanel name={person.name} details={state}
           action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>}>
-          {(details?.canEdit || person.nucleus) && (
+          {(details?.canEdit || nucleus) && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {details?.canEdit && person.nucleus && (
+              {details?.canEdit && (
                 <button type="button" onClick={() => setEditing(true)} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
               )}
-              {person.nucleus && (
-                <button type="button" onClick={() => onOpenNucleus(person.nucleus!)} style={btn('white', '#3182ce', '#bee3f8')}>Open {person.nucleus}</button>
+              {nucleus && (
+                <button type="button" onClick={() => onOpenNucleus(nucleus)} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleus}</button>
               )}
             </div>
           )}
         </PersonPanel>
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
-      {editing && details && person.nucleus && (
-        <PersonDetailsEditor nucleus={person.nucleus} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize}
+      {editing && details && (
+        <PersonDetailsEditor nucleus={null} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize}
           onSaved={next => setLoaded({ personId: person.id, status: 'ok', details: next })} onClose={() => setEditing(false)} />
       )}
     </>

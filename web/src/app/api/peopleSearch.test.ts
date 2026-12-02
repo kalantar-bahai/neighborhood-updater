@@ -7,7 +7,9 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')
 import * as cn from '@/lib/clusterNotebook';
 import { get } from './routeTestSupport';
 import { GET } from './people-search/route';
-import { GET as getDetails } from './person-details/route';
+import { GET as getDetails, PATCH as patchDetails } from './person-details/route';
+import { POST as postLocation } from './person-location/route';
+import { send } from './routeTestSupport';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -58,5 +60,28 @@ describe('person-details GET without a nucleus (#220)', () => {
   });
   it('still needs the person', async () => {
     expect((await getDetails(get('person-details', ''))).status).toBe(400);
+  });
+});
+
+describe('saving without a nucleus (#220)', () => {
+  it('person-details PATCH saves with no nucleus id; the server checks canEdit', async () => {
+    vi.mocked(cn.updatePersonDetails).mockResolvedValue({ canEdit: true } as never);
+    const res = await patchDetails(send('person-details', 'PATCH', { individualId: 'p1', patch: { firstName: 'Ada' } }));
+    expect(res.status).toBe(200);
+    expect(cn.updatePersonDetails).toHaveBeenCalledWith('p1', null, { firstName: 'Ada' });
+    expect(cn.getNucleusId).not.toHaveBeenCalled();
+  });
+  it('words a refusal and still checks the patch', async () => {
+    vi.mocked(cn.updatePersonDetails).mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    const res = await patchDetails(send('person-details', 'PATCH', { individualId: 'p1', patch: { firstName: 'Ada' } }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "You can't edit this person." });
+    expect((await patchDetails(send('person-details', 'PATCH', { individualId: 'p1', patch: { nickname: 'x' } }))).status).toBe(400);
+  });
+  it('person-location POST records with no nucleus', async () => {
+    vi.mocked(cn.recordLocation).mockResolvedValue({ lat: 1, lng: 2, accuracy: 3, recordedAt: 't' });
+    const res = await postLocation(send('person-location', 'POST', { individualId: 'p1', lat: 1, lng: 2, accuracy: 3 }));
+    expect(res.status).toBe(200);
+    expect(cn.recordLocation).toHaveBeenCalledWith('p1', 1, 2, 3);
   });
 });

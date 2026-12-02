@@ -181,6 +181,14 @@ describe('getPersonDetails', () => {
 });
 
 describe('updatePersonDetails', () => {
+  test('with no nucleus, sends a mutation that has no nucleusId at all (#220)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updatePersonDetails: { canEdit: true } } }));
+    await updatePersonDetails('7', null, { firstName: 'Ada' });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', patch: { firstName: 'Ada' } });
+    expect(body.query).not.toContain('nucleusId');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('updatePersonDetails(individualId: $individualId, patch: $patch)');
+  });
   test('sends the person, the nucleus id and the patch as given, and returns the details', async () => {
     const saved = { canEdit: true, firstName: 'Ada' };
     mockFetch.mockResolvedValue(jsonResponse({ data: { updatePersonDetails: saved } }));
