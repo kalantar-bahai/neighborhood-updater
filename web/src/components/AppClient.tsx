@@ -298,6 +298,7 @@ export default function AppClient() {
           nucleus={selectedNucleus}
           code={shownPage.code}
           activityId={shownPage.id}
+          canWrite={permissions.canWrite}
           onBack={() => pageBack(selectedNucleus)}
         />
       )}

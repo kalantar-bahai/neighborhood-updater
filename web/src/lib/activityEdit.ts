@@ -1,6 +1,7 @@
 // The guided changes to an activity (#259, steps 2+3): what each step offers and checks, independent of how
 // cluster-notebook takes the change. Owner-approved mockup, coordinator 2026-12-03: everyone who took part in the
 // item is listed when completing it, those no longer coming unticked; the next item defaults to the one after.
+import type { ActivityChange } from './clusterNotebook/activities';
 import { formatDate } from './people';
 
 // Someone on an item's roster: `current` false once they stopped coming (they stay in its history). `id` is null for
@@ -69,4 +70,24 @@ export function completeSummary(item: string, next: { next: string; again: boole
 
 export function removeLabel(name: string, role: 'teacher' | 'participant'): string {
   return `Remove ${name} (no longer ${role === 'teacher' ? 'teaching' : 'attending'})`;
+}
+
+// The banner for an open change (cluster-notebook #225), until SRP confirms it. Undo cancels it while it waits to be
+// sent; once sent, the page itself offers the opposite (a person added shows with "−"). Refused or failed changes
+// stay until dismissed.
+export function changeBanner(c: ActivityChange): { text: string; action: 'undo' | 'dismiss' | null; tone: 'info' | 'error' } | null {
+  switch (c.status) {
+    case 'PENDING':
+      return c.code === 'SRP_CANNOT_TAKE_YET'
+        ? { text: `Waiting: SRP can't take this kind of change yet. It will be sent once it can. (${c.summary})`, action: 'undo', tone: 'info' }
+        : { text: `Sending to SRP: ${c.summary}`, action: 'undo', tone: 'info' };
+    case 'SENDING':
+      return { text: `Sending to SRP: ${c.summary}`, action: null, tone: 'info' };
+    case 'REFUSED':
+      return { text: `SRP didn't take this: ${c.summary}.${c.message ? ` SRP said: ${c.message}` : ''}`, action: 'dismiss', tone: 'error' };
+    case 'FAILED':
+      return { text: `This couldn't be sent to SRP: ${c.summary}.`, action: 'dismiss', tone: 'error' };
+    default:
+      return null;
+  }
 }

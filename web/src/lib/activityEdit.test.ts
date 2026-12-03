@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  completeSummary, completionChoices, hiddenCompletionLine, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  changeBanner, completeSummary, completionChoices, hiddenCompletionLine, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -92,5 +92,37 @@ describe('removeLabel', () => {
   test('says what the − does, for screen readers', () => {
     expect(removeLabel('Cara Example', 'participant')).toBe('Remove Cara Example (no longer attending)');
     expect(removeLabel('Ada Example', 'teacher')).toBe('Remove Ada Example (no longer teaching)');
+  });
+});
+
+describe('changeBanner', () => {
+  const change = (status: string, code: string | null = null, message: string | null = null) =>
+    ({ id: 'c1', activityId: 'a1', kind: 'REMOVE_PERSON' as const, summary: 'Fern Example no longer attending', status: status as never, code, message, requestedAt: 't' });
+
+  test('waiting to be sent: Undo cancels it', () => {
+    expect(changeBanner(change('PENDING'))).toEqual({ text: 'Sending to SRP: Fern Example no longer attending', action: 'undo', tone: 'info' });
+  });
+
+  test('a kind SRP cannot take yet waits, and can still be undone', () => {
+    expect(changeBanner(change('PENDING', 'SRP_CANNOT_TAKE_YET'))).toEqual({
+      text: "Waiting: SRP can't take this kind of change yet. It will be sent once it can. (Fern Example no longer attending)", action: 'undo', tone: 'info',
+    });
+  });
+
+  test('being sent: nothing to tap', () => {
+    expect(changeBanner(change('SENDING'))).toEqual({ text: 'Sending to SRP: Fern Example no longer attending', action: null, tone: 'info' });
+  });
+
+  test("refused or failed: SRP's reason, and Dismiss", () => {
+    expect(changeBanner(change('REFUSED', 'SRP_REFUSED', 'Grade not allowed'))).toEqual({
+      text: "SRP didn't take this: Fern Example no longer attending. SRP said: Grade not allowed", action: 'dismiss', tone: 'error',
+    });
+    expect(changeBanner(change('FAILED'))).toEqual({
+      text: "This couldn't be sent to SRP: Fern Example no longer attending.", action: 'dismiss', tone: 'error',
+    });
+  });
+
+  test('done: no banner', () => {
+    expect(changeBanner(change('DONE'))).toBeNull();
   });
 });

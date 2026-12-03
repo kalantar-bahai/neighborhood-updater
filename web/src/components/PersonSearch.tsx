@@ -8,9 +8,10 @@ import { useDebouncedSearch } from './useDebouncedSearch';
 
 type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
 
-// Search everyone in the cluster (name and place path), or create a new person. With onCancel, Esc and a Cancel
-// button close it (owner, 2026-12-01, #205); closing unmounts it, so what was typed is gone.
-export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…' }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string }) {
+// Search everyone in the cluster (name and place path), or create a new person (not with allowCreate false: an
+// activity takes only people in SRP, #259). With onCancel, Esc and a Cancel button close it (owner, 2026-12-01, #205);
+// closing unmounts it, so what was typed is gone.
+export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean }) {
   const [input, setInput] = useState('');
   const [results, setResults] = useState<Found[]>([]);
   const [more, setMore] = useState(false);
@@ -66,10 +67,12 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
             </button>
           ))}
           {more && <div style={{ fontSize: 12, color: '#718096', padding: '2px' }}>Keep typing to narrow the list.</div>}
-          <button type="button" disabled={busy} onClick={() => create(query)}
-            style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer', fontSize: 13, color: '#3182ce' }}>
-            Create “{query}”
-          </button>
+          {allowCreate && (
+            <button type="button" disabled={busy} onClick={() => create(query)}
+              style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer', fontSize: 13, color: '#3182ce' }}>
+              Create “{query}”
+            </button>
+          )}
         </div>
       )}
       {error && <div style={{ fontSize: 12, color: '#c53030', marginTop: 4 }}>{error}</div>}

@@ -1,16 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Activity, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
+import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
+import { changeBanner, removeLabel } from '@/lib/activityEdit';
 import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
+import FlowScreen from './FlowScreen';
+import PersonSearch from './PersonSearch';
+import { sendActivityChange } from './activityApi';
 
 interface Props {
   nucleus: string;
   code: string;
   activityId: string;
+  // Edit access to the nucleus (Q60): the guided changes (#259).
+  canWrite: boolean;
   onBack: () => void;
 }
 
@@ -18,16 +24,34 @@ const BTN: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRad
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#4a5568', textTransform: 'uppercase', letterSpacing: 0.3, margin: '12px 0 4px' };
 const CHIP: React.CSSProperties = { display: 'inline-block', padding: '2px 10px', borderRadius: 12, fontSize: 12, background: '#ebf8ff', color: '#2a4365', border: '1px solid #bee3f8' };
+const ROUND: React.CSSProperties = {
+  width: 36, height: 36, minWidth: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', color: '#4a5568', fontSize: 20, lineHeight: '20px', cursor: 'pointer',
+};
+// Re-read while a change waits for SRP, as the people screens do.
+const POLL_MS = 10_000;
 
-// Named people, one per line (✓ for completed when `marks`), then who else there is.
-function People({ roster, marks = false }: { roster: Roster; marks?: boolean }) {
+type Flow = null | { kind: 'add'; role: ActivityRole };
+
+// Named people, one per line (✓ completed, ✗ not, when `marks`), then who else there is. With `onRemove`, a round
+// "−" beside each person with a record here (#259).
+function People({ roster, marks = false, onRemove, role }: { roster: Roster; marks?: boolean; onRemove?: (id: string) => void; role?: 'teacher' | 'participant' }) {
   const others = othersLines(roster);
   if (roster.people.length === 0 && others.length === 0) return <div style={MUTED}>No one recorded.</div>;
   return (
     <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
-      {roster.people.map((p, i) => (
-        <div key={p.individualId ?? `srp-${i}`}>{personName(p) || 'Someone'}{marks && p.completed ? ' ✓' : ''}</div>
-      ))}
+      {roster.people.map((p, i) => {
+        const name = personName(p) || 'Someone';
+        const mark = marks && p.completed !== null ? (p.completed ? ' ✓' : ' ✗') : '';
+        return (
+          <div key={p.individualId ?? `srp-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: onRemove ? 44 : undefined }}>
+            <span>{name}{mark}</span>
+            {onRemove && p.individualId && (
+              <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant')} title={removeLabel(name, role ?? 'participant')}
+                onClick={() => onRemove(p.individualId!)}>−</button>
+            )}
+          </div>
+        );
+      })}
       {others.map(line => <div key={line} style={MUTED}>{line}</div>)}
     </div>
   );
@@ -47,14 +71,30 @@ function CompletedItem({ item }: { item: ActivityStudyItem }) {
   );
 }
 
-// One children's class, junior youth group or study circle (#257, read only): who teaches and takes part now, what
-// it studies, and (not for study circles, which keep no history) what it completed before.
-export default function ActivityView({ nucleus, code, activityId, onBack }: Props) {
+// A card with a header that may hold an action (+ Add).
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="card">
+      <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span>{title}</span>{action}
+      </div>
+      <div className="card-body">{children}</div>
+    </div>
+  );
+}
+
+// One children's class, junior youth group or study circle: who teaches and takes part now, what it studies, and (not
+// for study circles, which keep no history) what it completed before (#257). With edit access, the guided changes
+// (#259): add and remove people now; each change shows until SRP confirms it.
+export default function ActivityView({ nucleus, code, activityId, canWrite, onBack }: Props) {
   const kind = activityTypeFromParam(code);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [flow, setFlow] = useState<Flow>(null);
+  const [busy, setBusy] = useState(false);
+  const [changeError, setChangeError] = useState('');
 
   const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}&activity=${encodeURIComponent(activityId)}`;
   function load() {
@@ -66,6 +106,28 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
     }).catch((e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   }
   useEffect(() => { void load(); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const waiting = !!activity?.pendingChanges.some(c => c.status === 'PENDING' || c.status === 'SENDING');
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { void load(); }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [waiting, url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sends one change, then re-reads the page (its pendingChanges now hold it). Returns the refusal, if any.
+  async function change(body: Parameters<typeof sendActivityChange>[0]): Promise<{ error: string; code: string | null } | null> {
+    setBusy(true);
+    setChangeError('');
+    const r = await sendActivityChange(body);
+    setBusy(false);
+    if (!r.ok) return { error: r.error, code: r.code };
+    await load();
+    return null;
+  }
+  async function pageChange(body: Parameters<typeof sendActivityChange>[0]) {
+    const refused = await change(body);
+    if (refused) setChangeError(refused.error);
+  }
 
   const header = (
     <div className="page-header">
@@ -100,6 +162,26 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
     );
   }
 
+  const canEdit = canWrite && !activity.completed;
+  const remove = (role: ActivityRole) => (individualId: string) =>
+    void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
+
+  if (flow?.kind === 'add') {
+    const role = flow.role;
+    const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
+    return (
+      <AddPerson nucleus={nucleus} role={role} title={activity.title}
+        currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
+        onCancel={() => setFlow(null)}
+        onAdd={async (id, name) => {
+          const refused = await change({ nucleus, action: 'add', activityId: activity.id, individualId: id, role });
+          if (!refused) { setFlow(null); return null; }
+          // Coordinator, 2026-12-03: name the person.
+          return refused.code === 'PERSON_NOT_IN_SRP' ? `${name} isn't in SRP yet, so they can't be added here yet.` : refused.error;
+        }} busy={busy} />
+    );
+  }
+
   const studying = studyingText(activity);
   const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
   const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
@@ -109,6 +191,25 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
     <>
       {header}
       <div className="container">
+        {activity.pendingChanges.map(c => {
+          const b = changeBanner(c);
+          if (!b) return null;
+          return (
+            <div key={c.id} role="status" style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 8, fontSize: 13,
+              background: b.tone === 'error' ? '#fff5f5' : '#ebf8ff', border: `1px solid ${b.tone === 'error' ? '#feb2b2' : '#bee3f8'}`, color: b.tone === 'error' ? '#9b2c2c' : '#2a4365',
+            }}>
+              <span>{b.text}</span>
+              {b.action && canWrite && (
+                <button type="button" disabled={busy} style={BTN}
+                  onClick={() => void pageChange({ nucleus, action: b.action === 'undo' ? 'cancel' : 'dismiss', changeId: c.id })}>
+                  {b.action === 'undo' ? 'Undo' : 'Dismiss'}
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {changeError && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{changeError}</div>}
         <div className="card"><div className="card-body">
           <div style={MUTED}>{[kind?.singular, started, ended].filter(Boolean).join(' · ')}</div>
           {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
@@ -124,15 +225,13 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
           )}
         </div></div>
 
-        <div className="card">
-          <div className="card-header"><span>Teachers</span></div>
-          <div className="card-body"><People roster={activity.facilitators} /></div>
-        </div>
+        <Section title="Teachers" action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
+          <People roster={activity.facilitators} role="teacher" onRemove={canEdit && !busy ? remove('FACILITATOR') : undefined} />
+        </Section>
 
-        <div className="card">
-          <div className="card-header"><span>{participantsHeading(activity)}</span></div>
-          <div className="card-body"><People roster={activity.participants} /></div>
-        </div>
+        <Section title={participantsHeading(activity)} action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}>
+          <People roster={activity.participants} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
+        </Section>
 
         {history.length > 0 && (
           <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
@@ -141,5 +240,26 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
         )}
       </div>
     </>
+  );
+}
+
+// "+ Add" for teachers or participants: the cluster search, without creating anyone (an activity takes only people in
+// SRP; creating someone in SRP comes later, cluster-notebook #226). One tap adds; a refusal stays on this screen.
+function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy }: {
+  nucleus: string; role: ActivityRole; title: string; currentIds: string[];
+  onAdd: (id: string, name: string) => Promise<string | null>; onCancel: () => void; busy: boolean;
+}) {
+  const [error, setError] = useState('');
+  const who = role === 'FACILITATOR' ? 'teacher' : 'participant';
+  return (
+    <FlowScreen title={`Add a ${who}`} onBack={onCancel} primary={{ label: 'Cancel', onClick: onCancel }} error={error}>
+      <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
+      <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} placeholder="Search everyone in the cluster"
+        onPick={async p => {
+          if (busy) return;
+          if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
+          setError((await onAdd(p.id, p.name)) ?? '');
+        }} />
+    </FlowScreen>
   );
 }
