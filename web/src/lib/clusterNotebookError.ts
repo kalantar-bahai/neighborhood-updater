@@ -112,6 +112,18 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   NUCLEUS_OTHER_CLUSTER: { status: 400, message: 'That nucleus is in another cluster.' },
   NUCLEUS_IN_SRP: { status: 409, message: 'Linking to a neighbourhood SRP has comes later.' },
   NOT_LINKED_HERE: { status: 409, message: "This activity wasn't linked here, so there's no link to undo." },
+  // Confirmed with cluster-notebook 2026-12-03 (their #225): guided changes to an activity. The app words
+  // PERSON_NOT_IN_SRP with the person's name itself (coordinator, 2026-12-03); FORBIDDEN and NOT_FOUND as elsewhere.
+  PERSON_NOT_IN_SRP: { status: 409, message: "{name} isn't in SRP yet, so they can't be added here yet." },
+  ACTIVITY_NOT_IN_SRP: { status: 409, message: "This activity isn't in SRP yet. Try again once it is." },
+  NOT_WRITABLE: { status: 403, message: "This activity can't be changed from here." },
+  ACTIVITY_COMPLETED: { status: 409, message: "This activity has ended, so it can't be changed." },
+  NO_CURRENT_ITEM: { status: 409, message: "Nothing is being studied now, so there's nothing to complete." },
+  NO_NEXT_FOR_STUDY_CIRCLE: { status: 400, message: 'A study circle ends when its book is completed.' },
+  UNKNOWN_STUDY_ITEM: { status: 400, message: 'Choose a grade, text or book from the list.' },
+  BAD_DATE: { status: 400, message: 'Check the date.' },
+  FACILITATOR_NOT_CURRENT: { status: 409, message: 'That teacher no longer teaches this class.' },
+  NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.

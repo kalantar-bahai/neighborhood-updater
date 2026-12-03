@@ -7,8 +7,9 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')
 
 import { getNucleusPermissions } from '@/lib/access';
 import * as cn from '@/lib/clusterNotebook';
-import { get, perms } from './routeTestSupport';
+import { get, perms, send } from './routeTestSupport';
 import * as activities from './activities/route';
+import * as changes from './activities/changes/route';
 
 const act = (id: string, activityType: string, nucleusId = 'n1') => ({ id, activityType, nucleusId });
 
@@ -47,5 +48,52 @@ describe('activities GET', () => {
     expect((await activities.GET(get('activities', '?type=cc'))).status).toBe(400);
     expect((await activities.GET(get('activities', '?nucleus=Maple%20Court&type=dg'))).status).toBe(400);
     expect(cn.getActivityList).not.toHaveBeenCalled();
+  });
+});
+
+describe('activities GET study items', () => {
+  it('lists the study items of the kind', async () => {
+    vi.mocked(cn.getStudyItems).mockResolvedValue([{ name: 'Grade 1', shortName: 'G1', title: null, sequence: 1 }]);
+    const res = await activities.GET(get('activities', '?nucleus=Maple%20Court&type=cc&items=1'));
+    expect(cn.getStudyItems).toHaveBeenCalledWith('cc');
+    expect(await res.json()).toEqual({ studyItems: [{ name: 'Grade 1', shortName: 'G1', title: null, sequence: 1 }] });
+  });
+});
+
+describe('activities/changes POST', () => {
+  const change = { id: 'c1', status: 'PENDING' };
+  const post = (body: object) => changes.POST(send('activities/changes', 'POST', body));
+
+  it('passes each action to cluster-notebook and returns the change', async () => {
+    vi.mocked(cn.removeActivityPerson).mockResolvedValue(change as never);
+    const res = await post({ nucleus: 'Maple Court', action: 'remove', activityId: 'a1', individualId: 'i1', role: 'FACILITATOR' });
+    expect(cn.removeActivityPerson).toHaveBeenCalledWith('a1', 'i1', 'FACILITATOR');
+    expect(await res.json()).toEqual({ change });
+    vi.mocked(cn.completeStudyItem).mockResolvedValue(change as never);
+    await post({ nucleus: 'Maple Court', action: 'complete', activityId: 'a1', endDate: '2026-12-03', marks: [], addedBefore: [], next: null });
+    expect(cn.completeStudyItem).toHaveBeenCalledWith('a1', { endDate: '2026-12-03', marks: [], addedBefore: [], next: null });
+    vi.mocked(cn.cancelActivityChange).mockResolvedValue(change as never);
+    await post({ nucleus: 'Maple Court', action: 'cancel', changeId: 'c1' });
+    expect(cn.cancelActivityChange).toHaveBeenCalledWith('c1');
+  });
+
+  it("creates at the named nucleus, by the id cluster-notebook gives it, never one from the request", async () => {
+    vi.mocked(cn.getNucleusGroup).mockResolvedValue({ childCount: 0, nuclei: [{ id: 'n-maple', name: 'Maple Court' }] } as never);
+    vi.mocked(cn.createActivity).mockResolvedValue(change as never);
+    await post({ nucleus: 'Maple Court', nucleusId: 'n-other', action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] });
+    expect(cn.createActivity).toHaveBeenCalledWith({ activityType: 'cc', nucleusId: 'n-maple', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] });
+  });
+
+  it('refuses a bad body before asking anyone', async () => {
+    const res = await post({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'TEACHER' });
+    expect(res.status).toBe(400);
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+  });
+
+  it("shows cluster-notebook's refusal in plain words", async () => {
+    vi.mocked(cn.addActivityPerson).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'PERSON_NOT_IN_SRP', 'x'));
+    const res = await post({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("That person isn't in SRP yet, so they can't be added here yet.");
   });
 });

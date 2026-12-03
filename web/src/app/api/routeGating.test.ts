@@ -31,6 +31,7 @@ import * as families from './families/route';
 import * as spaces from './participation/spaces/route';
 import * as records from './participation/records/route';
 import * as activities from './activities/route';
+import * as activityChanges from './activities/changes/route';
 import * as initialData from './initial-data/route';
 
 interface Case {
@@ -48,11 +49,13 @@ const writes = () => [
   cn.addHouseholdMember, cn.removeHouseholdMember, cn.setHouseholdContact, cn.retryHouseholdSrp,
   cn.takeSrpHousehold, cn.createParticipationSpace, cn.updateParticipationSpace, cn.createParticipationRecord,
   cn.updateParticipationRecord, cn.deleteParticipationRecord, cn.updatePersonDetails, cn.recordLocation, cn.setCaution, cn.clearCaution,
+  cn.addActivityPerson, cn.removeActivityPerson, cn.completeStudyItem, cn.suspendActivity, cn.createActivity, cn.correctCompletedItem,
+  cn.cancelActivityChange, cn.dismissActivityChange,
 ] as unknown as Mock[];
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
   cn.getMoveContext, cn.getPersonDetails, cn.getLocationOptions, cn.getNucleusHouseholds, cn.getNucleusCounts,
-  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds, cn.getNucleusGroup, cn.getActivityList, cn.getActivity,
+  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds, cn.getNucleusGroup, cn.getActivityList, cn.getActivity, cn.getStudyItems,
 ] as unknown as Mock[];
 
 const noRead = perms({ canRead: false });
@@ -84,6 +87,10 @@ const cases: Case[] = [
   { name: 'families POST', call: () => families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' })), deny: noWrite, guarded: writes },
   { name: 'activities GET (list)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc')), deny: noRead, guarded: reads },
   { name: 'activities GET (one)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&activity=a1')), deny: noRead, guarded: reads },
+  { name: 'activities GET (study items)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&items=1')), deny: noRead, guarded: reads },
+  { name: 'activities/changes POST (add)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' })), deny: noWrite, guarded: writes },
+  { name: 'activities/changes POST (create)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: [], participants: [] })), deny: noWrite, guarded: writes },
+  { name: 'activities/changes POST (cancel)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'cancel', changeId: 'c1' })), deny: noWrite, guarded: writes },
   { name: 'participation/spaces GET', call: () => spaces.GET(get('participation/spaces', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'participation/spaces POST', call: () => spaces.POST(send('participation/spaces', 'POST', { nucleus: 'Alpha', name: 'Space', kind: 'k', mode: 'RUNNING' })), deny: noWrite, guarded: writes },
   { name: 'participation/spaces PATCH', call: () => spaces.PATCH(send('participation/spaces', 'PATCH', { nucleus: 'Alpha', id: 's1', name: 'Renamed' })), deny: noWrite, guarded: writes },
