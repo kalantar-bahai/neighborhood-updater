@@ -5,6 +5,7 @@ import PageHeader, { HeaderButton } from '../PageHeader';
 import RolesCard from './RolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
+import SrpReadsCard from './SrpReadsCard';
 import InviteCard, { type InviteHandle } from './InviteCard';
 import NoAccountCard from './NoAccountCard';
 import AccountsCard from './AccountsCard';
@@ -110,6 +111,7 @@ export default function AdminClient() {
                 <HiddenCard key={`hidden:${c.name}`} cluster={c.name} />
                 <NotInSrpCard key={`notinsrp:${c.name}`} cluster={c.name} />
                 <ActivityLinksCard key={`activitylinks:${c.name}`} cluster={c.name} />
+                <SrpReadsCard key={`srpreads:${c.name}`} cluster={c.name} />
                 <LogCard key={`log:${c.name}`} cluster={c.name} />
               </div>
             )}

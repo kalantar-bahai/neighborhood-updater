@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -208,5 +208,14 @@ describe('admin client', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: null } }));
     await getPersonDetails('I1', 'Larkside');
     expect(norm(0).vars).toEqual({ individualId: 'I1', nucleusName: 'Larkside' });
+  });
+});
+
+describe('getLastReads (#264)', () => {
+  test('asks for every locality read the caller administers', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { lastReads: [{ cluster: 'North', locality: 'Carrboro' }] } }));
+    expect(await getLastReads()).toEqual([{ cluster: 'North', locality: 'Carrboro' }]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason }');
   });
 });

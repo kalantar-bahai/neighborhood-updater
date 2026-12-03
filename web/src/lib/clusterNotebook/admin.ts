@@ -274,3 +274,20 @@ export async function getAccounts(clusterName: string): Promise<AccountInfo[]> {
   const data = await request<{ accounts: AccountInfo[] }>(query, { clusterName });
   return data.accounts;
 }
+
+// Confirmed with cluster-notebook 2026-12-03 (their #237): how current our copy of SRP is, per locality the caller
+// administers (empty for anyone else). Names, not ids: reads are keyed by SRP's names. Times are ISO strings or null;
+// lastStatus is "done", "failed" or "abandoned"; openStatus "pending", "running" or "paused" (pausedReason then set);
+// lastRequestedBy "schedule" or the person's note. Sorted by cluster, then locality.
+export interface LocalityRead {
+  cluster: string; locality: string;
+  lastFinishedAt: string | null; lastStatus: string | null; lastDoneAt: string | null; lastFullRostersAt: string | null;
+  lastRequestedBy: string | null; openStatus: string | null; pausedReason: string | null;
+}
+
+export async function getLastReads(): Promise<LocalityRead[]> {
+  const query = `query LastReads {
+    lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason }
+  }`;
+  return (await request<{ lastReads: LocalityRead[] }>(query, {})).lastReads;
+}
