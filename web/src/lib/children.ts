@@ -38,14 +38,9 @@ export function rootOf(rows: NucleusSummary[], r: NucleusSummary): NucleusSummar
   }
 }
 
-// Nuclei that span localities (owner, 2026-12-02, #241: "For non-neighborhood nuclei they can span geographies. that's
-// why we picked the cluster").
-const CLUSTER_WIDE_TYPES = new Set(['Area', 'Network', 'Population']);
-
-// Where Home lists a nucleus: with the top of its chain, so every child nests under its parent. null: at the cluster,
-// for a cluster-wide nucleus (or one with no locality) and everything under it; otherwise that nucleus's locality.
+// Where Home lists a nucleus: with the top of its chain, so every child nests under its parent. That top's locality, or
+// null (at the cluster) when it has none (owner, 2026-12-02, #243: "This isn't about type. If it has a locality -- it
+// should be under the locality; if it does not (but does have a cluster), it goes under the cluster.").
 export function homeLocality(rows: NucleusSummary[], r: NucleusSummary): string | null {
-  const top = rootOf(rows, r);
-  const locality = (top.locality || '').trim();
-  return CLUSTER_WIDE_TYPES.has(top.nucleusType) || !locality ? null : locality;
+  return (rootOf(rows, r).locality || '').trim() || null;
 }
