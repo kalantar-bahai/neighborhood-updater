@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  completeSummary, completionChoices, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  completeSummary, completionChoices, hiddenCompletionLine, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -16,13 +16,24 @@ describe('dates', () => {
 describe('completionChoices', () => {
   test('everyone who took part; those no longer coming listed but not ticked', () => {
     expect(completionChoices([person('Cara Example'), person('Fern Example', false)])).toEqual([
-      { key: 'cara example', name: 'Cara Example', done: true, note: '' },
-      { key: 'fern example', name: 'Fern Example', done: false, note: 'no longer coming' },
+      { key: 'cara example', name: 'Cara Example', done: true, note: '', readOnly: false },
+      { key: 'fern example', name: 'Fern Example', done: false, note: 'no longer coming', readOnly: false },
     ]);
   });
 
-  test('someone SRP lists with no record here still has a key', () => {
-    expect(completionChoices([person('Ivy Example', true, null)])[0].key).toBe('srp:Ivy Example');
+  // Coordinator 2026-12-03 (with cluster-notebook): never look as if we decided their completion.
+  test('someone SRP lists with no record here: read only, recorded as completed', () => {
+    expect(completionChoices([person('Ivy Example', true, null)])).toEqual([
+      { key: 'srp:Ivy Example', name: 'Ivy Example', done: true, note: 'recorded as completed; change it in SRP', readOnly: true },
+    ]);
+  });
+});
+
+describe('hiddenCompletionLine', () => {
+  test('people the user cannot see are recorded as completed', () => {
+    expect(hiddenCompletionLine(0)).toBeNull();
+    expect(hiddenCompletionLine(1)).toBe("and 1 other you can't see (recorded as completed)");
+    expect(hiddenCompletionLine(2)).toBe("and 2 others you can't see (recorded as completed)");
   });
 });
 

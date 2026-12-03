@@ -21,9 +21,21 @@ export function dayAfter(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-// Step 2: who completed it.
-export function completionChoices(people: ItemPerson[]): { key: string; name: string; done: boolean; note: string }[] {
-  return people.map(p => ({ key: keyOf(p), name: p.name, done: p.current, note: p.current ? '' : 'no longer coming' }));
+// Step 2 (and correcting a completed item): who completed it. Coordinator 2026-12-03, with cluster-notebook: never look
+// as if we decided someone's completion. Only people with a record here can be ticked; someone SRP lists whom we hold
+// no record of is shown read only, as SRP records them (completed unless changed in SRP).
+export type CompletionChoice = { key: string; name: string; done: boolean; note: string; readOnly: boolean };
+
+export function completionChoices(people: ItemPerson[]): CompletionChoice[] {
+  return people.map(p => p.id === null
+    ? { key: keyOf(p), name: p.name, done: true, note: 'recorded as completed; change it in SRP', readOnly: true }
+    : { key: keyOf(p), name: p.name, done: p.current, note: p.current ? '' : 'no longer coming', readOnly: false });
+}
+
+// People the user can't see: SRP records them as completed (anyone not marked keeps SRP's default).
+export function hiddenCompletionLine(n: number): string | null {
+  if (n <= 0) return null;
+  return `and ${n} ${n === 1 ? 'other' : 'others'} you can't see (recorded as completed)`;
 }
 
 // Step 3: who carries on into the next item.
