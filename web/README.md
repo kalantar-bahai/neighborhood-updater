@@ -26,6 +26,11 @@ npm run screens -- before       # in a second terminal; saves to local-test/scre
 diff -r -x '*.png' local-test/screenshots/before local-test/screenshots/after
 ```
 
+To start again from the made-up data (after a check that saved changes), stop local-test and run it again: each run
+rebuilds the data. `npm run home-tree` prints the home page's list, everything opened, as an indented tree. For a
+one-off check, write a script in `local-test/scratch/` (git ignores it) that imports the shared steps from
+`local-test/browser.mjs`: `signedIn`, `openNucleus`, `openCard`, `homeTree`.
+
 Sign in as `ada+clerk_test@example.com` with the code `424242` (no email is sent). The first run creates that user in
 the test application and clones `cluster-notebook` into `../../cluster-notebook-local`. Each run rebuilds the database
 `cn_fake` and the fake SRP's records. Screenshots come from Chromium, so iPhone Safari and keyboard behaviour still need a real phone.
