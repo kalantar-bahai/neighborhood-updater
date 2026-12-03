@@ -10,6 +10,7 @@ import CollapsibleCard from './CollapsibleCard';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
 import { sendActivityChange } from './activityApi';
+import { CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
 
 interface Props {
   nucleus: string;
@@ -30,7 +31,7 @@ const ROUND: React.CSSProperties = {
 // Re-read while a change waits for SRP, as the people screens do.
 const POLL_MS = 10_000;
 
-type Flow = null | { kind: 'add'; role: ActivityRole };
+type Flow = null | { kind: 'add'; role: ActivityRole } | { kind: 'complete' } | { kind: 'suspend' } | { kind: 'correct'; index: number };
 
 // Named people, one per line (✓ completed, ✗ not, when `marks`), then who else there is. With `onRemove`, a round
 // "−" beside each person with a record here (#259).
@@ -57,11 +58,15 @@ function People({ roster, marks = false, onRemove, role }: { roster: Roster; mar
   );
 }
 
-function CompletedItem({ item }: { item: ActivityStudyItem }) {
+// With onCorrect, a "Correct" link opens the screen to fix who completed it (#259).
+function CompletedItem({ item, onCorrect }: { item: ActivityStudyItem; onCorrect?: () => void }) {
   const dates = dateRange(item.startDate, item.endDate);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid #edf2f7' }}>
-      <div style={{ fontSize: 14, fontWeight: 600, color: '#2d3748' }}>{itemLabel(item) || 'Study item'}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span style={{ fontSize: 14, fontWeight: 600, color: '#2d3748' }}>{itemLabel(item) || 'Study item'}</span>
+        {onCorrect && <button type="button" onClick={onCorrect} style={{ ...BTN, minHeight: 36 }}>Correct</button>}
+      </div>
       <div style={MUTED}>{[dates, `${item.completedCount} completed`].filter(Boolean).join(' · ')}</div>
       <div style={LABEL}>Teachers then</div>
       <People roster={item.facilitators} />
@@ -166,6 +171,12 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   const remove = (role: ActivityRole) => (individualId: string) =>
     void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
 
+  const send: Send = async body => (await change(body))?.error ?? null;
+  const close = () => setFlow(null);
+  if (flow?.kind === 'complete' && activity.currentStudyItem) return <CompleteFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
+  if (flow?.kind === 'suspend') return <SuspendFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
+  if (flow?.kind === 'correct') return <CorrectFlow nucleus={nucleus} activity={activity} itemIndex={flow.index} send={send} onClose={close} />;
+
   if (flow?.kind === 'add') {
     const role = flow.role;
     const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
@@ -233,9 +244,21 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           <People roster={activity.participants} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
         </Section>
 
+        {canEdit && activity.currentStudyItem?.name && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <button type="button" onClick={() => setFlow({ kind: 'complete' })}
+              style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
+              Complete {activity.currentStudyItem.name}
+            </button>
+            <button type="button" onClick={() => setFlow({ kind: 'suspend' })} style={{ ...BTN, minHeight: 48, fontSize: 15 }}>
+              Suspend {activity.activityType === 'cc' ? 'class' : activity.activityType === 'jyg' ? 'group' : 'circle'}
+            </button>
+          </div>
+        )}
+
         {history.length > 0 && (
           <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
-            {history.map((item, i) => <CompletedItem key={i} item={item} />)}
+            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={canWrite && item.name && item.startDate ? () => setFlow({ kind: 'correct', index: i }) : undefined} />)}
           </CollapsibleCard>
         )}
       </div>
