@@ -291,3 +291,19 @@ export async function getLastReads(): Promise<LocalityRead[]> {
   }`;
   return (await request<{ lastReads: LocalityRead[] }>(query, {})).lastReads;
 }
+
+// Confirmed with cluster-notebook 2026-12-03 (their #240, for #213): people whose SRP comment tag no item reads, for
+// an Administrator or CSO of the cluster. `written` is the tag as in SRP, `suggested` what to write instead (null when
+// there is nothing to suggest), `unknown` the parts no item knows, `nearMiss` to check first (the words may be a note),
+// `place` the name of where the person is ("" if not found).
+// Sorted by family name, then first name; a person can have several rows. It names people: shown, never logged or kept.
+export interface ItemTagToFix {
+  individualId: string; name: string; place: string; written: string; suggested: string | null; unknown: string[]; nearMiss: boolean;
+}
+
+export async function getItemTagsToFix(clusterName: string): Promise<ItemTagToFix[]> {
+  const query = `query ItemTagsToFix($clusterName: String!) {
+    itemTagsToFix(clusterName: $clusterName) { individualId name place written suggested unknown nearMiss }
+  }`;
+  return (await request<{ itemTagsToFix: ItemTagToFix[] }>(query, { clusterName })).itemTagsToFix;
+}

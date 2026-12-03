@@ -10,6 +10,7 @@ import {
 import { AGE_LABELS } from '@/lib/people';
 import type { ItemDisplay, ItemKind } from '@/lib/personEdit';
 import CollapsibleCard from '../CollapsibleCard';
+import TagsToFix from './TagsToFix';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import PlaceTree from './PlaceTree';
@@ -128,6 +129,7 @@ export default function ItemsCard({ cluster }: { cluster: string }) {
             ))}
           </div>
         )}
+        <TagsToFix cluster={cluster} />
         {error && <div role="alert" style={ERROR}>{error}</div>}
       </div>
       {editing && (

@@ -9,8 +9,8 @@ export { getNucleusHouseholds, createHousehold, addHouseholdMember, removeHouseh
 export type { HouseholdMember, HouseholdSrpState, Household } from './clusterNotebook/households';
 export { getMyPermissions, getAssignableRoleDetails } from './clusterNotebook/permissions';
 export type { PermissionSet, RoleGrant } from './clusterNotebook/permissions';
-export { getLastReads, getAdminClusters, searchPeople, getPeopleNotInSrp, getRoleHoldersWithoutAccess, getChangeLog, getIndividualRoles, getAdminPlaces, getAssignableRolesAt, grantRole, endRole, getHiddenPeople, getMe, inviteIndividual, resendInvitation, revokeInvitation, removeAccess, restoreAccess, getInvitations, getAccounts } from './clusterNotebook/admin';
-export type { LocalityRead, AdminCluster, AdminPerson, LogEntry, RoleHolding, AdminPlace, HiddenPerson, InvitationStatus, Invitation, AccountInfo } from './clusterNotebook/admin';
+export { getItemTagsToFix, getLastReads, getAdminClusters, searchPeople, getPeopleNotInSrp, getRoleHoldersWithoutAccess, getChangeLog, getIndividualRoles, getAdminPlaces, getAssignableRolesAt, grantRole, endRole, getHiddenPeople, getMe, inviteIndividual, resendInvitation, revokeInvitation, removeAccess, restoreAccess, getInvitations, getAccounts } from './clusterNotebook/admin';
+export type { ItemTagToFix, LocalityRead, AdminCluster, AdminPerson, LogEntry, RoleHolding, AdminPlace, HiddenPerson, InvitationStatus, Invitation, AccountInfo } from './clusterNotebook/admin';
 export { getSpaceKinds, getParticipationSpaces, getParticipationSpace, createParticipationSpace, updateParticipationSpace, createParticipationRecord, updateParticipationRecord, deleteParticipationRecord } from './clusterNotebook/participation';
 export type { SpaceMode, SpaceKind, ParticipationRecord, ParticipationSpace, SpaceDetail } from './clusterNotebook/participation';
 export { getAddressBook, getNucleusGroup, ESTIMATE_KEYS } from './clusterNotebook/group';
