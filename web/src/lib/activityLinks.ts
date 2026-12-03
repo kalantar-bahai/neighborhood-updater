@@ -28,3 +28,15 @@ export function groupUnlinked<T extends { localityName: string | null; completed
   }
   return groups;
 }
+
+// An activity opened from the Admin card has an address (/admin?cluster=…&activity=…), so a phone's Back returns to the
+// card instead of leaving the Admin page (#267).
+export function adminActivityHref(cluster: string, activityId: string): string {
+  return `/admin?${new URLSearchParams({ cluster, activity: activityId })}`;
+}
+
+export function adminActivityFromSearch(search: string): { cluster: string; activityId: string } | null {
+  const params = new URLSearchParams(search);
+  const cluster = params.get('cluster')?.trim(), activityId = params.get('activity')?.trim();
+  return cluster && activityId ? { cluster, activityId } : null;
+}

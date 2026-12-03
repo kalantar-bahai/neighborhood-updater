@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPlace } from './clusterNotebook';
-import { groupUnlinked, nucleusChoices } from './activityLinks';
+import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices } from './activityLinks';
 
 const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null, inSrp = false): AdminPlace => ({ id, name, type, parentId, parentName: null, inSrp });
 const places: AdminPlace[] = [
@@ -40,5 +40,18 @@ describe('groupUnlinked', () => {
       { locality: null, running: [a('3', null)], finished: [] },
       { locality: 'Chapel Hill', running: [a('4', 'Chapel Hill')], finished: [] },
     ]);
+  });
+});
+
+describe('admin activity address (#267)', () => {
+  test('the Admin page with a cluster and an activity, and back again', () => {
+    expect(adminActivityHref('NC-215 Triangle', 'a 1')).toBe('/admin?cluster=NC-215+Triangle&activity=a+1');
+    expect(adminActivityFromSearch('?cluster=NC-215+Triangle&activity=a+1')).toEqual({ cluster: 'NC-215 Triangle', activityId: 'a 1' });
+  });
+
+  test('nothing without both', () => {
+    expect(adminActivityFromSearch('')).toBeNull();
+    expect(adminActivityFromSearch('?activity=a1')).toBeNull();
+    expect(adminActivityFromSearch('?cluster=North&activity=%20')).toBeNull();
   });
 });

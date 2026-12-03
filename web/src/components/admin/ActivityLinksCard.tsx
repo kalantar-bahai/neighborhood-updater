@@ -1,10 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity, AdminPlace } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
+import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
 import { activityTypeFromParam, summaryLine } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import CollapsibleCard from '../CollapsibleCard';
@@ -17,8 +17,16 @@ const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 // links one to a nucleus: a neighbourhood SRP has is set in SRP (queued, #259); any other nucleus (an Area, Network,
 // Population, or a neighbourhood not in SRP) is kept here, and wins over SRP's placement on every later read. A link made
 // here can be undone, which puts it back at its locality. Starts collapsed and reads on each open, like the other review cards. Keyed by cluster in AdminClient.
+// The activity this card's address names, if any (#267); this card only answers for its own cluster.
+function activityInAddress(cluster: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const at = adminActivityFromSearch(window.location.search);
+  return at && at.cluster === cluster ? at.activityId : null;
+}
+
 export default function ActivityLinksCard({ cluster }: { cluster: string }) {
-  const [open, setOpen] = useState(false);
+  // Opened at an activity's address: open, and read, at once.
+  const [open, setOpen] = useState(() => activityInAddress(cluster) !== null);
   const [data, setData] = useState<{ activities: Activity[]; places: AdminPlace[] } | null>(null);
   const [loadError, setLoadError] = useState('');
   const [picking, setPicking] = useState<string | null>(null);
@@ -26,17 +34,19 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null);
   const [finishedOpen, setFinishedOpen] = useState<Record<string, boolean>>({});
-  const [viewing, setViewing] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(() => activityInAddress(cluster));
+  // Whether this page pushed the activity's address, so ← Back can step back instead of adding an entry.
+  const pushed = useRef(false);
 
   // Latest read; an older read never overwrites a newer one.
   const readSeq = useRef(0);
   const load = async () => {
     const seq = ++readSeq.current;
-    setLoadError('');
+    // State changes only once the answer is in, so a read can start from an effect.
     const { data: d, error } = await adminRead(`/api/admin/activities?cluster=${encodeURIComponent(cluster)}`, "Couldn't load the activities");
     if (seq !== readSeq.current) return;
-    if (error) { setLoadError(error); return; }
-    setData({ activities: d.activities, places: d.places });
+    setLoadError(error);
+    if (!error) setData({ activities: d.activities, places: d.places });
   };
 
   const toggle = () => {
@@ -44,6 +54,30 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
     setOpen(next);
     if (next) void load();
   };
+
+  // Opened at an activity's address: read the list now, as a first open would.
+  // (From a promise callback: load changes state only once its answer is in.)
+  useEffect(() => { if (open) void Promise.resolve().then(load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Browser Back and Forward between the card and an activity.
+  useEffect(() => {
+    const onPop = () => { pushed.current = false; setViewing(activityInAddress(cluster)); setPicking(null); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [cluster]);
+
+  function openActivity(id: string) {
+    window.history.pushState(null, '', adminActivityHref(cluster, id));
+    pushed.current = true;
+    setViewing(id);
+  }
+
+  function closeActivity() {
+    setPicking(null);
+    if (pushed.current) { window.history.back(); return; }
+    window.history.replaceState(null, '', '/admin');
+    setViewing(null);
+  }
 
   async function act(activityId: string, method: 'POST' | 'DELETE', nucleusId?: string) {
     setBusy(true);
@@ -98,7 +132,7 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
     return (
       <div key={a.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7', fontSize: 14 }}>
         {/* Owner 2026-12-03: see the activity before deciding where it belongs (#266). */}
-        <button type="button" onClick={() => setViewing(a.id)}
+        <button type="button" onClick={() => openActivity(a.id)}
           style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', width: '100%', background: 'none', border: 'none', padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer', color: '#2b6cb0', minHeight: 32 }}>
           <span>{summaryLine(a)} ›</span>
           {kind && <span style={TAG}>{kind.singular}</span>}
@@ -116,7 +150,7 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
       <div style={{ position: 'fixed', inset: 0, zIndex: 50, overflowY: 'auto', background: '#f7fafc' }}>
         <div className="page-header">
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-            <button className="back-btn" onClick={() => { setViewing(null); setPicking(null); }} style={{ minHeight: 44 }}>← Back</button>
+            <button className="back-btn" onClick={closeActivity} style={{ minHeight: 44 }}>← Back</button>
             <div style={{ minWidth: 0 }}>
               <h1>{shown.title}</h1>
               <div className="meta">{shown.placeName}{shown.localityName && shown.localityName !== shown.placeName ? ` · ${shown.localityName}` : ''}</div>
