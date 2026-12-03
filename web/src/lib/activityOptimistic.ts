@@ -1,12 +1,15 @@
-// A change shown straight away (owner 2026-12-03: no "Sending to SRP" banner or other mark, #270). The activity page
-// applies what it sent to its copy of the activity while the change waits for SRP; once SRP has it, the re-read stands,
-// and a refused or failed change no longer applies, so the page is as it was.
-import type { Activity, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
+// A change shown straight away (owner 2026-12-03: no "Sending to SRP" banner or other mark, #270). The page draws each
+// change cluster-notebook holds as waiting for SRP onto the activity, from the change's own record (#274), so it shows
+// after a reload too; once SRP has it, the re-read stands, and a refused or failed change no longer applies.
+import type { Activity, ActivityChange, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
+import { formatDate } from './people';
 import type { ActivityChangeBody } from './activityChangeBody';
 
 // A change as the page sent it, without where it was sent (Omit taken over each kind of change in turn).
 type Sent = Extract<ActivityChangeBody, { action: 'add' | 'remove' | 'complete' | 'suspend' | 'correct' }>;
 type Change = Sent extends infer C ? (C extends Sent ? Omit<C, 'nucleus' | 'activityId'> : never) : never;
+// A correction drawn from the server may also take someone off the item (completed null).
+type Drawn = Exclude<Change, { action: 'correct' }> | (Omit<Extract<Change, { action: 'correct' }>, 'completed'> & { completed: boolean | null });
 
 const person = (id: string, name: string, extra: Partial<RosterPerson> = {}): RosterPerson => {
   const [firstName, ...rest] = name.trim().split(/\s+/);
@@ -28,7 +31,7 @@ function completedItem(item: ActivityStudyItem, endDate: string, marks: Map<stri
   return { ...item, endDate, completed: true, completedCount, participants: { ...item.participants, people } };
 }
 
-export function applyChange(a: Activity, c: Change, name = ''): Activity {
+export function applyChange(a: Activity, c: Drawn, name = ''): Activity {
   switch (c.action) {
     case 'add': {
       const key = rosterKey(c.role);
@@ -65,9 +68,12 @@ export function applyChange(a: Activity, c: Change, name = ''): Activity {
       if (at < 0) return a;
       const item = a.completedStudyItems[at];
       const on = item.participants.people.some(p => p.individualId === c.individualId);
-      const participants = on
-        ? { ...item.participants, people: item.participants.people.map(p => (p.individualId === c.individualId ? { ...p, completed: c.completed } : p)) }
-        : withPerson(item.participants, person(c.individualId, name, { completed: c.completed }));
+      const completed = c.completed;
+      const participants = completed === null
+        ? without(item.participants, p => p.individualId !== c.individualId)
+        : on
+          ? { ...item.participants, people: item.participants.people.map(p => (p.individualId === c.individualId ? { ...p, completed } : p)) }
+          : withPerson(item.participants, person(c.individualId, name, { completed }));
       const items = [...a.completedStudyItems];
       items[at] = { ...item, participants };
       return { ...a, completedStudyItems: items };
@@ -75,8 +81,48 @@ export function applyChange(a: Activity, c: Change, name = ''): Activity {
   }
 }
 
-// The activity as shown: what the server says, with each change still waiting for SRP applied in the order sent.
-export function shownActivity(a: Activity, applied: Record<string, (a: Activity) => Activity>): Activity {
-  const waiting = new Set(a.pendingChanges.filter(c => c.status === 'PENDING' || c.status === 'SENDING').map(c => c.id));
-  return Object.entries(applied).reduce((shown, [id, apply]) => (waiting.has(id) ? apply(shown) : shown), a);
+// A waiting change from cluster-notebook, as the change it asks for, with the name of who it adds; null for kinds not
+// drawn on an activity (CREATE, LINK) or a record missing what it needs.
+function asDrawn(c: ActivityChange): { change: Drawn; name: string } | null {
+  const first = c.people[0];
+  switch (c.kind) {
+    case 'ADD_PERSON':
+    case 'REMOVE_PERSON':
+      if (!first?.individualId || !first.role) return null;
+      return { change: { action: c.kind === 'ADD_PERSON' ? 'add' : 'remove', individualId: first.individualId, role: first.role }, name: first.name ?? '' };
+    case 'COMPLETE': {
+      if (!c.endDate) return null;
+      const marks = c.people.flatMap(p => (p.individualId && p.completed !== null ? [{ individualId: p.individualId, completed: p.completed }] : []));
+      const next = c.next?.name && c.next.startDate
+        ? { studyItem: c.next.name, startDate: c.next.startDate, continuing: c.people.flatMap(p => (p.individualId && p.continues ? [p.individualId] : [])) }
+        : null;
+      return { change: { action: 'complete', endDate: c.endDate, marks, addedBefore: [], next }, name: '' };
+    }
+    case 'SUSPEND':
+      return c.endDate ? { change: { action: 'suspend', endDate: c.endDate }, name: '' } : null;
+    case 'CORRECT':
+      if (!c.item?.name || !c.item.startDate || !first?.individualId) return null;
+      return { change: { action: 'correct', studyItem: c.item.name, itemStartDate: c.item.startDate, individualId: first.individualId, completed: first.completed }, name: first.name ?? '' };
+    default:
+      return null;
+  }
+}
+
+// The activity as shown: what the server says, with each change still waiting for SRP drawn on it, oldest first.
+export function shownActivity(a: Activity): Activity {
+  return a.pendingChanges
+    .filter(c => c.status === 'PENDING' || c.status === 'SENDING')
+    .sort((x, y) => x.requestedAt.localeCompare(y.requestedAt))
+    .reduce((shown, c) => {
+      const d = asDrawn(c);
+      return d ? applyChange(shown, d.change, d.name) : shown;
+    }, a);
+}
+
+// A new activity waiting for SRP, as its list line: what it studies, since when, how many take part, the teachers.
+export function pendingCreateLine(c: ActivityChange): string {
+  const kids = c.people.filter(p => p.role === 'PARTICIPANT').length;
+  const teachers = c.people.filter(p => p.role === 'FACILITATOR').map(p => (p.name ?? '').split(' ')[0]).filter(Boolean).join(', ');
+  return [c.item?.name, c.startDate ? `since ${formatDate(c.startDate)}` : null, kids === 1 ? '1 participant' : `${kids} participants`, teachers || null]
+    .filter(Boolean).join(' · ');
 }

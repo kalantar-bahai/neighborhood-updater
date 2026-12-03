@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
-import { applyChange, shownActivity } from '@/lib/activityOptimistic';
+import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
@@ -99,10 +99,8 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 export default function ActivityView({ nucleus, code, activityId, canWrite, onBack }: Props) {
   const kind = activityTypeFromParam(code);
   const [loaded, setActivity] = useState<Activity | null>(null);
-  // Changes sent from this page, shown at once while they wait for SRP (owner 2026-12-03, no indicator; #270), by
-  // change id. One SRP no longer has waiting (done, refused or failed) stops applying, so the re-read stands.
-  const [applied, setApplied] = useState<Record<string, (a: Activity) => Activity>>({});
-  const activity = loaded ? shownActivity(loaded, applied) : null;
+  // Changes waiting for SRP drawn on it, from cluster-notebook's records (owner 2026-12-03, no indicator; #270, #274).
+  const activity = loaded ? shownActivity(loaded) : null;
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [flow, setFlow] = useState<Flow>(null);
@@ -128,17 +126,12 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   }, [waiting, url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sends one change, then re-reads the page (its pendingChanges now hold it). Returns the refusal, if any.
-  async function change(body: Parameters<typeof sendActivityChange>[0], name = ''): Promise<{ error: string; code: string | null } | null> {
+  async function change(body: Parameters<typeof sendActivityChange>[0]): Promise<{ error: string; code: string | null } | null> {
     setBusy(true);
     setChangeError('');
     const r = await sendActivityChange(body);
     setBusy(false);
     if (!r.ok) return { error: r.error, code: r.code };
-    const shows = body.action === 'add' || body.action === 'remove' || body.action === 'complete' || body.action === 'suspend' || body.action === 'correct';
-    if (r.change && shows) {
-      const id = r.change.id;
-      setApplied(was => ({ ...was, [id]: a => applyChange(a, body, name) }));
-    }
     await load();
     return null;
   }
@@ -185,7 +178,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   const remove = (role: ActivityRole) => (individualId: string) =>
     void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
 
-  const send: Send = async (body, name) => (await change(body, name))?.error ?? null;
+  const send: Send = async body => (await change(body))?.error ?? null;
   const close = () => setFlow(null);
   if (flow?.kind === 'complete' && activity.currentStudyItem) return <CompleteFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
   if (flow?.kind === 'suspend') return <SuspendFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
@@ -198,8 +191,8 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
       <AddPerson nucleus={nucleus} role={role} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
         onCancel={() => setFlow(null)}
-        onAdd={async (id, name) => {
-          const refused = await change({ nucleus, action: 'add', activityId: activity.id, individualId: id, role }, name);
+        onAdd={async id => {
+          const refused = await change({ nucleus, action: 'add', activityId: activity.id, individualId: id, role });
           if (!refused) { setFlow(null); return null; }
           return refused;
         }} busy={busy} />
@@ -258,7 +251,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 // SRP; creating someone in SRP comes later, cluster-notebook #226). One tap adds; a refusal stays on this screen.
 function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
   nucleus: string; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
-  onAdd: (id: string, name: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
+  onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
 }) {
   const [error, setError] = useState('');
   // Someone SRP needs more details for (PERSON_DETAILS_MISSING, cluster-notebook #235): their details, then try again.
@@ -270,7 +263,7 @@ function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, al
     if (busy) return;
     if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
     setMissing(null);
-    const refused = await onAdd(p.id, p.name);
+    const refused = await onAdd(p.id);
     setError(refused?.error ?? '');
     if (refused?.code === 'PERSON_DETAILS_MISSING') setMissing(p);
   }
