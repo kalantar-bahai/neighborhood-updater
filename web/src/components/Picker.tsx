@@ -6,7 +6,7 @@ import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
-import { childTree, homeLocality, type ChildNode } from '@/lib/children';
+import { childTree, homeTop, type ChildNode } from '@/lib/children';
 import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
 import { addressHitLine } from '@/lib/addressSearch';
@@ -30,8 +30,8 @@ interface Props {
   onAdmin?: () => void;
 }
 
-function nucleusCountLabel(rowsIn: NucleusSummary[]): string {
-  return `${rowsIn.length} nucle${rowsIn.length !== 1 ? 'i' : 'us'}`;
+function nucleusCountLabel(n: number): string {
+  return `${n} nucle${n !== 1 ? 'i' : 'us'}`;
 }
 
 export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin }: Props) {
@@ -53,44 +53,44 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
-  // A nucleus with no parent is a row, or a bar over its children (any depth, see childTree). Children whose parent
-  // isn't in the user's list keep a bar named after that parent, which can't be opened from here.
-  function renderClusterContent(clusterRows: NucleusSummary[], keyPrefix: string) {
-    const names = new Set(clusterRows.map(r => r.nucleus));
-    const entries: Array<{ name: string; row?: NucleusSummary; nodes: ChildNode[] }> = [];
-    clusterRows.forEach(r => {
-      if (!(r.parentNucleus || '').trim()) entries.push({ name: r.nucleus, row: r, nodes: childTree(clusterRows, r.nucleus) });
-    });
-    new Set(clusterRows.map(r => (r.parentNucleus || '').trim()).filter(p => p && !names.has(p)))
-      .forEach(p => entries.push({ name: p, nodes: childTree(clusterRows, p) }));
-    entries.sort((x, y) => x.name.localeCompare(y.name));
-    return entries.map(e => e.row && e.nodes.length === 0
-      ? <NucleusListRow key={e.name} r={e.row} onSelect={onSelect} addChild={addChild} />
-      : <NucleusGroup key={e.name} label={e.name} row={e.row} nodes={e.nodes} onSelect={onSelect} openState={openState} keyPrefix={keyPrefix} addChild={addChild} />);
+  // The nuclei at the top of a cluster or locality: each a row, or a bar over its children (any depth, see childTree,
+  // taken from the whole cluster so an Area's children come along wherever they are listed).
+  type Top = { row: NucleusSummary; nodes: ChildNode[] };
+  function renderTops(tops: Top[], keyPrefix: string) {
+    return tops.map(t => t.nodes.length === 0
+      ? <NucleusListRow key={t.row.nucleus} r={t.row} onSelect={onSelect} addChild={addChild} />
+      : <NucleusGroup key={t.row.nucleus} label={t.row.nucleus} row={t.row} nodes={t.nodes} onSelect={onSelect} openState={openState} keyPrefix={keyPrefix} addChild={addChild} />);
+  }
+  // How many nuclei a locality shows, its tops and everything under them, each counted once.
+  function shownCount(tops: Top[]): number {
+    const seen = new Set<string>();
+    const walk = (nodes: ChildNode[]) => nodes.forEach(n => { seen.add(n.row.nucleus); walk(n.children); });
+    tops.forEach(t => { seen.add(t.row.nucleus); walk(t.nodes); });
+    return seen.size;
   }
 
-  // Inside a cluster (owner, 2026-12-02, #241, #243): nuclei with no locality first, straight under the cluster
-  // heading, each opening to all its children whatever their locality; then the localities alphabetically, each with
-  // the nuclei that have that locality and their children. Every child is listed once, with the top of its chain
-  // (homeLocality), so nothing is repeated under a locality.
+  // Inside a cluster (owner, 2026-12-02, #246): first the nuclei with neither a locality nor a parent, straight under
+  // the cluster heading; then the localities alphabetically. Every nucleus appears inside its parent; one with a
+  // locality whose parent has none (an Area) also appears at the top of its locality, with its children (homeTop).
+  // The same nucleus can so show twice; open-state keys carry the cluster or locality prefix, so each place keeps its own.
   function renderLocalityGroups(clusterRows: NucleusSummary[], keyPrefix: string, clusterName: string) {
-    const atCluster: NucleusSummary[] = [];
-    const localityOrder: string[] = [];
-    const localityMap: Record<string, NucleusSummary[]> = {};
-    clusterRows.forEach(r => {
-      const loc = homeLocality(clusterRows, r);
-      if (loc === null) { atCluster.push(r); return; }
-      if (!localityMap[loc]) { localityMap[loc] = []; localityOrder.push(loc); }
-      localityMap[loc].push(r);
+    const atCluster: Top[] = [];
+    const localityMap: Record<string, Top[]> = {};
+    [...clusterRows].sort((a, b) => a.nucleus.localeCompare(b.nucleus)).forEach(r => {
+      const where = homeTop(clusterRows, r);
+      if (where === undefined) return;
+      const top = { row: r, nodes: childTree(clusterRows, r.nucleus) };
+      if (where === null) atCluster.push(top);
+      else (localityMap[where] ??= []).push(top);
     });
-    localityOrder.sort((a, b) => a.localeCompare(b));
+    const localityOrder = Object.keys(localityMap).sort((a, b) => a.localeCompare(b));
     // One locality and nothing at the cluster: nothing to choose between, so it needs no click to open.
     const isSingleLocality = localityOrder.length === 1 && atCluster.length === 0;
 
     return [
-      ...(atCluster.length ? [<div key={`${keyPrefix}__cluster`}>{renderClusterContent(atCluster, `${keyPrefix}__cluster`)}</div>] : []),
+      ...(atCluster.length ? [<div key={`${keyPrefix}__cluster`}>{renderTops(atCluster, `${keyPrefix}__cluster`)}</div>] : []),
       ...localityOrder.map(loc => {
-      const localityRows = localityMap[loc];
+      const tops = localityMap[loc];
       const localityKey = `${keyPrefix}__loc_${loc}`;
       const isOpen = isSingleLocality || !!openState.open[localityKey];
       return (
@@ -107,10 +107,10 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
                 <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />
               )}
             </div>
-            <span className="cluster-count">{nucleusCountLabel(localityRows)}</span>
+            <span className="cluster-count">{nucleusCountLabel(shownCount(tops))}</span>
           </div>
           <div className={`cluster-rows${isOpen ? ' open' : ''}`}>
-            {renderClusterContent(localityRows, localityKey)}
+            {renderTops(tops, localityKey)}
           </div>
         </div>
       );
@@ -241,7 +241,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
                       <span className="cluster-name">{clusterName}</span>
                       {canCreateIn(clusterName) && <AddHere where={clusterName} onClick={() => onAddIn({ cluster: clusterName })} />}
                     </div>
-                    <span className="cluster-count">{nucleusCountLabel(clusterRows)}</span>
+                    <span className="cluster-count">{nucleusCountLabel(clusterRows.length)}</span>
                   </div>
 
                   <div className={`cluster-rows${isClusterOpen ? ' open' : ''}`}>
