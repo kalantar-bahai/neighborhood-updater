@@ -19,10 +19,21 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clus
 // is a coded error (any other extensions.code): those go through the CODED_ERRORS
 // table below for a status and user-facing text (a null message there means
 // "show the raw upstream message").
+const INVITATION_FAILED = "The invitation email couldn't be sent. Try again.";
+// Anything that could be a key, a token, a link or a request body is never shown: the plain fallback is used instead.
+const NOT_SHOWN = /\b(?:sk|pk)_(?:test|live)_|bearer|authorization|secret|token|https?:\/\/|[{}[\]<>]/i;
+
+/** The invitation failure as shown: Clerk's one-line reason when there is a safe one, otherwise "Try again". */
+export function invitationFailedText(reason: string): string {
+  const line = reason.trim().split('\n')[0].trim();
+  if (!line || line.length > 200 || NOT_SHOWN.test(line)) return INVITATION_FAILED;
+  return `The invitation email couldn't be sent: ${line.replace(/\.?$/, '.')}`;
+}
+
 // Coded errors (extensions.code other than FORBIDDEN): status + user-facing text.
 // A null message means "use the upstream message".
-// `message` may also be a function of the upstream extensions, for text that needs a count.
-const CODED_ERRORS: Record<string, { status: number; message: string | null | ((extensions: Record<string, unknown>) => string) }> = {
+// `message` may also be a function of the upstream extensions (for text that needs a count) and the upstream message.
+const CODED_ERRORS: Record<string, { status: number; message: string | null | ((extensions: Record<string, unknown>, upstreamMessage: string) => string) }> = {
   NAME_TAKEN: { status: 409, message: 'That name is already used by another nucleus.' },
   SRP_NAME_CLASH: { status: 409, message: 'That name is already used in this locality (in SRP or here).' },
   SRP_ACTION_PENDING: { status: 409, message: 'An SRP change for this nucleus is still pending. Try again once it finishes.' },
@@ -88,7 +99,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   OTHER_CLUSTER: { status: 400, message: 'Only people in this cluster can be named.' },
   SPACE_ARCHIVED: { status: 409, message: 'This space is archived. Restore it to record again.' },
   BAD_INPUT: { status: 400, message: null },
-  CLERK_ERROR: { status: 502, message: "The invitation email couldn't be sent. Try again." },
+  // Confirmed with cluster-notebook 2026-11-24: CLERK_ERROR's message is Clerk's own reason (its long_message), e.g. a
+  // duplicate invitation, so it is shown: retrying won't fix those. See invitationFailedText.
+  CLERK_ERROR: { status: 502, message: (_, reason) => invitationFailedText(reason) },
   // Confirmed with cluster-notebook 2026-11-29 (their #148): invite or resend to an email that already has a login.
   // Confirmed with cluster-notebook 2026-12-01 (their #161): an Area only at the Cluster.
   AREA_AT_CLUSTER: { status: 400, message: 'An Area sits at the cluster, not in a locality.' },
@@ -154,7 +167,7 @@ export function clusterNotebookErrorResponse(
   console.error('cluster-notebook call failed:', message, e instanceof Error && e.cause ? e.cause : '');
   if (e instanceof ClusterNotebookCodedError) {
     const mapped = CODED_ERRORS[e.code];
-    const mappedText = typeof mapped?.message === 'function' ? mapped.message(e.extensions) : mapped?.message;
+    const mappedText = typeof mapped?.message === 'function' ? mapped.message(e.extensions, e.upstreamMessage) : mapped?.message;
     // "{name}" is filled only in text from this file (the table or a route's own `messages`), never in raw upstream text.
     const name = opts.name ?? 'That person';
     const fill = (s: string) => s.replaceAll('{name}', () => name);
