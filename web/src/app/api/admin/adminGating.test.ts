@@ -15,6 +15,7 @@ import * as invitations from './invitations/route';
 import * as items from './items/route';
 import * as log from './log/route';
 import * as move from './move/route';
+import * as itemTags from './item-tags/route';
 import * as reads from './reads/route';
 import * as activities from './activities/route';
 import * as noAccount from './no-account/route';
@@ -35,7 +36,7 @@ const behind = () => [
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
-  cn.getLastReads, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
+  cn.getLastReads, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
   cn.getUnlinkedActivities, cn.linkActivity, cn.unlinkActivity,
 ] as unknown as Mock[];
 
@@ -45,6 +46,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'activities GET', clusterScoped: true, call: () => activities.GET(get('admin/activities', `?cluster=${cluster}`)) },
   { name: 'activities POST', clusterScoped: true, call: () => activities.POST(send('admin/activities', 'POST', { cluster, activityId: 'a1', nucleusId: 'n1' })) },
   { name: 'activities DELETE', clusterScoped: true, call: () => activities.DELETE(send('admin/activities', 'DELETE', { cluster, activityId: 'a1' })) },
+  { name: 'item-tags GET', clusterScoped: true, call: () => itemTags.GET(get('admin/item-tags', `?cluster=${cluster}`)) },
   { name: 'reads GET', clusterScoped: true, call: () => reads.GET(get('admin/reads', `?cluster=${cluster}`)) },
   { name: 'accounts GET', clusterScoped: true, call: () => accounts.GET(get('admin/accounts', `?cluster=${cluster}`)) },
   { name: 'accounts DELETE', clusterScoped: true, call: () => accounts.DELETE(send('admin/accounts', 'DELETE', { cluster, individualId: 'i1' })) },

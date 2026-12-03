@@ -11,7 +11,8 @@ import type { Details } from './people/shared';
 // nucleus when they have one. No moves from here (owner, 2026-12-02): those stay on the nucleus's People card.
 export function PersonPopup({ person, onOpenNucleus, onClose }: {
   person: { id: string; name: string; nucleus: string | null; householdSize: number };
-  onOpenNucleus: (name: string) => void;
+  // Left out where a nucleus can't be opened from (the Admin page): no "Open <nucleus>" button.
+  onOpenNucleus?: (name: string) => void;
   onClose: () => void;
 }) {
   const [loaded, setLoaded] = useState<Details | null>(null);
@@ -38,12 +39,12 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
         <PersonPanel name={person.name} details={state}
           action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>}>
-          {(details?.canEdit || nucleus) && (
+          {(details?.canEdit || (nucleus && onOpenNucleus)) && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {details?.canEdit && (
                 <button type="button" onClick={() => setEditing(true)} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
               )}
-              {nucleus && (
+              {nucleus && onOpenNucleus && (
                 <button type="button" onClick={() => onOpenNucleus(nucleus)} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleus}</button>
               )}
             </div>

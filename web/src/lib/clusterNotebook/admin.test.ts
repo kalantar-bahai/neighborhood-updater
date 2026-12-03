@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -217,5 +217,15 @@ describe('getLastReads (#264)', () => {
     expect(await getLastReads()).toEqual([{ cluster: 'North', locality: 'Carrboro' }]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason }');
+  });
+});
+
+describe('getItemTagsToFix (#278)', () => {
+  test('asks for one cluster, with what is written and what to write instead', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { itemTagsToFix: [{ individualId: 'i1' }] } }));
+    expect(await getItemTagsToFix('North')).toEqual([{ individualId: 'i1' }]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ clusterName: 'North' });
+    expect(body.query.replace(/\s+/g, ' ')).toContain('itemTagsToFix(clusterName: $clusterName) { individualId name place written suggested unknown nearMiss }');
   });
 });

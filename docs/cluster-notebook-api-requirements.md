@@ -981,3 +981,8 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 
 - `lastReads: [LocalityRead!]!`, for cluster administrators (empty for anyone else): `cluster` and `locality` (SRP's names; reads are keyed by name), `lastFinishedAt`, `lastDoneAt`, `lastFullRostersAt` (ISO DateTime or null), `lastStatus` ("done", "failed", "abandoned" or null), `openStatus` ("pending", "running", "paused" or null), `pausedReason` (set only when paused), `lastRequestedBy` ("schedule" or the person's note). Sorted by cluster, then locality.
 - A paused read blocks that locality's reads until it is resumed or abandoned from the worker CLI; the app only shows it.
+
+## Item tags to fix in SRP, confirmed with cluster-notebook 2026-12-03 (their #240, for #213; issue #278)
+
+- `itemTagsToFix(clusterName: String!): [ItemTagToFix!]!`, for an Administrator or CSO of the cluster (FORBIDDEN otherwise; [] for an unknown cluster or one with no item definitions): `individualId`, `name`, `place` (the name of where the person is, "" if not found), `written` (the tag as in SRP), `suggested` (what to write instead), `unknown` (parts no item knows), `nearMiss` (check first: the words may be a note). Sorted by family name, then first name; a person can have several rows; a row goes once the tag is fixed in SRP and read again.
+- It names people: the app shows it only on screen (read when opened, `Cache-Control: no-store`), never logged or kept.
