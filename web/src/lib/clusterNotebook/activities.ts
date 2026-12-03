@@ -57,6 +57,9 @@ export type Activity = {
   // What this caller may ask for on this activity (cluster-notebook #234): the kinds SRP is sent, every kind for an
   // administrator of its cluster (for the watched first send), none without edit access. Never CREATE.
   changeKinds: ActivityChangeKind[];
+  // Whether "+ Add" may name someone SRP doesn't have yet; cluster-notebook creates them in SRP first (#235). By the
+  // same rule as changeKinds: once person creation is on, or always for an administrator of the cluster.
+  canAddPeopleNotInSrp: boolean;
 };
 
 // Confirmed with cluster-notebook 2026-12-03 (their #225): every change goes to SRP, and our data changes only once SRP
@@ -86,26 +89,31 @@ const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName linkedHere
   commentTags commentText srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
-  pendingChanges { ${CHANGE} } changeKinds
+  pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp
 `;
 
 // The group's neighbourhoods (the page's own first, as the card's "Including" totals) and their activities, running
 // first. Each activity carries its nucleusId, so the list can group them.
 // pendingCreates: new activities waiting for SRP (they have no Activity yet). createAllowed: whether this caller may
 // start one at this nucleus (cluster-notebook #234, by the same rule as Activity.changeKinds).
-export async function getActivityList(name: string, includeChildren: boolean): Promise<{ nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates: ActivityChange[]; createAllowed: boolean } | null> {
+export async function getActivityList(name: string, includeChildren: boolean): Promise<{
+  nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates: ActivityChange[]; createAllowed: boolean; peopleNotInSrpAllowed: boolean;
+} | null> {
   const query = `
     query ActivityList($name: String!, $includeChildren: Boolean!) {
-      nucleus(name: $name) { activityCreateAllowed group(includeChildren: $includeChildren) {
+      nucleus(name: $name) { activityCreateAllowed activityPeopleNotInSrpAllowed group(includeChildren: $includeChildren) {
         nuclei { id name } activityList { ${ACTIVITY} } pendingActivityCreates { ${CHANGE} }
       } }
     }
   `;
   type Group = { nuclei: { id: string; name: string }[]; activityList: Activity[]; pendingActivityCreates?: ActivityChange[] };
-  const data = await request<{ nucleus: { activityCreateAllowed?: boolean; group: Group } | null }>(query, { name, includeChildren });
+  const data = await request<{ nucleus: { activityCreateAllowed?: boolean; activityPeopleNotInSrpAllowed?: boolean; group: Group } | null }>(query, { name, includeChildren });
   const group = data.nucleus?.group;
   return group
-    ? { nuclei: group.nuclei, activities: group.activityList, pendingCreates: group.pendingActivityCreates ?? [], createAllowed: !!data.nucleus?.activityCreateAllowed }
+    ? {
+      nuclei: group.nuclei, activities: group.activityList, pendingCreates: group.pendingActivityCreates ?? [],
+      createAllowed: !!data.nucleus?.activityCreateAllowed, peopleNotInSrpAllowed: !!data.nucleus?.activityPeopleNotInSrpAllowed,
+    }
     : null;
 }
 

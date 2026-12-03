@@ -24,7 +24,7 @@ const cls: Activity = {
   commentTags: ['Spanish', 'Saturday'], commentText: 'Meets at the library.', srpParticipants: 6,
   facilitators: roster(['Ada Example', 'Ben Example']),
   participants: roster(['Cara Example', 'Dev Example', 'Eli Example', 'Fay Example'], 1),
-  currentStudyItem: item(), completedStudyItems: [], pendingChanges: [], changeKinds: [],
+  currentStudyItem: item(), completedStudyItems: [], pendingChanges: [], changeKinds: [], canAddPeopleNotInSrp: false,
 };
 
 describe('activity types', () => {

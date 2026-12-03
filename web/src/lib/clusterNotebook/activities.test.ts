@@ -25,7 +25,7 @@ const roster = '{ people { individualId firstName familyName coFacilitator compl
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { nuclei: [{ id: 'n1', name: 'Maple Court' }], activityList: [{ id: 'a1' }] } } } }));
-    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }], pendingCreates: [], createAllowed: false });
+    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }], pendingCreates: [], createAllowed: false, peopleNotInSrpAllowed: false });
     const { q, vars } = sent();
     expect(vars).toEqual({ name: 'Maple Court', includeChildren: true });
     expect(q).toContain('group(includeChildren: $includeChildren) { nuclei { id name } activityList {');
@@ -81,6 +81,7 @@ describe('guided changes (#259)', () => {
     expect(q).toContain('people { individualId firstName familyName coFacilitator completed current }');
     expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt }');
     expect(q).toContain('changeKinds');
+    expect(q).toContain('canAddPeopleNotInSrp');
   });
 
   test('study items of one kind, in order', async () => {
@@ -147,11 +148,12 @@ describe('guided changes (#259)', () => {
   });
 
   test('a group lists its queued creates, and whether this caller may create one here', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { activityCreateAllowed: true, group: { nuclei: [], activityList: [], pendingActivityCreates: [change] } } } }));
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { activityCreateAllowed: true, activityPeopleNotInSrpAllowed: true, group: { nuclei: [], activityList: [], pendingActivityCreates: [change] } } } }));
     const list = await getActivityList('Maple Court', false);
     expect(list?.pendingCreates).toEqual([change]);
     expect(list?.createAllowed).toBe(true);
+    expect(list?.peopleNotInSrpAllowed).toBe(true);
     expect(lastCall().q).toContain('pendingActivityCreates {');
-    expect(lastCall().q).toContain('nucleus(name: $name) { activityCreateAllowed group(');
+    expect(lastCall().q).toContain('nucleus(name: $name) { activityCreateAllowed activityPeopleNotInSrpAllowed group(');
   });
 });

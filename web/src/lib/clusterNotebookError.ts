@@ -125,7 +125,10 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   CHANGE_PENDING: { status: 409, message: null },
   // A kind of change not yet sent to SRP, for someone who doesn't administer the cluster (cluster-notebook #234).
   NOT_YET_AVAILABLE: { status: 409, message: null },
-  FACILITATOR_NOT_CURRENT: { status: 409, message: "A teacher of this grade has stopped teaching, so SRP can't take its completion from here yet." },
+  // srp-client 0.8.2 (cluster-notebook #235), cluster-notebook's words: ending or suspending a class whose teacher has
+  // left, and a new person SRP needs more details for (the app links to their edit screen).
+  END_WITH_TEACHER_NOT_CURRENT: { status: 409, message: null },
+  PERSON_DETAILS_MISSING: { status: 409, message: null },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.

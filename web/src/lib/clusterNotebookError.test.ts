@@ -170,3 +170,13 @@ describe('invitationFailedText', () => {
     expect(invitationFailedText(reason)).toBe("The invitation email couldn't be sent. Try again.");
   });
 });
+
+describe('activity refusals from srp-client 0.8.2 (cluster-notebook #235)', () => {
+  test("ending with a teacher gone, and missing details, show cluster-notebook's words", async () => {
+    for (const code of ['END_WITH_TEACHER_NOT_CURRENT', 'PERSON_DETAILS_MISSING']) {
+      const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', code, 'SRP needs sex.'));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: 'SRP needs sex.', code });
+    }
+  });
+});
