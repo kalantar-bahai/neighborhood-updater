@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -165,5 +165,14 @@ describe('defaultNextStart', () => {
     expect(defaultNextStart('2026-12-01', '2026-12-03')).toBe('2026-12-02');
     expect(defaultNextStart('2026-12-02', '2026-12-03')).toBe('2026-12-03');
     expect(defaultNextStart('2026-12-03', '2026-12-03')).toBe('2026-12-03');
+  });
+});
+
+describe('hiddenContinuingLine', () => {
+  // Coordinator 2026-12-03: people the user can't see continue, as SRP itself does.
+  test('people the user cannot see continue', () => {
+    expect(hiddenContinuingLine(0)).toBeNull();
+    expect(hiddenContinuingLine(1)).toBe("and 1 other you can't see (continues)");
+    expect(hiddenContinuingLine(3)).toBe("and 3 others you can't see (continue)");
   });
 });

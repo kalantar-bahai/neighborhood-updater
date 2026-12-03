@@ -112,3 +112,9 @@ export function changeBanner(c: ActivityChange): { text: string; action: 'undo' 
       return null;
   }
 }
+
+// Step 3: people the user can't see carry on into the next item (coordinator 2026-12-03, as SRP itself does).
+export function hiddenContinuingLine(n: number): string | null {
+  if (n <= 0) return null;
+  return n === 1 ? "and 1 other you can't see (continues)" : `and ${n} others you can't see (continue)`;
+}

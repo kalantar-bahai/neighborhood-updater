@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, StudyItem } from '@/lib/clusterNotebook';
 import type { ActivityChangeBody } from '@/lib/activityChangeBody';
 import {
-  completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, itemPeople, localToday, nextItemChoices, validateCompletion,
+  completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
 import { readJsonLenient } from '@/lib/apiClient';
@@ -83,6 +83,20 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
   );
 }
 
+// One person under Continuing: a tick box, or a read-only row for someone SRP holds only by name (they continue;
+// coordinator 2026-12-03).
+function ContinuingRow({ k, on, set }: { k: { key: string; name: string }; on: boolean; set: (on: boolean) => void }) {
+  if (k.key.startsWith('srp:')) {
+    return <div style={ROW}><span aria-hidden style={{ width: 20, textAlign: 'center' }}>✓</span><span>{k.name} <span style={NOTE}>(continues; change it in SRP)</span></span></div>;
+  }
+  return (
+    <label style={ROW}>
+      <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 20, height: 20 }} />
+      <span>{k.name}</span>
+    </label>
+  );
+}
+
 function DateField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
     <label style={FIELD}>
@@ -127,6 +141,9 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
   const chosenNext = nextItem ?? next.defaultId;
   const start = nextStart ?? defaultNextStart(completedOn, today);
   const carry = continuingChoices(people);
+  const carryTeachers = continuingChoices(itemPeople(item.facilitators));
+  // People the user can't see continue (coordinator 2026-12-03, as SRP does); counted from the current roster.
+  const hiddenCarry = hiddenContinuingLine(activity.participants.others);
 
   function body(withNext: boolean): ActivityChangeBody {
     const marks = [
@@ -137,7 +154,9 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
       nucleus, action: 'complete', activityId: activity.id, endDate: completedOn, marks,
       addedBefore: added.map(a => ({ individualId: a.id, role: a.role })),
       next: withNext && chosenNext
-        ? { studyItem: chosenNext, startDate: start, continuing: carry.filter(k => continuing[k.key] ?? k.on).map(k => k.key).filter(k => !k.startsWith('srp:')) }
+        // Teachers and children ticked under Continuing (confirmed with cluster-notebook 2026-12-03: ids of any role;
+        // anyone current not listed stops). People the user can't see, and people SRP holds only by name, always continue.
+        ? { studyItem: chosenNext, startDate: start, continuing: [...carryTeachers, ...carry].filter(k => continuing[k.key] ?? k.on).map(k => k.key).filter(k => !k.startsWith('srp:')) }
         : null,
     };
   }
@@ -192,15 +211,13 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
       <DateField label="Starting" value={start} onChange={setNextStart} />
       <div>
         <div style={HEAD}>Continuing</div>
-        {carry.length === 0 && <div style={NOTE}>No one is current.</div>}
-        {carry.map(k => k.key.startsWith('srp:')
-          ? <div key={k.key} style={ROW}><span style={{ width: 20 }} /><span>{k.name} <span style={NOTE}>(change in SRP)</span></span></div>
-          : (
-            <label key={k.key} style={ROW}>
-              <input type="checkbox" checked={continuing[k.key] ?? k.on} onChange={e => setContinuing({ ...continuing, [k.key]: e.target.checked })} style={{ width: 20, height: 20 }} />
-              <span>{k.name}</span>
-            </label>
-          ))}
+        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>Teachers</div>
+        {carryTeachers.length === 0 && <div style={NOTE}>No teacher is current.</div>}
+        {carryTeachers.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
+        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>Children</div>
+        {carry.length === 0 && !hiddenCarry && <div style={NOTE}>No one is current.</div>}
+        {carry.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
+        {hiddenCarry && <div style={{ ...NOTE, fontSize: 13, padding: '6px 0' }}>{hiddenCarry}</div>}
       </div>
     </FlowScreen>
   );
