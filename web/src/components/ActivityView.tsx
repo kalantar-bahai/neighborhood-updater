@@ -10,6 +10,7 @@ import CollapsibleCard from './CollapsibleCard';
 import FlowScreen from './FlowScreen';
 import { sendActivityChange } from './activityApi';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
+import { CommentText } from './people/CommentSegments';
 import { fetchDetails } from './people/api';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
@@ -227,16 +228,6 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
         <div className="card"><div className="card-body">
           <div style={MUTED}>{[kind?.singular, started, ended].filter(Boolean).join(' · ')}</div>
           {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
-          {(activity.commentTags.length > 0 || activity.commentText) && (
-            <div style={{ marginTop: 10 }}>
-              {activity.commentTags.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: activity.commentText ? 6 : 0 }}>
-                  {activity.commentTags.map(t => <span key={t} style={CHIP}>{t}</span>)}
-                </div>
-              )}
-              {activity.commentText && <div style={{ fontSize: 14, color: '#4a5568' }}>{activity.commentText}</div>}
-            </div>
-          )}
         </div></div>
 
         <Section title="Teachers" action={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
@@ -267,6 +258,18 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
             {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={allowed.correct && item.name && item.startDate ? () => setFlow({ kind: 'correct', index: i }) : undefined} />)}
           </CollapsibleCard>
+        )}
+
+        {/* Owner 2026-12-03: the tags, then SRP's comment as on the person page, at the end of the page (#263). */}
+        {(activity.commentTags.length > 0 || activity.comments?.trim()) && (
+          <div className="card"><div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {activity.commentTags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {activity.commentTags.map(t => <span key={t} style={CHIP}>{t}</span>)}
+              </div>
+            )}
+            {activity.comments?.trim() && <CommentText text={activity.comments.trim()} />}
+          </div></div>
         )}
       </div>
     </>

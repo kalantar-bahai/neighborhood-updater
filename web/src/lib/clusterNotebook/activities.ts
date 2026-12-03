@@ -46,7 +46,8 @@ export type Activity = {
   localityName: string | null;
   linkedHere: boolean;
   commentTags: string[];
-  commentText: string | null;
+  // SRP's comment as SRP holds it (srp-client's own tag removed), shown at the bottom of the page like a person's (#263).
+  comments: string | null;
   srpParticipants: number | null;
   facilitators: Roster;
   participants: Roster;
@@ -87,7 +88,7 @@ const CHANGE = 'id activityId kind summary status code message requestedAt';
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName linkedHere
-  commentTags commentText srpParticipants facilitators ${ROSTER} participants ${ROSTER}
+  commentTags comments srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
   pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp
 `;
