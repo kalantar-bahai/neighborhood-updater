@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Activity } from '@/lib/clusterNotebook';
+import type { Activity, ActivityChange } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, groupByNucleus, summaryLine } from '@/lib/activityView';
 import { readJsonLenient } from '@/lib/apiClient';
+import { changeBanner } from '@/lib/activityEdit';
+import { sendActivityChange } from './activityApi';
+import { CreateFlow } from './ActivityFlows';
 
 interface Props {
   nucleus: string;
@@ -11,6 +14,8 @@ interface Props {
   code: string;
   // The page's "Including" switch: the group's activities, grouped by neighbourhood.
   includeChildren: boolean;
+  // Edit access to the nucleus: Undo and Dismiss on queued creates (#259).
+  canWrite: boolean;
   onBack: () => void;
   onOpen: (activityId: string) => void;
 }
@@ -22,15 +27,17 @@ const ROW: React.CSSProperties = {
 };
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
-type Data = { nuclei: { id: string; name: string }[]; activities: Activity[] };
+type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean };
 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
 // each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood.
-export default function ActivityListView({ nucleus, code, includeChildren, onBack, onOpen }: Props) {
+export default function ActivityListView({ nucleus, code, includeChildren, canWrite, onBack, onOpen }: Props) {
   const kind = activityTypeFromParam(code);
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState('');
   const [openCompleted, setOpenCompleted] = useState<Record<string, boolean>>({});
+  const [creating, setCreating] = useState(false);
+  const [changeError, setChangeError] = useState('');
 
   const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}${includeChildren ? '&includeChildren=1' : ''}`;
   function load() {
@@ -38,6 +45,21 @@ export default function ActivityListView({ nucleus, code, includeChildren, onBac
       .then((d: Data) => { setData(d); setLoadError(''); }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   }
   useEffect(() => { void load(); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A new activity waiting for SRP: re-read every 10 seconds, as the activity page does.
+  const waiting = !!data?.pendingCreates?.some(c => c.status === 'PENDING' || c.status === 'SENDING');
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { void load(); }, 10_000);
+    return () => clearInterval(timer);
+  }, [waiting, url]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (creating && kind) {
+    return (
+      <CreateFlow nucleus={nucleus} code={kind.code} singular={kind.singular} onClose={() => { setCreating(false); void load(); }}
+        send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
+    );
+  }
 
   const title = kind?.plural ?? 'Activities';
   const header = (
@@ -80,6 +102,33 @@ export default function ActivityListView({ nucleus, code, includeChildren, onBac
     <>
       {header}
       <div className="container">
+        {(data.pendingCreates ?? []).map(c => {
+          const b = changeBanner(c);
+          if (!b) return null;
+          return (
+            <div key={c.id} role="status" style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 8, fontSize: 13,
+              background: b.tone === 'error' ? '#fff5f5' : '#ebf8ff', border: `1px solid ${b.tone === 'error' ? '#feb2b2' : '#bee3f8'}`, color: b.tone === 'error' ? '#9b2c2c' : '#2a4365',
+            }}>
+              <span>{b.text}</span>
+              {b.action && canWrite && (
+                <button type="button" style={BTN} onClick={async () => {
+                  const r = await sendActivityChange({ nucleus, action: b.action === 'undo' ? 'cancel' : 'dismiss', changeId: c.id });
+                  setChangeError(r.ok ? '' : r.error);
+                  void load();
+                }}>{b.action === 'undo' ? 'Undo' : 'Dismiss'}</button>
+              )}
+            </div>
+          );
+        })}
+        {changeError && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{changeError}</div>}
+        {/* Only when cluster-notebook says this caller may start one here (activityCreateAllowed, #234). */}
+        {data.createAllowed && kind && (
+          <button type="button" onClick={() => setCreating(true)}
+            style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
+            + New {kind.singular.toLowerCase()}
+          </button>
+        )}
         {groups.length === 0 && (
           <div className="card"><div className="card-body"><div style={MUTED}>None recorded here.</div></div></div>
         )}

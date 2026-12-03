@@ -5,14 +5,16 @@ import type { Activity, AdminPlace } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
 import { activityTypeFromParam, summaryLine } from '@/lib/activityView';
+import { changeBanner } from '@/lib/activityEdit';
 import CollapsibleCard from '../CollapsibleCard';
 import { INPUT, ROW_BTN, TAG } from './styles';
 
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
 // Activities SRP places on no nucleus, in one cluster (#257): by locality, running first, finished folded. An admin
-// links one to a nucleus SRP doesn't have (an Area, Network, Population, or a neighbourhood not in SRP; kept here only for
-// now, and it wins over SRP's placement on every later read) or undoes a link made here, which puts it back at its locality. Starts collapsed and reads on each open, like the other review cards. Keyed by cluster in AdminClient.
+// links one to a nucleus: a neighbourhood SRP has is set in SRP (queued, #259); any other nucleus (an Area, Network,
+// Population, or a neighbourhood not in SRP) is kept here, and wins over SRP's placement on every later read. A link made
+// here can be undone, which puts it back at its locality. Starts collapsed and reads on each open, like the other review cards. Keyed by cluster in AdminClient.
 export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ activities: Activity[]; places: AdminPlace[] } | null>(null);
@@ -76,13 +78,17 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
               <option value="">Choose a nucleus…</option>
               {choices.map(c => {
                 const name = c.locality ? `${c.name} (${c.locality})` : c.name;
-                return <option key={c.id} value={c.id} disabled={c.inSrp}>{c.inSrp ? `${name} · Linking to a neighbourhood comes later` : name}</option>;
+                return <option key={c.id} value={c.id}>{c.inSrp ? `${name} · updates SRP` : name}</option>;
               })}
             </select>
             <button type="button" disabled={busy || !choice} onClick={() => void act(a.id, 'POST', choice)} style={ROW_BTN}>Link</button>
             <button type="button" disabled={busy} onClick={() => setPicking(null)} style={ROW_BTN}>Cancel</button>
           </div>
         )}
+        {a.pendingChanges.map(c => {
+          const b = changeBanner(c);
+          return b && <div key={c.id} style={{ fontSize: 12, marginTop: 4, color: b.tone === 'error' ? '#c53030' : '#2a4365' }}>{b.text}</div>;
+        })}
         {actionError?.id === a.id && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 4 }}>{actionError.text}</div>}
       </div>
     );

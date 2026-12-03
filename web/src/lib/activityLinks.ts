@@ -1,7 +1,7 @@
 // The Admin page's "Activities not linked to a nucleus" card (#257): its groups, and the nuclei "Link to nucleus" offers.
 import type { AdminPlace } from './clusterNotebook';
 
-// inSrp: SRP has this nucleus, so step 1 can't link to it (cluster-notebook refuses with NUCLEUS_IN_SRP); shown greyed.
+// inSrp: SRP has this nucleus, so linking to it sets the activity's neighbourhood in SRP (#259); the picker says so.
 export type NucleusChoice = { id: string; name: string; locality: string | null; inSrp: boolean };
 
 // Every nucleus in the cluster, those in `locality` (directly or through a setting) first, each part by name.

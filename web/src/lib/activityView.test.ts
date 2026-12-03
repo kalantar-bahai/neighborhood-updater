@@ -8,7 +8,7 @@ import {
 const roster = (names: string[], others = 0, outsideRegion = 0): Roster => ({
   people: names.map((n, i) => {
     const [firstName, ...rest] = n.split(' ');
-    return { individualId: `p${i}`, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: null };
+    return { individualId: `p${i}`, firstName, familyName: rest.join(' ') || null, coFacilitator: null, completed: null, current: true };
   }),
   others, outsideRegion, total: names.length + others + outsideRegion,
 });
@@ -24,7 +24,7 @@ const cls: Activity = {
   commentTags: ['Spanish', 'Saturday'], commentText: 'Meets at the library.', srpParticipants: 6,
   facilitators: roster(['Ada Example', 'Ben Example']),
   participants: roster(['Cara Example', 'Dev Example', 'Eli Example', 'Fay Example'], 1),
-  currentStudyItem: item(), completedStudyItems: [],
+  currentStudyItem: item(), completedStudyItems: [], pendingChanges: [], changeKinds: [],
 };
 
 describe('activity types', () => {
@@ -44,7 +44,7 @@ describe('activity types', () => {
 describe('people', () => {
   test('a full name from its parts, skipping what is missing', () => {
     expect(personName(roster(['Ada Example']).people[0])).toBe('Ada Example');
-    expect(personName({ individualId: 'x', firstName: 'Ada', familyName: null, coFacilitator: null, completed: null })).toBe('Ada');
+    expect(personName({ individualId: 'x', firstName: 'Ada', familyName: null, coFacilitator: null, completed: null, current: true })).toBe('Ada');
   });
 
   test('says who else there is, if anyone', () => {
@@ -125,3 +125,4 @@ describe('lists', () => {
     expect(groupByNucleus([{ ...cls, nucleusId: 'n-x', placeName: 'Elsewhere' }], [{ id: 'n-maple', name: 'Maple Court' }]).map(g => g.name)).toEqual(['Elsewhere']);
   });
 });
+
