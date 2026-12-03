@@ -9,14 +9,15 @@ import { request } from './request';
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
 
 // individualId is null for someone SRP lists whom we hold no record of, shown by SRP's names (owner, Q62). `current`
-// is false once they stopped coming (cn#225): an item's roster keeps everyone who took part in it.
+// is false once they stopped coming (cn#225): an item's roster keeps everyone who took part in it. Null (not said) is
+// read as current.
 export type RosterPerson = {
   individualId: string | null;
   firstName: string | null;
   familyName: string | null;
   coFacilitator: boolean | null;
   completed: boolean | null;
-  current: boolean;
+  current: boolean | null;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -158,21 +159,21 @@ export type CompleteInput = {
 };
 
 export async function completeStudyItem(activityId: string, input: CompleteInput): Promise<ActivityChange> {
-  const query = `mutation CompleteStudyItem($activityId: String!, $endDate: String!, $marks: [ActivityMarkInput!]!,
+  const query = `mutation CompleteStudyItem($activityId: String!, $endDate: Date!, $marks: [ActivityMarkInput!]!,
     $addedBefore: [ActivityPersonInput!]!, $next: NextStudyItemInput) {
     completeStudyItem(activityId: $activityId, endDate: $endDate, marks: $marks, addedBefore: $addedBefore, next: $next) { ${CHANGE} } }`;
   return (await request<{ completeStudyItem: ActivityChange }>(query, { activityId, ...input })).completeStudyItem;
 }
 
 export async function suspendActivity(activityId: string, endDate: string): Promise<ActivityChange> {
-  const query = `mutation SuspendActivity($activityId: String!, $endDate: String!) { suspendActivity(activityId: $activityId, endDate: $endDate) { ${CHANGE} } }`;
+  const query = `mutation SuspendActivity($activityId: String!, $endDate: Date!) { suspendActivity(activityId: $activityId, endDate: $endDate) { ${CHANGE} } }`;
   return (await request<{ suspendActivity: ActivityChange }>(query, { activityId, endDate })).suspendActivity;
 }
 
 export type CreateInput = { activityType: ActivityTypeCode; nucleusId: string; startDate: string; studyItem: string; facilitators: string[]; participants: string[] };
 
 export async function createActivity(input: CreateInput): Promise<ActivityChange> {
-  const query = `mutation CreateActivity($activityType: String!, $nucleusId: String!, $startDate: String!, $studyItem: String!,
+  const query = `mutation CreateActivity($activityType: String!, $nucleusId: String!, $startDate: Date!, $studyItem: String!,
     $facilitators: [String!]!, $participants: [String!]!) {
     createActivity(activityType: $activityType, nucleusId: $nucleusId, startDate: $startDate, studyItem: $studyItem,
       facilitators: $facilitators, participants: $participants) { ${CHANGE} } }`;
@@ -184,7 +185,7 @@ export async function createActivity(input: CreateInput): Promise<ActivityChange
 export type CorrectInput = { activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean };
 
 export async function correctCompletedItem(input: CorrectInput): Promise<ActivityChange> {
-  const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: String!, $individualId: String!, $completed: Boolean!) {
+  const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: Date!, $individualId: String!, $completed: Boolean!) {
     correctCompletedItem(activityId: $activityId, studyItem: $studyItem, itemStartDate: $itemStartDate, individualId: $individualId, completed: $completed) { ${CHANGE} } }`;
   return (await request<{ correctCompletedItem: ActivityChange }>(query, input)).correctCompletedItem;
 }

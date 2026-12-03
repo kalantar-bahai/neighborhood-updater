@@ -1,7 +1,8 @@
 // The guided changes to an activity (#259, steps 2+3): what each step offers and checks, independent of how
 // cluster-notebook takes the change. Owner-approved mockup, coordinator 2026-12-03: everyone who took part in the
 // item is listed when completing it, those no longer coming unticked; the next item defaults to the one after.
-import type { ActivityChange } from './clusterNotebook/activities';
+import type { ActivityChange, Roster } from './clusterNotebook/activities';
+import { personName } from './activityView';
 import { formatDate } from './people';
 
 // Someone on an item's roster: `current` false once they stopped coming (they stay in its history). `id` is null for
@@ -9,6 +10,11 @@ import { formatDate } from './people';
 export type ItemPerson = { id: string | null; name: string; current: boolean };
 
 const keyOf = (p: ItemPerson) => p.id ?? `srp:${p.name}`;
+
+// A roster as the steps take it. Only current false means someone stopped coming; null (not said) counts as current.
+export function itemPeople(r: Roster): ItemPerson[] {
+  return r.people.map(p => ({ id: p.individualId, name: personName(p) || 'Someone', current: p.current !== false }));
+}
 
 // A local YYYY-MM-DD: the completion date defaults to the user's today, not UTC's.
 export function localToday(now: Date): string {

@@ -113,23 +113,27 @@ describe('guided changes (#259)', () => {
     expect(q).toContain('$marks: [ActivityMarkInput!]!');
     expect(q).toContain('$addedBefore: [ActivityPersonInput!]!');
     expect(q).toContain('$next: NextStudyItemInput');
+    expect(q).toContain('$endDate: Date!');
   });
 
   test('suspend, create, correct, cancel and dismiss', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { suspendActivity: change } }));
     await suspendActivity('a1', '2026-12-03');
     expect(lastCall().vars).toEqual({ activityId: 'a1', endDate: '2026-12-03' });
+    expect(lastCall().q).toContain('$endDate: Date!');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { createActivity: change } }));
     const created = { activityType: 'cc' as const, nucleusId: 'n1', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: ['i2'] };
     await createActivity(created);
     expect(lastCall().vars).toEqual(created);
     expect(lastCall().q).toContain('$activityType: String!');
+    expect(lastCall().q).toContain('$startDate: Date!');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { correctCompletedItem: change } }));
     await correctCompletedItem({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false });
     expect(lastCall().vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false });
     expect(lastCall().q).toContain('$completed: Boolean!');
+    expect(lastCall().q).toContain('$itemStartDate: Date!');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { cancelActivityChange: change } }));
     await cancelActivityChange('c1');

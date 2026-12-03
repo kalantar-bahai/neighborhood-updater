@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  changeBanner, completeSummary, completionChoices, hiddenCompletionLine, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  changeBanner, completeSummary, completionChoices, hiddenCompletionLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -124,5 +124,23 @@ describe('changeBanner', () => {
 
   test('done: no banner', () => {
     expect(changeBanner(change('DONE'))).toBeNull();
+  });
+});
+
+describe('itemPeople', () => {
+  const roster = (people: { individualId: string | null; firstName: string; current: boolean | null }[]) => ({
+    people: people.map(p => ({ ...p, familyName: 'Example', coFacilitator: null, completed: null })), others: 0, outsideRegion: 0, total: people.length,
+  });
+
+  test('only false means no longer coming; null (not said) counts as current', () => {
+    expect(itemPeople(roster([
+      { individualId: 'i1', firstName: 'Cara', current: null },
+      { individualId: 'i2', firstName: 'Fern', current: false },
+      { individualId: null, firstName: 'Ivy', current: true },
+    ]))).toEqual([
+      { id: 'i1', name: 'Cara Example', current: true },
+      { id: 'i2', name: 'Fern Example', current: false },
+      { id: null, name: 'Ivy Example', current: true },
+    ]);
   });
 });

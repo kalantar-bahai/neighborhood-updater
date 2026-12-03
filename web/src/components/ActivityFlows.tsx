@@ -1,12 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Activity, ActivityRole, Roster, StudyItem } from '@/lib/clusterNotebook';
+import type { Activity, ActivityRole, StudyItem } from '@/lib/clusterNotebook';
 import type { ActivityChangeBody } from '@/lib/activityChangeBody';
-import { personName } from '@/lib/activityView';
 import {
-  completionChoices, continuingChoices, dayAfter, hiddenCompletionLine, localToday, nextItemChoices, validateCompletion,
-  type CompletionChoice, type ItemPerson,
+  completionChoices, continuingChoices, dayAfter, hiddenCompletionLine, itemPeople, localToday, nextItemChoices, validateCompletion,
+  type CompletionChoice,
 } from '@/lib/activityEdit';
 import { readJsonLenient } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
@@ -23,8 +22,6 @@ const NOTE: React.CSSProperties = { fontSize: 12, color: '#718096' };
 const LINK: React.CSSProperties = { background: 'none', border: 'none', padding: '8px 0', textAlign: 'left', color: '#2b6cb0', fontSize: 14, cursor: 'pointer', minHeight: 44 };
 const HEAD: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#4a5568', textTransform: 'uppercase', letterSpacing: 0.3 };
 
-export const itemPeople = (r: Roster): ItemPerson[] =>
-  r.people.map(p => ({ id: p.individualId, name: personName(p) || 'Someone', current: p.current }));
 
 const noun = (a: Activity) => (a.activityType === 'cc' ? 'class' : a.activityType === 'jyg' ? 'group' : 'circle');
 
@@ -44,7 +41,9 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
   return (
     <>
       <div style={{ fontSize: 14, color: '#4a5568' }}>
-        Everyone who took part during {item}, including those no longer coming. Untick anyone who did not complete it.
+        {withTeachers
+          ? <>Everyone who took part during {item}, including those no longer coming. Untick anyone who did not complete it.</>
+          : <>Everyone recorded in {item}. Tick those who completed it and untick those who did not.</>}
       </div>
       <div>
         {choices.map(c => (
