@@ -206,7 +206,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
   );
 }
 
-// Suspend (#259): what it does, the date, and a red button. It adds #suspended, ends the current item unfinished (people
+// Suspend (#259): what it does, the date, and a red button. It adds #suspended, ends the current item without marking anyone completed (people
 // SRP lists without a record here keep SRP's default, completed; cluster-notebook 2026-12-03) and ends the activity.
 export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: string; activity: Activity; send: Send; onClose: () => void }) {
   const today = localToday(new Date());
@@ -229,7 +229,7 @@ export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: str
       <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
         <strong>Suspending this {what} will:</strong>
         <div>• add #suspended to its comments</div>
-        {itemName && <div>• end {itemName} unfinished (people recorded only in SRP keep SRP&apos;s mark)</div>}
+        {itemName && <div>• end {itemName} without marking anyone as completed (children SRP holds only by name keep SRP&apos;s mark)</div>}
         <div>• mark the {what} completed</div>
       </div>
       <DateField label="Date" value={date} onChange={setDate} />
