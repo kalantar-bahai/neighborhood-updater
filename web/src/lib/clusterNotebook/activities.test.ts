@@ -4,7 +4,10 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity } from './activities';
+import {
+  addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, dismissActivityChange, getActivity,
+  getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, suspendActivity, unlinkActivity,
+} from './activities';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -17,12 +20,12 @@ const sent = () => {
   return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
 };
 
-const roster = '{ people { individualId firstName familyName coFacilitator completed } others outsideRegion total }';
+const roster = '{ people { individualId firstName familyName coFacilitator completed current } others outsideRegion total }';
 
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { nuclei: [{ id: 'n1', name: 'Maple Court' }], activityList: [{ id: 'a1' }] } } } }));
-    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }] });
+    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }], pendingCreates: [] });
     const { q, vars } = sent();
     expect(vars).toEqual({ name: 'Maple Court', includeChildren: true });
     expect(q).toContain('group(includeChildren: $includeChildren) { nuclei { id name } activityList {');
@@ -64,5 +67,81 @@ describe('admin linking', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { unlinkActivity: { id: 'a9', nucleusId: null } } }));
     expect(await unlinkActivity('a9')).toEqual({ id: 'a9', nucleusId: null });
     expect(sent().vars).toEqual({ activityId: 'a9' });
+  });
+});
+
+describe('guided changes (#259)', () => {
+  const change = { id: 'c1', activityId: 'a1', kind: 'ADD_PERSON', summary: 's', status: 'PENDING', code: null, message: null, requestedAt: 't' };
+  const lastCall = () => sent();
+
+  test('the roster reads who is current, and an activity its open changes', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
+    await getActivity('a1');
+    const { q } = lastCall();
+    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current }');
+    expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt }');
+  });
+
+  test('study items of one kind, in order', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { studyItems: [{ name: 'Grade 1' }] } }));
+    expect(await getStudyItems('cc')).toEqual([{ name: 'Grade 1' }]);
+    const { q, vars } = lastCall();
+    expect(vars).toEqual({ activityType: 'cc' });
+    expect(q).toContain('studyItems(activityType: $activityType) { name shortName title sequence }');
+  });
+
+  test('add and remove a person, with a role', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { addActivityPerson: change } }));
+    expect(await addActivityPerson('a1', 'i1', 'PARTICIPANT')).toEqual(change);
+    expect(lastCall().vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' });
+    expect(lastCall().q).toContain('$role: ActivityRole!');
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { removeActivityPerson: change } }));
+    await removeActivityPerson('a1', 'i1', 'FACILITATOR');
+    expect(lastCall().vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'FACILITATOR' });
+  });
+
+  test('complete an item, then the next one or the end', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { completeStudyItem: change } }));
+    const input = {
+      endDate: '2026-12-03', marks: [{ individualId: 'i1', completed: false }], addedBefore: [{ individualId: 'i9', role: 'PARTICIPANT' as const }],
+      next: { studyItem: 'Grade 2', startDate: '2026-12-04', continuing: ['i2'] },
+    };
+    await completeStudyItem('a1', input);
+    const { q, vars } = lastCall();
+    expect(vars).toEqual({ activityId: 'a1', ...input });
+    expect(q).toContain('$marks: [ActivityMarkInput!]!');
+    expect(q).toContain('$addedBefore: [ActivityPersonInput!]!');
+    expect(q).toContain('$next: NextStudyItemInput');
+  });
+
+  test('suspend, create, correct, cancel and dismiss', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { suspendActivity: change } }));
+    await suspendActivity('a1', '2026-12-03');
+    expect(lastCall().vars).toEqual({ activityId: 'a1', endDate: '2026-12-03' });
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { createActivity: change } }));
+    const created = { activityType: 'cc' as const, nucleusId: 'n1', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: ['i2'] };
+    await createActivity(created);
+    expect(lastCall().vars).toEqual(created);
+    expect(lastCall().q).toContain('$activityType: String!');
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { correctCompletedItem: change } }));
+    await correctCompletedItem({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: null });
+    expect(lastCall().vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: null });
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { cancelActivityChange: change } }));
+    await cancelActivityChange('c1');
+    expect(lastCall().vars).toEqual({ id: 'c1' });
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { dismissActivityChange: change } }));
+    await dismissActivityChange('c1');
+    expect(lastCall().q).toContain('dismissActivityChange(id: $id)');
+  });
+
+  test('a group lists its queued creates', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { nuclei: [], activityList: [], pendingActivityCreates: [change] } } } }));
+    expect((await getActivityList('Maple Court', false))?.pendingCreates).toEqual([change]);
+    expect(lastCall().q).toContain('pendingActivityCreates {');
   });
 });

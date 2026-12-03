@@ -8,13 +8,15 @@ import { request } from './request';
 
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
 
-// individualId is null for someone SRP lists whom we hold no record of, shown by SRP's names (owner, Q62).
+// individualId is null for someone SRP lists whom we hold no record of, shown by SRP's names (owner, Q62). `current`
+// is false once they stopped coming (cn#225): an item's roster keeps everyone who took part in it.
 export type RosterPerson = {
   individualId: string | null;
   firstName: string | null;
   familyName: string | null;
   coFacilitator: boolean | null;
   completed: boolean | null;
+  current: boolean;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -49,27 +51,54 @@ export type Activity = {
   participants: Roster;
   currentStudyItem: ActivityStudyItem | null;
   completedStudyItems: ActivityStudyItem[];
+  // Changes not yet confirmed by SRP, and refused or failed ones until dismissed (#259).
+  pendingChanges: ActivityChange[];
 };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed } others outsideRegion total }';
+// Confirmed with cluster-notebook 2026-12-03 (their #225): every change goes to SRP, and our data changes only once SRP
+// confirms it. A kind not yet turned on waits PENDING with code SRP_CANNOT_TAKE_YET. Refused at send time: REFUSED with
+// SRP_REFUSED (message has SRP's reason), or FAILED.
+export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
+export type ActivityChange = {
+  id: string;
+  activityId: string | null;
+  kind: 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT';
+  summary: string;
+  status: ActivityChangeStatus;
+  code: string | null;
+  message: string | null;
+  requestedAt: string;
+};
+
+export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
+// A grade, text or book, in SRP's order. Its `name` is what a change names it by.
+export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
+
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current } others outsideRegion total }';
+const CHANGE = 'id activityId kind summary status code message requestedAt';
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName linkedHere
   commentTags commentText srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
+  pendingChanges { ${CHANGE} }
 `;
 
 // The group's neighbourhoods (the page's own first, as the card's "Including" totals) and their activities, running
 // first. Each activity carries its nucleusId, so the list can group them.
-export async function getActivityList(name: string, includeChildren: boolean): Promise<{ nuclei: { id: string; name: string }[]; activities: Activity[] } | null> {
+// pendingCreates: new activities waiting for SRP (they have no Activity yet).
+export async function getActivityList(name: string, includeChildren: boolean): Promise<{ nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates: ActivityChange[] } | null> {
   const query = `
     query ActivityList($name: String!, $includeChildren: Boolean!) {
-      nucleus(name: $name) { group(includeChildren: $includeChildren) { nuclei { id name } activityList { ${ACTIVITY} } } }
+      nucleus(name: $name) { group(includeChildren: $includeChildren) {
+        nuclei { id name } activityList { ${ACTIVITY} } pendingActivityCreates { ${CHANGE} }
+      } }
     }
   `;
-  const data = await request<{ nucleus: { group: { nuclei: { id: string; name: string }[]; activityList: Activity[] } } | null }>(query, { name, includeChildren });
+  type Group = { nuclei: { id: string; name: string }[]; activityList: Activity[]; pendingActivityCreates?: ActivityChange[] };
+  const data = await request<{ nucleus: { group: Group } | null }>(query, { name, includeChildren });
   const group = data.nucleus?.group;
-  return group ? { nuclei: group.nuclei, activities: group.activityList } : null;
+  return group ? { nuclei: group.nuclei, activities: group.activityList, pendingCreates: group.pendingActivityCreates ?? [] } : null;
 }
 
 // Null when the activity isn't there or the caller may not see it.
@@ -84,8 +113,8 @@ export async function getUnlinkedActivities(clusterId: string): Promise<Activity
   return (await request<{ unlinkedActivities: Activity[] }>(query, { clusterId })).unlinkedActivities;
 }
 
-// Kept in cluster-notebook only for now (step 3 sends it to SRP). Refusals: ACTIVITY_LINKED_BY_SRP,
-// NUCLEUS_OTHER_CLUSTER, NOT_LINKED_HERE, NOT_FOUND, FORBIDDEN.
+// A nucleus SRP has: queued, and sets the activity's neighbourhood in SRP (cn#225). Otherwise kept in cluster-notebook
+// only. Refusals: ACTIVITY_LINKED_BY_SRP, NUCLEUS_OTHER_CLUSTER, NOT_LINKED_HERE, NOT_FOUND, FORBIDDEN.
 export async function linkActivity(activityId: string, nucleusId: string): Promise<Activity> {
   const query = `mutation LinkActivity($activityId: String!, $nucleusId: String!) { linkActivity(activityId: $activityId, nucleusId: $nucleusId) { ${ACTIVITY} } }`;
   return (await request<{ linkActivity: Activity }>(query, { activityId, nucleusId })).linkActivity;
@@ -94,4 +123,79 @@ export async function linkActivity(activityId: string, nucleusId: string): Promi
 export async function unlinkActivity(activityId: string): Promise<Activity> {
   const query = `mutation UnlinkActivity($activityId: String!) { unlinkActivity(activityId: $activityId) { ${ACTIVITY} } }`;
   return (await request<{ unlinkActivity: Activity }>(query, { activityId })).unlinkActivity;
+}
+
+// Guided changes (#259). Each returns the queued ActivityChange. Refusals at request time: FORBIDDEN, NOT_FOUND,
+// PERSON_NOT_IN_SRP, ACTIVITY_NOT_IN_SRP, NOT_WRITABLE, ACTIVITY_COMPLETED, NO_CURRENT_ITEM, NO_NEXT_FOR_STUDY_CIRCLE,
+// UNKNOWN_STUDY_ITEM, BAD_DATE, FACILITATOR_NOT_CURRENT, NOT_ON_ITEM, NUCLEUS_OTHER_CLUSTER.
+
+export async function getStudyItems(activityType: ActivityTypeCode): Promise<StudyItem[]> {
+  const query = 'query StudyItems($activityType: String!) { studyItems(activityType: $activityType) { name shortName title sequence } }';
+  return (await request<{ studyItems: StudyItem[] }>(query, { activityType })).studyItems;
+}
+
+// Adding someone no longer current makes them current again.
+export async function addActivityPerson(activityId: string, individualId: string, role: ActivityRole): Promise<ActivityChange> {
+  const query = `mutation AddActivityPerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+    addActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { ${CHANGE} } }`;
+  return (await request<{ addActivityPerson: ActivityChange }>(query, { activityId, individualId, role })).addActivityPerson;
+}
+
+// They stop being current; kept in the item's history.
+export async function removeActivityPerson(activityId: string, individualId: string, role: ActivityRole): Promise<ActivityChange> {
+  const query = `mutation RemoveActivityPerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+    removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { ${CHANGE} } }`;
+  return (await request<{ removeActivityPerson: ActivityChange }>(query, { activityId, individualId, role })).removeActivityPerson;
+}
+
+export type CompleteInput = {
+  endDate: string;
+  // Only people with a record here; anyone not marked keeps SRP's default (completed).
+  marks: { individualId: string; completed: boolean }[];
+  addedBefore: { individualId: string; role: ActivityRole }[];
+  // null ends the activity (always null for a study circle).
+  next: { studyItem: string; startDate: string; continuing: string[] } | null;
+};
+
+export async function completeStudyItem(activityId: string, input: CompleteInput): Promise<ActivityChange> {
+  const query = `mutation CompleteStudyItem($activityId: String!, $endDate: String!, $marks: [ActivityMarkInput!]!,
+    $addedBefore: [ActivityPersonInput!]!, $next: NextStudyItemInput) {
+    completeStudyItem(activityId: $activityId, endDate: $endDate, marks: $marks, addedBefore: $addedBefore, next: $next) { ${CHANGE} } }`;
+  return (await request<{ completeStudyItem: ActivityChange }>(query, { activityId, ...input })).completeStudyItem;
+}
+
+export async function suspendActivity(activityId: string, endDate: string): Promise<ActivityChange> {
+  const query = `mutation SuspendActivity($activityId: String!, $endDate: String!) { suspendActivity(activityId: $activityId, endDate: $endDate) { ${CHANGE} } }`;
+  return (await request<{ suspendActivity: ActivityChange }>(query, { activityId, endDate })).suspendActivity;
+}
+
+export type CreateInput = { activityType: ActivityTypeCode; nucleusId: string; startDate: string; studyItem: string; facilitators: string[]; participants: string[] };
+
+export async function createActivity(input: CreateInput): Promise<ActivityChange> {
+  const query = `mutation CreateActivity($activityType: String!, $nucleusId: String!, $startDate: String!, $studyItem: String!,
+    $facilitators: [String!]!, $participants: [String!]!) {
+    createActivity(activityType: $activityType, nucleusId: $nucleusId, startDate: $startDate, studyItem: $studyItem,
+      facilitators: $facilitators, participants: $participants) { ${CHANGE} } }`;
+  return (await request<{ createActivity: ActivityChange }>(query, input)).createActivity;
+}
+
+// A completed item's mark for one participant: completed true or false, or null to take them off that item.
+export type CorrectInput = { activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean | null };
+
+export async function correctCompletedItem(input: CorrectInput): Promise<ActivityChange> {
+  const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: String!, $individualId: String!, $completed: Boolean) {
+    correctCompletedItem(activityId: $activityId, studyItem: $studyItem, itemStartDate: $itemStartDate, individualId: $individualId, completed: $completed) { ${CHANGE} } }`;
+  return (await request<{ correctCompletedItem: ActivityChange }>(query, input)).correctCompletedItem;
+}
+
+// Undo before sending: only while PENDING. After that, Undo is the opposite change.
+export async function cancelActivityChange(id: string): Promise<ActivityChange> {
+  const query = `mutation CancelActivityChange($id: String!) { cancelActivityChange(id: $id) { ${CHANGE} } }`;
+  return (await request<{ cancelActivityChange: ActivityChange }>(query, { id })).cancelActivityChange;
+}
+
+// Clears a REFUSED or FAILED change.
+export async function dismissActivityChange(id: string): Promise<ActivityChange> {
+  const query = `mutation DismissActivityChange($id: String!) { dismissActivityChange(id: $id) { ${CHANGE} } }`;
+  return (await request<{ dismissActivityChange: ActivityChange }>(query, { id })).dismissActivityChange;
 }
