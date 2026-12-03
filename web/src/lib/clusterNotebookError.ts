@@ -63,7 +63,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-11-27 (owner's rules): a parent can't be the nucleus or one of its descendants,
   // and must be in the same cluster (also refused: moving a nucleus to another cluster while it has a parent or
   // children in this one).
-  PARENT_CYCLE: { status: 400, message: "A nucleus can't be its own parent, or be placed under one of its own pockets." },
+  PARENT_CYCLE: { status: 400, message: "A nucleus can't be its own parent, or be placed under one of its own children (or their children)." },
   PARENT_OTHER_CLUSTER: { status: 400, message: 'A parent nucleus must be in the same cluster.' },
   // Confirmed with cluster-notebook 2026-11-27: household edits. Refusals are 409s because the app's list was stale
   // (it re-reads after any of them); CONTACT_MUST_STAY and DIFFERENT_PLACE are rules the person can act on.
