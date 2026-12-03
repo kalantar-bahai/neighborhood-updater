@@ -137,11 +137,12 @@ describe('guided changes (#259)', () => {
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { cancelActivityChange: change } }));
     await cancelActivityChange('c1');
-    expect(lastCall().vars).toEqual({ id: 'c1' });
+    expect(lastCall().vars).toEqual({ changeId: 'c1' });
+    expect(lastCall().q).toContain('cancelActivityChange(changeId: $changeId)');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { dismissActivityChange: change } }));
     await dismissActivityChange('c1');
-    expect(lastCall().q).toContain('dismissActivityChange(id: $id)');
+    expect(lastCall().q).toContain('dismissActivityChange(changeId: $changeId)');
   });
 
   test('a group lists its queued creates', async () => {

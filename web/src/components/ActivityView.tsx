@@ -244,7 +244,8 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           <People roster={currentRoster(activity.participants)} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
         </Section>
 
-        {canEdit && activity.currentStudyItem?.name && (
+        {/* Not while a completion or suspension waits for SRP: it would act on the grade being replaced. */}
+        {canEdit && activity.currentStudyItem?.name && !activity.pendingChanges.some(c => (c.kind === 'COMPLETE' || c.kind === 'SUSPEND') && c.status !== 'DONE') && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button type="button" onClick={() => setFlow({ kind: 'complete' })}
               style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>

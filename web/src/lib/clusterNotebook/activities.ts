@@ -192,12 +192,12 @@ export async function correctCompletedItem(input: CorrectInput): Promise<Activit
 
 // Undo before sending: only while PENDING. After that, Undo is the opposite change.
 export async function cancelActivityChange(id: string): Promise<ActivityChange> {
-  const query = `mutation CancelActivityChange($id: String!) { cancelActivityChange(id: $id) { ${CHANGE} } }`;
-  return (await request<{ cancelActivityChange: ActivityChange }>(query, { id })).cancelActivityChange;
+  const query = `mutation CancelActivityChange($changeId: String!) { cancelActivityChange(changeId: $changeId) { ${CHANGE} } }`;
+  return (await request<{ cancelActivityChange: ActivityChange }>(query, { changeId: id })).cancelActivityChange;
 }
 
 // Clears a REFUSED or FAILED change.
 export async function dismissActivityChange(id: string): Promise<ActivityChange> {
-  const query = `mutation DismissActivityChange($id: String!) { dismissActivityChange(id: $id) { ${CHANGE} } }`;
-  return (await request<{ dismissActivityChange: ActivityChange }>(query, { id })).dismissActivityChange;
+  const query = `mutation DismissActivityChange($changeId: String!) { dismissActivityChange(changeId: $changeId) { ${CHANGE} } }`;
+  return (await request<{ dismissActivityChange: ActivityChange }>(query, { changeId: id })).dismissActivityChange;
 }
