@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { clerk, clerkSetup } from '@clerk/testing/playwright';
 import { APP_URL, TEST_EMAIL, clerkKeys, parseKeyFile } from './config.mjs';
+import { SIZES, card, openAllCards, openNucleus, settle } from './browser.mjs';
 import { KEY_FILE, WEB_DIR } from './paths.mjs';
 
 // The made-up nucleus with the most in it, and one of its people, families and gathering spaces.
@@ -18,14 +19,11 @@ import { KEY_FILE, WEB_DIR } from './paths.mjs';
 const ALL_KINDS = !!process.env.FAKE_SRP_ALL_KINDS;
 const NEEDS_ALL_KINDS = new Set(['edit-details-conflict', 'edit-details-held', 'edit-details-refused']);
 const RICH = { name: 'Maple Court', person: 'Ben Example', family: 'Example household', space: 'Neighbourhood gathering' };
-const SIZES = { phone: { width: 390, height: 844 }, laptop: { width: 1280, height: 900 } };
 
 const label = (process.argv[2] ?? 'latest').replace(/[^A-Za-z0-9_-]/g, '-');
 const out = join(WEB_DIR, 'local-test', 'screenshots', label);
 const keys = clerkKeys(parseKeyFile(readFileSync(KEY_FILE, 'utf8')));
 const errors = [];
-
-const settle = async page => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(600); };
 
 // The page as text, without what differs from run to run (scripts, new ids, dates and times).
 async function htmlOf(page) {
@@ -53,31 +51,6 @@ async function record(page, size, name) {
   const file = join(out, `${size}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
   await page.screenshot({ path: `${file}.png`, fullPage: true, animations: 'disabled', caret: 'hide' });
   writeFileSync(`${file}.html`, await htmlOf(page));
-}
-
-async function openAllCards(page) {
-  const cards = page.locator('.card');
-  for (let i = 0; i < await cards.count(); i++) {
-    const card = cards.nth(i);
-    if (await card.locator(':scope > .card-body').count() > 0) continue;
-    const header = card.locator(':scope > .card-header');
-    // At the arrow: some headers hold buttons further along.
-    if (await header.count() > 0) await header.click({ position: { x: 14, y: 14 } });
-  }
-  await settle(page);
-}
-
-// A card by its header title (other cards may contain the same words).
-const card = (page, title) => page.locator('.card', { has: page.locator('.card-header', { hasText: title }) });
-
-async function openNucleus(page, name) {
-  await page.goto(APP_URL);
-  await settle(page);
-  // Search finds it whether or not its locality is open.
-  await page.getByRole('searchbox', { name: 'Search nuclei' }).fill(name);
-  await page.getByText(name, { exact: true }).first().click();
-  await settle(page);
-  await openAllCards(page);
 }
 
 const nameList = title => page => page.locator('label span', { hasText: new RegExp(`^${title}$`) }).first().click();

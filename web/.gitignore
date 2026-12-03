@@ -22,6 +22,7 @@
 
 # screenshots from npm run screens
 /local-test/screenshots/
+/local-test/scratch/
 
 # misc
 .DS_Store

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "local-test": "node local-test/start.mjs",
-    "screens": "node local-test/screens.mjs"
+    "screens": "node local-test/screens.mjs",
+    "home-tree": "node local-test/home-tree.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.5",
