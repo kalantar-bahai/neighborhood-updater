@@ -8,9 +8,11 @@ import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import FlowScreen from './FlowScreen';
-import PersonSearch from './PersonSearch';
 import { sendActivityChange } from './activityApi';
-import { CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
+import { PersonDetailsEditor } from './people/PersonDetailsEditor';
+import { fetchDetails } from './people/api';
+import type { PersonDetails } from '@/lib/clusterNotebook';
+import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
 
 interface Props {
   nucleus: string;
@@ -183,14 +185,13 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
     const role = flow.role;
     const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
     return (
-      <AddPerson nucleus={nucleus} role={role} title={activity.title}
+      <AddPerson nucleus={nucleus} role={role} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
         onCancel={() => setFlow(null)}
-        onAdd={async (id, name) => {
+        onAdd={async id => {
           const refused = await change({ nucleus, action: 'add', activityId: activity.id, individualId: id, role });
           if (!refused) { setFlow(null); return null; }
-          // Coordinator, 2026-12-03: name the person.
-          return refused.code === 'PERSON_NOT_IN_SRP' ? `${name} isn't in SRP yet, so they can't be added here yet.` : refused.error;
+          return refused;
         }} busy={busy} />
     );
   }
@@ -274,21 +275,39 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 
 // "+ Add" for teachers or participants: the cluster search, without creating anyone (an activity takes only people in
 // SRP; creating someone in SRP comes later, cluster-notebook #226). One tap adds; a refusal stays on this screen.
-function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy }: {
-  nucleus: string; role: ActivityRole; title: string; currentIds: string[];
-  onAdd: (id: string, name: string) => Promise<string | null>; onCancel: () => void; busy: boolean;
+function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
+  nucleus: string; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
+  onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
 }) {
   const [error, setError] = useState('');
+  // Someone SRP needs more details for (PERSON_DETAILS_MISSING, cluster-notebook #235): their details, then try again.
+  const [missing, setMissing] = useState<{ id: string; name: string } | null>(null);
+  const [editing, setEditing] = useState<PersonDetails | null>(null);
   const who = role === 'FACILITATOR' ? 'teacher' : 'participant';
+
+  async function add(p: { id: string; name: string }) {
+    if (busy) return;
+    if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
+    setMissing(null);
+    const refused = await onAdd(p.id);
+    setError(refused?.error ?? '');
+    if (refused?.code === 'PERSON_DETAILS_MISSING') setMissing(p);
+  }
+
   return (
-    <FlowScreen title={`Add a ${who}`} onBack={onCancel} primary={{ label: 'Cancel', onClick: onCancel }} error={error}>
+    <FlowScreen title={`Add a ${who}`} onBack={onCancel} error={error}>
       <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
-      <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} placeholder="Search everyone in the cluster"
-        onPick={async p => {
-          if (busy) return;
-          if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
-          setError((await onAdd(p.id, p.name)) ?? '');
-        }} />
+      {missing && (
+        <button type="button" style={BTN} onClick={async () => {
+          const d = await fetchDetails(nucleus, missing.id).catch(() => null);
+          if (d?.status === 'ok' && d.details) setEditing(d.details); else setError(d?.error || "Couldn't load their details.");
+        }}>Add {missing.name}&apos;s details</button>
+      )}
+      {editing && missing && (
+        <PersonDetailsEditor nucleus={nucleus} details={editing} inSrp={editing.individual.inSrp} householdSize={1}
+          onSaved={() => { setEditing(null); void add(missing); }} onClose={() => setEditing(null)} />
+      )}
+      <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onPick={p => void add(p)} />
     </FlowScreen>
   );
 }

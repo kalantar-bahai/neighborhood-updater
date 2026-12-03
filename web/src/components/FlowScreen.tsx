@@ -10,7 +10,8 @@ interface Props {
   onBack: () => void;
   backLabel?: string;
   children: ReactNode;
-  primary: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean };
+  // Left out where the screen's own content acts (a search that adds on a tap); ← Back leaves it.
+  primary?: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean };
   secondary?: { label: string; onClick: () => void; disabled?: boolean };
   error?: string;
 }
@@ -37,10 +38,12 @@ export default function FlowScreen({ title, step, onBack, backLabel = 'Back', ch
         <div className="card"><div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {children}
           {error && <div role="alert" style={{ color: '#c53030', fontSize: 14 }}>{error}</div>}
-          <button type="button" onClick={primary.onClick} disabled={primary.disabled}
-            style={{ ...BTN, background: primary.danger ? '#c53030' : '#2b6cb0', color: 'white', opacity: primary.disabled ? 0.6 : 1 }}>
-            {primary.label}
-          </button>
+          {primary && (
+            <button type="button" onClick={primary.onClick} disabled={primary.disabled}
+              style={{ ...BTN, background: primary.danger ? '#c53030' : '#2b6cb0', color: 'white', opacity: primary.disabled ? 0.6 : 1 }}>
+              {primary.label}
+            </button>
+          )}
           {secondary && (
             <button type="button" onClick={secondary.onClick} disabled={secondary.disabled}
               style={{ ...BTN, fontWeight: 500, background: 'white', color: '#2a4365', border: '1px solid #cbd5e0' }}>
