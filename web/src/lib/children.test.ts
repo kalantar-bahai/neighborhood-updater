@@ -73,7 +73,8 @@ describe('homeLocality (where Home lists a nucleus, #241, #243)', () => {
     expect(at('Birch Row')).toBeNull();
     expect(at('Birch Corner')).toBeNull();
   });
-  test("a pocket is listed with its neighbourhood, even with no locality of its own", () => {
+  // A pocket has a locality by definition (owner, 2026-12-02); a child without one is listed with its parent all the same.
+  test('a child is listed with its parent even when its own locality is missing', () => {
     expect(at('Maple Annex')).toBe('Chapel Hill');
   });
 });
