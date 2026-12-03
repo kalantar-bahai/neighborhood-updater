@@ -100,7 +100,6 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   const [activity, setActivity] = useState<Activity | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState('');
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [flow, setFlow] = useState<Flow>(null);
   const [busy, setBusy] = useState(false);
   const [changeError, setChangeError] = useState('');
@@ -197,11 +196,6 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
     );
   }
 
-  const studying = studyingText(activity);
-  const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
-  const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
-  const history = activity.activityType === 'sc' ? [] : activity.completedStudyItems;
-
   return (
     <>
       {header}
@@ -225,52 +219,26 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           );
         })}
         {changeError && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{changeError}</div>}
-        <div className="card"><div className="card-body">
-          <div style={MUTED}>{[kind?.singular, started, ended].filter(Boolean).join(' · ')}</div>
-          {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
-        </div></div>
-
-        <Section title="Teachers" action={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
-          <People roster={activity.facilitators} role="teacher" onRemove={allowed.remove && !busy ? remove('FACILITATOR') : undefined} />
-        </Section>
-
-        <Section title={participantsHeading(activity)} action={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}>
-          <People roster={activity.participants} role="participant" onRemove={allowed.remove && !busy ? remove('PARTICIPANT') : undefined} />
-        </Section>
-
-        {(allowed.complete || allowed.suspend) && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {allowed.complete && (
-              <button type="button" onClick={() => setFlow({ kind: 'complete' })}
-                style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
-                Complete {activity.currentStudyItem?.name}
-              </button>
-            )}
-            {allowed.suspend && (
-              <button type="button" onClick={() => setFlow({ kind: 'suspend' })} style={{ ...BTN, minHeight: 48, fontSize: 15 }}>
-                Suspend {activity.activityType === 'cc' ? 'class' : activity.activityType === 'jyg' ? 'group' : 'circle'}
-              </button>
-            )}
-          </div>
-        )}
-
-        {history.length > 0 && (
-          <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
-            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={allowed.correct && item.name && item.startDate ? () => setFlow({ kind: 'correct', index: i }) : undefined} />)}
-          </CollapsibleCard>
-        )}
-
-        {/* Owner 2026-12-03: the tags, then SRP's comment as on the person page, at the end of the page (#263). */}
-        {(activity.commentTags.length > 0 || activity.comments?.trim()) && (
-          <div className="card"><div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {activity.commentTags.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {activity.commentTags.map(t => <span key={t} style={CHIP}>{t}</span>)}
-              </div>
-            )}
-            {activity.comments?.trim() && <CommentText text={activity.comments.trim()} />}
-          </div></div>
-        )}
+        <ActivityCards activity={activity}
+          teachersAction={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}
+          participantsAction={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}
+          onRemove={allowed.remove && !busy ? remove : undefined}
+          onCorrect={allowed.correct ? i => setFlow({ kind: 'correct', index: i }) : undefined}
+          actions={(allowed.complete || allowed.suspend) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {allowed.complete && (
+                <button type="button" onClick={() => setFlow({ kind: 'complete' })}
+                  style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
+                  Complete {activity.currentStudyItem?.name}
+                </button>
+              )}
+              {allowed.suspend && (
+                <button type="button" onClick={() => setFlow({ kind: 'suspend' })} style={{ ...BTN, minHeight: 48, fontSize: 15 }}>
+                  Suspend {activity.activityType === 'cc' ? 'class' : activity.activityType === 'jyg' ? 'group' : 'circle'}
+                </button>
+              )}
+            </div>
+          )} />
       </div>
     </>
   );
@@ -312,5 +280,59 @@ function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, al
       )}
       <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onPick={p => void add(p)} />
     </FlowScreen>
+  );
+}
+
+// What an activity is and who is in it, read only: the page's cards from type and grade down to the tags and SRP's
+// comment. The activity page passes its changes in (#259); the Admin page's linking view shows it as is (#266).
+export function ActivityCards({ activity, teachersAction, participantsAction, onRemove, onCorrect, actions }: {
+  activity: Activity;
+  teachersAction?: React.ReactNode;
+  participantsAction?: React.ReactNode;
+  onRemove?: (role: ActivityRole) => (individualId: string) => void;
+  onCorrect?: (index: number) => void;
+  actions?: React.ReactNode;
+}) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const kind = activityTypeFromParam(activity.activityType);
+  const studying = studyingText(activity);
+  const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
+  const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
+  const history = activity.activityType === 'sc' ? [] : activity.completedStudyItems;
+  return (
+    <>
+        <div className="card"><div className="card-body">
+          <div style={MUTED}>{[kind?.singular, started, ended].filter(Boolean).join(' · ')}</div>
+          {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
+        </div></div>
+
+        <Section title="Teachers" action={teachersAction}>
+          <People roster={activity.facilitators} role="teacher" onRemove={onRemove?.('FACILITATOR')} />
+        </Section>
+
+        <Section title={participantsHeading(activity)} action={participantsAction}>
+          <People roster={activity.participants} role="participant" onRemove={onRemove?.('PARTICIPANT')} />
+        </Section>
+
+        {actions}
+
+        {history.length > 0 && (
+          <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
+            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
+          </CollapsibleCard>
+        )}
+
+        {/* Owner 2026-12-03: the tags, then SRP's comment as on the person page, at the end of the page (#263). */}
+        {(activity.commentTags.length > 0 || activity.comments?.trim()) && (
+          <div className="card"><div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {activity.commentTags.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {activity.commentTags.map(t => <span key={t} style={CHIP}>{t}</span>)}
+              </div>
+            )}
+            {activity.comments?.trim() && <CommentText text={activity.comments.trim()} />}
+          </div></div>
+        )}
+    </>
   );
 }

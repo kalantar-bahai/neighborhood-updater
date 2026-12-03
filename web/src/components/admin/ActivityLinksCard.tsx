@@ -1,12 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Activity, AdminPlace } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
 import { activityTypeFromParam, summaryLine } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import CollapsibleCard from '../CollapsibleCard';
+import { ActivityCards } from '../ActivityView';
 import { INPUT, ROW_BTN, TAG } from './styles';
 
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
@@ -24,6 +26,7 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null);
   const [finishedOpen, setFinishedOpen] = useState<Record<string, boolean>>({});
+  const [viewing, setViewing] = useState<string | null>(null);
 
   // Latest read; an older read never overwrites a newer one.
   const readSeq = useRef(0);
@@ -54,15 +57,11 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
     void load();
   }
 
-  const row = (a: Activity) => {
-    const kind = activityTypeFromParam(a.activityType);
+  // "Linked to …" with Unlink and Change, or "Link to nucleus" and its picker; then the activity's open changes.
+  const linkControls = (a: Activity) => {
     const choices = picking === a.id && data ? nucleusChoices(data.places, a.localityName) : [];
     return (
-      <div key={a.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7', fontSize: 14 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <span>{summaryLine(a)}</span>
-          {kind && <span style={TAG}>{kind.singular}</span>}
-        </div>
+      <>
         {a.linkedHere && a.nucleusId ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
             <span style={MUTED}>Linked to {a.placeName}</span>
@@ -90,9 +89,48 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
           return b && <div key={c.id} style={{ fontSize: 12, marginTop: 4, color: b.tone === 'error' ? '#c53030' : '#2a4365' }}>{b.text}</div>;
         })}
         {actionError?.id === a.id && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 4 }}>{actionError.text}</div>}
+      </>
+    );
+  };
+
+  const row = (a: Activity) => {
+    const kind = activityTypeFromParam(a.activityType);
+    return (
+      <div key={a.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7', fontSize: 14 }}>
+        {/* Owner 2026-12-03: see the activity before deciding where it belongs (#266). */}
+        <button type="button" onClick={() => setViewing(a.id)}
+          style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', width: '100%', background: 'none', border: 'none', padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer', color: '#2b6cb0', minHeight: 32 }}>
+          <span>{summaryLine(a)} ›</span>
+          {kind && <span style={TAG}>{kind.singular}</span>}
+        </button>
+        {linkControls(a)}
       </div>
     );
   };
+
+  // The activity's page, read only apart from linking, over the Admin page (a full page, not a popup); Back returns to
+  // this card as it was.
+  const shown = viewing && data ? data.activities.find(a => a.id === viewing) : undefined;
+  if (shown) {
+    return createPortal(
+      <div style={{ position: 'fixed', inset: 0, zIndex: 50, overflowY: 'auto', background: '#f7fafc' }}>
+        <div className="page-header">
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
+            <button className="back-btn" onClick={() => { setViewing(null); setPicking(null); }} style={{ minHeight: 44 }}>← Back</button>
+            <div style={{ minWidth: 0 }}>
+              <h1>{shown.title}</h1>
+              <div className="meta">{shown.placeName}{shown.localityName && shown.localityName !== shown.placeName ? ` · ${shown.localityName}` : ''}</div>
+            </div>
+          </div>
+        </div>
+        <div className="container">
+          <div className="card"><div className="card-body">{linkControls(shown)}</div></div>
+          <ActivityCards activity={shown} />
+        </div>
+      </div>,
+      document.body,
+    );
+  }
 
   const groups = data ? groupUnlinked(data.activities) : [];
   return (
