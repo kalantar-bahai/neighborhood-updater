@@ -1,0 +1,85 @@
+import { describe, expect, test } from 'vitest';
+import {
+  completeSummary, completionChoices, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+} from './activityEdit';
+
+const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
+
+describe('dates', () => {
+  test("today as a local date, and the day after (across a month's end)", () => {
+    expect(localToday(new Date(2026, 11, 3, 23, 30))).toBe('2026-12-03');
+    expect(dayAfter('2026-12-03')).toBe('2026-12-04');
+    expect(dayAfter('2026-12-31')).toBe('2027-01-01');
+  });
+});
+
+describe('completionChoices', () => {
+  test('everyone who took part; those no longer coming listed but not ticked', () => {
+    expect(completionChoices([person('Cara Example'), person('Fern Example', false)])).toEqual([
+      { key: 'cara example', name: 'Cara Example', done: true, note: '' },
+      { key: 'fern example', name: 'Fern Example', done: false, note: 'no longer coming' },
+    ]);
+  });
+
+  test('someone SRP lists with no record here still has a key', () => {
+    expect(completionChoices([person('Ivy Example', true, null)])[0].key).toBe('srp:Ivy Example');
+  });
+});
+
+describe('continuingChoices', () => {
+  test('only the current participants, all ticked', () => {
+    expect(continuingChoices([person('Cara Example'), person('Fern Example', false)])).toEqual([
+      { key: 'cara example', name: 'Cara Example', on: true },
+    ]);
+  });
+});
+
+describe('nextItemChoices', () => {
+  const grades = [{ id: 'g1', name: 'Grade 1' }, { id: 'g2', name: 'Grade 2' }, { id: 'g3', name: 'Grade 3' }];
+
+  test('defaults to the next one; the current one again is offered as "(again)"; any other may be picked', () => {
+    expect(nextItemChoices(grades, 'g2')).toEqual({
+      options: [{ id: 'g1', label: 'Grade 1' }, { id: 'g2', label: 'Grade 2 (again)' }, { id: 'g3', label: 'Grade 3' }],
+      defaultId: 'g3',
+    });
+  });
+
+  test('after the last one, defaults to it again', () => {
+    expect(nextItemChoices(grades, 'g3').defaultId).toBe('g3');
+  });
+
+  test('nothing current: the first', () => {
+    expect(nextItemChoices(grades, null).defaultId).toBe('g1');
+    expect(nextItemChoices([], null)).toEqual({ options: [], defaultId: null });
+  });
+});
+
+describe('validateCompletion', () => {
+  const today = '2026-12-03';
+  test('a date is needed, and not in the future', () => {
+    expect(validateCompletion({ completedOn: '', today })).toBe('Enter the date it was completed.');
+    expect(validateCompletion({ completedOn: '2026-12-04', today })).toBe("The date can't be in the future.");
+    expect(validateCompletion({ completedOn: today, today })).toBeNull();
+  });
+
+  test('the next one starts on or after the completion date', () => {
+    expect(validateCompletion({ completedOn: today, today, nextStart: '2026-12-02' })).toBe('The next one starts on or after the day this one was completed.');
+    expect(validateCompletion({ completedOn: today, today, nextStart: '' })).toBe('Enter the starting date.');
+    expect(validateCompletion({ completedOn: today, today, nextStart: '2026-12-04' })).toBeNull();
+  });
+});
+
+describe('completeSummary', () => {
+  test('what the banner says while it is sent', () => {
+    expect(completeSummary('Grade 2', { next: 'Grade 2', again: true, start: '2026-12-04' })).toBe('Grade 2 completed; Grade 2 again from Dec 4, 2026');
+    expect(completeSummary('Grade 2', { next: 'Grade 3', again: false, start: '2026-12-04' })).toBe('Grade 2 completed; Grade 3 from Dec 4, 2026');
+    expect(completeSummary('Grade 2', null)).toBe('Grade 2 completed; the class ended');
+  });
+});
+
+describe('removeLabel', () => {
+  test('says what the − does, for screen readers', () => {
+    expect(removeLabel('Cara Example', 'participant')).toBe('Remove Cara Example (no longer attending)');
+    expect(removeLabel('Ada Example', 'teacher')).toBe('Remove Ada Example (no longer teaching)');
+  });
+});
