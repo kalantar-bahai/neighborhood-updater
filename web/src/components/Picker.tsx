@@ -6,7 +6,7 @@ import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
-import { childTree, localityRoot, type ChildNode } from '@/lib/children';
+import { childTree, homeLocality, type ChildNode } from '@/lib/children';
 import PageHeader, { HeaderButton } from './PageHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
 import { addressHitLine } from '@/lib/addressSearch';
@@ -53,8 +53,8 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
-  // A nucleus with no parent is a row, or a bar over its children (any depth, see childTree). Children whose
-  // parent isn't in this bucket keep a bar named after that parent, which can't be opened from here.
+  // A nucleus with no parent is a row, or a bar over its children (any depth, see childTree). Children whose parent
+  // isn't in the user's list keep a bar named after that parent, which can't be opened from here.
   function renderClusterContent(clusterRows: NucleusSummary[], keyPrefix: string) {
     const names = new Set(clusterRows.map(r => r.nucleus));
     const entries: Array<{ name: string; row?: NucleusSummary; nodes: ChildNode[] }> = [];
@@ -69,41 +69,29 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       : <NucleusGroup key={e.name} label={e.name} row={e.row} nodes={e.nodes} onSelect={onSelect} openState={openState} keyPrefix={keyPrefix} addChild={addChild} />);
   }
 
-  // New locality level, 2026-10-08, sitting between Cluster and the existing
-  // parent/pocket nesting above: no-locality nuclei first, then real localities
-  // alphabetically. A pocket buckets under its topmost parent's locality, not its
-  // own -- cluster-notebook recommends a pocket have no locality at all (it's meant
-  // to be covered by the parent's), so bucketing it by its own locality would split
-  // it from the very parent it's supposed to nest under. Falls back to the pocket's
-  // own locality if the parent isn't found in this same cluster (shouldn't happen
-  // for real data).
+  // Inside a cluster (owner, 2026-12-02, #241): cluster-wide nuclei (Area, Network, Population, or no locality) first,
+  // straight under the cluster heading, each opening to all its children whatever their locality; then the localities
+  // alphabetically, each with the neighbourhoods that belong there and their pockets. Every child is listed once,
+  // with the top of its chain (homeLocality), so nothing is repeated under a locality.
   function renderLocalityGroups(clusterRows: NucleusSummary[], keyPrefix: string, clusterName: string) {
-    // The top of a child's chain (any depth), so grandchildren bucket with the nucleus they nest under; below an Area,
-    // each neighbourhood stays in its own locality (#199).
-    function effectiveLocality(r: NucleusSummary): string {
-      return (localityRoot(clusterRows, r).locality || '').trim();
-    }
-
+    const clusterWide: NucleusSummary[] = [];
     const localityOrder: string[] = [];
     const localityMap: Record<string, NucleusSummary[]> = {};
     clusterRows.forEach(r => {
-      const loc = effectiveLocality(r);
+      const loc = homeLocality(clusterRows, r);
+      if (loc === null) { clusterWide.push(r); return; }
       if (!localityMap[loc]) { localityMap[loc] = []; localityOrder.push(loc); }
       localityMap[loc].push(r);
     });
-    localityOrder.sort((a, b) => {
-      if (a === '' || b === '') return a === b ? 0 : (a === '' ? -1 : 1);
-      return a.localeCompare(b);
-    });
-    // Same reasoning as the single-cluster case above -- one locality bucket
-    // (very likely in practice: every nucleus with no locality set lands in one
-    // "(No Locality)" bucket) shouldn't need a click to reveal, since there's
-    // nothing to filter between.
-    const isSingleLocality = localityOrder.length === 1;
+    localityOrder.sort((a, b) => a.localeCompare(b));
+    // One locality and nothing cluster-wide: nothing to choose between, so it needs no click to open.
+    const isSingleLocality = localityOrder.length === 1 && clusterWide.length === 0;
 
-    return localityOrder.map(loc => {
+    return [
+      ...(clusterWide.length ? [<div key={`${keyPrefix}__cluster`}>{renderClusterContent(clusterWide, `${keyPrefix}__cluster`)}</div>] : []),
+      ...localityOrder.map(loc => {
       const localityRows = localityMap[loc];
-      const localityKey = `${keyPrefix}__loc_${loc || '(none)'}`;
+      const localityKey = `${keyPrefix}__loc_${loc}`;
       const isOpen = isSingleLocality || !!openState.open[localityKey];
       return (
         <div key={localityKey}>
@@ -114,9 +102,8 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {!isSingleLocality && <span className={`cluster-arrow${isOpen ? ' open' : ''}`}>▶</span>}
-              <span className="cluster-name">{loc || '(No Locality)'}</span>
-              {/* No "+ Add" on "(No Locality)": the form needs a locality. */}
-              {loc && canCreateIn(clusterName) && (
+              <span className="cluster-name">{loc}</span>
+              {canCreateIn(clusterName) && (
                 <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />
               )}
             </div>
@@ -127,7 +114,8 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
           </div>
         </div>
       );
-    });
+      }),
+    ];
   }
 
   // Build grouping → cluster → rows hierarchy
