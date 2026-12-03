@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { clusterNotebookErrorResponse, invitationFailedText } from './clusterNotebookError';
+import { clusterNotebookErrorResponse, signInServiceText } from './clusterNotebookError';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clusterNotebook';
 import { ACCOUNT_MESSAGES } from './accessRoute';
 
@@ -46,7 +46,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['INVITATION_PENDING', 409, 'An invitation is already pending; resend it instead.'],
     ['NOT_PENDING', 409, 'This invitation is no longer pending.'],
     ['BAD_INPUT', 400, 'upstream: 3 groups in use'],
-    ['CLERK_ERROR', 502, "The invitation email couldn't be sent: upstream: 3 groups in use."],
+    ['CLERK_ERROR', 502, 'The sign-in service refused this: upstream: 3 groups in use.'],
     ['CLERK_NOT_CONFIGURED', 503, "Invitations aren't set up yet."],
     ['HAS_MEMBERS', 409, 'This nucleus has members. Choose whether to move them in or end their memberships.'],
     ['NEEDS_LOCALITY', 400, 'Choose a locality first. A Neighborhood must be in a locality.'],
@@ -107,7 +107,7 @@ describe('clusterNotebookErrorResponse', () => {
 
   test('CLERK_ERROR without a reason from Clerk keeps the plain text', async () => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', 'CLERK_ERROR', ''));
-    expect(await res.json()).toEqual({ error: "The invitation email couldn't be sent. Try again.", code: 'CLERK_ERROR' });
+    expect(await res.json()).toEqual({ error: 'The sign-in service refused this. Try again later.', code: 'CLERK_ERROR' });
   });
 
   test('a route can word its own 403', async () => {
@@ -149,13 +149,13 @@ describe('clusterNotebookErrorResponse', () => {
   });
 });
 
-describe('invitationFailedText', () => {
+describe('signInServiceText', () => {
   test.each([
-    ['A duplicate invitation exists for this email', "The invitation email couldn't be sent: A duplicate invitation exists for this email."],
-    ['  Email address is invalid.  ', "The invitation email couldn't be sent: Email address is invalid."],
-    ['First line only.\nPOST /v1/invitations body', "The invitation email couldn't be sent: First line only."],
+    ['A duplicate invitation exists for this email', 'The sign-in service refused this: A duplicate invitation exists for this email.'],
+    ['  Email address is invalid.  ', 'The sign-in service refused this: Email address is invalid.'],
+    ['First line only.\nPOST /v1/invitations body', 'The sign-in service refused this: First line only.'],
   ])('shows Clerk\'s reason %j', (reason, shown) => {
-    expect(invitationFailedText(reason)).toBe(shown);
+    expect(signInServiceText(reason)).toBe(shown);
   });
 
   test.each([
@@ -166,8 +166,8 @@ describe('invitationFailedText', () => {
     ['See https://clerk.example/docs'],
     ['{"email_address":"x@example.org"}'],
     ['x'.repeat(201)],
-  ])('falls back to "Try again" for %j', reason => {
-    expect(invitationFailedText(reason)).toBe("The invitation email couldn't be sent. Try again.");
+  ])('falls back to "Try again later" for %j', reason => {
+    expect(signInServiceText(reason)).toBe('The sign-in service refused this. Try again later.');
   });
 });
 
