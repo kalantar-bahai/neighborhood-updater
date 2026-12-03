@@ -9,6 +9,7 @@ import {
   type CompletionChoice, type ItemPerson,
 } from '@/lib/activityEdit';
 import { readJsonLenient } from '@/lib/apiClient';
+import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
 
@@ -273,6 +274,93 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
       <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
         teachers={[]} withTeachers={false} />
+    </FlowScreen>
+  );
+}
+
+// People picked for a new activity: a list with "−", and the cluster search.
+function PickPeople({ nucleus, people, setPeople, what }: { nucleus: string; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
+  return (
+    <>
+      {people.length === 0 && <div style={NOTE}>No {what} yet.</div>}
+      {people.map(p => (
+        <div key={p.id} style={{ ...ROW, justifyContent: 'space-between' }}>
+          <span>{p.name}</span>
+          <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter(x => x.id !== p.id))}
+            style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', fontSize: 20, cursor: 'pointer' }}>−</button>
+        </div>
+      ))}
+      <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} placeholder="Search everyone in the cluster"
+        onPick={p => { if (!people.some(x => x.id === p.id)) setPeople([...people, { id: p.id, name: p.name }]); }} />
+    </>
+  );
+}
+
+// "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 teachers → 3 participants
+// → 4 review, Save. It is created at the page's nucleus; cluster-notebook sends it to SRP and it appears once SRP
+// confirms it.
+export function CreateFlow({ nucleus, code, singular, send, onClose }: { nucleus: string; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void }) {
+  const [step, setStep] = useState(1);
+  const [start, setStart] = useState(localToday(new Date()));
+  const [studyItems, setStudyItems] = useState<StudyItem[] | null>(null);
+  const [studyItem, setStudyItem] = useState('');
+  const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
+  const [participants, setParticipants] = useState<{ id: string; name: string }[]>([]);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${code}&items=1`)
+      .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
+      .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [nucleus, code]);
+  const chosen = studyItem || studyItems?.[0]?.name || '';
+  const studies = code === 'cc' ? 'Grade' : code === 'jyg' ? 'Text' : 'Book';
+  const title = `New ${singular.toLowerCase()}`;
+  const back = () => { setError(''); if (step === 1) onClose(); else setStep(step - 1); };
+
+  async function save() {
+    setSaving(true);
+    const refused = await send({ nucleus, action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
+    setSaving(false);
+    if (refused) setError(refused); else onClose();
+  }
+
+  const nextStep = () => {
+    if (step === 1 && !start) { setError('Enter the start date.'); return; }
+    if (step === 1 && !chosen) { setError(`Choose a ${studies.toLowerCase()}.`); return; }
+    setError('');
+    setStep(step + 1);
+  };
+  const labels = ['Next: teachers', 'Next: participants', 'Next: review'];
+  const primary = step < 4
+    ? { label: labels[step - 1], onClick: nextStep }
+    : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
+  return (
+    <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}>
+      {step === 1 && (
+        <>
+          <div style={{ fontSize: 15, color: '#2d3748' }}>{singular} at <strong>{nucleus}</strong></div>
+          <DateField label="Start date" value={start} onChange={setStart} />
+          <label style={FIELD}>
+            {studies}
+            <select value={chosen} onChange={e => setStudyItem(e.target.value)} style={INPUT} disabled={!studyItems}>
+              {!studyItems && <option value="">Loading…</option>}
+              {(studyItems ?? []).map(i => <option key={i.name} value={i.name}>{i.title && i.title !== i.name ? `${i.name} · ${i.title}` : i.name}</option>)}
+            </select>
+          </label>
+        </>
+      )}
+      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople nucleus={nucleus} people={teachers} setPeople={setTeachers} what="teachers" /></>}
+      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople nucleus={nucleus} people={participants} setPeople={setParticipants} what="participants" /></>}
+      {step === 4 && (
+        <div style={{ fontSize: 15, color: '#2d3748', lineHeight: 1.7 }}>
+          <strong>{chosen}</strong>
+          <div>{nucleus} · starts {formatDate(start)}</div>
+          <div>Teachers: {teachers.map(t => t.name).join(', ') || 'none yet'}</div>
+          <div>Participants: {participants.map(p => p.name).join(', ') || 'none yet'}</div>
+        </div>
+      )}
     </FlowScreen>
   );
 }

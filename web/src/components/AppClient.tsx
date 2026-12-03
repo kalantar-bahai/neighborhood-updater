@@ -288,6 +288,7 @@ export default function AppClient() {
           nucleus={selectedNucleus}
           code={shownPage.code}
           includeChildren={readScope(deviceStore()) === 'including'}
+          canWrite={permissions.canWrite}
           onBack={() => pageBack(selectedNucleus)}
           onOpen={id => openPage(selectedNucleus, `activity:${shownPage.code}:${id}`)}
         />
