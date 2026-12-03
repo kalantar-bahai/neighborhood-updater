@@ -21,3 +21,5 @@ export { itemDefinitions, createItemDefinition, updateItemDefinition, retireItem
 export type { ItemDefinition, ItemDefinitionInput, ItemOptionDef } from './clusterNotebook/items';
 export { setCaution, clearCaution } from './clusterNotebook/cautions';
 export type { Caution } from './clusterNotebook/cautions';
+export { getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity } from './clusterNotebook/activities';
+export type { Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson } from './clusterNotebook/activities';
