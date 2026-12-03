@@ -6,7 +6,7 @@ import { PersonSrpDot } from './SrpBadge';
 import type { PermissionSet } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
-import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, srpBadge, srpProblemText, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
+import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
 
 // The Families card's list: households (and people with no household), searchable by anyone in them.
 type PickerState = { entry: FamilyEntry; mode: 'add' | 'start' };
@@ -117,7 +117,14 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                     {f.title}{f.nucleus && <span style={{ color: '#718096' }}>{childTag(nucleus, f.nucleus)}</span>}
                   </span>
                   <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{f.address ?? 'No address in SRP'}</span>
-                  {f.srpProblem && <span style={{ display: 'block', fontSize: 12, color: '#c53030' }}>{srpProblemText(f.srpProblem, canEdit)}{canEdit && !open ? ' Open the family to fix it.' : ''}</span>}
+                  {/* SRP's problem (red), or what the family needs before SRP can take it, as a next step (#280). */}
+                  {(() => {
+                    const note = householdNote(f, canEdit);
+                    if (!note) return null;
+                    return note.tone === 'problem'
+                      ? <span style={{ display: 'block', fontSize: 12, color: '#c53030' }}>{note.text}{canEdit && !open ? ' Open the family to fix it.' : ''}</span>
+                      : <span style={{ display: 'block', fontSize: 12, color: '#4a5568' }}>{note.text}</span>;
+                  })()}
                 </span>
                 {badge && <span style={{ fontSize: 11, color: '#744210', background: '#fefcbf', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' }}>{badge}</span>}
                 <span style={{ fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' }}>{sizeText(f.size)}</span>

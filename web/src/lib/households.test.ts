@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Household, HouseholdMember, NucleusPerson } from './clusterNotebook';
-import { familyEntries, familyTitle, filterFamilies, hiddenText, householdMove, sizeText, sortFamilies, srpBadge, srpProblemText, canRemoveMember, addCandidates, startCandidates, sortCandidates, moveConfirmText, inFamilyText, matchesCandidate, familiesCountLabel, FAMILY_SORTS, type Candidate, type FamilyEntry } from './households';
+import { familyEntries, familyTitle, filterFamilies, hiddenText, householdMove, sizeText, sortFamilies, srpBadge, srpProblemText, householdNote, canRemoveMember, addCandidates, startCandidates, sortCandidates, moveConfirmText, inFamilyText, matchesCandidate, familiesCountLabel, FAMILY_SORTS, type Candidate, type FamilyEntry } from './households';
 
 const mem = (id: string, firstName: string, familyName: string): HouseholdMember => ({
   id, firstName, familyName, middleNames: '', nickname: '', inSrp: false,
 } as HouseholdMember);
 
 const hh = (id: string, members: HouseholdMember[], size = members.length, contactIdx: number | null = 0): Household => ({
-  id, contact: contactIdx === null ? null : members[contactIdx], members, size, address: null, srpState: 'LOCAL_ONLY', srpProblem: null,
+  id, contact: contactIdx === null ? null : members[contactIdx], members, size, address: null, srpState: 'LOCAL_ONLY', srpProblem: null, srpWaitingReason: null,
 });
 
 const person = (m: HouseholdMember, household: Household | null | undefined, hidden = false, isResident = true): NucleusPerson =>
@@ -108,7 +108,7 @@ describe('familyEntries addresses and sort keys', () => {
 
 describe('sortFamilies', () => {
   const entry = (key: string, address: string | null, familyName = key, firstName = ''): FamilyEntry => ({
-    key, title: key, address, size: 1, members: [], hidden: 0, householdId: null, srpState: null, srpProblem: null, familyName, firstName,
+    key, title: key, address, size: 1, members: [], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null, familyName, firstName,
   });
   const addrs = ['120 Oak Ridge Ct', '34 Birch Ln', '118 Oak Ridge Ct', null, 'Rural Route 5'];
   const list = addrs.map((a, i) => entry(`e${i}`, a));
@@ -195,7 +195,7 @@ describe('edge cases', () => {
   });
   it('orders letter-suffixed and ranged numbers by their first integer', () => {
     const e = (key: string, address: string): FamilyEntry => ({
-      key, title: key, address, size: 1, members: [], hidden: 0, householdId: null, srpState: null, srpProblem: null, familyName: key, firstName: '',
+      key, title: key, address, size: 1, members: [], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null, familyName: key, firstName: '',
     });
     const out = sortFamilies([e('d', '14 Oak St'), e('b', '12B Oak St'), e('c', '12-14 Oak St'), e('a', '10 Oak St')], 'address');
     expect(out.map((x) => x.key)).toEqual(['a', 'b', 'c', 'd']);
@@ -326,5 +326,28 @@ describe('age categories for the pickers (#201)', () => {
     const [e] = familyEntries([lind], []);
     expect(e.members[0].ageCategory).toBeUndefined();
     expect(addCandidates([e, ...familyEntries([okoro], [])], 'h1')[0].ageCategory).toBeNull();
+  });
+});
+
+describe('householdNote (#280)', () => {
+  const note = (srpProblem: string | null, srpWaitingReason: string | null) => householdNote({ srpProblem, srpWaitingReason }, true);
+
+  // Coordinator 2026-12-03: only what someone can act on, as a next step; SRP's problem wins.
+  it('what the family needs before SRP can take it', () => {
+    expect(note(null, 'CONTACT_HAS_NO_ADDRESS')).toEqual({ tone: 'next', text: 'Give the household contact an address so SRP can take this family.' });
+    expect(note(null, 'NO_CONTACT')).toEqual({ tone: 'next', text: 'Choose a household contact.' });
+    expect(note(null, 'PERSON_DETAILS_MISSING')).toEqual({ tone: 'next', text: 'Someone needs a first and family name, sex, birthdate and place before SRP can take this family.' });
+    expect(note(null, 'POSSIBLE_DUPLICATE')).toEqual({ tone: 'next', text: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person." });
+  });
+
+  it('nothing for a switch nobody here can turn, or no reason', () => {
+    expect(note(null, 'PERSON_CREATE_OFF')).toBeNull();
+    expect(note(null, null)).toBeNull();
+    expect(note(null, 'SOMETHING_NEW')).toBeNull();
+  });
+
+  it("SRP's problem wins", () => {
+    expect(note('SRP_CONFLICT', 'NO_CONTACT')).toEqual({ tone: 'problem', text: 'Changed in SRP since we last looked.' });
+    expect(note('OUTCOME_UNKNOWN', null)).toEqual({ tone: 'problem', text: "SRP didn't answer, so this family may or may not be in SRP. Check SRP before trying again." });
   });
 });

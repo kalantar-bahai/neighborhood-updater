@@ -986,3 +986,8 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 
 - `itemTagsToFix(clusterName: String!): [ItemTagToFix!]!`, for an Administrator or CSO of the cluster (FORBIDDEN otherwise; [] for an unknown cluster or one with no item definitions): `individualId`, `name`, `place` (the name of where the person is, "" if not found), `written` (the tag as in SRP), `suggested` (what to write instead), `unknown` (parts no item knows), `nearMiss` (check first: the words may be a note). Sorted by family name, then first name; a person can have several rows; a row goes once the tag is fixed in SRP and read again.
 - It names people: the app shows it only on screen (read when opened, `Cache-Control: no-store`), never logged or kept.
+
+## Why a household waits for SRP, confirmed with cluster-notebook 2026-12-03 (their #241/#242; issue #280)
+
+- `Household.srpWaitingReason`: CONTACT_HAS_NO_ADDRESS (WAITING or LOCAL_ONLY), PERSON_CREATE_OFF, PERSON_DETAILS_MISSING, POSSIBLE_DUPLICATE, NO_CONTACT (LOCAL_ONLY), or null. srpProblem wins when set, and can now also be OUTCOME_UNKNOWN or PERSON_CREATE_<code>.
+- The app shows only reasons someone can act on, as a next step in the family's row (coordinator, 2026-12-03), and nothing for PERSON_CREATE_OFF. An activity change naming a person not in SRP can be refused with POSSIBLE_DUPLICATE (same meaning).
