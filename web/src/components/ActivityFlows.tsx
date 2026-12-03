@@ -13,7 +13,8 @@ import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
 
 // Sends one change; resolves to the words of a refusal, or null when it went through.
-export type Send = (body: ActivityChangeBody) => Promise<string | null>;
+// `name` names someone added by this change, for showing it before SRP has it (#270).
+export type Send = (body: ActivityChangeBody, name?: string) => Promise<string | null>;
 
 const FIELD: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, color: '#2d3748' };
 const INPUT: React.CSSProperties = { fontSize: 16, padding: '8px 10px', border: '1px solid #a0aec0', borderRadius: 6, minHeight: 44, boxSizing: 'border-box' };
@@ -270,15 +271,15 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
 
   async function save() {
     const changes = [
-      ...choices.filter(c => !c.readOnly && ticks[c.key] !== undefined && ticks[c.key] !== c.done).map(c => ({ id: c.key, completed: ticks[c.key] })),
-      ...added.map(a => ({ id: a.id, completed: ticks[a.id] ?? true })),
+      ...choices.filter(c => !c.readOnly && ticks[c.key] !== undefined && ticks[c.key] !== c.done).map(c => ({ id: c.key, completed: ticks[c.key], name: c.name })),
+      ...added.map(a => ({ id: a.id, completed: ticks[a.id] ?? true, name: a.name })),
     ];
     if (changes.length === 0) { onClose(); return; }
     setSaving(true);
     for (const c of changes) {
       const refused = await send({
         nucleus, action: 'correct', activityId: activity.id, studyItem: item.name!, itemStartDate: item.startDate!, individualId: c.id, completed: c.completed,
-      });
+      }, c.name);
       if (refused) { setSaving(false); setError(refused); return; }
     }
     setSaving(false);
@@ -337,7 +338,9 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
 
   async function save() {
     setSaving(true);
-    const refused = await send({ nucleus, action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
+    // The name: the teachers' first names, for the list's row before SRP has it (#270).
+    const refused = await send({ nucleus, action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) },
+      teachers.map(t => t.name.split(' ')[0]).join(', '));
     setSaving(false);
     if (refused) setError(refused); else onClose();
   }
