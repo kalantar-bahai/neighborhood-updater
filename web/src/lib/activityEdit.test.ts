@@ -99,45 +99,31 @@ describe('changeBanner', () => {
   const change = (status: string, code: string | null = null, message: string | null = null) =>
     ({ id: 'c1', activityId: 'a1', kind: 'REMOVE_PERSON' as const, summary: 'Fern Example no longer attending', status: status as never, code, message, requestedAt: 't' });
 
-  test('waiting to be sent: Undo cancels it', () => {
-    expect(changeBanner(change('PENDING'))).toEqual({ text: 'Sending to SRP: Fern Example no longer attending', action: 'undo', tone: 'info' });
-  });
-
-  test('a kind SRP cannot take yet waits, and can still be undone', () => {
-    expect(changeBanner(change('PENDING', 'SRP_CANNOT_TAKE_YET'))).toEqual({
-      text: "Waiting: SRP can't take this kind of change yet. It will be sent once it can. (Fern Example no longer attending)", action: 'undo', tone: 'info',
-    });
-  });
-
-  test('being sent: nothing to tap', () => {
-    expect(changeBanner(change('SENDING'))).toEqual({ text: 'Sending to SRP: Fern Example no longer attending', action: null, tone: 'info' });
-  });
-
-  test("refused or failed: SRP's reason, and Dismiss", () => {
-    expect(changeBanner(change('REFUSED', 'SRP_REFUSED', 'Grade not allowed'))).toEqual({
-      text: "SRP didn't take this: Fern Example no longer attending. SRP said: Grade not allowed", action: 'dismiss', tone: 'error',
-    });
-    expect(changeBanner(change('FAILED'))).toEqual({
-      text: "This couldn't be sent to SRP: Fern Example no longer attending.", action: 'dismiss', tone: 'error',
-    });
-  });
-
-  // cluster-notebook 2026-12-03: a create or completion may have reached SRP without an answer; never retried.
-  test('outcome unknown: says to check SRP, with its message, and Dismiss', () => {
-    expect(changeBanner(change('FAILED', 'OUTCOME_UNKNOWN', 'check SRP'))).toEqual({
-      text: "SRP didn't answer, so this may or may not be in SRP: Fern Example no longer attending. Check SRP before trying again. (check SRP)", action: 'dismiss', tone: 'error',
-    });
-  });
-
-  // cluster-notebook 2026-12-03: SRP had another grade in progress; nothing was sent.
-  test('SRP changed meanwhile: its message, and reload', () => {
-    expect(changeBanner(change('REFUSED', 'SRP_CHANGED', 'SRP has Grade 3 in progress'))).toEqual({
-      text: "SRP changed since this page was loaded, so this wasn't sent: Fern Example no longer attending. SRP has Grade 3 in progress. Reload the page to see what SRP has now.", action: 'dismiss', tone: 'error',
-    });
-  });
-
-  test('done: no banner', () => {
+  // Owner 2026-12-03 (#270): no indicator while a change waits for SRP; the page already shows it.
+  test('waiting or being sent: nothing', () => {
+    expect(changeBanner(change('PENDING'))).toBeNull();
+    expect(changeBanner(change('PENDING', 'SRP_CANNOT_TAKE_YET'))).toBeNull();
+    expect(changeBanner(change('SENDING'))).toBeNull();
     expect(changeBanner(change('DONE'))).toBeNull();
+  });
+
+  // An outcome, worded like a refused person move: the reason, and that it was undone.
+  test("refused: SRP's reason, and that it was undone", () => {
+    expect(changeBanner(change('REFUSED', 'SRP_REFUSED', 'Grade not allowed'))).toEqual({
+      text: 'SRP refused “Fern Example no longer attending”: Grade not allowed. It was undone.', action: 'dismiss', tone: 'error',
+    });
+    expect(changeBanner(change('REFUSED', 'SRP_REFUSED'))?.text).toBe('SRP refused “Fern Example no longer attending”. It was undone.');
+  });
+
+  test('SRP changed meanwhile: nothing sent, and reload', () => {
+    expect(changeBanner(change('REFUSED', 'SRP_CHANGED', 'SRP has Grade 3 in progress'))?.text)
+      .toBe("SRP changed since this page was loaded, so “Fern Example no longer attending” wasn't sent: SRP has Grade 3 in progress. Reload the page to see what SRP has now.");
+  });
+
+  test('failed: undone; or, with no answer from SRP, check SRP', () => {
+    expect(changeBanner(change('FAILED'))?.text).toBe('“Fern Example no longer attending” couldn\'t be sent to SRP. It was undone.');
+    expect(changeBanner(change('FAILED', 'OUTCOME_UNKNOWN', 'check SRP'))?.text)
+      .toBe("SRP didn't answer, so “Fern Example no longer attending” may or may not be in SRP. Check SRP before trying again. (check SRP)");
   });
 });
 

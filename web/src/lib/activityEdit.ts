@@ -85,32 +85,26 @@ export function removeLabel(name: string, role: 'teacher' | 'participant'): stri
   return `Remove ${name} (no longer ${role === 'teacher' ? 'teaching' : 'attending'})`;
 }
 
-// The banner for an open change (cluster-notebook #225), until SRP confirms it. Undo cancels it while it waits to be
-// sent; once sent, the page itself offers the opposite (a person added shows with "−"). Refused or failed changes
-// stay until dismissed.
-export function changeBanner(c: ActivityChange): { text: string; action: 'undo' | 'dismiss' | null; tone: 'info' | 'error' } | null {
-  switch (c.status) {
-    case 'PENDING':
-      return c.code === 'SRP_CANNOT_TAKE_YET'
-        ? { text: `Waiting: SRP can't take this kind of change yet. It will be sent once it can. (${c.summary})`, action: 'undo', tone: 'info' }
-        : { text: `Sending to SRP: ${c.summary}`, action: 'undo', tone: 'info' };
-    case 'SENDING':
-      return { text: `Sending to SRP: ${c.summary}`, action: null, tone: 'info' };
-    case 'REFUSED':
-      // SRP had another grade in progress when a completion or suspension was sent; nothing was sent.
-      if (c.code === 'SRP_CHANGED') {
-        return { text: `SRP changed since this page was loaded, so this wasn't sent: ${c.summary}.${c.message ? ` ${c.message}.` : ''} Reload the page to see what SRP has now.`, action: 'dismiss', tone: 'error' };
-      }
-      return { text: `SRP didn't take this: ${c.summary}.${c.message ? ` SRP said: ${c.message}` : ''}`, action: 'dismiss', tone: 'error' };
-    case 'FAILED':
-      // A create or completion that may have reached SRP without an answer; cluster-notebook never retries it.
-      if (c.code === 'OUTCOME_UNKNOWN') {
-        return { text: `SRP didn't answer, so this may or may not be in SRP: ${c.summary}. Check SRP before trying again.${c.message ? ` (${c.message})` : ''}`, action: 'dismiss', tone: 'error' };
-      }
-      return { text: `This couldn't be sent to SRP: ${c.summary}.`, action: 'dismiss', tone: 'error' };
-    default:
-      return null;
+// What the page says about a change, as an outcome only (owner 2026-12-03, #270): nothing while it waits for SRP (the
+// page already shows it), and for a refused or failed one, worded like a refused person move, the reason and that it was
+// undone (the page is back as it was). It stays until dismissed.
+export function changeBanner(c: ActivityChange): { text: string; action: 'dismiss'; tone: 'error' } | null {
+  const what = `“${c.summary}”`;
+  if (c.status === 'REFUSED') {
+    // SRP had another grade in progress when a completion or suspension was sent; nothing was sent.
+    if (c.code === 'SRP_CHANGED') {
+      return { text: `SRP changed since this page was loaded, so ${what} wasn't sent${c.message ? `: ${c.message}` : ''}. Reload the page to see what SRP has now.`, action: 'dismiss', tone: 'error' };
+    }
+    return { text: `SRP refused ${what}${c.message ? `: ${c.message}` : ''}. It was undone.`, action: 'dismiss', tone: 'error' };
   }
+  if (c.status === 'FAILED') {
+    // A create or completion that may have reached SRP without an answer; cluster-notebook never retries it.
+    if (c.code === 'OUTCOME_UNKNOWN') {
+      return { text: `SRP didn't answer, so ${what} may or may not be in SRP. Check SRP before trying again.${c.message ? ` (${c.message})` : ''}`, action: 'dismiss', tone: 'error' };
+    }
+    return { text: `${what} couldn't be sent to SRP. It was undone.`, action: 'dismiss', tone: 'error' };
+  }
+  return null;
 }
 
 // Step 3: people the user can't see carry on into the next item (coordinator 2026-12-03, as SRP itself does).
