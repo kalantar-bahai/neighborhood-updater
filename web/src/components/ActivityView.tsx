@@ -5,6 +5,7 @@ import type { Activity, ActivityStudyItem, Roster } from '@/lib/clusterNotebook'
 import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
+import CollapsibleCard from './CollapsibleCard';
 
 interface Props {
   nucleus: string;
@@ -134,13 +135,9 @@ export default function ActivityView({ nucleus, code, activityId, onBack }: Prop
         </div>
 
         {history.length > 0 && (
-          <div className="card">
-            <button type="button" className="card-header" aria-expanded={historyOpen} onClick={() => setHistoryOpen(o => !o)}
-              style={{ width: '100%', border: 'none', font: 'inherit', textAlign: 'left', cursor: 'pointer', minHeight: 44 }}>
-              <span>{historyOpen ? '▾' : '▸'} Completed ({history.length})</span>
-            </button>
-            {historyOpen && <div className="card-body">{history.map((item, i) => <CompletedItem key={i} item={item} />)}</div>}
-          </div>
+          <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
+            {history.map((item, i) => <CompletedItem key={i} item={item} />)}
+          </CollapsibleCard>
         )}
       </div>
     </>
