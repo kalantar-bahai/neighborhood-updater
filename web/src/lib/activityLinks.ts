@@ -40,3 +40,12 @@ export function adminActivityFromSearch(search: string): { cluster: string; acti
   const cluster = params.get('cluster')?.trim(), activityId = params.get('activity')?.trim();
   return cluster && activityId ? { cluster, activityId } : null;
 }
+
+// The card's two lists (#276): activities on no nucleus, and those an admin linked here to a nucleus SRP doesn't have
+// (cluster-notebook keeps them in its list so they can be unlinked), the latter by the nucleus they're linked to.
+export function splitLinkedHere<T extends { linkedHere: boolean; placeName: string }>(list: T[]): { unlinked: T[]; linkedHere: T[] } {
+  return {
+    unlinked: list.filter(a => !a.linkedHere),
+    linkedHere: list.filter(a => a.linkedHere).sort((x, y) => x.placeName.localeCompare(y.placeName)),
+  };
+}
