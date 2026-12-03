@@ -25,17 +25,27 @@ export function childTree(rows: NucleusSummary[], name: string): ChildNode[] {
   return walk(name);
 }
 
-// The nucleus whose locality a nucleus is listed under on Home: the top of its parent chain within `rows` (itself when
-// its parent isn't there), so a grandchild sits in the same locality as the bar it nests under; except that it stops
-// below an Area (#199). An Area sits at the cluster and groups neighbourhoods across localities, so each stays in its own.
-export function localityRoot(rows: NucleusSummary[], r: NucleusSummary): NucleusSummary {
+// The top of `r`'s parent chain within `rows` (`r` itself when its parent isn't there).
+export function rootOf(rows: NucleusSummary[], r: NucleusSummary): NucleusSummary {
   const byName = new Map(rows.map(x => [x.nucleus, x]));
   const seen = new Set([r.nucleus]);
   let top = r;
   for (;;) {
     const parent = byName.get((top.parentNucleus || '').trim());
-    if (!parent || seen.has(parent.nucleus) || parent.nucleusType === 'Area') return top;
+    if (!parent || seen.has(parent.nucleus)) return top;
     seen.add(parent.nucleus);
     top = parent;
   }
+}
+
+// Nuclei that span localities (owner, 2026-12-02, #241: "For non-neighborhood nuclei they can span geographies. that's
+// why we picked the cluster").
+const CLUSTER_WIDE_TYPES = new Set(['Area', 'Network', 'Population']);
+
+// Where Home lists a nucleus: with the top of its chain, so every child nests under its parent. null: at the cluster,
+// for a cluster-wide nucleus (or one with no locality) and everything under it; otherwise that nucleus's locality.
+export function homeLocality(rows: NucleusSummary[], r: NucleusSummary): string | null {
+  const top = rootOf(rows, r);
+  const locality = (top.locality || '').trim();
+  return CLUSTER_WIDE_TYPES.has(top.nucleusType) || !locality ? null : locality;
 }
