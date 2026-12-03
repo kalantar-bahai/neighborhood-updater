@@ -143,7 +143,7 @@ export async function unlinkActivity(activityId: string): Promise<Activity> {
 
 // Guided changes (#259). Each returns the queued ActivityChange. Refusals at request time: FORBIDDEN, NOT_FOUND,
 // PERSON_NOT_IN_SRP, ACTIVITY_NOT_IN_SRP, NOT_WRITABLE, ACTIVITY_COMPLETED, NO_CURRENT_ITEM, NO_NEXT_FOR_STUDY_CIRCLE,
-// UNKNOWN_STUDY_ITEM, BAD_DATE, FACILITATOR_NOT_CURRENT, NOT_ON_ITEM, NUCLEUS_OTHER_CLUSTER.
+// UNKNOWN_STUDY_ITEM, BAD_DATE, NOT_ON_ITEM, NUCLEUS_OTHER_CLUSTER, END_WITH_TEACHER_NOT_CURRENT, PERSON_DETAILS_MISSING.
 
 export async function getStudyItems(activityType: ActivityTypeCode): Promise<StudyItem[]> {
   const query = 'query StudyItems($activityType: String!) { studyItems(activityType: $activityType) { name shortName title sequence } }';
