@@ -77,6 +77,8 @@ interface Props {
   onCardOpenChange: (key: string, open: boolean) => void;
   // Opens a participation space's page (Back returns here).
   onOpenSpace: (spaceId: string) => void;
+  // Opens the list of one kind of activity (cc, jyg or sc; #257; Back returns here).
+  onOpenActivities: (code: string) => void;
   // Changes on coming back from a space: the Participation and People cards re-read.
   participationRefresh: number;
 }
@@ -85,7 +87,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, onOpenActivities, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -703,7 +705,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           groupTotals={showTotals ? groupTotals.activities : null} including={including} totalsNote={activitiesNote}
           onReadOnlyTap={() => setTotalsPrompt('activities')} childTotal={childTotal} form={form}
           canWrite={canWrite} setAct={setAct} commitActField={commitActField} edTotal={edTotal}
-          allTotal={allTotal}
+          allTotal={allTotal} onOpenActivities={onOpenActivities}
         />
 
         {/* Participation */}

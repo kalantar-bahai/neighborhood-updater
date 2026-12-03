@@ -1,3 +1,5 @@
+import { activityTypeFromParam } from './activityView';
+
 // The open nucleus lives in the address (/?nucleus=<id>) so a refresh, the phone's back button and a shared link
 // all land on it. It is the nucleus's id, not its name: confirmed with cluster-notebook 2026-11-25, Nucleus.id is a
 // stable uuid that survives renames, and names may repeat across localities (owner 2026-11-25), so a name could
@@ -5,23 +7,54 @@
 
 const PARAM = 'nucleus';
 const SPACE_PARAM = 'space';
+const ACTIVITIES_PARAM = 'activities';
+const ACTIVITY_PARAM = 'activity';
 
 export function nucleusIdFromSearch(search: string): string | null {
   const id = new URLSearchParams(search).get(PARAM)?.trim();
   return id ? id : null;
 }
 
-// A space's page is the nucleus page with the space in the address too. Without a nucleus there is nothing to
-// put the space under, so the space is dropped.
-export function spaceIdFromSearch(search: string): string | null {
-  const id = new URLSearchParams(search).get(SPACE_PARAM)?.trim();
-  return id ? id : null;
+// A page shown in place of a nucleus page, as one key: a participation space ("space:<id>"), the list of one kind of
+// activity ("activities:<code>", #257) or one activity in it ("activity:<code>:<id>"). In the address it is the
+// nucleus page's address plus ?space=<id>, ?activities=<code> or ?activities=<code>&activity=<id>.
+export type Page = { kind: 'space'; id: string } | { kind: 'activities'; code: string } | { kind: 'activity'; code: string; id: string };
+
+const isActivityCode = (code: string) => activityTypeFromParam(code) !== null;
+
+export function parsePage(key: string | null): Page | null {
+  if (!key) return null;
+  const [kind, ...rest] = key.split(':');
+  if (kind === 'space' && rest.length > 0) return { kind, id: rest.join(':') };
+  if (kind === 'activities' && rest.length === 1 && isActivityCode(rest[0])) return { kind, code: rest[0] };
+  if (kind === 'activity' && rest.length > 1 && isActivityCode(rest[0])) return { kind, code: rest[0], id: rest.slice(1).join(':') };
+  return null;
 }
 
-export function nucleusHref(id: string | null, spaceId?: string | null): string {
+// Back from a page: an activity goes to its list; a list or a space to the nucleus page (null).
+export function pageUp(key: string | null): string | null {
+  const page = parsePage(key);
+  return page?.kind === 'activity' ? `activities:${page.code}` : null;
+}
+
+// Without a nucleus there is nothing to put the page under, so it is dropped.
+export function pageFromSearch(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const space = params.get(SPACE_PARAM)?.trim();
+  if (space) return `space:${space}`;
+  const code = params.get(ACTIVITIES_PARAM)?.trim();
+  if (!code || !isActivityCode(code)) return null;
+  const activity = params.get(ACTIVITY_PARAM)?.trim();
+  return activity ? `activity:${code}:${activity}` : `activities:${code}`;
+}
+
+export function nucleusHref(id: string | null, pageKey?: string | null): string {
   if (!id) return '/';
   const params = new URLSearchParams({ [PARAM]: id });
-  if (spaceId) params.set(SPACE_PARAM, spaceId);
+  const page = parsePage(pageKey ?? null);
+  if (page?.kind === 'space') params.set(SPACE_PARAM, page.id);
+  if (page?.kind === 'activities' || page?.kind === 'activity') params.set(ACTIVITIES_PARAM, page.code);
+  if (page?.kind === 'activity') params.set(ACTIVITY_PARAM, page.id);
   return `/?${params}`;
 }
 
@@ -36,23 +69,23 @@ export function nucleusFromUrl(search: string, rows: { id: string; nucleus: stri
   return row ? { kind: 'open', name: row.nucleus } : { kind: 'missing' };
 }
 
-// What is shown: the list (no nucleus), a nucleus page, or one of its spaces.
-export type Shown = { nucleus: string | null; space: string | null };
+// What is shown: the list (no nucleus), a nucleus page, or one of its pages (a Page key).
+export type Shown = { nucleus: string | null; page: string | null };
 
 // The key a page's open cards and scroll are saved under: '' for the list, the name for a nucleus page.
 export function viewKey(shown: Shown): string {
   if (!shown.nucleus) return '';
-  return shown.space ? `${shown.nucleus}#space:${shown.space}` : shown.nucleus;
+  return shown.page ? `${shown.nucleus}#${shown.page}` : shown.nucleus;
 }
 
-type AddressTarget = { kind: 'list' } | { kind: 'nucleus'; name: string; space: string | null; refetch: boolean };
+type AddressTarget = { kind: 'list' } | { kind: 'nucleus'; name: string; page: string | null; refetch: boolean };
 
 // What the address (after browser Back or Forward) asks to show, given what is shown now. Moving between a nucleus
-// page and its spaces keeps the nucleus already loaded; anything else loads it. The same page again also reloads,
+// page and its own pages keeps the nucleus already loaded; anything else loads it. The same page again also reloads,
 // so the page is put back exactly as a fresh visit would.
 export function addressTarget(search: string, rows: { id: string; nucleus: string }[], shown: Shown): AddressTarget {
   const n = nucleusFromUrl(search, rows);
   if (n.kind !== 'open') return { kind: 'list' };
-  const space = spaceIdFromSearch(search);
-  return { kind: 'nucleus', name: n.name, space, refetch: !(shown.nucleus === n.name && shown.space !== space) };
+  const page = pageFromSearch(search);
+  return { kind: 'nucleus', name: n.name, page, refetch: !(shown.nucleus === n.name && shown.page !== page) };
 }
