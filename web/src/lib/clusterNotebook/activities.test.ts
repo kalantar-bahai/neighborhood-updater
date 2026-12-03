@@ -82,7 +82,7 @@ describe('guided changes (#259)', () => {
     await getActivity('a1');
     const { q } = lastCall();
     expect(q).toContain('people { individualId firstName familyName coFacilitator completed current }');
-    expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt }');
+    expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId }');
     expect(q).toContain('changeKinds');
     expect(q).toContain('canAddPeopleNotInSrp');
   });

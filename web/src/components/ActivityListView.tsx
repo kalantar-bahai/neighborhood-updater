@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import type { Activity, ActivityChange } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, groupByNucleus, summaryLine } from '@/lib/activityView';
 import { readJsonLenient } from '@/lib/apiClient';
-import { formatDate } from '@/lib/people';
 import { changeBanner } from '@/lib/activityEdit';
+import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
 import { CreateFlow } from './ActivityFlows';
 
@@ -38,8 +38,6 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
   const [loadError, setLoadError] = useState('');
   const [openCompleted, setOpenCompleted] = useState<Record<string, boolean>>({});
   const [creating, setCreating] = useState(false);
-  // New activities sent from here, by change id: their list line, shown while SRP hasn't confirmed them (#270).
-  const [sentNew, setSentNew] = useState<Record<string, string>>({});
   const [changeError, setChangeError] = useState('');
 
   const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}${includeChildren ? '&includeChildren=1' : ''}`;
@@ -60,17 +58,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
   if (creating && kind) {
     return (
       <CreateFlow nucleus={nucleus} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
-        send={async (body, teachers) => {
-          const r = await sendActivityChange(body);
-          if (!r.ok) return r.error;
-          if (r.change && body.action === 'create') {
-            const id = r.change.id;
-            const n = body.participants.length;
-            const line = [body.studyItem, `since ${formatDate(body.startDate)}`, n === 1 ? '1 participant' : `${n} participants`, teachers].filter(Boolean).join(' · ');
-            setSentNew(was => ({ ...was, [id]: line }));
-          }
-          return null;
-        }} />
+        send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
     );
   }
 
@@ -104,8 +92,8 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
   }
 
   const groups = groupByNucleus(data.activities, data.nuclei);
-  const waitingIds = new Set((data.pendingCreates ?? []).filter(c => c.status === 'PENDING' || c.status === 'SENDING').map(c => c.id));
-  const waitingNew = Object.entries(sentNew).filter(([id]) => waitingIds.has(id)).map(([id, line]) => ({ id, line }));
+  // New activities waiting for SRP, drawn from cluster-notebook's records as plain list rows (#270, #274).
+  const waitingNew = (data.pendingCreates ?? []).filter(c => c.status === 'PENDING' || c.status === 'SENDING').map(c => ({ id: c.id, line: pendingCreateLine(c) }));
   const row = (a: Activity) => (
     <button key={a.id} type="button" style={ROW} onClick={() => onOpen(a.id)}>
       <span style={{ minWidth: 0 }}>{summaryLine(a)}</span>
@@ -136,12 +124,6 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
             </div>
           );
         })}
-        {/* New ones sent from here, shown at once while they wait for SRP, as plain rows (#270). */}
-        {waitingNew.length > 0 && (
-          <div className="card"><div className="card-body">
-            {waitingNew.map(n => <div key={n.id} style={{ ...ROW, cursor: 'default' }}>{n.line}</div>)}
-          </div></div>
-        )}
         {changeError && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{changeError}</div>}
         {/* Only when cluster-notebook says this caller may start one here (activityCreateAllowed, #234). */}
         {data.createAllowed && kind && (
@@ -149,6 +131,12 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
             style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
             + New {kind.singular.toLowerCase()}
           </button>
+        )}
+        {/* New ones waiting for SRP, as plain rows (not tappable until SRP has them). */}
+        {waitingNew.length > 0 && (
+          <div className="card"><div className="card-body">
+            {waitingNew.map(n => <div key={n.id} style={{ ...ROW, cursor: 'default' }}>{n.line}</div>)}
+          </div></div>
         )}
         {groups.length === 0 && waitingNew.length === 0 && (
           <div className="card"><div className="card-body"><div style={MUTED}>None recorded here.</div></div></div>

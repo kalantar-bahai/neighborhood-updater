@@ -68,6 +68,14 @@ export type Activity = {
 // SRP_REFUSED (message has SRP's reason), or FAILED.
 export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
 export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT';
+// Confirmed with cluster-notebook 2026-12-03 (their #238/#239): what the change asks for, so the app can draw it while it
+// waits for SRP, after a reload too. Someone the caller can't see has null id and name. In COMPLETE, people are those
+// added before, those with a mark and those continuing (a continuing teacher has role null: match by id); anyone current
+// not listed stops when there is a next item. CORRECT's completed null means taken off the item.
+export type ActivityChangePerson = {
+  individualId: string | null; name: string | null; role: ActivityRole | null;
+  completed: boolean | null; continues: boolean | null; addedBefore: boolean | null;
+};
 export type ActivityChange = {
   id: string;
   activityId: string | null;
@@ -77,6 +85,14 @@ export type ActivityChange = {
   code: string | null;
   message: string | null;
   requestedAt: string;
+  people: ActivityChangePerson[];
+  endDate: string | null;
+  item: { name: string | null; startDate: string | null } | null;
+  next: { name: string | null; startDate: string | null } | null;
+  // CREATE: when it starts, its kind and nucleus; LINK: the nucleus.
+  startDate: string | null;
+  activityType: ActivityTypeCode | null;
+  nucleusId: string | null;
 };
 
 export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
@@ -84,7 +100,7 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
 const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current } others outsideRegion total }';
-const CHANGE = 'id activityId kind summary status code message requestedAt';
+const CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName linkedHere

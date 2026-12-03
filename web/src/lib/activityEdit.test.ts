@@ -97,7 +97,10 @@ describe('removeLabel', () => {
 
 describe('changeBanner', () => {
   const change = (status: string, code: string | null = null, message: string | null = null) =>
-    ({ id: 'c1', activityId: 'a1', kind: 'REMOVE_PERSON' as const, summary: 'Fern Example no longer attending', status: status as never, code, message, requestedAt: 't' });
+    ({
+      id: 'c1', activityId: 'a1', kind: 'REMOVE_PERSON' as const, summary: 'Fern Example no longer attending', status: status as never, code, message, requestedAt: 't',
+      people: [], endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null,
+    });
 
   // Owner 2026-12-03 (#270): no indicator while a change waits for SRP; the page already shows it.
   test('waiting or being sent: nothing', () => {
