@@ -5,11 +5,12 @@ import { createPortal } from 'react-dom';
 import type { Activity, AdminPlace } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
+import { searchByName } from '@/lib/nucleusSearch';
 import { activityTypeFromParam, summaryLine } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import CollapsibleCard from '../CollapsibleCard';
 import { ActivityCards } from '../ActivityView';
-import { INPUT, ROW_BTN, TAG } from './styles';
+import { BLUE, INPUT, ROW_BTN, TAG } from './styles';
 
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
@@ -31,6 +32,7 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [loadError, setLoadError] = useState('');
   const [picking, setPicking] = useState<string | null>(null);
   const [choice, setChoice] = useState('');
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null);
   const [finishedOpen, setFinishedOpen] = useState<Record<string, boolean>>({});
@@ -79,6 +81,12 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
     setViewing(null);
   }
 
+  function startPicking(id: string) {
+    setPicking(id);
+    setChoice('');
+    setQuery('');
+  }
+
   async function act(activityId: string, method: 'POST' | 'DELETE', nucleusId?: string) {
     setBusy(true);
     setActionError(null);
@@ -94,28 +102,53 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   // "Linked to …" with Unlink and Change, or "Link to nucleus" and its picker; then the activity's open changes.
   const linkControls = (a: Activity) => {
     const choices = picking === a.id && data ? nucleusChoices(data.places, a.localityName) : [];
+    // The home page's matching rule (searchByName), over the cluster's nuclei.
+    const found = searchByName(choices, query, c => c.name);
+    const chosen = choices.find(c => c.id === choice);
     return (
       <>
         {a.linkedHere && a.nucleusId ? (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
             <span style={MUTED}>Linked to {a.placeName}</span>
             <button type="button" disabled={busy} onClick={() => void act(a.id, 'DELETE')} style={ROW_BTN}>Unlink</button>
-            <button type="button" disabled={busy} onClick={() => { setPicking(a.id); setChoice(''); }} style={ROW_BTN}>Change</button>
+            <button type="button" disabled={busy} onClick={() => startPicking(a.id)} style={ROW_BTN}>Change</button>
           </div>
         ) : picking !== a.id && (
-          <button type="button" disabled={busy} onClick={() => { setPicking(a.id); setChoice(''); }} style={{ ...ROW_BTN, marginTop: 4 }}>Link to nucleus</button>
+          <button type="button" disabled={busy} onClick={() => startPicking(a.id)} style={{ ...ROW_BTN, marginTop: 4 }}>Link to nucleus</button>
         )}
-        {picking === a.id && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
-            <select value={choice} onChange={e => setChoice(e.target.value)} aria-label={`Nucleus for ${a.title}`} style={{ ...INPUT, width: 'auto', flex: 1, minWidth: 180 }}>
-              <option value="">Choose a nucleus…</option>
-              {choices.map(c => {
-                const name = c.locality ? `${c.name} (${c.locality})` : c.name;
-                return <option key={c.id} value={c.id}>{c.inSrp ? `${name} · updates SRP` : name}</option>;
-              })}
-            </select>
-            <button type="button" disabled={busy || !choice} onClick={() => void act(a.id, 'POST', choice)} style={ROW_BTN}>Link</button>
-            <button type="button" disabled={busy} onClick={() => setPicking(null)} style={ROW_BTN}>Cancel</button>
+        {/* Owner 2026-12-03 (#272): search and select, like the home page, then confirm. */}
+        {picking === a.id && !chosen && (
+          <div style={{ marginTop: 6 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="search" value={query} onChange={e => setQuery(e.target.value)} autoFocus placeholder="Search nuclei…"
+                aria-label={`Search nuclei to link ${a.title} to`} style={{ ...INPUT, flex: 1, minWidth: 0 }} />
+              <button type="button" onClick={() => setPicking(null)} style={ROW_BTN}>Cancel</button>
+            </div>
+            {query.trim() && (
+              <div style={{ marginTop: 4 }}>
+                {found.map(c => (
+                  <button key={c.id} type="button" className="picker-item" onClick={() => setChoice(c.id)}
+                    style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', minWidth: 0 }}>
+                    <div className="name">{c.name}</div>
+                    <div className="sub">{[c.locality, c.inSrp ? 'updates SRP' : null].filter(Boolean).join(' · ') || 'No locality'}</div>
+                  </button>
+                ))}
+                <div style={{ ...MUTED, fontSize: 12, padding: '4px 2px' }}>
+                  {found.length === 0 ? 'No nucleus matches.' : found.length === 1 ? '1 nucleus' : `${found.length} nuclei`}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {picking === a.id && chosen && (
+          <div style={{ marginTop: 6, padding: 10, border: '1px solid #e2e8f0', borderRadius: 8, fontSize: 14 }}>
+            <div>Link <strong>{a.title}</strong> to <strong>{chosen.name}</strong>{chosen.locality ? ` (${chosen.locality})` : ''}?</div>
+            {chosen.inSrp && <div style={{ ...MUTED, marginTop: 4 }}>This sets its neighbourhood in SRP.</div>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <button type="button" disabled={busy} onClick={() => void act(a.id, 'POST', chosen.id)} style={{ ...ROW_BTN, ...BLUE }}>Link</button>
+              <button type="button" disabled={busy} onClick={() => setChoice('')} style={ROW_BTN}>Choose another</button>
+              <button type="button" disabled={busy} onClick={() => setPicking(null)} style={ROW_BTN}>Cancel</button>
+            </div>
           </div>
         )}
         {a.pendingChanges.map(c => {
