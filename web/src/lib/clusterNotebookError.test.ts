@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { clusterNotebookErrorResponse } from './clusterNotebookError';
+import { clusterNotebookErrorResponse, invitationFailedText } from './clusterNotebookError';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clusterNotebook';
 import { ACCOUNT_MESSAGES } from './accessRoute';
 
@@ -46,7 +46,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['INVITATION_PENDING', 409, 'An invitation is already pending; resend it instead.'],
     ['NOT_PENDING', 409, 'This invitation is no longer pending.'],
     ['BAD_INPUT', 400, 'upstream: 3 groups in use'],
-    ['CLERK_ERROR', 502, "The invitation email couldn't be sent. Try again."],
+    ['CLERK_ERROR', 502, "The invitation email couldn't be sent: upstream: 3 groups in use."],
     ['CLERK_NOT_CONFIGURED', 503, "Invitations aren't set up yet."],
     ['HAS_MEMBERS', 409, 'This nucleus has members. Choose whether to move them in or end their memberships.'],
     ['NEEDS_LOCALITY', 400, 'Choose a locality first. A Neighborhood must be in a locality.'],
@@ -105,6 +105,11 @@ describe('clusterNotebookErrorResponse', () => {
     expect((await res.json()).error).toBe('raw text');
   });
 
+  test('CLERK_ERROR without a reason from Clerk keeps the plain text', async () => {
+    const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', 'CLERK_ERROR', ''));
+    expect(await res.json()).toEqual({ error: "The invitation email couldn't be sent. Try again.", code: 'CLERK_ERROR' });
+  });
+
   test('a route can word its own 403', async () => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookForbiddenError('x'), { forbidden: 'Nope.' });
     expect(res.status).toBe(403);
@@ -141,5 +146,27 @@ describe('clusterNotebookErrorResponse', () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "You can't remove your own access.", code: 'SELF_LOCKOUT' });
     expect(await clusterNotebookErrorResponse(err()).json()).toEqual({ error: "You can't end your own last admin role here.", code: 'SELF_LOCKOUT' });
+  });
+});
+
+describe('invitationFailedText', () => {
+  test.each([
+    ['A duplicate invitation exists for this email', "The invitation email couldn't be sent: A duplicate invitation exists for this email."],
+    ['  Email address is invalid.  ', "The invitation email couldn't be sent: Email address is invalid."],
+    ['First line only.\nPOST /v1/invitations body', "The invitation email couldn't be sent: First line only."],
+  ])('shows Clerk\'s reason %j', (reason, shown) => {
+    expect(invitationFailedText(reason)).toBe(shown);
+  });
+
+  test.each([
+    [''],
+    ['   '],
+    ['Invalid key sk_test_abc123'],
+    ['Bearer abc is not valid'],
+    ['See https://clerk.example/docs'],
+    ['{"email_address":"x@example.org"}'],
+    ['x'.repeat(201)],
+  ])('falls back to "Try again" for %j', reason => {
+    expect(invitationFailedText(reason)).toBe("The invitation email couldn't be sent. Try again.");
   });
 });
