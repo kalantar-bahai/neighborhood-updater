@@ -8,10 +8,14 @@ import { useDebouncedSearch } from './useDebouncedSearch';
 
 type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
 
-// Search everyone in the cluster (name and place path), or create a new person (not with allowCreate false: an
-// activity takes only people in SRP, #259). With onCancel, Esc and a Cancel button close it (owner, 2026-12-01, #205);
-// closing unmounts it, so what was typed is gone.
-export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true }: { nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean }) {
+// Search everyone in the cluster (name and place path), or create a new person: at once, or (with onCreate) by
+// handing the typed name to the caller, which asks for more first (an activity, #261). allowCreate false hides it.
+// With onCancel, Esc and a Cancel button close it (owner, 2026-12-01, #205); closing unmounts it, so what was typed
+// is gone.
+export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true, onCreate }: {
+  nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean;
+  onCreate?: (name: string) => void;
+}) {
   const [input, setInput] = useState('');
   const [results, setResults] = useState<Found[]>([]);
   const [more, setMore] = useState(false);
@@ -68,7 +72,7 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
           ))}
           {more && <div style={{ fontSize: 12, color: '#718096', padding: '2px' }}>Keep typing to narrow the list.</div>}
           {allowCreate && (
-            <button type="button" disabled={busy} onClick={() => create(query)}
+            <button type="button" disabled={busy} onClick={() => (onCreate ? onCreate(query) : create(query))}
               style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer', fontSize: 13, color: '#3182ce' }}>
               Create “{query}”
             </button>

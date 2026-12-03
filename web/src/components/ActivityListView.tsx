@@ -27,7 +27,7 @@ const ROW: React.CSSProperties = {
 };
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
-type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean };
+type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean; peopleNotInSrpAllowed?: boolean };
 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
 // each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood.
@@ -56,7 +56,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
 
   if (creating && kind) {
     return (
-      <CreateFlow nucleus={nucleus} code={kind.code} singular={kind.singular} onClose={() => { setCreating(false); void load(); }}
+      <CreateFlow nucleus={nucleus} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
         send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
     );
   }

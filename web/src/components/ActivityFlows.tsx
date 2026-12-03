@@ -7,7 +7,7 @@ import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
-import { readJsonLenient } from '@/lib/apiClient';
+import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
@@ -30,8 +30,8 @@ type Added = { id: string; name: string; role: ActivityRole };
 
 // "Who completed it", shared by completing an item and correcting a completed one: tick boxes for people with a
 // record here, read-only rows for the rest, the people the user can't see, and "+ Add … who wasn't recorded".
-function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers }: {
-  nucleus: string; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
+function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers, allowNew }: {
+  allowNew: boolean; nucleus: string; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
   added: Added[]; setAdded: (a: Added[]) => void; others: number; teachers: string[]; withTeachers: boolean;
 }) {
   const [searching, setSearching] = useState<ActivityRole | null>(null);
@@ -66,7 +66,7 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
         {hidden && <div style={{ ...NOTE, fontSize: 13, padding: '6px 0' }}>{hidden}</div>}
       </div>
       {searching === 'PARTICIPANT'
-        ? <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} onCancel={() => setSearching(null)}
+        ? <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onCancel={() => setSearching(null)}
             onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'PARTICIPANT' }]); setSearching(null); }} />
         : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add a child who took part but wasn&apos;t recorded</button>}
       {withTeachers && (
@@ -74,7 +74,7 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
           <div style={HEAD}>Teachers during {item}</div>
           {[...teachers, ...added.filter(a => a.role === 'FACILITATOR').map(a => `${a.name} (added now)`)].map(t => <div key={t} style={{ ...ROW, minHeight: 32 }}>{t}</div>)}
           {searching === 'FACILITATOR'
-            ? <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} onCancel={() => setSearching(null)}
+            ? <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onCancel={() => setSearching(null)}
                 onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'FACILITATOR' }]); setSearching(null); }} />
             : <button type="button" style={LINK} onClick={() => setSearching('FACILITATOR')}>+ Add a teacher who wasn&apos;t recorded</button>}
         </div>
@@ -193,7 +193,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
           : { label: 'Next: what happens now', onClick: () => { setError(''); setStep(3); } }}>
         <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
           added={added} setAdded={setAdded} others={item.participants.others}
-          teachers={itemPeople(item.facilitators).map(p => p.name)} withTeachers />
+          teachers={itemPeople(item.facilitators).map(p => p.name)} withTeachers allowNew={activity.canAddPeopleNotInSrp} />
       </FlowScreen>
     );
   }
@@ -289,13 +289,13 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
       primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving }}>
       <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
-        teachers={[]} withTeachers={false} />
+        teachers={[]} withTeachers={false} allowNew={activity.canAddPeopleNotInSrp} />
     </FlowScreen>
   );
 }
 
 // People picked for a new activity: a list with "−", and the cluster search.
-function PickPeople({ nucleus, people, setPeople, what }: { nucleus: string; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
+function PickPeople({ nucleus, people, setPeople, what, allowNew }: { allowNew: boolean; nucleus: string; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
   return (
     <>
       {people.length === 0 && <div style={NOTE}>No {what} yet.</div>}
@@ -306,7 +306,7 @@ function PickPeople({ nucleus, people, setPeople, what }: { nucleus: string; peo
             style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', fontSize: 20, cursor: 'pointer' }}>−</button>
         </div>
       ))}
-      <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={false} placeholder="Search everyone in the cluster"
+      <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew}
         onPick={p => { if (!people.some(x => x.id === p.id)) setPeople([...people, { id: p.id, name: p.name }]); }} />
     </>
   );
@@ -315,7 +315,7 @@ function PickPeople({ nucleus, people, setPeople, what }: { nucleus: string; peo
 // "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 teachers → 3 participants
 // → 4 review, Save. It is created at the page's nucleus; cluster-notebook sends it to SRP and it appears once SRP
 // confirms it.
-export function CreateFlow({ nucleus, code, singular, send, onClose }: { nucleus: string; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void }) {
+export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }: { nucleus: string; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void; allowNew: boolean }) {
   const [step, setStep] = useState(1);
   const [start, setStart] = useState(localToday(new Date()));
   const [studyItems, setStudyItems] = useState<StudyItem[] | null>(null);
@@ -367,8 +367,8 @@ export function CreateFlow({ nucleus, code, singular, send, onClose }: { nucleus
           </label>
         </>
       )}
-      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople nucleus={nucleus} people={teachers} setPeople={setTeachers} what="teachers" /></>}
-      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople nucleus={nucleus} people={participants} setPeople={setParticipants} what="participants" /></>}
+      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople nucleus={nucleus} people={teachers} setPeople={setTeachers} what="teachers" allowNew={allowNew} /></>}
+      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople nucleus={nucleus} people={participants} setPeople={setParticipants} what="participants" allowNew={allowNew} /></>}
       {step === 4 && (
         <div style={{ fontSize: 15, color: '#2d3748', lineHeight: 1.7 }}>
           <strong>{chosen}</strong>
@@ -378,5 +378,97 @@ export function CreateFlow({ nucleus, code, singular, send, onClose }: { nucleus
         </div>
       )}
     </FlowScreen>
+  );
+}
+
+// The person search for activities. With allowNew (cluster-notebook #235: Activity.canAddPeopleNotInSrp or
+// Nucleus.activityPeopleNotInSrpAllowed), "Create" opens NewPersonForm, which asks for what SRP needs before making
+// them; without it, only people already in SRP can be found and added (#259).
+export function ActivityPersonSearch({ nucleus, allowNew, onPick, onCancel, placeholder = 'Search everyone in the cluster' }: {
+  nucleus: string; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
+}) {
+  const [creating, setCreating] = useState<string | null>(null);
+  if (creating !== null) {
+    return <NewPersonForm nucleus={nucleus} typed={creating} onCancel={() => setCreating(null)} onMade={p => { setCreating(null); onPick(p); }} />;
+  }
+  return (
+    <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={allowNew} onCreate={allowNew ? setCreating : undefined}
+      placeholder={placeholder} onCancel={onCancel} onPick={p => onPick({ id: p.id, name: p.name })} />
+  );
+}
+
+// Someone SRP doesn't have yet (#261). Coordinator 2026-12-03: ask up front for what SRP needs (first and family name,
+// female or male, a birth date or year, and a locality when the nucleus has none of its own), so SRP doesn't refuse
+// them later. The app creates them here; SRP gets them with the activity change.
+function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
+  nucleus: string; typed: string; onMade: (p: { id: string; name: string }) => void; onCancel: () => void;
+}) {
+  const words = typed.trim().split(/\s+/);
+  const [firstName, setFirstName] = useState(words[0] ?? '');
+  const [familyName, setFamilyName] = useState(words.slice(1).join(' '));
+  const [sex, setSex] = useState<'' | 'FEMALE' | 'MALE'>('');
+  const [birthdate, setBirthdate] = useState('');
+  const [birthYear, setBirthYear] = useState('');
+  const [place, setPlace] = useState<{ ask: boolean; localities: { id: string; name: string }[] } | null>(null);
+  const [localityId, setLocalityId] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/activities/new-person?nucleus=${encodeURIComponent(nucleus)}`)
+      .then(r => readJsonLenient(r, "Couldn't load where they can be placed."))
+      .then(setPlace, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  }, [nucleus]);
+
+  async function save() {
+    setSaving(true);
+    setError('');
+    const year = birthYear.trim() ? Number(birthYear) : undefined;
+    const res = await sendJson('/api/activities/new-person', 'POST', {
+      nucleus, firstName, familyName, sex, ...(birthdate ? { birthdate } : {}), ...(year !== undefined ? { estimatedBirthYear: year } : {}),
+      ...(place?.ask ? { localityId } : {}),
+    }).catch(() => null);
+    setSaving(false);
+    const data = res ? await res.json().catch(() => ({})) : {};
+    if (!res || !res.ok) { setError(data.error || "They couldn't be added. Please try again."); return; }
+    // Made, but a later step failed: the activity change may be refused for missing details, which offers to add them.
+    onMade(data.person);
+  }
+
+  return (
+    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: 14, color: '#4a5568' }}>Someone not in SRP yet. They are added to SRP with this change; SRP needs these details.</div>
+      <label style={FIELD}>First name<input value={firstName} onChange={e => setFirstName(e.target.value)} style={INPUT} /></label>
+      <label style={FIELD}>Family name<input value={familyName} onChange={e => setFamilyName(e.target.value)} style={INPUT} /></label>
+      <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'flex', gap: 16, fontSize: 15 }}>
+        <legend style={{ fontSize: 14, color: '#2d3748', marginBottom: 4 }}>Sex</legend>
+        <label style={ROW}><input type="radio" name="new-person-sex" checked={sex === 'FEMALE'} onChange={() => setSex('FEMALE')} /> Female</label>
+        <label style={ROW}><input type="radio" name="new-person-sex" checked={sex === 'MALE'} onChange={() => setSex('MALE')} /> Male</label>
+      </fieldset>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+        <label style={{ ...FIELD, flex: 1, minWidth: 150 }}>Birth date
+          <input type="date" value={birthdate} onChange={e => { setBirthdate(e.target.value); if (e.target.value) setBirthYear(''); }} style={INPUT} />
+        </label>
+        <label style={{ ...FIELD, width: 110 }}>or year
+          <input inputMode="numeric" value={birthYear} placeholder="e.g. 2017" onChange={e => { setBirthYear(e.target.value); if (e.target.value) setBirthdate(''); }} style={INPUT} />
+        </label>
+      </div>
+      {place?.ask && (
+        <label style={FIELD}>Locality where they live
+          <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>
+            <option value="">Choose…</option>
+            {place.localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </label>
+      )}
+      {error && <div role="alert" style={{ color: '#c53030', fontSize: 14 }}>{error}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => void save()} disabled={saving || !place}
+          style={{ minHeight: 44, padding: '4px 16px', borderRadius: 6, border: 'none', background: '#2b6cb0', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
+          {saving ? 'Adding…' : 'Add them'}
+        </button>
+        <button type="button" onClick={onCancel} style={{ minHeight: 44, padding: '4px 16px', borderRadius: 6, border: '1px solid #cbd5e0', background: 'white', cursor: 'pointer' }}>Cancel</button>
+      </div>
+    </div>
   );
 }
