@@ -30,6 +30,7 @@ import * as locations from './locations/route';
 import * as families from './families/route';
 import * as spaces from './participation/spaces/route';
 import * as records from './participation/records/route';
+import * as activities from './activities/route';
 import * as initialData from './initial-data/route';
 
 interface Case {
@@ -51,7 +52,7 @@ const writes = () => [
 const reads = () => [
   data.getRowData, cn.getNucleusWorkers, cn.searchIndividuals, cn.getAssignableRoleDetails, cn.getNucleusPeople,
   cn.getMoveContext, cn.getPersonDetails, cn.getLocationOptions, cn.getNucleusHouseholds, cn.getNucleusCounts,
-  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds, cn.getNucleusGroup,
+  cn.getParticipationSpaces, cn.getParticipationSpace, cn.getSpaceKinds, cn.getNucleusGroup, cn.getActivityList, cn.getActivity,
 ] as unknown as Mock[];
 
 const noRead = perms({ canRead: false });
@@ -81,6 +82,8 @@ const cases: Case[] = [
   { name: 'locations GET', call: () => locations.GET(get('locations', '?cluster=North')), deny: noCreate, guarded: reads },
   { name: 'families GET', call: () => families.GET(get('families', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'families POST', call: () => families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' })), deny: noWrite, guarded: writes },
+  { name: 'activities GET (list)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc')), deny: noRead, guarded: reads },
+  { name: 'activities GET (one)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&activity=a1')), deny: noRead, guarded: reads },
   { name: 'participation/spaces GET', call: () => spaces.GET(get('participation/spaces', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'participation/spaces POST', call: () => spaces.POST(send('participation/spaces', 'POST', { nucleus: 'Alpha', name: 'Space', kind: 'k', mode: 'RUNNING' })), deny: noWrite, guarded: writes },
   { name: 'participation/spaces PATCH', call: () => spaces.PATCH(send('participation/spaces', 'PATCH', { nucleus: 'Alpha', id: 's1', name: 'Renamed' })), deny: noWrite, guarded: writes },

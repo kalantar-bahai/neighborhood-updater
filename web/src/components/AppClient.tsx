@@ -3,16 +3,18 @@
 import { useState, useEffect, useRef } from 'react';
 import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
-import { addressTarget, nucleusFromUrl, nucleusHref, spaceIdFromSearch, viewKey, type Shown } from '@/lib/nucleusUrl';
+import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, viewKey, type Shown } from '@/lib/nucleusUrl';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
 import { readViewState, writeViewState } from '@/lib/viewState';
 import Picker from './Picker';
 import DetailView from './DetailView';
 import SpaceView from './SpaceView';
+import ActivityListView from './ActivityListView';
+import ActivityView from './ActivityView';
 import CreateNucleusModal from './CreateNucleusModal';
 import type { AddChild } from './NucleusGroup';
 import { childPreset, type CreatePreset } from '@/lib/createPreset';
-import { NO_ACCESS, normName as norm } from '@/lib/parentScope';
+import { NO_ACCESS, deviceStore, normName as norm, readScope } from '@/lib/parentScope';
 
 // Marks a history entry we pushed (kept in history.state, which Next merges its own keys into), so returning to it
 // by browser Back or Forward still knows the in-app Back can step back rather than replace.
@@ -23,10 +25,10 @@ export default function AppClient() {
   const [error, setError] = useState<string | null>(null);
   const [detail, setDetail] = useState<NucleusDetail | null>(null);
   const [selectedNucleus, setSelectedNucleus] = useState<string | null>(null);
-  // A participation space of the selected nucleus, shown in place of its page (/?nucleus=<id>&space=<id>). The
-  // nucleus page stays mounted underneath, hidden, so coming back finds it as it was: the edits autosaved since it
-  // loaded, its open cards and its scroll (final review 2026-11-27).
-  const [selectedSpace, setSelectedSpace] = useState<string | null>(null);
+  // A page of the selected nucleus shown in place of its page, as a Page key (nucleusUrl): a participation space
+  // (/?nucleus=<id>&space=<id>) or its activities (#257). The nucleus page stays mounted underneath, hidden, so coming
+  // back finds it as it was: the edits autosaved since it loaded, its open cards and its scroll (final review 2026-11-27).
+  const [selectedPage, setSelectedPage] = useState<string | null>(null);
   // Bumped on leaving a space, so the nucleus page's Participation and People cards re-read what a record saved
   // there changed (a space's last count, who is participating).
   const [participationRefresh, setParticipationRefresh] = useState(0);
@@ -81,11 +83,11 @@ export default function AppClient() {
   // shownRef is what is shown now, for the popstate handler.
   const rowsRef = useRef<NucleusSummary[]>([]);
   const pushedRef = useRef(false);
-  const shownRef = useRef<Shown>({ nucleus: null, space: null });
-  shownRef.current = { nucleus: selectedNucleus, space: selectedSpace };
+  const shownRef = useRef<Shown>({ nucleus: null, page: null });
+  shownRef.current = { nucleus: selectedNucleus, page: selectedPage };
 
-  function setAddress(name: string | null, rows: NucleusSummary[], mode: 'push' | 'replace', space?: string | null) {
-    const href = nucleusHref(name ? rows.find(r => r.nucleus === name)?.id ?? null : null, space);
+  function setAddress(name: string | null, rows: NucleusSummary[], mode: 'push' | 'replace', page?: string | null) {
+    const href = nucleusHref(name ? rows.find(r => r.nucleus === name)?.id ?? null : null, page);
     if (href === window.location.pathname + window.location.search) return;
     if (mode === 'push') { window.history.pushState({ [PUSHED]: true }, '', href); pushedRef.current = true; }
     else window.history.replaceState(null, '', href);
@@ -103,7 +105,7 @@ export default function AppClient() {
         rowsRef.current = data.rows;
         if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter, null, notice); return; }
         const fromUrl = nucleusFromUrl(window.location.search, data.rows);
-        if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, spaceIdFromSearch(window.location.search)); return; }
+        if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, pageFromSearch(window.location.search)); return; }
         if (fromUrl.kind === 'missing') {
           setUrlNote("That nucleus wasn't found. It may have been removed, or you may not have access to it.");
           window.history.replaceState(null, '', nucleusHref(null));
@@ -126,36 +128,36 @@ export default function AppClient() {
 
   useEffect(() => {
     const view = restoreRef.current;
-    if (view === null || view !== viewKey({ nucleus: selectedNucleus, space: selectedSpace })) return;
-    // A space page shows as soon as SpaceView mounts; it loads its own records after, so its scroll may land short.
+    if (view === null || view !== viewKey({ nucleus: selectedNucleus, page: selectedPage })) return;
+    // A space or activity page shows as soon as it mounts; it loads its own data after, so its scroll may land short.
     const shown = view === '' ? initialData !== null : detail !== null && !loadingDetail;
     if (!shown) return;
     restoreRef.current = null;
     viewRef.current = view;
     const y = scrolls()[view] ?? 0;
     requestAnimationFrame(() => window.scrollTo(0, y));
-  }, [initialData, selectedNucleus, selectedSpace, detail, loadingDetail]);
+  }, [initialData, selectedNucleus, selectedPage, detail, loadingDetail]);
 
   // Browser back/forward: open whatever the address now names, or go to the list. Between a nucleus page and its
-  // spaces the loaded nucleus is kept.
+  // own pages the loaded nucleus is kept.
   useEffect(() => {
     const onPop = () => {
       pushedRef.current = window.history.state?.[PUSHED] === true;
       const target = addressTarget(window.location.search, rowsRef.current, shownRef.current);
       if (target.kind === 'list') showList();
-      else if (target.refetch) loadNucleus(target.name, target.space);
-      else showLoaded(target.name, target.space);
+      else if (target.refetch) loadNucleus(target.name, target.page);
+      else showLoaded(target.name, target.page);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  function loadNucleus(name: string, space: string | null = null, notice?: string) {
-    goToView(viewKey({ nucleus: name, space }));
+  function loadNucleus(name: string, page: string | null = null, notice?: string) {
+    goToView(viewKey({ nucleus: name, page }));
     setUrlNote('');
     setLoadingDetail(true);
     setSelectedNucleus(name);
-    setSelectedSpace(space);
+    setSelectedPage(page);
     setDetail(null);
     setReloadNotice(notice ?? null);
     // Only a create passes a notice in here, and only when part of it failed.
@@ -201,31 +203,32 @@ export default function AppClient() {
     showList();
   }
 
-  // The loaded nucleus's page (space null) or one of its spaces, without refetching the nucleus.
-  function showLoaded(name: string, space: string | null) {
-    if (shownRef.current.space) setParticipationRefresh(n => n + 1);
-    goToView(viewKey({ nucleus: name, space }));
+  // The loaded nucleus's page (page null) or one of its own pages, without refetching the nucleus.
+  function showLoaded(name: string, page: string | null) {
+    if (parsePage(shownRef.current.page)?.kind === 'space') setParticipationRefresh(n => n + 1);
+    goToView(viewKey({ nucleus: name, page }));
     setReloadNotice(null);
-    setSelectedSpace(space);
+    setSelectedPage(page);
   }
 
-  function openSpace(name: string, space: string) {
-    setAddress(name, rowsRef.current, 'push', space);
-    showLoaded(name, space);
+  function openPage(name: string, page: string) {
+    setAddress(name, rowsRef.current, 'push', page);
+    showLoaded(name, page);
   }
 
-  // SpaceView's Back: like handleBack, one level up to the nucleus page.
-  function spaceBack(name: string) {
+  // A page's Back: like handleBack, one level up (an activity to its list, anything else to the nucleus page).
+  function pageBack(name: string) {
     if (pushedRef.current) { window.history.back(); return; }
-    setAddress(name, rowsRef.current, 'replace');
-    showLoaded(name, null);
+    const up = pageUp(shownRef.current.page);
+    setAddress(name, rowsRef.current, 'replace', up);
+    showLoaded(name, up);
   }
 
   function showList() {
     goToView('');
     setDetail(null);
     setSelectedNucleus(null);
-    setSelectedSpace(null);
+    setSelectedPage(null);
     loadInitialData();
   }
 
@@ -266,21 +269,41 @@ export default function AppClient() {
   if (detail && selectedNucleus) {
     const perms = initialData.access.permissions[norm(selectedNucleus)] ?? NO_ACCESS;
     const permissions = effectivePermissions(perms, detail.srp.state, detail.srp.action?.action);
+    const shownPage = parsePage(selectedPage);
     return (
       <>
-      {/* Keyed by space: SpaceView keeps no guard against a previous space's late response. */}
-      {selectedSpace && (
+      {/* Keyed by page: these views keep no guard against a previous page's late response. */}
+      {shownPage?.kind === 'space' && (
         <SpaceView
-          key={selectedSpace}
+          key={selectedPage}
           nucleus={selectedNucleus}
-          spaceId={selectedSpace}
+          spaceId={shownPage.id}
           canWrite={permissions.canWrite}
-          onBack={() => spaceBack(selectedNucleus)}
+          onBack={() => pageBack(selectedNucleus)}
         />
       )}
-      {/* Hidden, not unmounted, while a space shows: DetailView builds its form from `detail` only once, so a
+      {shownPage?.kind === 'activities' && (
+        <ActivityListView
+          key={selectedPage}
+          nucleus={selectedNucleus}
+          code={shownPage.code}
+          includeChildren={readScope(deviceStore()) === 'including'}
+          onBack={() => pageBack(selectedNucleus)}
+          onOpen={id => openPage(selectedNucleus, `activity:${shownPage.code}:${id}`)}
+        />
+      )}
+      {shownPage?.kind === 'activity' && (
+        <ActivityView
+          key={selectedPage}
+          nucleus={selectedNucleus}
+          code={shownPage.code}
+          activityId={shownPage.id}
+          onBack={() => pageBack(selectedNucleus)}
+        />
+      )}
+      {/* Hidden, not unmounted, while another page shows: DetailView builds its form from `detail` only once, so a
           remount would show the page as first loaded and hide the edits autosaved since. */}
-      <div style={selectedSpace ? { display: 'none' } : undefined}>
+      <div style={selectedPage ? { display: 'none' } : undefined}>
       <DetailView
         key={`${selectedNucleus}:${detailVersion}`}
         detail={detail}
@@ -302,7 +325,8 @@ export default function AppClient() {
         childCount={initialData.rows.filter(r => r.parentNucleus === selectedNucleus).length}
         rows={initialData.rows}
         addChild={addChild}
-        onOpenSpace={space => openSpace(selectedNucleus, space)}
+        onOpenSpace={space => openPage(selectedNucleus, `space:${space}`)}
+        onOpenActivities={code => openPage(selectedNucleus, `activities:${code}`)}
         participationRefresh={participationRefresh}
         cardOpen={openByView[selectedNucleus] ?? {}}
         onCardOpenChange={(key, open) => setOpen(selectedNucleus, key, open)}

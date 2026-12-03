@@ -12,7 +12,7 @@ const person = (ageCategory: AdminPerson['ageCategory'], placePath: string[]): A
 const holding = (role: string, name: string | null): RoleHolding => ({
   id: 'r1', role, start: null, entity: name === null ? null : { id: 'e1', name, type: 'cluster' },
 });
-const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null): AdminPlace => ({ id, name, type, parentId, parentName: null });
+const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null): AdminPlace => ({ id, name, type, parentId, parentName: null, inSrp: null });
 const places = [
   place('c', 'NC-215 Triangle', 'cluster', null),
   place('l1', 'Chapel Hill', 'locality', 'c'),

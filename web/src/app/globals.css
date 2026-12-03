@@ -302,3 +302,7 @@
 .rainbow-ring { cursor: pointer; outline: none; }
 .rainbow-ring:hover path { filter: brightness(1.08); }
 .rainbow-ring:focus-visible path { stroke: #f6ad55; stroke-width: 3; }
+
+/* A row name in the activities table that opens its list (#257). */
+.act-link { background: none; border: none; padding: 0; font: inherit; color: #2b6cb0; cursor: pointer; text-align: right; min-height: 32px; }
+.act-link:hover { text-decoration: underline; }

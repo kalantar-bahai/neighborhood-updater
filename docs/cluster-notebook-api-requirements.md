@@ -956,3 +956,13 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 - **Who sees the options:** `PersonDetails.items[].options` is served to anyone who can see the item, so suggestions need no admin rights.
 - **Sync:** a person's new value gives the usual ITEM fieldSync row. Creating the option is a definition change: audited, never queued for SRP.
 - **Tidying:** admins rename or remove options on the Items card. There is no merge yet.
+
+## Activity details, step 1 (read only, plus admin linking), confirmed with cluster-notebook 2026-12-03 (their #219; issue #257)
+
+- **Activity**: `id`, `activityType` (`cc`, `jyg`, `sc`), `title` (composed by cluster-notebook: "<current item name>, <locality>"; a finished activity uses its last completed item), `startDate`, `endDate`, `completed`, `nucleusId` (null = not linked), `placeName` (the nucleus, else the locality), `localityName` (where it is held now), `linkedHere`, `commentTags`, `commentText`, `srpParticipants`, `facilitators` and `participants` (current), `currentStudyItem`, `completedStudyItems` (newest first).
+- **Roster**: `people { individualId firstName familyName coFacilitator completed }`, `others` (hidden, not readable or not in our records), `outsideRegion`, `total` (= people + others + outsideRegion). The app shows `total` as the count.
+- **ActivityStudyItem**: `name` is the label people recognise ("Grade 2", "Book 1"); `title` the long name ("Reflections on the Life of the Spirit", often the same as name); `shortName` SRP's code ("B1"). The app shows name, then title when it differs. Each item has its own dates, `completedCount` and rosters.
+- **Queries**: `Nucleus.group(includeChildren).activityList` (running first, then newest start; grouped by `nucleusId` in the app, in the order of `group.nuclei`); `activity(id)` (null when not visible); `unlinkedActivities(clusterId)` (cluster admins; by locality, running first; keeps activities an admin linked here, with `linkedHere: true`).
+- **Mutations** (cluster admin, each returns the Activity): `linkActivity(activityId, nucleusId)` (linking one already linked here moves it), `unlinkActivity(activityId)`. The link is kept in cluster-notebook only for now and wins over SRP's placement on later reads.
+- **Refusals**: FORBIDDEN, NOT_FOUND (unknown activity, or unknown or archived nucleus), ACTIVITY_LINKED_BY_SRP, NUCLEUS_OTHER_CLUSTER, NOT_LINKED_HERE, NUCLEUS_IN_SRP (step 1 links only to a nucleus SRP lacks: Area, Network, Population, or a neighbourhood not in SRP; unlink puts the activity back at its locality).
+- **adminPlaces**: `inSrp` on each nucleus, so the picker greys out the ones step 1 cannot link to (requested 2026-12-03).

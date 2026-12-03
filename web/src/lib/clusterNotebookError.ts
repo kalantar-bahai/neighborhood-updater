@@ -106,6 +106,12 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-01 (their #161): an Area only at the Cluster.
   AREA_AT_CLUSTER: { status: 400, message: 'An Area sits at the cluster, not in a locality.' },
   CLERK_USER_EXISTS: { status: 409, message: 'This email already has a login. Link that login to the person instead of sending an invitation.' },
+  // Confirmed with cluster-notebook 2026-12-03 (their #219): linking an activity to a nucleus (Admin page). NOT_FOUND
+  // also covers an unknown activity or an unknown or archived nucleus.
+  ACTIVITY_LINKED_BY_SRP: { status: 409, message: 'SRP already places this activity on a nucleus, so it needs no link here.' },
+  NUCLEUS_OTHER_CLUSTER: { status: 400, message: 'That nucleus is in another cluster.' },
+  NUCLEUS_IN_SRP: { status: 409, message: 'Linking to a neighbourhood SRP has comes later.' },
+  NOT_LINKED_HERE: { status: 409, message: "This activity wasn't linked here, so there's no link to undo." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.

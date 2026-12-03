@@ -87,6 +87,13 @@ const VIEWS = {
     await page.getByRole('button', { name: 'Concentric Circles (Aligned)' }).click();
     await page.locator('svg text', { hasText: 'In conversation' }).first().click({ force: true });
   },
+  // Activity details (#257): the card's link to the list, and one activity from it.
+  'activities-list': page => card(page, 'Educational Activities').getByRole('button', { name: /Children's Classes/ }).first().click(),
+  'activity-open': async page => {
+    await card(page, 'Educational Activities').getByRole('button', { name: /Children's Classes/ }).first().click();
+    await settle(page);
+    await page.locator('.container button').first().click();
+  },
   'people-add': page => page.locator('.card', { hasText: 'People' }).getByRole('button', { name: '+ Add', exact: true }).last().click(),
   'people-hidden': page => page.getByRole('combobox', { name: 'Filter people' }).selectOption('hidden'),
   'person-with-courses': page => page.getByText('Ada Example', { exact: true }).last().click(),

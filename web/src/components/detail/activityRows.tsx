@@ -12,8 +12,19 @@ import { isValidInt, type ActivityNumericField } from './shared';
 // longer represents a standing discrepancy worth flagging -- it's not a divergence
 // waiting to be reconciled, just a value on its way there. The other three activity
 // types have no such write-back yet, so they keep the amber cue.
-export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightOverrides = true }: {
+// A row name that opens its list of activities (#257): a link-styled button, so the figures beside it stay inputs.
+function RowLabel({ label, onOpen }: { label: string; onOpen?: () => void }) {
+  if (!onOpen) return <>{label}</>;
+  return (
+    <button type="button" className="act-link" onClick={e => { e.stopPropagation(); onOpen(); }}>
+      {label} <span aria-hidden>›</span>
+    </button>
+  );
+}
+
+export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightOverrides = true, onOpen }: {
   label: string;
+  onOpen?: () => void;
   userVals: Activity;
   onChange: (field: ActivityNumericField, v: string) => void;
   onBlur: (field: ActivityNumericField) => void;
@@ -39,7 +50,7 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
 
   return (
     <tr>
-      <td className="row-label" style={{ textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}>{label}</td>
+      <td className="row-label" style={{ textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}><RowLabel label={label} onOpen={onOpen} /></td>
       <td>{field('act')}</td>
       <td>{field('part')}</td>
       <td>{field('fof')}</td>
@@ -49,11 +60,13 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
 
 // The activities card's group view on a parent page (#189): cluster-notebook's sums over this nucleus and its child
 // neighbourhoods, read only; the card puts the caption under it. Blank means no nucleus in the group has that figure.
-export function GroupActivitiesTable({ totals }: { totals: ActivityTotals }) {
+export function GroupActivitiesTable({ totals, onOpen }: { totals: ActivityTotals; onOpen?: (code: string) => void }) {
   const educational = [totals.childrensClasses, totals.juniorYouthGroups, totals.studyCircles];
-  const row = (label: string, c: ActivityCounts, total = false) => (
+  const row = (label: string, c: ActivityCounts, total = false, code?: string) => (
     <tr className={total ? 'total-row' : undefined}>
-      <td className="row-label" style={total ? undefined : { textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}>{label}</td>
+      <td className="row-label" style={total ? undefined : { textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}>
+        <RowLabel label={label} onOpen={code && onOpen ? () => onOpen(code) : undefined} />
+      </td>
       <td><input className="plain" type="text" value={countText(c.number)} readOnly /></td>
       <td><input className="plain" type="text" value={countText(c.participants)} readOnly /></td>
       <td><input className="plain" type="text" value={countText(c.participantsFof)} readOnly /></td>
@@ -69,9 +82,9 @@ export function GroupActivitiesTable({ totals }: { totals: ActivityTotals }) {
           </tr>
         </thead>
         <tbody>
-          {row("Children's Classes", totals.childrensClasses)}
-          {row('Junior Youth Groups', totals.juniorYouthGroups)}
-          {row('Study Circles', totals.studyCircles)}
+          {row("Children's Classes", totals.childrensClasses, false, 'cc')}
+          {row('Junior Youth Groups', totals.juniorYouthGroups, false, 'jyg')}
+          {row('Study Circles', totals.studyCircles, false, 'sc')}
           {row('Total Educational Activities', sumCounts(educational), true)}
           {row('Devotional Gatherings', totals.devotionalGathering)}
           {row('Total Activities', sumCounts([...educational, totals.devotionalGathering]), true)}

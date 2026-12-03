@@ -7,7 +7,7 @@ import CollapsibleCard from '../CollapsibleCard';
 
 // Activities. On a parent page in "including" (#189, the page's switch) it shows the group's totals, read only, with
 // totalsNote (the caption and the breakdown); a tap on a figure asks onReadOnlyTap to say how to change it.
-export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupTotals, including, totalsNote, onReadOnlyTap, childTotal, form, canWrite, setAct, commitActField, edTotal, allTotal }: {
+export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, groupTotals, including, totalsNote, onReadOnlyTap, childTotal, form, canWrite, setAct, commitActField, edTotal, allTotal, onOpenActivities }: {
   activitiesOpen: boolean;
   setActivitiesOpen: SetOpen;
   groupTotals: ActivityTotals | null;
@@ -23,6 +23,8 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
   commitActField: (actKey: keyof FormState['activities'], field: ActivityNumericField, rowLabel: string) => void;
   edTotal: ReturnType<typeof actTotal>;
   allTotal: ReturnType<typeof actTotal>;
+  // A row name opens that kind's list of activities (cc, jyg, sc; #257). Devotionals have none yet.
+  onOpenActivities: (code: string) => void;
 }) {
   return (
     <CollapsibleCard
@@ -33,7 +35,7 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
       {including ? (
         <>
           {/* A tap on the figures (not on the ⓘ or its table) says how to change them. */}
-          {groupTotals && <div onClick={onReadOnlyTap}><GroupActivitiesTable totals={groupTotals} /></div>}
+          {groupTotals && <div onClick={onReadOnlyTap}><GroupActivitiesTable totals={groupTotals} onOpen={onOpenActivities} /></div>}
           {totalsNote}
         </>
       ) : <>
@@ -55,11 +57,11 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
             </tr>
           </thead>
           <tbody>
-            <ActRow label="Children's Classes" userVals={form.activities.ccs} readonly={!canWrite}
+            <ActRow label="Children's Classes" userVals={form.activities.ccs} readonly={!canWrite} onOpen={() => onOpenActivities('cc')}
               onChange={(f, v) => setAct('ccs', f, v)} onBlur={f => commitActField('ccs', f, "Children's Classes")} />
-            <ActRow label="Junior Youth Groups" userVals={form.activities.jygs} readonly={!canWrite}
+            <ActRow label="Junior Youth Groups" userVals={form.activities.jygs} readonly={!canWrite} onOpen={() => onOpenActivities('jyg')}
               onChange={(f, v) => setAct('jygs', f, v)} onBlur={f => commitActField('jygs', f, 'Junior Youth Groups')} />
-            <ActRow label="Study Circles" userVals={form.activities.scs} readonly={!canWrite}
+            <ActRow label="Study Circles" userVals={form.activities.scs} readonly={!canWrite} onOpen={() => onOpenActivities('sc')}
               onChange={(f, v) => setAct('scs', f, v)} onBlur={f => commitActField('scs', f, 'Study Circles')} />
             <TotalRow label="Total Educational Activities" totals={edTotal} />
             <ActRow label="Devotional Gatherings" userVals={form.activities.devotionals} readonly={!canWrite} highlightOverrides={false}
