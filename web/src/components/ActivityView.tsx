@@ -167,7 +167,10 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
     );
   }
 
-  const canEdit = canWrite && !activity.completed;
+  // While a completion or suspension waits for SRP, cluster-notebook takes no other change to the activity
+  // (CHANGE_PENDING), and the grade it acts on is being replaced: hide the changes until SRP has it.
+  const ending = activity.pendingChanges.some(c => (c.kind === 'COMPLETE' || c.kind === 'SUSPEND') && (c.status === 'PENDING' || c.status === 'SENDING'));
+  const canEdit = canWrite && !activity.completed && !ending;
   const remove = (role: ActivityRole) => (individualId: string) =>
     void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
 
@@ -244,8 +247,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           <People roster={activity.participants} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
         </Section>
 
-        {/* Not while a completion or suspension waits for SRP: it would act on the grade being replaced. */}
-        {canEdit && activity.currentStudyItem?.name && !activity.pendingChanges.some(c => (c.kind === 'COMPLETE' || c.kind === 'SUSPEND') && c.status !== 'DONE') && (
+        {canEdit && activity.currentStudyItem?.name && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <button type="button" onClick={() => setFlow({ kind: 'complete' })}
               style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
