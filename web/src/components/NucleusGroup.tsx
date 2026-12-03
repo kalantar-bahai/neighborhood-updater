@@ -5,8 +5,9 @@ import type { ChildNode } from '@/lib/children';
 import NucleusListRow, { NucleusBadges } from './NucleusListRow';
 import AddHere from './AddHere';
 
-// Nuclei under a parent, as the home page shows them: a pocket row each, or, for one with children of its own, a
-// parent bar again (indented), so any depth nests the same way. Used on the home page and in the nucleus page's
+// Nuclei under a parent, as the home page shows them: a row each, or, for one with children of its own, a parent bar
+// again, so any depth nests the same way. Every child sits at the same indent in the same style; only ▶ marks one with
+// children (#239). Used on the home page and in the nucleus page's
 // Child nuclei card (owner, 2026-11-27).
 export function NucleusGroupRows({ nodes, onSelect, openState, keyPrefix, addChild }: {
   nodes: ChildNode[];
@@ -18,7 +19,7 @@ export function NucleusGroupRows({ nodes, onSelect, openState, keyPrefix, addChi
   return nodes.map(n => n.children.length
     ? <NucleusGroup key={n.row.nucleus} label={n.row.nucleus} row={n.row} nodes={n.children} onSelect={onSelect}
         openState={openState} keyPrefix={keyPrefix} addChild={addChild} nested />
-    : <NucleusListRow key={n.row.nucleus} r={n.row} isPocket onSelect={onSelect} addChild={addChild} />);
+    : <div key={n.row.nucleus} className="nested-group"><NucleusListRow r={n.row} onSelect={onSelect} addChild={addChild} /></div>);
 }
 
 // Which bars are open, kept by the page (AppClient, per page) so that leaving and coming back finds them as they

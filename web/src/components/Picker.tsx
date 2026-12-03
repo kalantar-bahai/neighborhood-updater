@@ -65,7 +65,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       .forEach(p => entries.push({ name: p, nodes: childTree(clusterRows, p) }));
     entries.sort((x, y) => x.name.localeCompare(y.name));
     return entries.map(e => e.row && e.nodes.length === 0
-      ? <NucleusListRow key={e.name} r={e.row} isPocket={false} onSelect={onSelect} addChild={addChild} />
+      ? <NucleusListRow key={e.name} r={e.row} onSelect={onSelect} addChild={addChild} />
       : <NucleusGroup key={e.name} label={e.name} row={e.row} nodes={e.nodes} onSelect={onSelect} openState={openState} keyPrefix={keyPrefix} addChild={addChild} />);
   }
 
@@ -175,7 +175,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
 
       {searching && (
         <div>
-          {matches.map(r => <NucleusListRow key={r.nucleus} r={r} isPocket={false} onSelect={onSelect} addChild={addChild} showLocality />)}
+          {matches.map(r => <NucleusListRow key={r.nucleus} r={r} onSelect={onSelect} addChild={addChild} showLocality />)}
           <div style={{ fontSize: 12, color: '#718096', padding: '6px 4px' }}>
             {matches.length === 0 ? 'No nucleus matches.' : matches.length === 1 ? '1 nucleus' : `${matches.length} nuclei`}
           </div>
