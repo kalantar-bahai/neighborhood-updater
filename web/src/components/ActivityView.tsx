@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
-import { changeBanner, removeLabel } from '@/lib/activityEdit';
+import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
 import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
@@ -16,7 +16,8 @@ interface Props {
   nucleus: string;
   code: string;
   activityId: string;
-  // Edit access to the nucleus (Q60): the guided changes (#259).
+  // Edit access to the nucleus (Q60): Undo and Dismiss on its changes. Which changes it may start comes from
+  // the activity itself (changeKinds).
   canWrite: boolean;
   onBack: () => void;
 }
@@ -167,10 +168,8 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
     );
   }
 
-  // While a completion or suspension waits for SRP, cluster-notebook takes no other change to the activity
-  // (CHANGE_PENDING), and the grade it acts on is being replaced: hide the changes until SRP has it.
-  const ending = activity.pendingChanges.some(c => (c.kind === 'COMPLETE' || c.kind === 'SUSPEND') && (c.status === 'PENDING' || c.status === 'SENDING'));
-  const canEdit = canWrite && !activity.completed && !ending;
+  // Each change shows only when cluster-notebook says this caller may ask for it (allowedActions).
+  const allowed = allowedActions(activity);
   const remove = (role: ActivityRole) => (individualId: string) =>
     void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
 
@@ -239,29 +238,33 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
           )}
         </div></div>
 
-        <Section title="Teachers" action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
-          <People roster={activity.facilitators} role="teacher" onRemove={canEdit && !busy ? remove('FACILITATOR') : undefined} />
+        <Section title="Teachers" action={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
+          <People roster={activity.facilitators} role="teacher" onRemove={allowed.remove && !busy ? remove('FACILITATOR') : undefined} />
         </Section>
 
-        <Section title={participantsHeading(activity)} action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}>
-          <People roster={activity.participants} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
+        <Section title={participantsHeading(activity)} action={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}>
+          <People roster={activity.participants} role="participant" onRemove={allowed.remove && !busy ? remove('PARTICIPANT') : undefined} />
         </Section>
 
-        {canEdit && activity.currentStudyItem?.name && (
+        {(allowed.complete || allowed.suspend) && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <button type="button" onClick={() => setFlow({ kind: 'complete' })}
-              style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
-              Complete {activity.currentStudyItem.name}
-            </button>
-            <button type="button" onClick={() => setFlow({ kind: 'suspend' })} style={{ ...BTN, minHeight: 48, fontSize: 15 }}>
-              Suspend {activity.activityType === 'cc' ? 'class' : activity.activityType === 'jyg' ? 'group' : 'circle'}
-            </button>
+            {allowed.complete && (
+              <button type="button" onClick={() => setFlow({ kind: 'complete' })}
+                style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
+                Complete {activity.currentStudyItem?.name}
+              </button>
+            )}
+            {allowed.suspend && (
+              <button type="button" onClick={() => setFlow({ kind: 'suspend' })} style={{ ...BTN, minHeight: 48, fontSize: 15 }}>
+                Suspend {activity.activityType === 'cc' ? 'class' : activity.activityType === 'jyg' ? 'group' : 'circle'}
+              </button>
+            )}
           </div>
         )}
 
         {history.length > 0 && (
           <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
-            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={canWrite && item.name && item.startDate ? () => setFlow({ kind: 'correct', index: i }) : undefined} />)}
+            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={allowed.correct && item.name && item.startDate ? () => setFlow({ kind: 'correct', index: i }) : undefined} />)}
           </CollapsibleCard>
         )}
       </div>

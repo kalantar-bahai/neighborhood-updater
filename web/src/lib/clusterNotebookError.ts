@@ -123,6 +123,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   BAD_DATE: { status: 400, message: 'Check the date.' },
   // Another change to this activity (a completion or suspension) is still on its way to SRP; cluster-notebook's words.
   CHANGE_PENDING: { status: 409, message: null },
+  // A kind of change not yet sent to SRP, for someone who doesn't administer the cluster (cluster-notebook #234).
+  NOT_YET_AVAILABLE: { status: 409, message: null },
   FACILITATOR_NOT_CURRENT: { status: 409, message: "A teacher of this grade has stopped teaching, so SRP can't take its completion from here yet." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },

@@ -25,7 +25,7 @@ const roster = '{ people { individualId firstName familyName coFacilitator compl
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { nuclei: [{ id: 'n1', name: 'Maple Court' }], activityList: [{ id: 'a1' }] } } } }));
-    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }], pendingCreates: [] });
+    expect(await getActivityList('Maple Court', true)).toEqual({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [{ id: 'a1' }], pendingCreates: [], createAllowed: false });
     const { q, vars } = sent();
     expect(vars).toEqual({ name: 'Maple Court', includeChildren: true });
     expect(q).toContain('group(includeChildren: $includeChildren) { nuclei { id name } activityList {');
@@ -80,6 +80,7 @@ describe('guided changes (#259)', () => {
     const { q } = lastCall();
     expect(q).toContain('people { individualId firstName familyName coFacilitator completed current }');
     expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt }');
+    expect(q).toContain('changeKinds');
   });
 
   test('study items of one kind, in order', async () => {
@@ -145,9 +146,12 @@ describe('guided changes (#259)', () => {
     expect(lastCall().q).toContain('dismissActivityChange(changeId: $changeId)');
   });
 
-  test('a group lists its queued creates', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { nuclei: [], activityList: [], pendingActivityCreates: [change] } } } }));
-    expect((await getActivityList('Maple Court', false))?.pendingCreates).toEqual([change]);
+  test('a group lists its queued creates, and whether this caller may create one here', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { activityCreateAllowed: true, group: { nuclei: [], activityList: [], pendingActivityCreates: [change] } } } }));
+    const list = await getActivityList('Maple Court', false);
+    expect(list?.pendingCreates).toEqual([change]);
+    expect(list?.createAllowed).toBe(true);
     expect(lastCall().q).toContain('pendingActivityCreates {');
+    expect(lastCall().q).toContain('nucleus(name: $name) { activityCreateAllowed group(');
   });
 });

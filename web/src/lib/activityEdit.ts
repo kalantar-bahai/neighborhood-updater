@@ -1,7 +1,7 @@
 // The guided changes to an activity (#259, steps 2+3): what each step offers and checks, independent of how
 // cluster-notebook takes the change. Owner-approved mockup, coordinator 2026-12-03: everyone who took part in the
 // item is listed when completing it, those no longer coming unticked; the next item defaults to the one after.
-import type { ActivityChange, Roster } from './clusterNotebook/activities';
+import type { Activity, ActivityChange, ActivityChangeKind, Roster } from './clusterNotebook/activities';
 import { personName } from './activityView';
 import { formatDate } from './people';
 
@@ -117,4 +117,23 @@ export function changeBanner(c: ActivityChange): { text: string; action: 'undo' 
 export function hiddenContinuingLine(n: number): string | null {
   if (n <= 0) return null;
   return n === 1 ? "and 1 other you can't see (continues)" : `and ${n} others you can't see (continue)`;
+}
+
+// Which guided changes the activity page offers. Coordinator 2026-12-03: only kinds cluster-notebook says this caller
+// may ask for (Activity.changeKinds: the kinds SRP is sent, or all for an administrator of its cluster), so nothing
+// waits for days to go to SRP at once. An ended activity can still have its completed grades corrected. While a
+// completion or suspension waits for SRP, cluster-notebook takes nothing else (CHANGE_PENDING) but corrections.
+export function allowedActions(a: Pick<Activity, 'completed' | 'currentStudyItem' | 'pendingChanges' | 'changeKinds'>): {
+  add: boolean; remove: boolean; complete: boolean; suspend: boolean; correct: boolean;
+} {
+  const may = (k: ActivityChangeKind) => a.changeKinds.includes(k);
+  const ending = a.pendingChanges.some(c => (c.kind === 'COMPLETE' || c.kind === 'SUSPEND') && (c.status === 'PENDING' || c.status === 'SENDING'));
+  const open = !a.completed && !ending;
+  return {
+    add: open && may('ADD_PERSON'),
+    remove: open && may('REMOVE_PERSON'),
+    complete: open && !!a.currentStudyItem?.name && may('COMPLETE'),
+    suspend: open && !!a.currentStudyItem?.name && may('SUSPEND'),
+    correct: may('CORRECT'),
+  };
 }

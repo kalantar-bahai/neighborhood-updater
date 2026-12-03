@@ -14,7 +14,7 @@ interface Props {
   code: string;
   // The page's "Including" switch: the group's activities, grouped by neighbourhood.
   includeChildren: boolean;
-  // Edit access to the nucleus: "+ New <type>" (#259).
+  // Edit access to the nucleus: Undo and Dismiss on queued creates (#259).
   canWrite: boolean;
   onBack: () => void;
   onOpen: (activityId: string) => void;
@@ -27,7 +27,7 @@ const ROW: React.CSSProperties = {
 };
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
-type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[] };
+type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean };
 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
 // each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood.
@@ -122,7 +122,8 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
           );
         })}
         {changeError && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{changeError}</div>}
-        {canWrite && kind && (
+        {/* Only when cluster-notebook says this caller may start one here (activityCreateAllowed, #234). */}
+        {data.createAllowed && kind && (
           <button type="button" onClick={() => setCreating(true)}
             style={{ ...BTN, minHeight: 48, fontSize: 15, fontWeight: 600, background: '#2b6cb0', color: 'white', border: 'none' }}>
             + New {kind.singular.toLowerCase()}

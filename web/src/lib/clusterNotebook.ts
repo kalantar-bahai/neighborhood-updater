@@ -26,6 +26,6 @@ export {
   completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, dismissActivityChange,
 } from './clusterNotebook/activities';
 export type {
-  Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson, ActivityChange, ActivityChangeStatus, ActivityRole, StudyItem,
+  Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson, ActivityChange, ActivityChangeKind, ActivityChangeStatus, ActivityRole, StudyItem,
   CompleteInput, CreateInput, CorrectInput,
 } from './clusterNotebook/activities';

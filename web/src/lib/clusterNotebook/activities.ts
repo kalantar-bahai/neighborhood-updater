@@ -54,16 +54,20 @@ export type Activity = {
   completedStudyItems: ActivityStudyItem[];
   // Changes not yet confirmed by SRP, and refused or failed ones until dismissed (#259).
   pendingChanges: ActivityChange[];
+  // What this caller may ask for on this activity (cluster-notebook #234): the kinds SRP is sent, every kind for an
+  // administrator of its cluster (for the watched first send), none without edit access. Never CREATE.
+  changeKinds: ActivityChangeKind[];
 };
 
 // Confirmed with cluster-notebook 2026-12-03 (their #225): every change goes to SRP, and our data changes only once SRP
 // confirms it. A kind not yet turned on waits PENDING with code SRP_CANNOT_TAKE_YET. Refused at send time: REFUSED with
 // SRP_REFUSED (message has SRP's reason), or FAILED.
 export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
+export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT';
 export type ActivityChange = {
   id: string;
   activityId: string | null;
-  kind: 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT';
+  kind: ActivityChangeKind;
   summary: string;
   status: ActivityChangeStatus;
   code: string | null;
@@ -82,24 +86,27 @@ const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName linkedHere
   commentTags commentText srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
-  pendingChanges { ${CHANGE} }
+  pendingChanges { ${CHANGE} } changeKinds
 `;
 
 // The group's neighbourhoods (the page's own first, as the card's "Including" totals) and their activities, running
 // first. Each activity carries its nucleusId, so the list can group them.
-// pendingCreates: new activities waiting for SRP (they have no Activity yet).
-export async function getActivityList(name: string, includeChildren: boolean): Promise<{ nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates: ActivityChange[] } | null> {
+// pendingCreates: new activities waiting for SRP (they have no Activity yet). createAllowed: whether this caller may
+// start one at this nucleus (cluster-notebook #234, by the same rule as Activity.changeKinds).
+export async function getActivityList(name: string, includeChildren: boolean): Promise<{ nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates: ActivityChange[]; createAllowed: boolean } | null> {
   const query = `
     query ActivityList($name: String!, $includeChildren: Boolean!) {
-      nucleus(name: $name) { group(includeChildren: $includeChildren) {
+      nucleus(name: $name) { activityCreateAllowed group(includeChildren: $includeChildren) {
         nuclei { id name } activityList { ${ACTIVITY} } pendingActivityCreates { ${CHANGE} }
       } }
     }
   `;
   type Group = { nuclei: { id: string; name: string }[]; activityList: Activity[]; pendingActivityCreates?: ActivityChange[] };
-  const data = await request<{ nucleus: { group: Group } | null }>(query, { name, includeChildren });
+  const data = await request<{ nucleus: { activityCreateAllowed?: boolean; group: Group } | null }>(query, { name, includeChildren });
   const group = data.nucleus?.group;
-  return group ? { nuclei: group.nuclei, activities: group.activityList, pendingCreates: group.pendingActivityCreates ?? [] } : null;
+  return group
+    ? { nuclei: group.nuclei, activities: group.activityList, pendingCreates: group.pendingActivityCreates ?? [], createAllowed: !!data.nucleus?.activityCreateAllowed }
+    : null;
 }
 
 // Null when the activity isn't there or the caller may not see it.

@@ -30,6 +30,6 @@ export async function GET(req: NextRequest) {
     }
     const list = await getActivityList(nucleus, includeChildren);
     if (!list) return NextResponse.json({ error: 'Nucleus not found' }, { status: 404 });
-    return NextResponse.json({ nuclei: list.nuclei, activities: list.activities.filter(a => a.activityType === type.code), pendingCreates: list.pendingCreates });
+    return NextResponse.json({ nuclei: list.nuclei, activities: list.activities.filter(a => a.activityType === type.code), pendingCreates: list.pendingCreates, createAllowed: list.createAllowed });
   });
 }

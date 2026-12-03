@@ -21,7 +21,7 @@ beforeEach(() => {
 
 describe('activities GET', () => {
   it('lists one kind, with the group when includeChildren=1', async () => {
-    vi.mocked(cn.getActivityList).mockResolvedValue({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [act('a1', 'cc'), act('a2', 'jyg'), act('a3', 'cc', 'n2')], pendingCreates: [{ id: 'c1' }] } as never);
+    vi.mocked(cn.getActivityList).mockResolvedValue({ nuclei: [{ id: 'n1', name: 'Maple Court' }], activities: [act('a1', 'cc'), act('a2', 'jyg'), act('a3', 'cc', 'n2')], pendingCreates: [{ id: 'c1' }], createAllowed: true } as never);
     const res = await activities.GET(get('activities', '?nucleus=Maple%20Court&type=cc&includeChildren=1'));
     expect(res.status).toBe(200);
     expect(cn.getActivityList).toHaveBeenCalledWith('Maple Court', true);
@@ -29,6 +29,7 @@ describe('activities GET', () => {
     expect(body.nuclei).toEqual([{ id: 'n1', name: 'Maple Court' }]);
     expect(body.activities.map((a: { id: string }) => a.id)).toEqual(['a1', 'a3']);
     expect(body.pendingCreates).toEqual([{ id: 'c1' }]);
+    expect(body.createAllowed).toBe(true);
   });
 
   it('reads only this nucleus without includeChildren', async () => {

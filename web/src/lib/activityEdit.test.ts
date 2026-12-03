@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  allowedActions, changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -174,5 +174,31 @@ describe('hiddenContinuingLine', () => {
     expect(hiddenContinuingLine(0)).toBeNull();
     expect(hiddenContinuingLine(1)).toBe("and 1 other you can't see (continues)");
     expect(hiddenContinuingLine(3)).toBe("and 3 others you can't see (continue)");
+  });
+});
+
+describe('allowedActions', () => {
+  const act = (over: object = {}) => ({ completed: false, currentStudyItem: { name: 'Grade 2' }, pendingChanges: [], changeKinds: [], ...over }) as never;
+  const all = ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', 'CORRECT', 'LINK'];
+
+  // Coordinator 2026-12-03: an action shows only when cluster-notebook says this caller may ask for its kind.
+  test('each action follows its kind', () => {
+    expect(allowedActions(act({ changeKinds: ['ADD_PERSON', 'CORRECT'] }))).toEqual({ add: true, remove: false, complete: false, suspend: false, correct: true });
+    expect(allowedActions(act({ changeKinds: all }))).toEqual({ add: true, remove: true, complete: true, suspend: true, correct: true });
+    expect(allowedActions(act())).toEqual({ add: false, remove: false, complete: false, suspend: false, correct: false });
+  });
+
+  test('an ended activity can only have its completed grades corrected', () => {
+    expect(allowedActions(act({ completed: true, changeKinds: all }))).toEqual({ add: false, remove: false, complete: false, suspend: false, correct: true });
+  });
+
+  test('nothing to complete without a current grade', () => {
+    expect(allowedActions(act({ currentStudyItem: null, changeKinds: all })).complete).toBe(false);
+  });
+
+  test('while a completion or suspension waits for SRP, only corrections', () => {
+    const waiting = { kind: 'COMPLETE', status: 'PENDING' };
+    expect(allowedActions(act({ changeKinds: all, pendingChanges: [waiting] }))).toEqual({ add: false, remove: false, complete: false, suspend: false, correct: true });
+    expect(allowedActions(act({ changeKinds: all, pendingChanges: [{ ...waiting, status: 'REFUSED' }] })).add).toBe(true);
   });
 });
