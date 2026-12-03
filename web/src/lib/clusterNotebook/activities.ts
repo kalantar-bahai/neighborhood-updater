@@ -9,8 +9,8 @@ import { request } from './request';
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
 
 // individualId is null for someone SRP lists whom we hold no record of, shown by SRP's names (owner, Q62). `current`
-// is false once they stopped coming (cn#225): an item's roster keeps everyone who took part in it. Null (not said) is
-// read as current.
+// is false once they stopped coming (cn#225): an item's roster keeps everyone who took part in it; Activity.facilitators
+// and participants list only current people (and count only them). Null (not said yet) is read as current.
 export type RosterPerson = {
   individualId: string | null;
   firstName: string | null;

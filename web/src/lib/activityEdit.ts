@@ -97,6 +97,10 @@ export function changeBanner(c: ActivityChange): { text: string; action: 'undo' 
     case 'SENDING':
       return { text: `Sending to SRP: ${c.summary}`, action: null, tone: 'info' };
     case 'REFUSED':
+      // SRP had another grade in progress when a completion or suspension was sent; nothing was sent.
+      if (c.code === 'SRP_CHANGED') {
+        return { text: `SRP changed since this page was loaded, so this wasn't sent: ${c.summary}.${c.message ? ` ${c.message}.` : ''} Reload the page to see what SRP has now.`, action: 'dismiss', tone: 'error' };
+      }
       return { text: `SRP didn't take this: ${c.summary}.${c.message ? ` SRP said: ${c.message}` : ''}`, action: 'dismiss', tone: 'error' };
     case 'FAILED':
       // A create or completion that may have reached SRP without an answer; cluster-notebook never retries it.

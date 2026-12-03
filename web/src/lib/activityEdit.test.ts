@@ -129,6 +129,13 @@ describe('changeBanner', () => {
     });
   });
 
+  // cluster-notebook 2026-12-03: SRP had another grade in progress; nothing was sent.
+  test('SRP changed meanwhile: its message, and reload', () => {
+    expect(changeBanner(change('REFUSED', 'SRP_CHANGED', 'SRP has Grade 3 in progress'))).toEqual({
+      text: "SRP changed since this page was loaded, so this wasn't sent: Fern Example no longer attending. SRP has Grade 3 in progress. Reload the page to see what SRP has now.", action: 'dismiss', tone: 'error',
+    });
+  });
+
   test('done: no banner', () => {
     expect(changeBanner(change('DONE'))).toBeNull();
   });
