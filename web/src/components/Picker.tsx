@@ -69,26 +69,26 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       : <NucleusGroup key={e.name} label={e.name} row={e.row} nodes={e.nodes} onSelect={onSelect} openState={openState} keyPrefix={keyPrefix} addChild={addChild} />);
   }
 
-  // Inside a cluster (owner, 2026-12-02, #241): cluster-wide nuclei (Area, Network, Population, or no locality) first,
-  // straight under the cluster heading, each opening to all its children whatever their locality; then the localities
-  // alphabetically, each with the neighbourhoods that belong there and their pockets. Every child is listed once,
-  // with the top of its chain (homeLocality), so nothing is repeated under a locality.
+  // Inside a cluster (owner, 2026-12-02, #241, #243): nuclei with no locality first, straight under the cluster
+  // heading, each opening to all its children whatever their locality; then the localities alphabetically, each with
+  // the nuclei that have that locality and their children. Every child is listed once, with the top of its chain
+  // (homeLocality), so nothing is repeated under a locality.
   function renderLocalityGroups(clusterRows: NucleusSummary[], keyPrefix: string, clusterName: string) {
-    const clusterWide: NucleusSummary[] = [];
+    const atCluster: NucleusSummary[] = [];
     const localityOrder: string[] = [];
     const localityMap: Record<string, NucleusSummary[]> = {};
     clusterRows.forEach(r => {
       const loc = homeLocality(clusterRows, r);
-      if (loc === null) { clusterWide.push(r); return; }
+      if (loc === null) { atCluster.push(r); return; }
       if (!localityMap[loc]) { localityMap[loc] = []; localityOrder.push(loc); }
       localityMap[loc].push(r);
     });
     localityOrder.sort((a, b) => a.localeCompare(b));
-    // One locality and nothing cluster-wide: nothing to choose between, so it needs no click to open.
-    const isSingleLocality = localityOrder.length === 1 && clusterWide.length === 0;
+    // One locality and nothing at the cluster: nothing to choose between, so it needs no click to open.
+    const isSingleLocality = localityOrder.length === 1 && atCluster.length === 0;
 
     return [
-      ...(clusterWide.length ? [<div key={`${keyPrefix}__cluster`}>{renderClusterContent(clusterWide, `${keyPrefix}__cluster`)}</div>] : []),
+      ...(atCluster.length ? [<div key={`${keyPrefix}__cluster`}>{renderClusterContent(atCluster, `${keyPrefix}__cluster`)}</div>] : []),
       ...localityOrder.map(loc => {
       const localityRows = localityMap[loc];
       const localityKey = `${keyPrefix}__loc_${loc}`;

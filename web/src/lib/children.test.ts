@@ -46,7 +46,7 @@ describe('rootOf: the chain', () => {
   });
 });
 
-describe('homeLocality (where Home lists a nucleus, #241)', () => {
+describe('homeLocality (where Home lists a nucleus, #241, #243)', () => {
   const typed = (nucleus: string, parentNucleus: string, nucleusType: string, locality: string) =>
     ({ nucleus, parentNucleus, nucleusType, locality } as NucleusSummary);
   const rows = [
@@ -60,20 +60,20 @@ describe('homeLocality (where Home lists a nucleus, #241)', () => {
     typed('Untyped', '', '', 'Chapel Hill'),
   ];
   const at = (name: string) => homeLocality(rows, rows.find(r => r.nucleus === name)!);
-  test('a cluster-wide nucleus (Area, Network, Population) is listed at the cluster, even with a locality', () => {
+  test('a top-level nucleus with no locality is listed at the cluster, whatever its type (#243)', () => {
     expect(at('North Area')).toBeNull();
-    expect(at('Youth Network')).toBeNull();
+    expect(at('Old Spot')).toBeNull();
   });
-  test('its children, any depth and any locality, are listed with it', () => {
+  test('a top-level nucleus with a locality is listed there, whatever its type (#243)', () => {
+    expect(at('Youth Network')).toBe('Carrboro');
+    expect(at('Maple Court')).toBe('Chapel Hill');
+    expect(at('Untyped')).toBe('Chapel Hill');
+  });
+  test('children, any depth and any locality, are listed with the top of their chain', () => {
     expect(at('Birch Row')).toBeNull();
     expect(at('Birch Corner')).toBeNull();
   });
-  test("a neighbourhood and its pockets are listed in the neighbourhood's locality", () => {
-    expect(at('Maple Court')).toBe('Chapel Hill');
+  test("a pocket is listed with its neighbourhood, even with no locality of its own", () => {
     expect(at('Maple Annex')).toBe('Chapel Hill');
-    expect(at('Untyped')).toBe('Chapel Hill');
-  });
-  test('a nucleus with no locality is listed at the cluster', () => {
-    expect(at('Old Spot')).toBeNull();
   });
 });
