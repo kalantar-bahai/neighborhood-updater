@@ -8,8 +8,9 @@ import { request } from './request';
 
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
 
+// individualId is null for someone SRP lists whom we hold no record of, shown by SRP's names (owner, Q62).
 export type RosterPerson = {
-  individualId: string;
+  individualId: string | null;
   firstName: string | null;
   familyName: string | null;
   coFacilitator: boolean | null;

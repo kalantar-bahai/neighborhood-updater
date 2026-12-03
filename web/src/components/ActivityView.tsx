@@ -24,8 +24,8 @@ function People({ roster, marks = false }: { roster: Roster; marks?: boolean }) 
   if (roster.people.length === 0 && others.length === 0) return <div style={MUTED}>No one recorded.</div>;
   return (
     <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
-      {roster.people.map(p => (
-        <div key={p.individualId}>{personName(p) || 'Someone'}{marks && p.completed ? ' ✓' : ''}</div>
+      {roster.people.map((p, i) => (
+        <div key={p.individualId ?? `srp-${i}`}>{personName(p) || 'Someone'}{marks && p.completed ? ' ✓' : ''}</div>
       ))}
       {others.map(line => <div key={line} style={MUTED}>{line}</div>)}
     </div>
