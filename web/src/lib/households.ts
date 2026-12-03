@@ -1,4 +1,5 @@
 import type { AgeCategory, Household, HouseholdMember, HouseholdSrpState, NucleusPerson } from './clusterNotebook';
+import type { WaitingPerson } from './clusterNotebook/households';
 import { individualDisplayName } from './personName';
 
 // Pure helpers for the Families card and the move warning. Browser-safe: types only from clusterNotebook.
@@ -14,6 +15,7 @@ export type FamilyEntry = {
   householdId: string | null; srpState: HouseholdSrpState | null; // null for a one-person entry
   srpProblem: string | null; // why SRP didn't take the change; null for a one-person entry
   srpWaitingReason: string | null; // what the family needs before SRP can take it (#280); null for a one-person entry
+  srpWaitingPerson: WaitingPerson | null; srpWaitingMatch: WaitingPerson | null; // who it's about (#282)
   nucleus?: string; // the nucleus the entry belongs to on a parent page (#189); edits use it
 };
 export type FamilySort = 'name' | 'address';
@@ -44,6 +46,8 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
     srpState: h.srpState,
     srpProblem: h.srpProblem,
     srpWaitingReason: h.srpWaitingReason ?? null,
+    srpWaitingPerson: h.srpWaitingPerson ?? null,
+    srpWaitingMatch: h.srpWaitingMatch ?? null,
     title: familyTitle(h),
     address: h.address?.trim() || null,
     size: h.size,
@@ -58,7 +62,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
   for (const p of people) {
     if (p.hidden || !p.isResident || p.individual.household) continue;
     const m = toMember(p.individual, false, p.ageCategory);
-    entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null,
+    entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null, srpWaitingPerson: null, srpWaitingMatch: null,
       familyName: p.individual.familyName ?? '', firstName: p.individual.firstName ?? '',
       ...(p.nucleus ? { nucleus: p.nucleus.name } : {}),
     });
@@ -162,12 +166,25 @@ const WAITING_TEXT: Record<string, string> = {
   POSSIBLE_DUPLICATE: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person.",
 };
 
-// The one note a family's row shows: SRP's problem (it wins), else what the family needs before SRP can take it.
-export function householdNote(h: { srpProblem: string | null; srpWaitingReason: string | null }, canAct: boolean): { tone: 'problem' | 'next'; text: string } | null {
+// The one note a family's row shows: SRP's problem (it wins), else what the family needs before SRP can take it, naming
+// who it's about when cluster-notebook says (#282; coordinator 2026-12-03), with that person to edit.
+export type HouseholdNote = { tone: 'problem' | 'next'; text: string; edit?: { id: string; name: string } };
+export function householdNote(
+  h: { srpProblem: string | null; srpWaitingReason: string | null; srpWaitingPerson: WaitingPerson | null; srpWaitingMatch: WaitingPerson | null },
+  canAct: boolean,
+): HouseholdNote | null {
   const problem = srpProblemText(h.srpProblem, canAct);
   if (problem) return { tone: 'problem', text: problem };
-  const next = h.srpWaitingReason && Object.hasOwn(WAITING_TEXT, h.srpWaitingReason) ? WAITING_TEXT[h.srpWaitingReason] : null;
-  return next ? { tone: 'next', text: next } : null;
+  const reason = h.srpWaitingReason;
+  if (!reason || !Object.hasOwn(WAITING_TEXT, reason)) return null;
+  const who = h.srpWaitingPerson, match = h.srpWaitingMatch;
+  let text = WAITING_TEXT[reason];
+  if (reason === 'POSSIBLE_DUPLICATE' && match) {
+    text = `${match.name}${match.birthYear ? `, born ${match.birthYear},` : ''} is already in SRP. Check it isn't the same person.`;
+  } else if (reason === 'PERSON_DETAILS_MISSING' && who) {
+    text = `${who.name} needs a first and family name, sex, birthdate and place before SRP can take this family.`;
+  }
+  return who ? { tone: 'next', text, edit: { id: who.individualId, name: who.name } } : { tone: 'next', text };
 }
 
 export function srpProblemText(problem: string | null | undefined, canAct: boolean): string | null {

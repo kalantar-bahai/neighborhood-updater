@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { PersonSrpDot } from './SrpBadge';
-import type { PermissionSet } from '@/lib/clusterNotebook';
+import type { PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
+import { PersonDetailsEditor } from './people/PersonDetailsEditor';
+import { fetchDetails } from './people/api';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
 
 // The Families card's list: households (and people with no household), searchable by anyone in them.
@@ -31,6 +33,7 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [editing, setEditing] = useState<{ key: string; nucleus: string; details: PersonDetails } | null>(null);
 
   // The nucleus an entry belongs to: a child's on a parent page, else this one. Its changes are checked there.
   const entryNucleus = (key: string) => families?.find(f => f.key === key)?.nucleus ?? nucleus;
@@ -171,6 +174,17 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                       </button>
                     </div>
                   )}
+                  {(() => {
+                    // The person the family's note is about, to fix their details or address here (#282).
+                    const edit = canEdit ? householdNote(f, canEdit)?.edit : undefined;
+                    return edit && (
+                      <button type="button" disabled={busy} style={{ ...smallBtn(busy), marginTop: 6 }} onClick={async () => {
+                        const d = await fetchDetails(entryNucleus(f.key), edit.id).catch(() => null);
+                        if (d?.status === 'ok' && d.details) setEditing({ key: f.key, nucleus: entryNucleus(f.key), details: d.details });
+                        else setErrors(e => ({ ...e, [f.key]: d?.error || "Couldn't load their details." }));
+                      }}>Edit {edit.name}&apos;s details</button>
+                    );
+                  })()}
                   {errors[f.key] && <div role="alert" style={{ color: '#c53030', marginTop: 6 }}>{errors[f.key]}</div>}
                 </div>
               )}
@@ -192,6 +206,10 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
           onPick={pick}
           onClose={() => setPicker(null)}
         />
+      )}
+      {editing && (
+        <PersonDetailsEditor nucleus={editing.nucleus} details={editing.details} inSrp={editing.details.individual.inSrp} householdSize={families?.find(f => f.key === editing.key)?.size ?? 1}
+          onSaved={() => { setEditing(null); onChanged(); }} onClose={() => setEditing(null)} />
       )}
     </div>
   );

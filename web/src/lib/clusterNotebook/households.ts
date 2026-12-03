@@ -16,9 +16,16 @@ export interface Household {
   // Confirmed with cluster-notebook 2026-12-03 (their #241/#242): why SRP can't take it yet (CONTACT_HAS_NO_ADDRESS,
   // PERSON_CREATE_OFF, PERSON_DETAILS_MISSING, POSSIBLE_DUPLICATE, NO_CONTACT), or null.
   srpWaitingReason: string | null;
+  // Confirmed with cluster-notebook 2026-12-03 (their #243): who the reason is about (the person to edit, the person not
+  // in SRP, or the contact), and for POSSIBLE_DUPLICATE the person already in SRP. Null when the caller may not read
+  // that person, or for other reasons.
+  srpWaitingPerson: WaitingPerson | null;
+  srpWaitingMatch: WaitingPerson | null;
 }
 const HOUSEHOLD_MEMBER_SELECTION = `${PERSON_NAME_SELECTION} inSrp`;
-export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem srpWaitingReason contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
+export type WaitingPerson = { individualId: string; name: string; birthYear: number | null };
+
+export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
 
 // A person's households are read together with the person; only id size contact members are used there.
 export const HOUSEHOLD_PERSON_SELECTION = `${PERSON_SUMMARY_SELECTION} household { ${HOUSEHOLD_FIELDS} }`;
