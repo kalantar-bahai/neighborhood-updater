@@ -25,22 +25,16 @@ export function childTree(rows: NucleusSummary[], name: string): ChildNode[] {
   return walk(name);
 }
 
-// The top of `r`'s parent chain within `rows` (`r` itself when its parent isn't there).
-export function rootOf(rows: NucleusSummary[], r: NucleusSummary): NucleusSummary {
-  const byName = new Map(rows.map(x => [x.nucleus, x]));
-  const seen = new Set([r.nucleus]);
-  let top = r;
-  for (;;) {
-    const parent = byName.get((top.parentNucleus || '').trim());
-    if (!parent || seen.has(parent.nucleus)) return top;
-    seen.add(parent.nucleus);
-    top = parent;
-  }
-}
-
-// Where Home lists a nucleus: with the top of its chain, so every child nests under its parent. That top's locality, or
-// null (at the cluster) when it has none (owner, 2026-12-02, #243: "This isn't about type. If it has a locality -- it
-// should be under the locality; if it does not (but does have a cluster), it goes under the cluster.").
-export function homeLocality(rows: NucleusSummary[], r: NucleusSummary): string | null {
-  return (rootOf(rows, r).locality || '').trim() || null;
+// Where Home lists a nucleus at the top level, besides inside its parent (owner, 2026-12-02, #246: a neighbourhood
+// "sort of has 2 parents. A geographic locality parent and a non-geographic (area) parent. I want it to appear in
+// both"). A locality: at the top of it, when the nucleus has a locality and no parent, or a parent with no locality
+// (an Area). null: at the top of the cluster, when it has neither a locality nor a parent. undefined: only inside its
+// parent, wherever that is listed. A parent the user can't see counts as none.
+export function homeTop(rows: NucleusSummary[], r: NucleusSummary): string | null | undefined {
+  const parentName = (r.parentNucleus || '').trim();
+  const parent = parentName && parentName !== r.nucleus ? rows.find(x => x.nucleus === parentName) : undefined;
+  const locality = (r.locality || '').trim();
+  if (parent && (parent.locality || '').trim()) return undefined;
+  if (locality) return locality;
+  return parent ? undefined : null;
 }
