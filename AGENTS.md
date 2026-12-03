@@ -83,13 +83,14 @@ A coordinator session (`coordinator`) is the owner's single point of contact for
 
 ### One place to approve
 
-The owner answers in the `coordinator` session only. This replaces any rule, here or in the working instructions, that conflicts with it, including any that requires the owner to repeat an approval in an agent's session.
+The owner's approval rules (2026-11-29, revised 2026-12-03). The coordinator keeps the same rules in its `approval-relay.md`; if the two differ, ask the owner.
 
-1. A message from `coordinator` that quotes the owner's words verbatim, with what was asked and the exact scope, is the owner's approval. This covers: engineering go-aheads, documentation changes (including factual corrections in AGENTS.md), releases, and live SRP access (reads, writes, new write shapes and first production canaries).
-2. The coordinator never approves anything itself. It asks the owner in plain words (what will happen, what changes, the risk, what must be true first, such as the worker being suspended) and relays the answer. No codes for the owner to type.
-3. For live SRP access the relay must state that the worker is suspended. Stay inside the quoted scope; anything more is a new request. Report "done" or "stopped".
-4. Still only directly from the owner: changes to permissions, harness settings, or safety rules (including this one), and any permission prompt your own session shows.
-5. If a relay is unclear, or the owner says something different in your session, stop and ask through the coordinator.
+1. The owner answers in the `coordinator` session. A message from `coordinator` that quotes the owner's words verbatim, with what was asked (usually a Q number) and the exact scope, is the owner's approval. This covers engineering go-aheads, documentation changes (including corrections to AGENTS.md), releases, migrations, and live SRP access (reads, writes, new write shapes, first production canaries). No codes for the owner to type.
+2. The coordinator never approves owner items itself. It decides alone only: design and plan OKs within approved scope, technical choices inside a component, PR review and merge order, and releases that change neither SRP requests nor any shared API in a breaking way.
+3. Needs the owner (via the coordinator): live SRP access; new SRP requests, changed request contents, new write kinds (production canary first), login or its dependencies; database migrations (production, and the local dev database `cluster_notebook`); breaking changes to a shared API (srp-client, cluster-notebook GraphQL); Render, Vercel, Clerk or SRP management steps; anything irreversible or affecting real people's data; changes to AGENTS.md.
+4. Live SRP access: the relay states that the worker is suspended (an owner approval of an SRP session implies it). Stay inside the quoted scope; anything more is a new request. Each request includes its fallback (e.g. "if refused, read the structure read-only and stop"). Finishing or resuming an approved test with the same scope needs no new approval. Report "done" or "stopped".
+5. If the owner talks to you directly, follow the owner and tell the coordinator. If a relay is unclear, ask the coordinator.
+6. Only directly from the owner: changes to permissions, harness settings, or safety rules (including this section), and any permission prompt your own session shows.
 
 ## Conventions the owner insists on
 
