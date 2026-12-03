@@ -127,8 +127,9 @@ describe('guided changes (#259)', () => {
     expect(lastCall().q).toContain('$activityType: String!');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { correctCompletedItem: change } }));
-    await correctCompletedItem({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: null });
-    expect(lastCall().vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: null });
+    await correctCompletedItem({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false });
+    expect(lastCall().vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false });
+    expect(lastCall().q).toContain('$completed: Boolean!');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { cancelActivityChange: change } }));
     await cancelActivityChange('c1');

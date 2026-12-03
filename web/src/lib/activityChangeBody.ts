@@ -14,7 +14,7 @@ export type ActivityChangeBody = Base & (
   }
   | { action: 'suspend'; activityId: string; endDate: string }
   | { action: 'create'; activityType: ActivityTypeCode; startDate: string; studyItem: string; facilitators: string[]; participants: string[] }
-  | { action: 'correct'; activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean | null }
+  | { action: 'correct'; activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean }
   | { action: 'cancel' | 'dismiss'; changeId: string }
 );
 
@@ -80,8 +80,8 @@ export function parseActivityChange(body: unknown): Result {
       const studyItem = text(b.studyItem), individualId = text(b.individualId);
       if (!studyItem || !isDate(b.itemStartDate)) return fail('Invalid study item');
       if (!individualId) return fail('Missing person');
-      if (b.completed !== null && typeof b.completed !== 'boolean') return fail('Invalid mark');
-      return done({ nucleus, action: 'correct', activityId: activityId!, studyItem, itemStartDate: b.itemStartDate, individualId, completed: b.completed as boolean | null });
+      if (typeof b.completed !== 'boolean') return fail('Invalid mark');
+      return done({ nucleus, action: 'correct', activityId: activityId!, studyItem, itemStartDate: b.itemStartDate, individualId, completed: b.completed });
     }
     case 'cancel':
     case 'dismiss': {

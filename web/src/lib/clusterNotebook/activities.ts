@@ -179,11 +179,12 @@ export async function createActivity(input: CreateInput): Promise<ActivityChange
   return (await request<{ createActivity: ActivityChange }>(query, input)).createActivity;
 }
 
-// A completed item's mark for one participant: completed true or false, or null to take them off that item.
-export type CorrectInput = { activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean | null };
+// A completed item's mark for one participant. Confirmed with cluster-notebook 2026-12-03: true or false changes their
+// mark, or adds someone not on the item yet. Taking someone off an item is a separate mutation the app doesn't offer.
+export type CorrectInput = { activityId: string; studyItem: string; itemStartDate: string; individualId: string; completed: boolean };
 
 export async function correctCompletedItem(input: CorrectInput): Promise<ActivityChange> {
-  const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: String!, $individualId: String!, $completed: Boolean) {
+  const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: String!, $individualId: String!, $completed: Boolean!) {
     correctCompletedItem(activityId: $activityId, studyItem: $studyItem, itemStartDate: $itemStartDate, individualId: $individualId, completed: $completed) { ${CHANGE} } }`;
   return (await request<{ correctCompletedItem: ActivityChange }>(query, input)).correctCompletedItem;
 }

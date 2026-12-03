@@ -43,8 +43,10 @@ describe('parseActivityChange', () => {
     const create = { nucleus: 'M', action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] };
     expect(ok(create)).toEqual(create);
     expect(error({ ...create, activityType: 'dg' })).toBe('Unknown activity type');
-    const correct = { nucleus: 'M', action: 'correct', activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: null };
+    const correct = { nucleus: 'M', action: 'correct', activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false };
     expect(ok(correct)).toEqual(correct);
+    // Removing someone from a completed item is a separate mutation the app doesn't offer; null is never a mark.
+    expect(error({ ...correct, completed: null })).toBe('Invalid mark');
     expect(ok({ nucleus: 'M', action: 'cancel', changeId: 'c1' })).toEqual({ nucleus: 'M', action: 'cancel', changeId: 'c1' });
     expect(error({ nucleus: 'M', action: 'dismiss' })).toBe('Missing change');
   });
