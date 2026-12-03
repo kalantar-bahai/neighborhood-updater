@@ -13,6 +13,7 @@ export type FamilyEntry = {
   familyName: string; firstName: string; // sort keys
   householdId: string | null; srpState: HouseholdSrpState | null; // null for a one-person entry
   srpProblem: string | null; // why SRP didn't take the change; null for a one-person entry
+  srpWaitingReason: string | null; // what the family needs before SRP can take it (#280); null for a one-person entry
   nucleus?: string; // the nucleus the entry belongs to on a parent page (#189); edits use it
 };
 export type FamilySort = 'name' | 'address';
@@ -42,6 +43,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
     householdId: h.id,
     srpState: h.srpState,
     srpProblem: h.srpProblem,
+    srpWaitingReason: h.srpWaitingReason ?? null,
     title: familyTitle(h),
     address: h.address?.trim() || null,
     size: h.size,
@@ -56,7 +58,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
   for (const p of people) {
     if (p.hidden || !p.isResident || p.individual.household) continue;
     const m = toMember(p.individual, false, p.ageCategory);
-    entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null,
+    entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null,
       familyName: p.individual.familyName ?? '', firstName: p.individual.firstName ?? '',
       ...(p.nucleus ? { nucleus: p.nucleus.name } : {}),
     });
@@ -147,7 +149,26 @@ const SRP_PROBLEM_TEXT: Record<string, string> = {
   MEMBER_NOT_IN_SRP: "SRP refused: someone here isn't in SRP yet.",
   STATE_CHANGED: "Sending to SRP didn't finish. Try again.",
   NOT_CONVERGED: "Sending to SRP didn't finish. Try again.",
+  // cluster-notebook #241/#242: someone new in the family may have reached SRP without an answer; never retried.
+  OUTCOME_UNKNOWN: "SRP didn't answer, so this family may or may not be in SRP. Check SRP before trying again.",
 };
+
+// Why SRP can't take the family yet, as the next step someone here can take (cluster-notebook #241/#242;
+// coordinator 2026-12-03, #280). Nothing for PERSON_CREATE_OFF: adding people to SRP is a switch nobody here can turn.
+const WAITING_TEXT: Record<string, string> = {
+  CONTACT_HAS_NO_ADDRESS: 'Give the household contact an address so SRP can take this family.',
+  NO_CONTACT: 'Choose a household contact.',
+  PERSON_DETAILS_MISSING: 'Someone needs a first and family name, sex, birthdate and place before SRP can take this family.',
+  POSSIBLE_DUPLICATE: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person.",
+};
+
+// The one note a family's row shows: SRP's problem (it wins), else what the family needs before SRP can take it.
+export function householdNote(h: { srpProblem: string | null; srpWaitingReason: string | null }, canAct: boolean): { tone: 'problem' | 'next'; text: string } | null {
+  const problem = srpProblemText(h.srpProblem, canAct);
+  if (problem) return { tone: 'problem', text: problem };
+  const next = h.srpWaitingReason && Object.hasOwn(WAITING_TEXT, h.srpWaitingReason) ? WAITING_TEXT[h.srpWaitingReason] : null;
+  return next ? { tone: 'next', text: next } : null;
+}
 
 export function srpProblemText(problem: string | null | undefined, canAct: boolean): string | null {
   if (problem == null) return null;

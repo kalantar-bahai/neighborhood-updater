@@ -129,6 +129,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // left, and a new person SRP needs more details for (the app links to their edit screen).
   END_WITH_TEACHER_NOT_CURRENT: { status: 409, message: null },
   PERSON_DETAILS_MISSING: { status: 409, message: null },
+  // cluster-notebook #241/#242: someone new may already be in SRP (coordinator wording, #280).
+  POSSIBLE_DUPLICATE: { status: 409, message: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.

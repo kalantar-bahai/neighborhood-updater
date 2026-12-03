@@ -24,7 +24,7 @@ describe('getNucleusHouseholds', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
     const query = (body.query as string).replace(/\s+/g, ' ');
-    expect(query).toContain('nucleus(name: $name) { namedHouseholds { id size address srpState srpProblem contact {');
+    expect(query).toContain('nucleus(name: $name) { namedHouseholds { id size address srpState srpProblem srpWaitingReason contact {');
     expect(query).toContain('members {');
   });
   test('null when the nucleus is not found', async () => {
@@ -47,7 +47,7 @@ describe('household mutations', () => {
     expect(out).toEqual(hh);
     expect(vars).toEqual({ contactId: 'c1', memberIds: ['m1', 'm2'] });
     expect(q).toContain('createHousehold(contactId: $contactId, memberIds: $memberIds)');
-    expect(q).toContain('id size address srpState srpProblem contact {');
+    expect(q).toContain('id size address srpState srpProblem srpWaitingReason contact {');
   });
 
   test('addHouseholdMember sends fromHouseholdId when given', async () => {

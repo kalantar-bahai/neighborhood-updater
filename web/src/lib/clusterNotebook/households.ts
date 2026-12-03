@@ -13,9 +13,12 @@ export interface Household {
   srpState: HouseholdSrpState;
   // Confirmed with cluster-notebook 2026-11-27 (PR #67): null unless SRP didn't take the change; srpState stays WAITING meanwhile.
   srpProblem: string | null;
+  // Confirmed with cluster-notebook 2026-12-03 (their #241/#242): why SRP can't take it yet (CONTACT_HAS_NO_ADDRESS,
+  // PERSON_CREATE_OFF, PERSON_DETAILS_MISSING, POSSIBLE_DUPLICATE, NO_CONTACT), or null.
+  srpWaitingReason: string | null;
 }
 const HOUSEHOLD_MEMBER_SELECTION = `${PERSON_NAME_SELECTION} inSrp`;
-export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
+export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem srpWaitingReason contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
 
 // A person's households are read together with the person; only id size contact members are used there.
 export const HOUSEHOLD_PERSON_SELECTION = `${PERSON_SUMMARY_SELECTION} household { ${HOUSEHOLD_FIELDS} }`;
