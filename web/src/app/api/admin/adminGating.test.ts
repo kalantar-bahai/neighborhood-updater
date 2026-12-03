@@ -15,6 +15,7 @@ import * as invitations from './invitations/route';
 import * as items from './items/route';
 import * as log from './log/route';
 import * as move from './move/route';
+import * as activities from './activities/route';
 import * as noAccount from './no-account/route';
 import * as notInSrp from './not-in-srp/route';
 import * as people from './people/route';
@@ -34,11 +35,15 @@ const behind = () => [
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
   cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
+  cn.getUnlinkedActivities, cn.linkActivity, cn.unlinkActivity,
 ] as unknown as Mock[];
 
 const cluster = 'North';
 // clusterScoped: the route names a cluster, so an administrator of a different cluster is refused too.
 const cases: { name: string; clusterScoped: boolean; call: () => Promise<Response> }[] = [
+  { name: 'activities GET', clusterScoped: true, call: () => activities.GET(get('admin/activities', `?cluster=${cluster}`)) },
+  { name: 'activities POST', clusterScoped: true, call: () => activities.POST(send('admin/activities', 'POST', { cluster, activityId: 'a1', nucleusId: 'n1' })) },
+  { name: 'activities DELETE', clusterScoped: true, call: () => activities.DELETE(send('admin/activities', 'DELETE', { cluster, activityId: 'a1' })) },
   { name: 'accounts GET', clusterScoped: true, call: () => accounts.GET(get('admin/accounts', `?cluster=${cluster}`)) },
   { name: 'accounts DELETE', clusterScoped: true, call: () => accounts.DELETE(send('admin/accounts', 'DELETE', { cluster, individualId: 'i1' })) },
   { name: 'accounts PATCH', clusterScoped: true, call: () => accounts.PATCH(send('admin/accounts', 'PATCH', { cluster, individualId: 'i1', action: 'restore' })) },

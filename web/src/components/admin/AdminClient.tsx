@@ -11,6 +11,7 @@ import AccountsCard from './AccountsCard';
 import LogCard from './LogCard';
 import AddressesCard from './AddressesCard';
 import ItemsCard from './ItemsCard';
+import ActivityLinksCard from './ActivityLinksCard';
 
 interface AdminCluster { id: string; name: string }
 
@@ -108,6 +109,7 @@ export default function AdminClient() {
                 <AddressesCard key={`addresses:${c.name}`} cluster={c.name} />
                 <HiddenCard key={`hidden:${c.name}`} cluster={c.name} />
                 <NotInSrpCard key={`notinsrp:${c.name}`} cluster={c.name} />
+                <ActivityLinksCard key={`activitylinks:${c.name}`} cluster={c.name} />
                 <LogCard key={`log:${c.name}`} cluster={c.name} />
               </div>
             )}
