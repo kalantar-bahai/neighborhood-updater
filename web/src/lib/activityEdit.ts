@@ -28,6 +28,13 @@ export function dayAfter(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+// Step 3's start date. Coordinator 2026-12-03: the day after completion, unless that is in the future (cluster-notebook
+// refuses a future start); then the completion date itself.
+export function defaultNextStart(completedOn: string, today: string): string {
+  const next = dayAfter(completedOn);
+  return next <= today ? next : completedOn;
+}
+
 // Step 2 (and correcting a completed item): who completed it. Coordinator 2026-12-03, with cluster-notebook: never look
 // as if we decided someone's completion. Only people with a record here can be ticked; someone SRP lists whom we hold
 // no record of is shown read only, as SRP records them (completed unless changed in SRP).
@@ -92,6 +99,10 @@ export function changeBanner(c: ActivityChange): { text: string; action: 'undo' 
     case 'REFUSED':
       return { text: `SRP didn't take this: ${c.summary}.${c.message ? ` SRP said: ${c.message}` : ''}`, action: 'dismiss', tone: 'error' };
     case 'FAILED':
+      // A create or completion that may have reached SRP without an answer; cluster-notebook never retries it.
+      if (c.code === 'OUTCOME_UNKNOWN') {
+        return { text: `SRP didn't answer, so this may or may not be in SRP: ${c.summary}. Check SRP before trying again.${c.message ? ` (${c.message})` : ''}`, action: 'dismiss', tone: 'error' };
+      }
       return { text: `This couldn't be sent to SRP: ${c.summary}.`, action: 'dismiss', tone: 'error' };
     default:
       return null;

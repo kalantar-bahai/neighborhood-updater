@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
+import { activityTypeFromParam, currentRoster, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { changeBanner, removeLabel } from '@/lib/activityEdit';
 import { formatDate } from '@/lib/people';
 import { readJsonLenient } from '@/lib/apiClient';
@@ -179,7 +179,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 
   if (flow?.kind === 'add') {
     const role = flow.role;
-    const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
+    const current = currentRoster(role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
     return (
       <AddPerson nucleus={nucleus} role={role} title={activity.title}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
@@ -237,11 +237,11 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
         </div></div>
 
         <Section title="Teachers" action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}>
-          <People roster={activity.facilitators} role="teacher" onRemove={canEdit && !busy ? remove('FACILITATOR') : undefined} />
+          <People roster={currentRoster(activity.facilitators)} role="teacher" onRemove={canEdit && !busy ? remove('FACILITATOR') : undefined} />
         </Section>
 
         <Section title={participantsHeading(activity)} action={canEdit && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}>
-          <People roster={activity.participants} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
+          <People roster={currentRoster(activity.participants)} role="participant" onRemove={canEdit && !busy ? remove('PARTICIPANT') : undefined} />
         </Section>
 
         {canEdit && activity.currentStudyItem?.name && (

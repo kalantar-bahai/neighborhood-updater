@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, StudyItem } from '@/lib/clusterNotebook';
 import type { ActivityChangeBody } from '@/lib/activityChangeBody';
 import {
-  completionChoices, continuingChoices, dayAfter, hiddenCompletionLine, itemPeople, localToday, nextItemChoices, validateCompletion,
+  completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
 import { readJsonLenient } from '@/lib/apiClient';
@@ -125,7 +125,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
 
   const next = nextItemChoices((studyItems ?? []).map(i => ({ id: i.name, name: i.name })), item.name);
   const chosenNext = nextItem ?? next.defaultId;
-  const start = nextStart ?? dayAfter(completedOn);
+  const start = nextStart ?? defaultNextStart(completedOn, today);
   const carry = continuingChoices(people);
 
   function body(withNext: boolean): ActivityChangeBody {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  ACTIVITY_TYPES, activityTypeFromParam, dateRange, groupByNucleus, itemLabel, othersLines, participantsHeading,
+  ACTIVITY_TYPES, activityTypeFromParam, currentRoster, dateRange, groupByNucleus, itemLabel, othersLines, participantsHeading,
   personName, splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
@@ -123,5 +123,17 @@ describe('lists', () => {
 
   test('a neighbourhood not in the order goes last, by its place name, not lost', () => {
     expect(groupByNucleus([{ ...cls, nucleusId: 'n-x', placeName: 'Elsewhere' }], [{ id: 'n-maple', name: 'Maple Court' }]).map(g => g.name)).toEqual(['Elsewhere']);
+  });
+});
+
+describe('currentRoster', () => {
+  test('drops people no longer current from the names and the total; null (not said) stays', () => {
+    const r = roster(['Cara Example', 'Fern Example', 'Ivy Example'], 1);
+    r.people[1].current = false;
+    r.people[2].current = null;
+    const now = currentRoster(r);
+    expect(now.people.map(p => p.firstName)).toEqual(['Cara', 'Ivy']);
+    expect(now.total).toBe(3);
+    expect(currentRoster(roster(['Cara Example']))).toEqual(roster(['Cara Example']));
   });
 });

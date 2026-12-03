@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  changeBanner, completeSummary, completionChoices, hiddenCompletionLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -122,6 +122,13 @@ describe('changeBanner', () => {
     });
   });
 
+  // cluster-notebook 2026-12-03: a create or completion may have reached SRP without an answer; never retried.
+  test('outcome unknown: says to check SRP, with its message, and Dismiss', () => {
+    expect(changeBanner(change('FAILED', 'OUTCOME_UNKNOWN', 'check SRP'))).toEqual({
+      text: "SRP didn't answer, so this may or may not be in SRP: Fern Example no longer attending. Check SRP before trying again. (check SRP)", action: 'dismiss', tone: 'error',
+    });
+  });
+
   test('done: no banner', () => {
     expect(changeBanner(change('DONE'))).toBeNull();
   });
@@ -142,5 +149,14 @@ describe('itemPeople', () => {
       { id: 'i2', name: 'Fern Example', current: false },
       { id: null, name: 'Ivy Example', current: true },
     ]);
+  });
+});
+
+describe('defaultNextStart', () => {
+  // Coordinator 2026-12-03: the day after completion, unless that is in the future; then the completion date.
+  test('the day after an earlier completion; the same day for one today', () => {
+    expect(defaultNextStart('2026-12-01', '2026-12-03')).toBe('2026-12-02');
+    expect(defaultNextStart('2026-12-02', '2026-12-03')).toBe('2026-12-03');
+    expect(defaultNextStart('2026-12-03', '2026-12-03')).toBe('2026-12-03');
   });
 });

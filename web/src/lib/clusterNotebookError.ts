@@ -121,7 +121,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   NO_NEXT_FOR_STUDY_CIRCLE: { status: 400, message: 'A study circle ends when its book is completed.' },
   UNKNOWN_STUDY_ITEM: { status: 400, message: 'Choose a grade, text or book from the list.' },
   BAD_DATE: { status: 400, message: 'Check the date.' },
-  FACILITATOR_NOT_CURRENT: { status: 409, message: 'That teacher no longer teaches this class.' },
+  FACILITATOR_NOT_CURRENT: { status: 409, message: "A teacher of this grade has stopped teaching, so SRP can't take its completion from here yet." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.

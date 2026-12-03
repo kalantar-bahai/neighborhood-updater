@@ -15,6 +15,13 @@ export function activityTypeFromParam(param: string | null): (typeof ACTIVITY_TY
   return ACTIVITY_TYPES.find(t => t.code === param) ?? null;
 }
 
+// Who is on it now: people no longer current (removed with "−", #259) leave the names and the count; they stay in the
+// item's history. Null (not said yet) counts as current.
+export function currentRoster(r: Roster): Roster {
+  const gone = r.people.filter(p => p.current === false).length;
+  return gone ? { ...r, people: r.people.filter(p => p.current !== false), total: r.total - gone } : r;
+}
+
 export function personName(p: RosterPerson): string {
   return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');
 }
@@ -33,7 +40,7 @@ export function teacherNames(r: Roster): string {
 }
 
 export function participantsHeading(a: Activity): string {
-  const n = a.participants.total;
+  const n = currentRoster(a.participants).total;
   return a.srpParticipants != null && a.srpParticipants !== n ? `Participants (${n}; SRP has ${a.srpParticipants})` : `Participants (${n})`;
 }
 
@@ -47,11 +54,11 @@ export function itemLabel(item: ActivityStudyItem): string {
 
 // One line on the list page: title · since <current item start> · N participants · teachers' first names.
 export function summaryLine(a: Activity): string {
-  const n = a.participants.total;
+  const n = currentRoster(a.participants).total;
   const parts = [a.title];
   if (a.currentStudyItem?.startDate) parts.push(`since ${formatDate(a.currentStudyItem.startDate)}`);
   parts.push(n === 1 ? '1 participant' : `${n} participants`);
-  const teachers = teacherNames(a.facilitators);
+  const teachers = teacherNames(currentRoster(a.facilitators));
   if (teachers) parts.push(teachers);
   return parts.join(' · ');
 }
