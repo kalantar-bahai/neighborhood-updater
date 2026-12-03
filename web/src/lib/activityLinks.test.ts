@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPlace } from './clusterNotebook';
-import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices } from './activityLinks';
+import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices, splitLinkedHere } from './activityLinks';
 
 const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null, inSrp = false): AdminPlace => ({ id, name, type, parentId, parentName: null, inSrp });
 const places: AdminPlace[] = [
@@ -53,5 +53,16 @@ describe('admin activity address (#267)', () => {
     expect(adminActivityFromSearch('')).toBeNull();
     expect(adminActivityFromSearch('?activity=a1')).toBeNull();
     expect(adminActivityFromSearch('?cluster=North&activity=%20')).toBeNull();
+  });
+});
+
+describe('splitLinkedHere (#276)', () => {
+  // cluster-notebook's list keeps activities linked here (to a nucleus SRP doesn't have) so they can be unlinked.
+  test('truly unlinked apart from those linked here, each by place name', () => {
+    const a = (id: string, linkedHere: boolean, placeName = 'Carrboro') => ({ id, linkedHere, placeName });
+    expect(splitLinkedHere([a('1', false), a('2', true, 'North Population'), a('3', true, 'Example Network'), a('4', false)])).toEqual({
+      unlinked: [a('1', false), a('4', false)],
+      linkedHere: [a('3', true, 'Example Network'), a('2', true, 'North Population')],
+    });
   });
 });

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity, AdminPlace } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices } from '@/lib/activityLinks';
+import { adminActivityFromSearch, adminActivityHref, groupUnlinked, nucleusChoices, splitLinkedHere } from '@/lib/activityLinks';
 import { searchByName } from '@/lib/nucleusSearch';
 import { activityTypeFromParam, summaryLine } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
@@ -37,6 +37,7 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [actionError, setActionError] = useState<{ id: string; text: string } | null>(null);
   const [finishedOpen, setFinishedOpen] = useState<Record<string, boolean>>({});
   const [viewing, setViewing] = useState<string | null>(() => activityInAddress(cluster));
+  const [linkedOpen, setLinkedOpen] = useState(false);
   // Whether this page pushed the activity's address, so ← Back can step back instead of adding an entry.
   const pushed = useRef(false);
 
@@ -199,9 +200,11 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
     );
   }
 
-  const groups = data ? groupUnlinked(data.activities) : [];
+  // Owner 2026-12-03 (#276): only activities on no nucleus here; those linked here apart, under "Linked here".
+  const { unlinked, linkedHere } = splitLinkedHere(data?.activities ?? []);
+  const groups = groupUnlinked(unlinked);
   return (
-    <CollapsibleCard title={data ? `Activities not linked to a nucleus (${data.activities.filter(a => !a.linkedHere).length})` : 'Activities not linked to a nucleus'} open={open} onToggle={toggle}>
+    <CollapsibleCard title={data ? `Activities not linked to a nucleus (${unlinked.length})` : 'Activities not linked to a nucleus'} open={open} onToggle={toggle}>
       {loadError && (
         <div style={{ color: '#c53030', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{loadError}</span>
@@ -229,6 +232,15 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
           </div>
         );
       })}
+      {linkedHere.length > 0 && (
+        <div style={{ marginTop: 14, borderTop: '1px solid #e2e8f0', paddingTop: 8 }}>
+          <button type="button" aria-expanded={linkedOpen} onClick={() => setLinkedOpen(o => !o)}
+            style={{ ...ROW_BTN, border: 'none', background: 'none', padding: 0, color: '#4a5568', fontWeight: 600 }}>
+            {linkedOpen ? '▾' : '▸'} Linked here ({linkedHere.length})
+          </button>
+          {linkedOpen && linkedHere.map(row)}
+        </div>
+      )}
     </CollapsibleCard>
   );
 }
