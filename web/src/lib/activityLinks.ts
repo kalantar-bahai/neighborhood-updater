@@ -1,7 +1,8 @@
 // The Admin page's "Activities not linked to a nucleus" card (#257): its groups, and the nuclei "Link to nucleus" offers.
 import type { AdminPlace } from './clusterNotebook';
 
-export type NucleusChoice = { id: string; name: string; locality: string | null };
+// inSrp: SRP has this nucleus, so step 1 can't link to it (cluster-notebook refuses with NUCLEUS_IN_SRP); shown greyed.
+export type NucleusChoice = { id: string; name: string; locality: string | null; inSrp: boolean };
 
 // Every nucleus in the cluster, those in `locality` (directly or through a setting) first, each part by name.
 export function nucleusChoices(places: AdminPlace[], locality: string | null): NucleusChoice[] {
@@ -12,7 +13,7 @@ export function nucleusChoices(places: AdminPlace[], locality: string | null): N
     }
     return null;
   };
-  const choices = places.filter(p => p.type === 'nucleus').map(p => ({ id: p.id, name: p.name, locality: localityOf(p) }));
+  const choices = places.filter(p => p.type === 'nucleus').map(p => ({ id: p.id, name: p.name, locality: localityOf(p), inSrp: !!p.inSrp }));
   const here = (c: NucleusChoice) => (locality !== null && c.locality === locality ? 0 : 1);
   return choices.sort((a, b) => here(a) - here(b) || a.name.localeCompare(b.name));
 }

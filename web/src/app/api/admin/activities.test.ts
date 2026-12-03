@@ -18,12 +18,12 @@ beforeEach(() => {
 describe('admin activities', () => {
   it("GET reads the cluster's unlinked activities by its id, and its places for the picker", async () => {
     vi.mocked(cn.getUnlinkedActivities).mockResolvedValue([{ id: 'a1' }] as never);
-    vi.mocked(cn.getAdminPlaces).mockResolvedValue([{ id: 'n1', name: 'Maple Court', type: 'nucleus', parentId: null, parentName: null }]);
+    vi.mocked(cn.getAdminPlaces).mockResolvedValue([{ id: 'n1', name: 'Maple Court', type: 'nucleus', parentId: null, parentName: null, inSrp: false }]);
     const res = await activities.GET(get('admin/activities', '?cluster=North'));
     expect(res.status).toBe(200);
     expect(cn.getUnlinkedActivities).toHaveBeenCalledWith('c-north');
     expect(cn.getAdminPlaces).toHaveBeenCalledWith('North');
-    expect(await res.json()).toEqual({ activities: [{ id: 'a1' }], places: [{ id: 'n1', name: 'Maple Court', type: 'nucleus', parentId: null, parentName: null }] });
+    expect(await res.json()).toEqual({ activities: [{ id: 'a1' }], places: [{ id: 'n1', name: 'Maple Court', type: 'nucleus', parentId: null, parentName: null, inSrp: false }] });
   });
 
   it('POST links, DELETE unlinks, each returning the activity', async () => {

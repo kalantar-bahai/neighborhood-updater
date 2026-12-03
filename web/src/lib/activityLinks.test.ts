@@ -2,13 +2,13 @@ import { describe, expect, test } from 'vitest';
 import type { AdminPlace } from './clusterNotebook';
 import { groupUnlinked, nucleusChoices } from './activityLinks';
 
-const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null): AdminPlace => ({ id, name, type, parentId, parentName: null });
+const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null, inSrp = false): AdminPlace => ({ id, name, type, parentId, parentName: null, inSrp });
 const places: AdminPlace[] = [
   place('c', 'Example Cluster', 'cluster', null),
   place('l1', 'Chapel Hill', 'locality', 'c'),
   place('l2', 'Carrboro', 'locality', 'c'),
   place('s1', 'Downtown', 'setting', 'l1'),
-  place('n1', 'Maple Court', 'nucleus', 'l1'),
+  place('n1', 'Maple Court', 'nucleus', 'l1', true),
   place('n2', 'Cedar Walk', 'nucleus', 's1'),
   place('n3', 'Birch Row', 'nucleus', 'l2'),
   place('n4', 'Example Network', 'nucleus', 'c'),
@@ -24,6 +24,12 @@ describe('nucleusChoices', () => {
   test('without a locality, all by name', () => {
     expect(nucleusChoices(places, null).map(c => c.name)).toEqual(['Birch Row', 'Cedar Walk', 'Example Network', 'Maple Court']);
   });
+});
+
+test('a nucleus SRP has can be seen but not chosen yet', () => {
+  expect(nucleusChoices(places, 'Chapel Hill').map(c => [c.name, c.inSrp])).toEqual([
+    ['Cedar Walk', false], ['Maple Court', true], ['Birch Row', false], ['Example Network', false],
+  ]);
 });
 
 describe('groupUnlinked', () => {

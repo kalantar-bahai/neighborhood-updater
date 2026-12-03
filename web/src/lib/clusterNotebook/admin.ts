@@ -123,14 +123,15 @@ export async function getIndividualRoles(individualId: string): Promise<RoleHold
   return data.individualRoles;
 }
 
-export interface AdminPlace { id: string; name: string; type: 'cluster' | 'locality' | 'setting' | 'nucleus'; parentId: string | null; parentName: string | null }
+// inSrp: a nucleus SRP has (asked of cluster-notebook 2026-12-03 for #257: an activity links only to a nucleus SRP lacks).
+export interface AdminPlace { id: string; name: string; type: 'cluster' | 'locality' | 'setting' | 'nucleus'; parentId: string | null; parentName: string | null; inSrp: boolean | null }
 
 // Confirmed with cluster-notebook 2026-11-24: the cluster and every locality, setting and live nucleus under it,
 // parents first. Names such as "Chapel Hill" repeat, so places are chosen by id.
 export async function getAdminPlaces(clusterName: string): Promise<AdminPlace[]> {
   const query = `
     query GetAdminPlaces($clusterName: String!) {
-      adminPlaces(clusterName: $clusterName) { id name type parentId parentName }
+      adminPlaces(clusterName: $clusterName) { id name type parentId parentName inSrp }
     }
   `;
   const data = await request<{ adminPlaces: AdminPlace[] }>(query, { clusterName });

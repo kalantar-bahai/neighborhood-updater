@@ -11,8 +11,8 @@ import { INPUT, ROW_BTN, TAG } from './styles';
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
 // Activities SRP places on no nucleus, in one cluster (#257): by locality, running first, finished folded. An admin
-// links one to a nucleus (kept here only for now; it wins over SRP's placement on every later read) or undoes a link
-// made here. Starts collapsed and reads on each open, like the other review cards. Keyed by cluster in AdminClient.
+// links one to a nucleus SRP doesn't have (an Area, Network, Population, or a neighbourhood not in SRP; kept here only for
+// now, and it wins over SRP's placement on every later read) or undoes a link made here, which puts it back at its locality. Starts collapsed and reads on each open, like the other review cards. Keyed by cluster in AdminClient.
 export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ activities: Activity[]; places: AdminPlace[] } | null>(null);
@@ -74,7 +74,10 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
             <select value={choice} onChange={e => setChoice(e.target.value)} aria-label={`Nucleus for ${a.title}`} style={{ ...INPUT, width: 'auto', flex: 1, minWidth: 180 }}>
               <option value="">Choose a nucleus…</option>
-              {choices.map(c => <option key={c.id} value={c.id}>{c.locality ? `${c.name} (${c.locality})` : c.name}</option>)}
+              {choices.map(c => {
+                const name = c.locality ? `${c.name} (${c.locality})` : c.name;
+                return <option key={c.id} value={c.id} disabled={c.inSrp}>{c.inSrp ? `${name} · Linking to a neighbourhood comes later` : name}</option>;
+              })}
             </select>
             <button type="button" disabled={busy || !choice} onClick={() => void act(a.id, 'POST', choice)} style={ROW_BTN}>Link</button>
             <button type="button" disabled={busy} onClick={() => setPicking(null)} style={ROW_BTN}>Cancel</button>

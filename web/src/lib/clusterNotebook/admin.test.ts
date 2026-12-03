@@ -157,7 +157,7 @@ describe('admin client', () => {
     expect(await getAdminPlaces('Testville')).toHaveLength(1);
     const { vars, q } = norm(0);
     expect(vars).toEqual({ clusterName: 'Testville' });
-    expect(q).toContain('adminPlaces(clusterName: $clusterName) { id name type parentId parentName }');
+    expect(q).toContain('adminPlaces(clusterName: $clusterName) { id name type parentId parentName inSrp }');
   });
 
   test('getAssignableRolesAt', async () => {
