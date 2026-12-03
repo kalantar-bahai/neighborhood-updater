@@ -37,11 +37,12 @@ export function participantsHeading(a: Activity): string {
   return a.srpParticipants != null && a.srpParticipants !== n ? `Participants (${n}; SRP has ${a.srpParticipants})` : `Participants (${n})`;
 }
 
-// A grade, text or book: "Book 1: Reflections on the Life of the Spirit" when both names differ, else either one.
+// A grade, text or book. Confirmed with cluster-notebook 2026-12-03: `name` is what people recognise ("Book 1"),
+// `title` the long name ("Reflections on the Life of the Spirit", often the same as name), `shortName` SRP's code.
 export function itemLabel(item: ActivityStudyItem): string {
-  const short = item.shortName?.trim(), name = item.name?.trim();
-  if (short && name && short !== name) return `${short}: ${name}`;
-  return name || short || item.title?.trim() || '';
+  const name = item.name?.trim(), title = item.title?.trim();
+  if (name && title && title !== name) return `${name} · ${title}`;
+  return name || title || item.shortName?.trim() || '';
 }
 
 // One line on the list page: title · since <current item start> · N participants · teachers' first names.

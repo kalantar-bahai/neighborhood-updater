@@ -66,10 +66,11 @@ describe('people', () => {
 });
 
 describe('study items', () => {
-  test('both names when they differ, else either one, else the title', () => {
-    expect(itemLabel(item({ shortName: 'Book 1', name: 'Reflections on the Life of the Spirit' }))).toBe('Book 1: Reflections on the Life of the Spirit');
-    expect(itemLabel(item({ shortName: 'Grade 2', name: 'Grade 2' }))).toBe('Grade 2');
-    expect(itemLabel(item({ name: null, shortName: null, title: 'Glimmerings of Hope' }))).toBe('Glimmerings of Hope');
+  // Confirmed with cluster-notebook 2026-12-03: name is what people recognise, title the long name, shortName SRP's code.
+  test('the name, with the title after it when it differs; the code only when nothing else', () => {
+    expect(itemLabel(item({ name: 'Book 1', shortName: 'B1', title: 'Reflections on the Life of the Spirit' }))).toBe('Book 1 · Reflections on the Life of the Spirit');
+    expect(itemLabel(item({ name: 'Grade 2', shortName: 'G2', title: 'Grade 2' }))).toBe('Grade 2');
+    expect(itemLabel(item({ name: null, shortName: 'B3 (G2)', title: null }))).toBe('B3 (G2)');
   });
 
   test('a class or group: what it studies now and since when', () => {
