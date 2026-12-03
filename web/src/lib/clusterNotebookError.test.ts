@@ -51,7 +51,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['HAS_MEMBERS', 409, 'This nucleus has members. Choose whether to move them in or end their memberships.'],
     ['NEEDS_LOCALITY', 400, 'Choose a locality first. A Neighborhood must be in a locality.'],
     ['MEMBER_ON_NEIGHBORHOOD', 400, "A Neighborhood's people are its residents. Tick Resident instead."],
-    ['PARENT_CYCLE', 400, "A nucleus can't be its own parent, or be placed under one of its own pockets."],
+    ['PARENT_CYCLE', 400, "A nucleus can't be its own parent, or be placed under one of its own children (or their children)."],
     ['PARENT_OTHER_CLUSTER', 400, 'A parent nucleus must be in the same cluster.'],
     ['CONTACT_MUST_STAY', 409, "That person is their family's contact. Make someone else the contact first."],
     ['ALREADY_IN_HOUSEHOLD', 409, "That person's family changed. The list has been refreshed; try again."],
