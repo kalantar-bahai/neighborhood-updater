@@ -13,7 +13,7 @@ The owner tests in the browser and gives direct, iterative UI feedback. Expect s
 field / tweak this diagram" requests.
 
 Terminology: *nucleus* is a focus neighborhood. *Cluster > Locality > Setting* are the locations. A nucleus can also
-have a *parent nucleus* ("pocket"). *SRP* is the Statistical Report Program, the national system of record.
+have a *parent nucleus*; the nuclei under it are its child neighbourhoods. *SRP* is the Statistical Report Program, the national system of record.
 
 ## Layout
 
@@ -113,5 +113,4 @@ credential files in the gitignored `tmp/`.
 ## Open threads
 
 - #9: centralize the field help text.
-- The Picker's nucleus hierarchy may be simplified soon, so check with the owner before investing in it.
 - SRP: each SRP neighbourhood has one **home nucleus** (`inSrp`); renames apply at once and SRP follows (cluster-notebook #39). There is one SRP, the real one: locally, only ever run cluster-notebook's worker with `--serve --fake-srp`. Moving people and activities on delete is parked (needs srp-client writes).
