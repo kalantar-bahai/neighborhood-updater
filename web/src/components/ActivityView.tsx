@@ -295,7 +295,7 @@ function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, al
   }
 
   return (
-    <FlowScreen title={`Add a ${who}`} onBack={onCancel} primary={{ label: 'Cancel', onClick: onCancel }} error={error}>
+    <FlowScreen title={`Add a ${who}`} onBack={onCancel} error={error}>
       <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
       {missing && (
         <button type="button" style={BTN} onClick={async () => {
