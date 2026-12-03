@@ -27,15 +27,14 @@ export function NucleusBadges({ r }: { r: NucleusSummary }) {
 // One nucleus in a list: name, stage and SRP badges, and "+ Add" (a child of this nucleus) where the user may create
 // one, the same as on a parent bar (owner, 2026-12-01). A tap opens the nucleus. The locality shows only where the row
 // isn't already under its locality's heading (search results).
-export default function NucleusListRow({ r, isPocket, onSelect, addChild, showLocality = false }: {
+export default function NucleusListRow({ r, onSelect, addChild, showLocality = false }: {
   r: NucleusSummary;
-  isPocket: boolean;
   onSelect: (name: string) => void;
   addChild?: AddChild;
   showLocality?: boolean;
 }) {
   return (
-    <div className={`picker-item${isPocket ? ' pocket-item' : ''}`} onClick={() => onSelect(r.nucleus)}>
+    <div className="picker-item" onClick={() => onSelect(r.nucleus)}>
       <div>
         <div className="name">
           <span>{r.nucleus}</span>
