@@ -16,7 +16,7 @@ describe('toForm', () => {
   it('turns missing values into empty inputs', () => {
     const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }));
     expect(f).toEqual({
-      firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '',
+      firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '', estAge: '',
       address: '', phones: [], emails: [], devotionalHost: null, items: {}, contacts: [],
     });
   });
@@ -54,6 +54,14 @@ describe('diffForm', () => {
     expect(diffForm(before, { ...before })).toEqual({});
     expect(diffForm(form(), form({ ageMode: 'year', birthYear: '1992' }))).toEqual({ estimatedBirthYear: 1992 });
     expect(diffForm(before, { ...before, ageMode: 'birthdate', birthdate: '1990-04-02' })).toEqual({ birthdate: '1990-04-02' });
+  });
+  it('sends an estimated age as the estimated birth year it works out to (#288)', () => {
+    const before = form({ ageMode: 'year', birthdate: '', birthYear: '1990' });
+    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '30' }, '2026-12-04')).toEqual({ estimatedBirthYear: 1996 });
+    // The same year as on record: nothing to send.
+    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '36' }, '2026-12-04')).toEqual({});
+    // A bad age is never sent (validateForm stops the save).
+    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '130' }, '2026-12-04')).toEqual({});
   });
   it('clears the address and the devotional host', () => {
     expect(diffForm(form(), form({ address: '' }))).toEqual({ address: null });
@@ -99,6 +107,14 @@ describe('validateForm', () => {
       expect(v({ ageMode: 'year', birthYear })).toEqual({ birthYear: 'Enter a year like 1990' });
     }
     expect(v({ ageMode: 'year', birthYear: '2026' })).toEqual({});
+  });
+  it('checks the estimated age (#288)', () => {
+    for (const estAge of ['-1', '121', '7.5', 'ten']) {
+      expect(v({ ageMode: 'age', estAge })).toEqual({ estAge: 'Enter an age from 0 to 120.' });
+    }
+    expect(v({ ageMode: 'age', estAge: '0' })).toEqual({});
+    expect(v({ ageMode: 'age', estAge: '120' })).toEqual({});
+    expect(v({ ageMode: 'age', estAge: '' })).toEqual({ estAge: 'Enter a birthdate or an estimated birth year' });
   });
   it('keeps the address of someone in SRP', () => {
     expect(v({ address: '  ' })).toEqual({ address: 'Enter an address' });
@@ -212,6 +228,8 @@ describe('hasChanges', () => {
     expect(hasChanges(form(), form({ sex: '' }))).toBe(true);
     expect(hasChanges(form(), form({ birthdate: '' }))).toBe(true);
     expect(hasChanges(form(), form({ ageMode: 'year', birthYear: '' }))).toBe(true);
+    // A bad estimated age sends nothing, but Save is offered so the range message can show (#288).
+    expect(hasChanges(form(), form({ ageMode: 'age', estAge: '130' }), '2026-12-04')).toBe(true);
     expect(hasChanges(form({ sex: '' }), form({ sex: '' }))).toBe(false);
   });
 });
@@ -259,6 +277,11 @@ describe('ageText (shown, never sent)', () => {
   });
   it('an estimated birth year gives an approximate age', () => {
     expect(at({ ageMode: 'year', birthYear: '1990' })).toBe('about 36');
+  });
+  it('an estimated age shows the year it works out to (#288)', () => {
+    expect(at({ ageMode: 'age', estAge: '30' })).toBe('→ born about 1996');
+    expect(at({ ageMode: 'age', estAge: '' })).toBeNull();
+    expect(at({ ageMode: 'age', estAge: '130' })).toBeNull();
   });
   it('nothing for an empty, unfinished, unreadable or future date', () => {
     expect(at({ ageMode: 'birthdate', birthdate: '' })).toBeNull();
