@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hostsPlusFacilitators } from '@/lib/homeCount';
 import { srpStateFor } from '@/lib/srp';
 import { getCurrentUserEmail } from '@/lib/clerkUser';
 import { getAdminClusters, getAllNuclei, getClusters } from '@/lib/clusterNotebook';
@@ -59,6 +60,7 @@ export async function GET() {
         nucleusType:   cn.nucleusType ?? '',
         srpAction:     cn.srpAction?.action ?? null,
         srpChanged:    cn.srpAction?.srpChanged ?? false,
+        hostsPlusFacilitators: hostsPlusFacilitators(cn.namedCounts),
         srpState:      srpStateFor(cn.nucleusType ?? '', cn.inSrp, cn.srpAction ?? null, cn.location?.type),
         stage:         cn.stage ?? '',
       };

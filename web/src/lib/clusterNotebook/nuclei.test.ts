@@ -50,12 +50,15 @@ describe('getAllNuclei', () => {
     expect(q).not.toContain('parentNucleus');
     expect(q).toContain('myPermissions { canRead canWrite canChangeIdentity canDelete canAssignRoles assignableRoles }');
     expect(q).toContain('inSrp srpAction { action status srpChanged }');
+    // The Home card's number (#292): just these two named counts, batched by cluster-notebook (their #253).
+    expect(q).toContain('namedCounts { devotionalHosts educationalFacilitators }');
     for (const unused of ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles', 'populationMakeup',
       'growthMilestone', 'auxiliaryBoardMembers', 'srpName', 'requestedAt', 'individuals', 'createableEntityTypes']) {
       expect(q).not.toContain(unused);
     }
-    // The list leaves out the Overview estimates: nothing on the home page reads them.
+    // The list leaves out the Overview estimates and the other named counts: nothing on the home page reads them.
     expect(body.query).not.toContain('inConversation');
+    expect(body.query).not.toContain('protagonists');
   });
 
   test('returns an empty array when there are no nuclei', async () => {
