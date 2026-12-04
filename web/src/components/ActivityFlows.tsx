@@ -7,6 +7,7 @@ import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
+import { AGE_RANGE_ERROR, agePreview, yearFromAge } from '@/lib/estimatedAge';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
@@ -409,6 +410,18 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
   const [sex, setSex] = useState<'' | 'FEMALE' | 'MALE'>('');
   const [birthdate, setBirthdate] = useState('');
   const [birthYear, setBirthYear] = useState('');
+  // An estimated age, sent as the estimated birth year it works out to (#288).
+  const [estAge, setEstAge] = useState('');
+  const today = localToday(new Date());
+  const ageYear = yearFromAge(estAge, today);
+  const preview = agePreview(estAge, today);
+  // Filling one of the three clears the other two.
+  const pickAge = (which: 'date' | 'year' | 'age', v: string) => {
+    if (error === AGE_RANGE_ERROR) setError('');
+    if (which === 'date') setBirthdate(v); else if (v) setBirthdate('');
+    if (which === 'year') setBirthYear(v); else if (v) setBirthYear('');
+    if (which === 'age') setEstAge(v); else if (v) setEstAge('');
+  };
   const [place, setPlace] = useState<{ ask: boolean; localities: { id: string; name: string }[] } | null>(null);
   const [localityId, setLocalityId] = useState('');
   const [error, setError] = useState('');
@@ -421,9 +434,10 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
   }, [nucleus]);
 
   async function save() {
+    if (ageYear === 'invalid') { setError(AGE_RANGE_ERROR); return; }
     setSaving(true);
     setError('');
-    const year = birthYear.trim() ? Number(birthYear) : undefined;
+    const year = birthYear.trim() ? Number(birthYear) : ageYear ?? undefined;
     const res = await sendJson('/api/activities/new-person', 'POST', {
       nucleus, firstName, familyName, sex, ...(birthdate ? { birthdate } : {}), ...(year !== undefined ? { estimatedBirthYear: year } : {}),
       ...(place?.ask ? { localityId } : {}),
@@ -447,12 +461,16 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
       </fieldset>
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <label style={{ ...FIELD, flex: 1, minWidth: 150 }}>Birth date
-          <input type="date" value={birthdate} onChange={e => { setBirthdate(e.target.value); if (e.target.value) setBirthYear(''); }} style={INPUT} />
+          <input type="date" value={birthdate} onChange={e => pickAge('date', e.target.value)} style={INPUT} />
         </label>
         <label style={{ ...FIELD, width: 110 }}>or year
-          <input inputMode="numeric" value={birthYear} placeholder="e.g. 2017" onChange={e => { setBirthYear(e.target.value); if (e.target.value) setBirthdate(''); }} style={INPUT} />
+          <input inputMode="numeric" value={birthYear} placeholder="e.g. 2017" onChange={e => pickAge('year', e.target.value)} style={INPUT} />
+        </label>
+        <label style={{ ...FIELD, width: 110 }}>or est. age
+          <input inputMode="numeric" value={estAge} placeholder="e.g. 8" maxLength={3} onChange={e => pickAge('age', e.target.value)} style={INPUT} />
         </label>
       </div>
+      {preview && <div style={{ fontSize: 14, color: '#718096', marginTop: -4 }}>{preview}</div>}
       {place?.ask && (
         <label style={FIELD}>Locality where they live
           <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>
