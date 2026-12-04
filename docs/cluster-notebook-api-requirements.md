@@ -616,6 +616,10 @@ type NamedCounts {
   - `memberCount` stays this nucleus's own; the app uses it for the type-change prompts.
 - **Cost:** about 7 SQL statements whatever the group size. The app re-reads `memberCount` and `namedCounts` after
   every change on the page, through `GET /api/nucleus/counts`.
+- **On the Home list (#292, confirmed 2026-12-04):** `nuclei { namedCounts { devotionalHosts educationalFacilitators } }`
+  gives each card its number (hosts + facilitators). cluster-notebook batches it for the whole list in
+  `nucleus_batch` (their #253); before that each nucleus cost about 7 statements. A Network or Population counts
+  itself alone (`nucleiCounted` 1); the counts are never null.
 
 ## Parent nucleus rules, confirmed with cluster-notebook 2026-11-27
 

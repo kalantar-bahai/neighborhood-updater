@@ -3,6 +3,7 @@
 import React from 'react';
 import { NucleusSummary } from '@/types';
 import { NucleusSrpDot } from './SrpBadge';
+import { HOSTS_PLUS_FACILITATORS_LABEL } from '@/lib/homeCount';
 import AddHere from './AddHere';
 import type { AddChild } from './NucleusGroup';
 
@@ -14,9 +15,19 @@ export function typeBadgeStyle(nucleusType: string): React.CSSProperties {
   return {};
 }
 
-// A nucleus's stage badge, the same on a list row and on a parent bar (#177).
+// A nucleus's number and stage badge, the same on a list row and on a parent bar (#177). The number is named
+// devotional hosts + educational facilitators (owner 2026-12-04, #292); hover or long-press says so.
 export function NucleusBadges({ r }: { r: NucleusSummary }) {
-  return r.stage ? <span className="stage-badge" style={typeBadgeStyle(r.nucleusType)}>{r.stage}</span> : null;
+  return (
+    <>
+      {r.hostsPlusFacilitators !== null && (
+        <span className="home-count" title={HOSTS_PLUS_FACILITATORS_LABEL} aria-label={`${r.hostsPlusFacilitators} ${HOSTS_PLUS_FACILITATORS_LABEL}`}>
+          {r.hostsPlusFacilitators}
+        </span>
+      )}
+      {r.stage && <span className="stage-badge" style={typeBadgeStyle(r.nucleusType)}>{r.stage}</span>}
+    </>
+  );
 }
 
 // The SRP dot right after a nucleus's name, on a list row and a parent bar (owner 2026-12-04, #292).

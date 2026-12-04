@@ -238,6 +238,7 @@
 .picker-item:hover { border-color: #4299e1; background: #ebf8ff; }
 .picker-item .name { font-weight: 600; font-size: 13px; }
 .picker-item .sub { font-size: 11px; color: #718096; margin-top: 1px; }
+.home-count { font-size: 12px; font-weight: 600; color: #718096; flex-shrink: 0; }
 .stage-badge { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #c6f6d5; color: #276749; flex-shrink: 0; }
 
 /* ── States ───────────────────────────────────────────────────────────────── */

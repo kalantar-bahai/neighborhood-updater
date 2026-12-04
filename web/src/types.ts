@@ -27,6 +27,8 @@ export interface NucleusSummary {
   srpAction: 'create' | 'rename' | 'delete' | null;
   // srpAction's srpChanged: a failed action SRP may already hold shows a yellow dot, not red (#292).
   srpChanged: boolean;
+  // Named devotional hosts + educational facilitators (lib/homeCount.ts); null when the list gave no counts.
+  hostsPlusFacilitators: number | null;
   stage: string;
 }
 

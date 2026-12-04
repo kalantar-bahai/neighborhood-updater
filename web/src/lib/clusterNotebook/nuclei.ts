@@ -201,6 +201,8 @@ export interface NucleusSummary {
   // specifically so a list of nuclei costs one request, not one per nucleus). createableEntityTypes isn't read here:
   // Home takes it from the clusters (getClusters); the page's checks use the other six.
   myPermissions: Omit<PermissionSet, 'createableEntityTypes'>;
+  // The Home card's number (#292). Confirmed with cluster-notebook 2026-12-04: batched for the list (their #253).
+  namedCounts?: Pick<NamedCounts, 'devotionalHosts' | 'educationalFacilitators'> | null;
 }
 
 // Deliberately not `extends ClusterFields` -- same reasoning as NucleusSummary not
@@ -342,6 +344,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
         location { type id localityId }
         myPermissions { canRead canWrite canChangeIdentity canDelete canAssignRoles assignableRoles }
         inSrp srpAction { action status srpChanged }
+        namedCounts { devotionalHosts educationalFacilitators }
       }
     }
   `;
