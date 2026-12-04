@@ -139,6 +139,15 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // the accounts route turns it into a warning (removeAccessReply), so this entry is only a fallback.
   INVITE_AGAIN: { status: 409, message: 'Their login was deleted. Invite them again.' },
   LOGIN_NOT_DELETED: { status: 502, message: LOGIN_NOT_DELETED_TEXT },
+  // Confirmed with cluster-notebook 2026-12-04 (their #251): deletePerson's refusals. The delete route words them
+  // (DELETE_PERSON_MESSAGES in admin.ts); anywhere else cluster-notebook's own text is shown.
+  IN_SRP: { status: 409, message: null },
+  MAY_BE_IN_SRP: { status: 409, message: null },
+  ON_ITS_WAY_TO_SRP: { status: 409, message: null },
+  HAS_LOGIN: { status: 409, message: null },
+  HOUSEHOLD_MEMBERS: { status: 409, message: null },
+  ON_A_ROSTER: { status: 409, message: null },
+  IN_USE: { status: 409, message: null },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.

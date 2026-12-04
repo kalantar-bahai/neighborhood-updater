@@ -1,5 +1,5 @@
 // Admin page: pure decisions, tested in admin.test.ts.
-import type { AccountInfo, AdminCluster, AdminPerson, AdminPlace, HiddenPerson, Invitation, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
+import type { AccountInfo, AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, Invitation, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
 import { AGE_LABELS, formatDate, refusalText, roleLabel } from './people';
 import { individualDisplayName } from './personName';
 
@@ -282,4 +282,44 @@ export function nextLogCursor(page: LogEntry[]): { before: string; beforeId: str
 export function mergeLogPages(have: LogEntry[], page: LogEntry[]): LogEntry[] {
   const seen = new Set(have.map(e => e.id));
   return [...have, ...page.filter(e => !seen.has(e.id))];
+}
+
+// ---- People not in SRP: SRP status and delete (#290, cluster-notebook #251, owner's Q87) ----
+
+// The words behind each dot (hover or long-press).
+export function srpStatusLabel(status: SrpPersonStatus, reason: string | null | undefined): string {
+  if (status === 'IN_SRP') return 'In SRP';
+  if (status === 'NOT_GOING') return 'Not going to SRP';
+  if (reason === 'ON_ITS_WAY_TO_SRP') return 'Scheduled for SRP: on its way';
+  if (reason === 'MAY_BE_IN_SRP') return 'Scheduled for SRP: may already be in SRP';
+  return 'Scheduled for SRP';
+}
+
+// Why someone can't be deleted, by deletePerson's refusal code (cluster-notebook's reasons in plain words).
+const DELETE_REASONS: Record<string, string> = {
+  IN_SRP: 'SRP has this person.',
+  MAY_BE_IN_SRP: 'a change sent to SRP may already have added this person.',
+  ON_ITS_WAY_TO_SRP: 'a change waiting to be sent would add this person to SRP.',
+  HAS_LOGIN: 'this person has a login, so they may have made changes here.',
+  INVITATION_PENDING: 'this person has a pending invitation. Cancel it first.',
+  HOUSEHOLD_MEMBERS: 'this person shares a household. Take them out of it first.',
+  ON_A_ROSTER: 'this person is on an activity roster.',
+  IN_USE: 'something else here still refers to this person.',
+  NOT_FOUND: 'this person no longer exists.',
+};
+const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** The grey line on a row that has no Delete: "Can't delete: <reason>". */
+export function deleteRefusalText(code: string): string {
+  if (code === 'FORBIDDEN') return "Can't delete: you don't have permission to delete this person.";
+  const reason = DELETE_REASONS[code];
+  return reason ? `Can't delete: ${reason}` : "Can't delete this person here.";
+}
+
+/** The delete route's wording for a refusal at send time; FORBIDDEN keeps the route's own 403 text. */
+export const DELETE_PERSON_MESSAGES: Partial<Record<string, string>> =
+  Object.fromEntries(Object.entries(DELETE_REASONS).map(([code, reason]) => [code, capitalize(reason)]));
+
+export function deletePersonConfirm(name: string): [string, string] {
+  return [`Delete ${name}? This can't be undone.`, 'Their roles, contacts, items and notes here are deleted too.'];
 }

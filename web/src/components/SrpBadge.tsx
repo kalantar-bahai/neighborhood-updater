@@ -58,3 +58,17 @@ export function SrpDot({ state, action }: { state: SrpState | null; action?: Srp
     />
   );
 }
+
+// The admin People not in SRP list's dot (#290, owner's Q87): the People card's colours plus yellow for someone a
+// change will (or may already) add to SRP. `label` is the words behind it (srpStatusLabel).
+export function PersonStatusDot({ status, label }: { status: 'IN_SRP' | 'SCHEDULED' | 'NOT_GOING'; label: string }) {
+  const color = status === 'IN_SRP' ? DOT.green : status === 'SCHEDULED' ? DOT.amber : DOT.red;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: color, marginLeft: 4, verticalAlign: 'middle', flexShrink: 0 }}
+    />
+  );
+}

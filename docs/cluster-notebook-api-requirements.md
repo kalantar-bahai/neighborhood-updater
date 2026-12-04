@@ -453,6 +453,16 @@ type LogEntry { id: String!  occurredAt: DateTime!  actor: PersonSummary  mutati
 ```
 
 - `peopleNotInSrp`: people **placed** in the cluster with no SRP link (holding a role there doesn't count); ordered by family name, first name (case-insensitive), id.
+- **SRP status and delete** (cluster-notebook #251, confirmed 2026-12-04, owner's Q87). `AdminPerson` gains
+  `srpStatus: SrpPersonStatus!` (`IN_SRP` green, `SCHEDULED` yellow, `NOT_GOING` red), `srpStatusReason`
+  (`ON_ITS_WAY_TO_SRP` or `MAY_BE_IN_SRP` for SCHEDULED, else null) and `deleteRefusal` (null = this caller may
+  delete now, else the code `deletePerson` would return; FORBIDDEN without permission). They cost a few queries per
+  row, so we select them on `peopleNotInSrp` only. `deletePerson(individualId: String!): Boolean!` is for an
+  Administrator or the CSO of the person's cluster; it removes their roles, hides, items, contacts, cautions,
+  space-record entries and past invitations, drops their waiting SRP edits, and archives a household left empty; the
+  change log keeps their history. Refusal codes: NOT_FOUND, FORBIDDEN, IN_SRP, MAY_BE_IN_SRP, ON_ITS_WAY_TO_SRP,
+  HAS_LOGIN, INVITATION_PENDING, HOUSEHOLD_MEMBERS, ON_A_ROSTER, IN_USE (worded in `lib/admin.ts`). We offer Delete
+  only when `deleteRefusal` is null and show the reason otherwise.
 - `changeLog`: newest first (`occurredAt` desc, `id` desc). Keyset: strictly older than (`before`, `beforeId`); for Older pass the last row's `occurredAt` and `id`. `limit` 1..500 else `BAD_INPUT`; `beforeId` without `before` is `BAD_INPUT`.
 - `entityType` is one of `cluster, locality, setting, nucleus, individual, role_in_ne, person_hide, invitation, account`. `changeType` is one of `create, update, delete`.
 - `changes` is `{ field: { old, new } }`; create has `old` null, delete has `new` null, update lists only changed fields; timestamps are ISO strings.
