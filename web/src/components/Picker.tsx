@@ -157,7 +157,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       </PageHeader>
 
       <div style={{ padding: '8px 0' }}>
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search nuclei or addresses…" aria-label="Search nuclei"
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search…" aria-label="Search nuclei"
           style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
       </div>
 
