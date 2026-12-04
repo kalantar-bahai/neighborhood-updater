@@ -1,32 +1,5 @@
 import type { SrpAction } from '@/lib/clusterNotebook';
-import { srpBadge, type SrpState } from '@/lib/srp';
-
-const COLORS = {
-  green: { color: '#2f855a', background: '#f0fff4' },
-  amber: { color: '#b7791f', background: '#fffff0' },
-  red: { color: '#c53030', background: '#fff5f5' },
-  grey: { color: '#718096', background: '#f7fafc' },
-} as const;
-
-export default function SrpBadge({ state, action }: { state: SrpState | null; action?: SrpAction['action'] }) {
-  if (!state) return null;
-  const { label, color } = srpBadge(state, action);
-  return (
-    <span
-      style={{
-        ...COLORS[color],
-        fontSize: 11,
-        fontWeight: 700,
-        padding: '2px 8px',
-        borderRadius: 10,
-        flexShrink: 0,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {label}
-    </span>
-  );
-}
+import { nucleusSrpDot, srpBadge, type SrpState } from '@/lib/srp';
 
 // Experiment (2026-11-18): a small coloured dot beside the Location label, as a
 // lighter alternative to the SRP status tag. Hover/long-press shows the words.
@@ -47,8 +20,17 @@ export function PersonSrpDot({ inSrp }: { inSrp: boolean }) {
 }
 
 export function SrpDot({ state, action }: { state: SrpState | null; action?: SrpAction['action'] }) {
-  if (!state) return null;
-  const { label, color } = srpBadge(state, action);
+  return <ColorDot dot={state ? srpBadge(state, action) : null} />;
+}
+
+// A nucleus's dot on the Home list, right after its name (#292).
+export function NucleusSrpDot({ state, action, srpChanged }: { state: SrpState | null; action: SrpAction['action'] | null; srpChanged: boolean }) {
+  return <ColorDot dot={nucleusSrpDot(state, action, srpChanged)} />;
+}
+
+function ColorDot({ dot }: { dot: { label: string; color: keyof typeof DOT } | null }) {
+  if (!dot) return null;
+  const { label, color } = dot;
   return (
     <span
       role="img"

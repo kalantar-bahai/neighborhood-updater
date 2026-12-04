@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LocalityOption, PermissionSet, SrpAction } from './clusterNotebook';
-import { canRenameNucleus, pendingIdentityLocks, createPayload, deleteNotice, effectivePermissions, findNameClash, nextNameAfterRename, pushToSrpMode, reloadOutcome, srpBadge, srpDetailMessage, srpOutOfStepMessage, srpStateFor } from './srp';
+import { canRenameNucleus, pendingIdentityLocks, createPayload, deleteNotice, effectivePermissions, findNameClash, nextNameAfterRename, pushToSrpMode, reloadOutcome, srpBadge, nucleusSrpDot, srpDetailMessage, srpOutOfStepMessage, srpStateFor } from './srp';
 
 const act = (over: Partial<SrpAction> = {}): SrpAction => ({
   action: 'create', status: 'pending', requestedAt: '2026-11-16T00:00:00Z', error: null, individuals: null, activities: null, srpChanged: false, ...over,
@@ -306,5 +306,22 @@ describe('pendingIdentityLocks', () => {
     for (const s of ['IN_SRP', 'REFUSED', 'FAILED', 'LOCAL_ONLY', null] as const) {
       expect(pendingIdentityLocks(s, 'create')).toEqual({ location: false, type: false });
     }
+  });
+});
+
+describe('nucleusSrpDot (Home cards, #292)', () => {
+  it('is green in SRP, yellow on its way, red otherwise', () => {
+    expect(nucleusSrpDot('IN_SRP', null, false)).toEqual({ label: 'In SRP', color: 'green' });
+    expect(nucleusSrpDot('PENDING', 'create', false)).toEqual({ label: 'SRP pending', color: 'amber' });
+    expect(nucleusSrpDot('PENDING', 'delete', false)).toEqual({ label: 'Deleting in SRP', color: 'amber' });
+    expect(nucleusSrpDot('REFUSED', 'create', false)).toEqual({ label: 'SRP refused', color: 'red' });
+    expect(nucleusSrpDot('FAILED', 'create', false)).toEqual({ label: 'SRP error', color: 'red' });
+    expect(nucleusSrpDot('LOCAL_ONLY', null, false)).toEqual({ label: 'Not in SRP', color: 'red' });
+  });
+  it('is yellow when a failed action may already be in SRP', () => {
+    expect(nucleusSrpDot('FAILED', 'rename', true)).toEqual({ label: 'Check SRP: it may already have this change', color: 'amber' });
+  });
+  it('shows nothing for a nucleus SRP does not track', () => {
+    expect(nucleusSrpDot(null, null, false)).toBeNull();
   });
 });

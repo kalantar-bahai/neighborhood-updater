@@ -2,7 +2,7 @@
 
 import { NucleusSummary } from '@/types';
 import type { ChildNode } from '@/lib/children';
-import NucleusListRow, { NucleusBadges } from './NucleusListRow';
+import NucleusListRow, { NameSrpDot, NucleusBadges } from './NucleusListRow';
 import AddHere from './AddHere';
 
 // Nuclei under a parent, as the home page shows them: a row each, or, for one with children of its own, a parent bar
@@ -59,6 +59,7 @@ export default function NucleusGroup({ label, row, nodes, onSelect, openState, k
         >▶</span>
         <span className="parent-name" onClick={row ? () => onSelect(row.nucleus) : toggle}>
           {label}
+          {row && <NameSrpDot r={row} />}
           {row && addChild?.can(row.nucleus) && <AddHere where={row.nucleus} onClick={() => addChild.open(row.nucleus)} />}
         </span>
         {row && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><NucleusBadges r={row} /></span>}

@@ -58,6 +58,7 @@ export async function GET() {
         localityId:    localityIdOf(cn.location),
         nucleusType:   cn.nucleusType ?? '',
         srpAction:     cn.srpAction?.action ?? null,
+        srpChanged:    cn.srpAction?.srpChanged ?? false,
         srpState:      srpStateFor(cn.nucleusType ?? '', cn.inSrp, cn.srpAction ?? null, cn.location?.type),
         stage:         cn.stage ?? '',
       };

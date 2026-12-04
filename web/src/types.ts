@@ -25,6 +25,8 @@ export interface NucleusSummary {
   nucleusType: string;
   srpState: SrpState | null;
   srpAction: 'create' | 'rename' | 'delete' | null;
+  // srpAction's srpChanged: a failed action SRP may already hold shows a yellow dot, not red (#292).
+  srpChanged: boolean;
   stage: string;
 }
 
