@@ -57,6 +57,23 @@ export function srpBadge(
   }
 }
 
+export type SrpDotInfo = { label: string; color: 'green' | 'amber' | 'red' };
+
+// The dot after a nucleus's name on the Home list (owner 2026-12-04, #292): green in SRP, yellow on its way, red
+// otherwise. Confirmed with cluster-notebook 2026-12-04: a failed action with srpChanged may already be in SRP, so it
+// shows yellow, not red. null for a nucleus SRP doesn't track (not a Neighborhood).
+export function nucleusSrpDot(
+  state: SrpState | null,
+  action: SrpAction['action'] | null,
+  srpChanged: boolean,
+): SrpDotInfo | null {
+  if (!state) return null;
+  if (state === 'FAILED' && srpChanged) return { label: 'Check SRP: it may already have this change', color: 'amber' };
+  if (state === 'LOCAL_ONLY') return { label: 'Not in SRP', color: 'red' };
+  const { label, color } = srpBadge(state, action ?? undefined);
+  return { label, color: color === 'grey' ? 'red' : color };
+}
+
 // inStep: SRP already has the nucleus's current name (srpName === name). A refused or failed rename is then
 // moot -- e.g. the user renamed back to adopt SRP's name, which queues nothing and leaves the old srpAction.
 export function srpDetailMessage(state: SrpState, srpAction: SrpAction | null | undefined, inStep = false): string | null {
