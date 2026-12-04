@@ -29,13 +29,15 @@ const CHOICE: React.CSSProperties = { display: 'flex', alignItems: 'center', gap
 
 // Each form field and the PersonField its sending state is kept under.
 const SYNC_FIELD: Partial<Record<keyof FormErrors, PersonField>> = {
-  firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', birthYear: 'BIRTHDATE',
+  firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', birthYear: 'BIRTHDATE', estAge: 'BIRTHDATE',
   address: 'ADDRESS', phones: 'PHONES', emails: 'EMAILS', devotionalHost: 'DEVOTIONAL_HOST',
 };
 // The order fields appear in, for focusing the first one with an error.
-const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'address', 'phones', 'emails', 'contacts', 'devotionalHost'];
+const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'estAge', 'address', 'phones', 'emails', 'contacts', 'devotionalHost'];
 // How often to re-read while a change is on its way to SRP (the same as moves).
 const POLL_MS = 10_000;
+// The input an age error shows under, by how the age is entered.
+const AGE_FIELD = { birthdate: 'birthdate', year: 'birthYear', age: 'estAge' } as const;
 const inputId = (f: keyof FormErrors) => `person-edit-${f}`;
 const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 // Ties an input to its note, so a screen reader reads the error when the input gets focus.
@@ -86,7 +88,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const refreshed = useEffectEvent((next: PersonDetails) => {
     if (sending.current) return;
     setSaved(next);
-    if (!hasChanges(baseline, form)) {
+    if (!hasChanges(baseline, form, localToday())) {
       const nextForm = toForm(next);
       setBaseline(nextForm);
       setForm(nextForm);
@@ -102,9 +104,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     return () => clearInterval(timer);
   }, [waiting, nucleus, details.individual.id]);
 
-  const patch = diffForm(baseline, form);
+  const patch = diffForm(baseline, form, localToday());
   const age = ageText(form, localToday());
-  const dirty = hasChanges(baseline, form);
+  const dirty = hasChanges(baseline, form, localToday());
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
@@ -205,7 +207,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       if (err.kind === 'unconfirmed') unconfirmed.current = true;
       const field = err.kind === 'refused' && err.code ? CODE_FIELD[err.code] : undefined;
       if (field) {
-        const shown = field === 'birthdate' && form.ageMode === 'year' ? 'birthYear' : field;
+        const shown = field === 'birthdate' ? AGE_FIELD[form.ageMode] : field;
         setErrors(x => ({ ...x, [shown]: saveFailureMessage(err) }));
         // Bring it into view: on a phone the field may be scrolled away from the Save bar.
         setTimeout(() => document.getElementById(inputId(shown))?.focus(), 0);
@@ -286,19 +288,22 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age</legend>
           <div role="group" aria-label="Enter age as" style={{ display: 'flex' }}>
-            {([['birthdate', 'Birthdate'], ['year', 'Estimated birth year']] as const).map(([mode, text], i) => (
+            {([['birthdate', 'Birthdate'], ['year', 'Estimated birth year'], ['age', 'Estimated age']] as const).map(([mode, text], i, all) => (
               <button key={mode} type="button" disabled={saving} aria-pressed={form.ageMode === mode}
-                onClick={() => { set('ageMode', mode); setErrors(e => ({ ...e, birthdate: undefined, birthYear: undefined })); }}
+                onClick={() => { set('ageMode', mode); setErrors(e => ({ ...e, birthdate: undefined, birthYear: undefined, estAge: undefined })); }}
                 style={{
                   ...btn(form.ageMode === mode ? '#3182ce' : 'white', form.ageMode === mode ? 'white' : '#4a5568', '#3182ce'),
-                  fontSize: 14, padding: '6px 12px',
-                  borderRadius: i === 0 ? '6px 0 0 6px' : '0 6px 6px 0',
+                  fontSize: 14, padding: '6px 10px', flex: '1 1 auto', lineHeight: 1.2,
+                  borderRadius: i === 0 ? '6px 0 0 6px' : i === all.length - 1 ? '0 6px 6px 0' : 0,
                 }}>{text}</button>
             ))}
           </div>
           {/* The age worked out from what is typed, grey and read-only: it is never sent (owner, 2026-11-30). */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {form.ageMode === 'birthdate' ? (
+            {form.ageMode === 'age' ? (
+              <input id={inputId('estAge')} {...describe('estAge', errorFor('estAge'))} inputMode="numeric" aria-label="Estimated age" placeholder="e.g. 30" maxLength={3}
+                value={form.estAge} disabled={saving} autoComplete="off" style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('estAge', ev.target.value)} />
+            ) : form.ageMode === 'birthdate' ? (
               <input id={inputId('birthdate')} {...describe('birthdate', errorFor('birthdate'))} type="date" aria-label="Birthdate" value={form.birthdate} max={localToday()} disabled={saving}
                 style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('birthdate', ev.target.value)} />
             ) : (
@@ -307,7 +312,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             )}
             {age && <span style={{ fontSize: 14, color: '#718096', whiteSpace: 'nowrap' }}>{age}</span>}
           </div>
-          <Note id={noteId(form.ageMode === 'birthdate' ? 'birthdate' : 'birthYear')} error={errorFor(form.ageMode === 'birthdate' ? 'birthdate' : 'birthYear')} note={noteFor('birthdate')} />
+          <Note id={noteId(AGE_FIELD[form.ageMode])} error={errorFor(AGE_FIELD[form.ageMode])} note={noteFor('birthdate')} />
         </fieldset>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

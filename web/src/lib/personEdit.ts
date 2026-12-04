@@ -1,13 +1,16 @@
 import { HELD_TEXT } from './people';
 import { entryInput, sortEntries, type YearEntry, type YearEntryInput } from './itemEntries';
+import { AGE_RANGE_ERROR, bornAboutText, yearFromAge } from './estimatedAge';
+import { localToday } from './activityEdit';
 
 // The person edit form (People card, "Edit details"): its values as typed, what a save sends, the checks
 // before sending, and the note under each field. Browser-safe: no server imports.
 
 export type Sex = 'FEMALE' | 'MALE';
 export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
-// How the age is entered: a full birthdate, or an estimated birth year (SRP keeps an estimated year, not an age).
-export type AgeMode = 'birthdate' | 'year';
+// How the age is entered: a full birthdate, an estimated birth year, or an estimated age (SRP keeps an estimated
+// year, not an age, so an age is sent as the year it works out to: #288).
+export type AgeMode = 'birthdate' | 'year' | 'age';
 // Confirmed with cluster-notebook 2026-12-02 (stage 3): a person's contacts (usually a child's parents), kept in our
 // app only, never sent to SRP. One phone and one email each; a name, phone or email is needed.
 export type Relationship = 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER';
@@ -58,7 +61,7 @@ export type ItemValueInput = {
 
 export interface PersonForm {
   firstName: string; familyName: string; sex: Sex | '';
-  ageMode: AgeMode; birthdate: string; birthYear: string;
+  ageMode: AgeMode; birthdate: string; birthYear: string; estAge: string;
   address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
   // Editable items only, keyed by definitionId: a read-only item is shown, never sent.
   items: Record<string, ItemEntry>;
@@ -84,6 +87,7 @@ export function toForm(d: PersonFormSource): PersonForm {
     ageMode: d.birthdate === null || estimated ? 'year' : 'birthdate',
     birthdate: d.birthdate && !estimated ? d.birthdate : '',
     birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
+    estAge: '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
     items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, {
       kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])], ...(i.kind === 'ENTRIES' ? { entries: sortEntries(i.entries ?? []) } : {}),
@@ -123,13 +127,21 @@ function cleanContacts(rows: ContactRow[]): ContactInput[] {
   }));
 }
 
-// The age as entered, or null when none.
-function age(f: PersonForm): { birthdate: string } | { year: string } | null {
+// The age as entered, or null when none. An estimated age becomes the year it works out to; a bad one stays
+// { badAge } so validateForm can word it and diffForm never sends it.
+function age(f: PersonForm, today: string): { birthdate: string } | { year: string } | { badAge: string } | null {
   if (f.ageMode === 'birthdate') return f.birthdate.trim() ? { birthdate: f.birthdate.trim() } : null;
+  if (f.ageMode === 'age') {
+    const year = yearFromAge(f.estAge, today);
+    if (year === null) return null;
+    return year === 'invalid' ? { badAge: f.estAge.trim() } : { year: String(year) };
+  }
   return f.birthYear.trim() ? { year: f.birthYear.trim() } : null;
 }
 
-export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPatch {
+const ERROR_FIELD = { birthdate: 'birthdate', year: 'birthYear', age: 'estAge' } as const;
+
+export function diffForm(before: PersonForm, after: PersonForm, today: string = localToday(new Date())): PersonDetailsPatch {
   const patch: PersonDetailsPatch = {};
   const first = after.firstName.trim();
   if (first !== before.firstName.trim()) patch.firstName = first;
@@ -137,8 +149,8 @@ export function diffForm(before: PersonForm, after: PersonForm): PersonDetailsPa
   if (family !== before.familyName.trim()) patch.familyName = family || null;
   if (after.sex !== before.sex && after.sex !== '') patch.sex = after.sex;
 
-  const a = age(after), b = age(before);
-  if (a && JSON.stringify(a) !== JSON.stringify(b)) {
+  const a = age(after, today), b = age(before, today);
+  if (a && !('badAge' in a) && JSON.stringify(a) !== JSON.stringify(b)) {
     if ('birthdate' in a) patch.birthdate = a.birthdate;
     else patch.estimatedBirthYear = Number(a.year);
   }
@@ -186,15 +198,19 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
   if (!f.firstName.trim()) errors.firstName = 'Enter a first name';
   if (!f.sex && (opts.inSrp || before.sex)) errors.sex = 'Choose one';
 
-  const a = age(f);
-  const ageField = f.ageMode === 'birthdate' ? 'birthdate' : 'birthYear';
+  const a = age(f, opts.today);
+  const ageField = ERROR_FIELD[f.ageMode];
   // An age already on record and left alone isn't checked: an old value the checks reject must not block saving
   // other changes (#173).
-  const ageUnchanged = a !== null && JSON.stringify(a) === JSON.stringify(age(before));
+  const ageUnchanged = a !== null && JSON.stringify(a) === JSON.stringify(age(before, opts.today));
   if (!a) {
-    if (opts.inSrp || age(before)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
+    if (opts.inSrp || age(before, opts.today)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
   } else if (ageUnchanged) {
     // nothing to check
+  } else if ('badAge' in a) {
+    errors.estAge = AGE_RANGE_ERROR;
+  } else if (f.ageMode === 'age') {
+    // A whole age from 0 to 120 always gives a year in range.
   } else if ('birthdate' in a) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthdate)) errors.birthdate = 'Check the birthdate';
     else if (a.birthdate > opts.today) errors.birthdate = "Birthdate can't be in the future";
@@ -345,11 +361,13 @@ export function saveAnswerError(status: number, data: { details?: unknown; error
   return new SaveError('refused', data?.error ?? '', data?.code);
 }
 
-// Whether there is anything to save, counting an emptied sex or age: diffForm sends nothing for those, but
+// Whether there is anything to save, counting an emptied sex or age, or a bad estimated age: diffForm sends nothing for those, but
 // Save must still be offered so validation can say they are needed.
-export function hasChanges(before: PersonForm, after: PersonForm): boolean {
-  if (Object.keys(diffForm(before, after)).length > 0) return true;
-  return (before.sex !== '' && after.sex === '') || (age(before) !== null && age(after) === null);
+export function hasChanges(before: PersonForm, after: PersonForm, today: string = localToday(new Date())): boolean {
+  if (Object.keys(diffForm(before, after, today)).length > 0) return true;
+  const a = age(after, today);
+  if (a !== null && 'badAge' in a) return true;
+  return (before.sex !== '' && after.sex === '') || (age(before, today) !== null && a === null);
 }
 
 // The note under one item (stage 2b): its own ITEM row. A conflict can't say what SRP has: its value isn't read back.
@@ -372,9 +390,13 @@ export function hostChoice(yes: boolean, before: DevotionalHost): DevotionalHost
 }
 
 // The age shown (grey, never sent) by the Age field, from what is typed; today is YYYY-MM-DD. A birthdate gives
-// "Age 34"; an estimated birth year "about 34". Nothing while the date or year is incomplete or in the future.
+// "Age 34"; an estimated birth year "about 34"; an estimated age the year it is sent as, "→ born about 1996". Nothing while the date or year is incomplete or in the future.
 export function ageText(f: PersonForm, today: string): string | null {
   const thisYear = Number(today.slice(0, 4));
+  if (f.ageMode === 'age') {
+    const year = yearFromAge(f.estAge, today);
+    return typeof year === 'number' ? bornAboutText(year) : null;
+  }
   if (f.ageMode === 'year') {
     const y = f.birthYear.trim();
     if (!/^\d{4}$/.test(y) || Number(y) > thisYear) return null;
