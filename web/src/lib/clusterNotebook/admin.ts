@@ -33,7 +33,15 @@ export interface AdminPerson { individual: PersonSummary; ageCategory: AgeCatego
   // (null before auditing began); createdBy is null for the SRP sync, scripts, or before auditing.
   createdAt?: string | null;
   createdBy?: PersonSummary | null;
+  // Confirmed with cluster-notebook 2026-12-04 (their #251): selected only by getPeopleNotInSrp (a few queries per
+  // row). srpStatusReason is ON_ITS_WAY_TO_SRP or MAY_BE_IN_SRP for SCHEDULED, else null. deleteRefusal is null when
+  // this caller may delete them now, else the code deletePerson would refuse with (FORBIDDEN without permission).
+  srpStatus?: SrpPersonStatus;
+  srpStatusReason?: string | null;
+  deleteRefusal?: string | null;
 }
+
+export type SrpPersonStatus = 'IN_SRP' | 'SCHEDULED' | 'NOT_GOING';
 
 const ADMIN_PERSON_SELECTION = `individual { ${PERSON_SUMMARY_SELECTION} } ageCategory placePath hasAccess pendingInvitation { id expiresAt }`;
 
@@ -57,12 +65,21 @@ export async function getPeopleNotInSrp(clusterName: string): Promise<AdminPerso
   const query = `
     query GetPeopleNotInSrp($clusterName: String!) {
       peopleNotInSrp(clusterName: $clusterName) {
-        ${ADMIN_PERSON_SELECTION} createdAt createdBy { ${PERSON_SUMMARY_SELECTION} }
+        ${ADMIN_PERSON_SELECTION} createdAt createdBy { ${PERSON_SUMMARY_SELECTION} } srpStatus srpStatusReason deleteRefusal
       }
     }
   `;
   const data = await request<{ peopleNotInSrp: AdminPerson[] }>(query, { clusterName });
   return data.peopleNotInSrp;
+}
+
+// Confirmed with cluster-notebook 2026-12-04 (their #251): an Administrator, or the CSO of the person's cluster, may
+// delete someone SRP will never have. It removes their roles, hides, items, contacts, cautions, space-record entries
+// and past invitations; a contact elsewhere that links to them keeps its name. The change log keeps their history.
+export async function deletePerson(individualId: string): Promise<boolean> {
+  const mutation = `mutation DeletePerson($individualId: String!) { deletePerson(individualId: $individualId) }`;
+  const data = await request<{ deletePerson: boolean }>(mutation, { individualId });
+  return data.deletePerson;
 }
 
 // Confirmed with cluster-notebook 2026-11-25 (5a0b624): holdsRole = a current recognised role (not Administrator,

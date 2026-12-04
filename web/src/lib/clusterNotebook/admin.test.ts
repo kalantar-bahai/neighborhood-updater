@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -50,6 +50,15 @@ describe('admin client', () => {
     expect(q).toContain('individual {');
     expect(q).toContain('ageCategory placePath hasAccess pendingInvitation { id expiresAt }');
     expect(q).toContain('createdAt createdBy { ');
+    // cluster-notebook #251: the SRP status and whether this caller may delete them, only on this list.
+    expect(q).toContain('srpStatus srpStatusReason deleteRefusal');
+  });
+
+  test('deletePerson sends the id', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { deletePerson: true } }));
+    expect(await deletePerson('i9')).toBe(true);
+    expect(norm(0).vars).toEqual({ individualId: 'i9' });
+    expect(norm(0).q).toContain('deletePerson(individualId: $individualId)');
   });
 
   test('getRoleHoldersWithoutAccess filters searchPeople to role holders with no account and selects roles', async () => {

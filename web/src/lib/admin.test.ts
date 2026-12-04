@@ -2,6 +2,7 @@ import { describe, test, expect, vi } from 'vitest';
 import { adminPersonLine, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
   invitationStatusWord, invitationLine, accountLine, accountRemovedNote, accountInvitePerson, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
   inviteRequestBody, cancelInvitationConfirm, splitInvitations, canResendOrCancel, findAccounts, findPeople, hidesToLift,
+  deleteRefusalText, deletePersonConfirm, DELETE_PERSON_MESSAGES, srpStatusLabel,
   logHeadline, logChanges, logRefusal, changeValueText, nextLogCursor, mergeLogPages, createdNote } from './admin';
 import type { AdminPerson, AdminPlace, RoleHolding, Invitation, AccountInfo, PersonDetails, PersonSummary, HiddenPerson, MoveResult, LogEntry } from './clusterNotebook';
 
@@ -428,5 +429,41 @@ describe('nextLogCursor and mergeLogPages', () => {
   test('merging drops rows already shown', () => {
     expect(mergeLogPages([entry({ id: 'a' }), entry({ id: 'b' })], [entry({ id: 'b' }), entry({ id: 'c' })]).map(e => e.id))
       .toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('deleting a person not in SRP (#290)', () => {
+  test('the dot words for each SRP status', () => {
+    expect(srpStatusLabel('NOT_GOING', null)).toBe('Not going to SRP');
+    expect(srpStatusLabel('SCHEDULED', 'ON_ITS_WAY_TO_SRP')).toBe('Scheduled for SRP: on its way');
+    expect(srpStatusLabel('SCHEDULED', 'MAY_BE_IN_SRP')).toBe('Scheduled for SRP: may already be in SRP');
+    expect(srpStatusLabel('SCHEDULED', null)).toBe('Scheduled for SRP');
+    expect(srpStatusLabel('IN_SRP', null)).toBe('In SRP');
+  });
+  test.each([
+    ['ON_ITS_WAY_TO_SRP', "Can't delete: a change waiting to be sent would add this person to SRP."],
+    ['MAY_BE_IN_SRP', "Can't delete: a change sent to SRP may already have added this person."],
+    ['IN_SRP', "Can't delete: SRP has this person."],
+    ['HAS_LOGIN', "Can't delete: this person has a login, so they may have made changes here."],
+    ['INVITATION_PENDING', "Can't delete: this person has a pending invitation. Cancel it first."],
+    ['HOUSEHOLD_MEMBERS', "Can't delete: this person shares a household. Take them out of it first."],
+    ['ON_A_ROSTER', "Can't delete: this person is on an activity roster."],
+    ['IN_USE', "Can't delete: something else here still refers to this person."],
+    ['FORBIDDEN', "Can't delete: you don't have permission to delete this person."],
+    ['NOT_FOUND', "Can't delete: this person no longer exists."],
+    ['SOMETHING_NEW', "Can't delete this person here."],
+  ])('why %s can not be deleted', (code, text) => {
+    expect(deleteRefusalText(code)).toBe(text);
+  });
+  test('the route words a refusal at send time as a sentence', () => {
+    expect(DELETE_PERSON_MESSAGES.HOUSEHOLD_MEMBERS).toBe('This person shares a household. Take them out of it first.');
+    expect(DELETE_PERSON_MESSAGES.NOT_FOUND).toBe('This person no longer exists.');
+    expect(DELETE_PERSON_MESSAGES.FORBIDDEN).toBeUndefined();
+  });
+  test('the confirm says it cannot be undone', () => {
+    expect(deletePersonConfirm('Zed Newexample')).toEqual([
+      "Delete Zed Newexample? This can't be undone.",
+      'Their roles, contacts, items and notes here are deleted too.',
+    ]);
   });
 });
