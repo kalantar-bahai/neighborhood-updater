@@ -104,7 +104,8 @@ export default function AdminClient() {
                 <InviteCard key={`invite:${c.name}`} cluster={c.name} ref={h => { inviteRefs.current.set(c.name, h); }} onInvitationsChanged={() => bump(c.name)} />
                 <NoAccountCard key={`noaccount:${c.name}`} cluster={c.name} version={versions[c.name] ?? 0}
                   onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />
-                <AccountsCard key={`accounts:${c.name}`} cluster={c.name} me={state.me} />
+                <AccountsCard key={`accounts:${c.name}`} cluster={c.name} me={state.me}
+                  onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />
                 <RolesCard key={`roles:${c.name}`} cluster={c.name} />
                 <ItemsCard key={`items:${c.name}`} cluster={c.name} />
                 <AddressesCard key={`addresses:${c.name}`} cluster={c.name} />

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import type { AccountInfo } from '@/lib/clusterNotebook';
+import type { AccountInfo, AdminPerson } from '@/lib/clusterNotebook';
 import { adminWrite } from '@/lib/apiClient';
-import { accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
+import { accountInvitePerson, accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
 import CollapsibleCard from '../CollapsibleCard';
 import { useClusterList } from './useClusterList';
@@ -18,47 +18,40 @@ type Confirm = { id: string; endRoles: boolean };
 
 // Who can sign in, in one cluster (spec: admin page, Accounts card). The card is keyed by cluster in AdminClient,
 // so switching cluster remounts it. `me` (from /api/admin/clusters) spots the caller's own row, which can't be
-// removed. The login email is shown only on these rows; it is never written anywhere else.
-export default function AccountsCard({ cluster, me }: { cluster: string; me: { id: string } | null }) {
+// removed. The login email is shown only on these rows; it is never written anywhere else. A removed login was deleted
+// in Clerk, so its row offers Invite…, which hands the person to the Invite card (as No account yet does).
+export default function AccountsCard({ cluster, me, onInvite }: { cluster: string; me: { id: string } | null; onInvite: (p: AdminPerson) => void }) {
   const [open, setOpen] = useState(true);
   const { list: accounts, loadError, reload } = useClusterList<AccountInfo>(
     `/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`, 'accounts', "Couldn't load accounts");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  // Busy and error are per row (keyed by person id), so a reply always reports on its own row.
-  const [busy, setBusy] = useState<Record<string, 'remove' | 'restore'>>({});
+  // Busy, error and warning are per row (keyed by person id), so a reply always reports on its own row.
+  const [busy, setBusy] = useState<Record<string, true>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const [rowWarnings, setRowWarnings] = useState<Record<string, string>>({});
   // Name or email search; the list shows at most SHOWN rows so it never grows without end.
   const [search, setSearch] = useState('');
 
-  const setBusyFor = (id: string, what: 'remove' | 'restore' | null) =>
-    setBusy(b => { const n = { ...b }; if (what) n[id] = what; else delete n[id]; return n; });
-  const setErrorFor = (id: string, text: string) =>
-    setRowErrors(e => { const n = { ...e }; if (text) n[id] = text; else delete n[id]; return n; });
+  const setBusyFor = (id: string, on: boolean) =>
+    setBusy(b => { const n = { ...b }; if (on) n[id] = true; else delete n[id]; return n; });
+  const setText = (set: typeof setRowErrors) => (id: string, text: string) =>
+    set(e => { const n = { ...e }; if (text) n[id] = text; else delete n[id]; return n; });
+  const setErrorFor = setText(setRowErrors);
+  const setWarningFor = setText(setRowWarnings);
 
   const remove = async (a: AccountInfo, endRoles: boolean) => {
     const id = a.individual.id;
     if (busy[id]) return;
-    setBusyFor(id, 'remove'); setErrorFor(id, '');
+    setBusyFor(id, true); setErrorFor(id, ''); setWarningFor(id, '');
     const { data, error } = await adminWrite('/api/admin/accounts', 'DELETE', { cluster, individualId: id, endRoles }, "Couldn't remove access");
     // false: the person has no enabled account any more (removed meanwhile); the list is out of date.
     const failure = error || (data.removed === false ? 'No active login to remove.' : '');
     const reread = !error;
     if (failure) setErrorFor(id, failure);
+    // LOGIN_NOT_DELETED: access is removed, but the login must be deleted by hand.
+    if (!error && data.warning) setWarningFor(id, data.warning);
     if (reread) { setConfirm(c => (c?.id === id ? null : c)); await reload(); }
-    setBusyFor(id, null);
-  };
-
-  const restore = async (a: AccountInfo) => {
-    const id = a.individual.id;
-    if (busy[id]) return;
-    setBusyFor(id, 'restore'); setErrorFor(id, '');
-    const { data, error } = await adminWrite('/api/admin/accounts', 'PATCH', { cluster, individualId: id, action: 'restore' }, "Couldn't restore access");
-    // false: there is no disabled login any more (restored meanwhile, or replaced); the list is out of date.
-    const failure = error || (data.restored === false ? 'No removed login to restore.' : '');
-    const reread = !error;
-    if (failure) setErrorFor(id, failure);
-    if (reread) await reload();
-    setBusyFor(id, null);
+    setBusyFor(id, false);
   };
 
   const confirmView = (a: AccountInfo, c: Confirm) => {
@@ -78,7 +71,7 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
           <button type="button" disabled={rowBusy} onClick={() => setConfirm(null)} style={BTN}>Cancel</button>
           <button type="button" disabled={rowBusy} onClick={() => remove(a, c.endRoles)}
             style={{ ...DANGER, opacity: rowBusy ? 0.5 : 1 }}>
-            {busy[id] === 'remove' ? 'Removing…' : 'Remove'}
+            {busy[id] ? 'Removing…' : 'Remove'}
           </button>
         </div>
       </div>
@@ -121,9 +114,7 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
             </div>
             {removed ? (
               <div style={{ marginTop: 6 }}>
-                <button type="button" disabled={rowBusy} onClick={() => restore(a)} style={BTN}>
-                  {busy[id] === 'restore' ? 'Restoring…' : 'Restore access'}
-                </button>
+                <button type="button" onClick={() => onInvite(accountInvitePerson(a))} style={BTN}>Invite…</button>
               </div>
             ) : isSelf ? null : confirm?.id === id ? confirmView(a, confirm) : (
               <div style={{ marginTop: 6 }}>
@@ -132,6 +123,7 @@ export default function AccountsCard({ cluster, me }: { cluster: string; me: { i
                 </button>
               </div>
             )}
+            {rowWarnings[id] && <div style={{ color: '#975a16', background: '#fffff0', border: '1px solid #f6e05e', borderRadius: 6, padding: '6px 8px', fontSize: 13, marginTop: 6 }}>{rowWarnings[id]}</div>}
             {rowErrors[id] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[id]}</div>}
           </div>
         );
