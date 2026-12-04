@@ -237,6 +237,7 @@ export async function revokeInvitation(id: string): Promise<Invitation> {
 }
 
 // Confirmed with cluster-notebook 2026-11-24: removeAccess disables the login (endRoles also ends their roles).
+// Since 2026-12-03 (their #249) it also deletes the login in Clerk; restoreAccess is gone from this app (invite again).
 export async function removeAccess(individualId: string, endRoles: boolean): Promise<boolean> {
   const mutation = `
     mutation RemoveAccess($individualId: String!, $endRoles: Boolean!) {
@@ -245,14 +246,6 @@ export async function removeAccess(individualId: string, endRoles: boolean): Pro
   `;
   const data = await request<{ removeAccess: boolean }>(mutation, { individualId, endRoles });
   return data.removeAccess;
-}
-
-// Confirmed with cluster-notebook 2026-11-24: same login back (lifts the Clerk ban, re-enables the link); roles
-// ended earlier stay ended; false when there is no disabled login.
-export async function restoreAccess(individualId: string): Promise<boolean> {
-  const mutation = `mutation RestoreAccess($individualId: String!) { restoreAccess(individualId: $individualId) }`;
-  const data = await request<{ restoreAccess: boolean }>(mutation, { individualId });
-  return data.restoreAccess;
 }
 
 export async function getInvitations(clusterName: string, status: InvitationStatus | null): Promise<Invitation[]> {

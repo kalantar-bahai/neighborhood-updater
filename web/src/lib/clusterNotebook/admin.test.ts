@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, restoreAccess, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -115,14 +115,11 @@ describe('admin client', () => {
     expect(norm(1).q).toContain('revokeInvitation(id: $id)');
   });
 
-  test('removeAccess and restoreAccess', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { removeAccess: true, restoreAccess: false } }));
+  test('removeAccess', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { removeAccess: true } }));
     expect(await removeAccess('7', true)).toBe(true);
-    expect(await restoreAccess('7')).toBe(false);
     expect(norm(0).vars).toEqual({ individualId: '7', endRoles: true });
     expect(norm(0).q).toContain('removeAccess(individualId: $individualId, endRoles: $endRoles)');
-    expect(norm(1).vars).toEqual({ individualId: '7' });
-    expect(norm(1).q).toContain('restoreAccess(individualId: $individualId)');
   });
 
   test('getInvitations sends cluster and status (null when none)', async () => {

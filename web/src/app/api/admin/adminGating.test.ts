@@ -31,7 +31,7 @@ const signedOut = () => vi.mocked(auth).mockResolvedValue({ userId: null } as Aw
 
 // Every function a route may call after the gate; none may run for a refused caller.
 const behind = () => [
-  cn.getAccounts, cn.removeAccess, cn.restoreAccess, cn.getMe, cn.getHiddenPeople, cn.unhideIndividual,
+  cn.getAccounts, cn.removeAccess, cn.getMe, cn.getHiddenPeople, cn.unhideIndividual,
   cn.getInvitations, cn.inviteIndividual, cn.resendInvitation, cn.revokeInvitation, cn.getChangeLog,
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
@@ -50,7 +50,6 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'reads GET', clusterScoped: true, call: () => reads.GET(get('admin/reads', `?cluster=${cluster}`)) },
   { name: 'accounts GET', clusterScoped: true, call: () => accounts.GET(get('admin/accounts', `?cluster=${cluster}`)) },
   { name: 'accounts DELETE', clusterScoped: true, call: () => accounts.DELETE(send('admin/accounts', 'DELETE', { cluster, individualId: 'i1' })) },
-  { name: 'accounts PATCH', clusterScoped: true, call: () => accounts.PATCH(send('admin/accounts', 'PATCH', { cluster, individualId: 'i1', action: 'restore' })) },
   { name: 'address-merges GET', clusterScoped: true, call: () => addressMerges.GET(get('admin/address-merges', `?cluster=${cluster}`)) },
   { name: 'address-merges POST', clusterScoped: true, call: () => addressMerges.POST(send('admin/address-merges', 'POST', { cluster, kind: 'STREET', alias: 'Elmwood St', name: 'Elm Street' })) },
   { name: 'address-merges DELETE', clusterScoped: true, call: () => addressMerges.DELETE(send('admin/address-merges', 'DELETE', { cluster, kind: 'STREET', alias: 'Elmwood St' })) },

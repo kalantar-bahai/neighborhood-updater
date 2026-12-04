@@ -1,6 +1,6 @@
 import { describe, test, expect, vi } from 'vitest';
 import { adminPersonLine, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
-  invitationStatusWord, invitationLine, accountLine, accountRemovedNote, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
+  invitationStatusWord, invitationLine, accountLine, accountRemovedNote, accountInvitePerson, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
   inviteRequestBody, cancelInvitationConfirm, splitInvitations, canResendOrCancel, findAccounts, findPeople, hidesToLift,
   logHeadline, logChanges, logRefusal, changeValueText, nextLogCursor, mergeLogPages, createdNote } from './admin';
 import type { AdminPerson, AdminPlace, RoleHolding, Invitation, AccountInfo, PersonDetails, PersonSummary, HiddenPerson, MoveResult, LogEntry } from './clusterNotebook';
@@ -146,6 +146,16 @@ describe('accountLine and accountRemovedNote', () => {
   test('active count skips removed logins', () => {
     expect(activeAccountCount([])).toBe(0);
     expect(activeAccountCount([account(), account({ disabledAt: '2026-11-26T09:00:00Z' }), account()])).toBe(2);
+  });
+});
+
+describe('accountInvitePerson', () => {
+  test('hands a removed account to the Invite card as a person without access', () => {
+    const a = account({ disabledAt: '2026-11-26T09:00:00Z' });
+    expect(accountInvitePerson(a)).toEqual({
+      individual: a.individual, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null,
+      accessRemovedAt: '2026-11-26T09:00:00Z',
+    });
   });
 });
 

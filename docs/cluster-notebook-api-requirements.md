@@ -398,7 +398,7 @@ type Mutation {
   resendInvitation(id: String!): Invitation!      # revokes the old invitation and issues a new one
   revokeInvitation(id: String!): Invitation!
   removeAccess(individualId: String!, endRoles: Boolean! = false): Boolean!
-  restoreAccess(individualId: String!): Boolean!
+  restoreAccess(individualId: String!): Boolean!   # deprecated (#249); not called
 }
 ```
 
@@ -418,12 +418,16 @@ type Mutation {
 - **One account per person.** `accounts.individual_id` is unique. An accepted `replaceExisting: true` invitation
   re-points the account to the new login and re-enables it; without the flag, inviting someone who already has access
   is `ALREADY_HAS_ACCESS` and nothing changes.
-- **`removeAccess`** bans the login in Clerk and revokes the person's pending invitations; `endRoles: true` also ends
-  their roles. On yourself it throws `SELF_LOCKOUT` (we show "You can't remove your own access."). It returns `false`
-  when the person has no enabled account: nothing was done (we show "No active login to remove."). `CLERK_ERROR` and
-  `CLERK_NOT_CONFIGURED` mean nothing changed.
-- **`restoreAccess`** lifts the ban and re-enables the same login. Roles ended earlier stay ended. It returns `false`
-  when there is no disabled account (we show "No removed login to restore.").
+- **`removeAccess`** (since cluster-notebook #249, confirmed 2026-12-03) disables the account here, then deletes the
+  login in Clerk, and revokes the person's pending invitations; `endRoles: true` also ends their roles. On yourself it
+  throws `SELF_LOCKOUT` (we show "You can't remove your own access."). It returns `false` when the person has no
+  enabled account: nothing was done (we show "No active login to remove."). `LOGIN_NOT_DELETED` (a GraphQL error,
+  data null) means access IS removed and saved but Clerk kept the login: we show the amber note "Access removed; delete
+  the login in the Clerk dashboard." and re-read the list. `CLERK_ERROR` no longer comes from this mutation.
+- **`restoreAccess`** is deprecated and no longer called: with the login deleted there is nothing to give back (for
+  a removed person it refuses with `INVITE_AGAIN`, "Their login was deleted. Invite them again."). A removed row
+  offers Invite… instead; send `inviteIndividual` with `replaceExisting: false` at any email. Accepting re-points the
+  disabled account to the new login (`ALREADY_HAS_ACCESS` is only for an enabled account).
 - **The login email is not the contact email.** It is kept only on the invitation and the account. We show it only on
   the invitation and account rows and never write it anywhere else.
 - **No Clerk session-token claim is needed.** At the new user's first sign-in cluster-notebook asks Clerk for their
@@ -432,8 +436,8 @@ type Mutation {
 - **Error codes and our wording** (`CODED_ERRORS`): `EMAIL_IN_USE` 409 "This address belongs to someone else.";
   `ALREADY_HAS_ACCESS` 409 "{name} already has access." (the card offers "Replace their login?");
   `INVITATION_PENDING` 409 "An invitation is already pending; resend it instead."; `NOT_PENDING` 409 "This
-  invitation is no longer pending."; `BAD_INPUT` 400, upstream message shown; `CLERK_ERROR` 502 "The invitation email
-  couldn't be sent. Try again."; `CLERK_NOT_CONFIGURED` 503 "Invitations aren't set up yet."
+  invitation is no longer pending."; `BAD_INPUT` 400, upstream message shown; `CLERK_ERROR` 502 "The sign-in service
+  refused this: {reason}." or, with no safe reason, "The sign-in service refused this. Try again later."; `CLERK_NOT_CONFIGURED` 503 "Invitations aren't set up yet."
 - `pendingInvitation` goes only into the admin search query, never into a query the home page or People card uses.
 
 ## Admin page, Phase 3, confirmed with cluster-notebook 2026-11-25

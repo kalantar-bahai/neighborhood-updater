@@ -47,6 +47,8 @@ describe('clusterNotebookErrorResponse', () => {
     ['NOT_PENDING', 409, 'This invitation is no longer pending.'],
     ['BAD_INPUT', 400, 'upstream: 3 groups in use'],
     ['CLERK_ERROR', 502, 'The sign-in service refused this: upstream: 3 groups in use.'],
+    ['INVITE_AGAIN', 409, 'Their login was deleted. Invite them again.'],
+    ['LOGIN_NOT_DELETED', 502, 'Access removed; delete the login in the Clerk dashboard.'],
     ['CLERK_NOT_CONFIGURED', 503, "Invitations aren't set up yet."],
     ['HAS_MEMBERS', 409, 'This nucleus has members. Choose whether to move them in or end their memberships.'],
     ['NEEDS_LOCALITY', 400, 'Choose a locality first. A Neighborhood must be in a locality.'],

@@ -1,6 +1,6 @@
 import type { NextResponse } from 'next/server';
-import { ClusterNotebookCodedError, getPersonDetails } from './clusterNotebook';
-import { clusterNotebookErrorResponse } from './clusterNotebookError';
+import { ClusterNotebookCodedError, getPersonDetails, removeAccess } from './clusterNotebook';
+import { LOGIN_NOT_DELETED_TEXT, clusterNotebookErrorResponse } from './clusterNotebookError';
 import { individualDisplayName } from './personName';
 
 const FORBIDDEN = "You can't manage access for this person.";
@@ -25,4 +25,16 @@ export async function accessErrorResponse(
     }
   }
   return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, name, messages });
+}
+
+// Remove access (Accounts card). Confirmed with cluster-notebook 2026-12-03 (their #249): the account is disabled and
+// saved before Clerk is asked to delete the login, so LOGIN_NOT_DELETED still means access is removed; it comes back
+// as a warning, not a failure. false: the person had no enabled account, so nothing was done.
+export async function removeAccessReply(individualId: string, endRoles: boolean): Promise<{ removed: boolean; warning?: string }> {
+  try {
+    return { removed: await removeAccess(individualId, endRoles) };
+  } catch (e) {
+    if (e instanceof ClusterNotebookCodedError && e.code === 'LOGIN_NOT_DELETED') return { removed: true, warning: LOGIN_NOT_DELETED_TEXT };
+    throw e;
+  }
 }

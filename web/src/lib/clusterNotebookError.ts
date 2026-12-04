@@ -22,6 +22,7 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clus
 // Neutral wording: CLERK_ERROR comes from invitations and from removing or restoring access alike.
 const SIGN_IN_SERVICE_FAILED = 'The sign-in service refused this. Try again later.';
 // Anything that could be a key, a token, a link or a request body is never shown: the plain fallback is used instead.
+export const LOGIN_NOT_DELETED_TEXT = 'Access removed; delete the login in the Clerk dashboard.';
 const NOT_SHOWN = /\b(?:sk|pk)_(?:test|live)_|bearer|authorization|secret|token|https?:\/\/|[{}[\]<>]/i;
 
 /** A sign-in service (Clerk) failure as shown: its one-line reason when there is a safe one, otherwise "Try again later". */
@@ -133,6 +134,11 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // cluster-notebook #241/#242: someone new may already be in SRP (coordinator wording, #280).
   POSSIBLE_DUPLICATE: { status: 409, message: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
+  // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
+  // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;
+  // the accounts route turns it into a warning (removeAccessReply), so this entry is only a fallback.
+  INVITE_AGAIN: { status: 409, message: 'Their login was deleted. Invite them again.' },
+  LOGIN_NOT_DELETED: { status: 502, message: LOGIN_NOT_DELETED_TEXT },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.

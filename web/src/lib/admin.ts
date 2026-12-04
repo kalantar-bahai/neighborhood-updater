@@ -110,6 +110,12 @@ export function accountRemovedNote(a: AccountInfo): string | null {
   return a.disabledAt ? `access removed ${day(a.disabledAt)}` : null;
 }
 
+// A removed account handed to the Invite card (Invite… on its row). Its login was deleted, so the person is invited
+// again; accepting re-points the old account (confirmed with cluster-notebook 2026-12-03, their #249).
+export function accountInvitePerson(a: AccountInfo): AdminPerson {
+  return { individual: a.individual, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null, accessRemovedAt: a.disabledAt };
+}
+
 // The n in "Accounts (n)": logins that can still sign in (removed ones stay listed, greyed, but don't count).
 export function activeAccountCount(accounts: AccountInfo[]): number {
   return accounts.filter(a => !a.disabledAt).length;
