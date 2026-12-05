@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { readRow, sinceText } from './srpReads';
+import { agoText, readRow, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
   cluster: 'NC-215 Triangle', locality: 'Carrboro', lastFinishedAt: null, lastStatus: null, lastDoneAt: null,
-  lastFullRostersAt: null, lastRequestedBy: null, openStatus: null, pausedReason: null, ...over,
+  lastFullRostersAt: null, lastRequestedBy: null, openStatus: null, pausedReason: null,
+  openRequestId: null, openRequestedAt: null, openStartedAt: null, ...over,
 });
 
 describe('sinceText', () => {
@@ -35,7 +36,7 @@ describe('readRow', () => {
   test('a paused read stands out, with its reason, and blocks reads', () => {
     expect(readRow(row({ openStatus: 'paused', pausedReason: 'SRP refused: example' }), now)).toEqual({
       locality: 'Carrboro', lastRead: 'never', rosters: 'never', tone: 'paused',
-      note: 'A read is paused: SRP refused: example. No reads of this locality run until an administrator resumes or abandons it.',
+      note: 'A read is paused: SRP refused: example. No reads of this locality run until it is resumed or abandoned.',
     });
   });
 
@@ -43,5 +44,70 @@ describe('readRow', () => {
     expect(readRow(row({ lastStatus: 'failed', lastFinishedAt: '2026-12-03T18:00:00Z', lastDoneAt: '2026-12-01T20:00:00Z' }), now))
       .toEqual(expect.objectContaining({ note: 'The last read failed (2 hours ago).', tone: 'warn' }));
     expect(readRow(row({ lastStatus: 'abandoned', lastFinishedAt: '2026-12-03T18:00:00Z' }), now).note).toBe('The last read was abandoned (2 hours ago).');
+  });
+});
+
+describe('a read waiting for the worker (#311)', () => {
+  test('still waiting after a few minutes: the worker may be suspended', () => {
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:50:00Z', openStartedAt: null }), now))
+      .toEqual(expect.objectContaining({ tone: 'warn', note: 'A read is waiting for the worker (it may be suspended).' }));
+  });
+
+  test('just asked for: waiting to start', () => {
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:58:30Z', openStartedAt: null }), now).note)
+      .toBe('A read is waiting to start.');
+  });
+});
+
+describe('agoText', () => {
+  test('minutes for recent requests, then the same words as sinceText', () => {
+    expect(agoText('2026-12-03T19:59:40Z', now)).toBe('just now');
+    expect(agoText('2026-12-03T19:57:00Z', now)).toBe('3 min ago');
+    expect(agoText('2026-12-03T18:00:00Z', now)).toBe('2 hours ago');
+  });
+});
+
+describe('requestRow', () => {
+  const PARTS = ['focus-neighbourhoods', 'focus-neighbourhood-dg-summary', 'childrens-classes', 'junior-youth-groups', 'study-circles', 'individuals', 'activity-rosters'];
+  const req = (over: object = {}) => ({
+    id: 'r1', cluster: 'NC-215 Triangle', locality: 'Carrboro', fullRosters: false, status: 'done', pausedReason: null, error: null,
+    requestedAt: '2026-12-03T19:00:00Z', startedAt: '2026-12-03T19:01:00Z', finishedAt: '2026-12-03T19:11:00Z',
+    requestedBy: 'Ada Example', currentPart: null, parts: PARTS.map(name => ({ name, done: true })), ...over,
+  });
+
+  test('a finished read', () => {
+    expect(requestRow(req(), now)).toEqual({
+      id: 'r1', locality: 'Carrboro', what: 'Read', when: '1 hours ago'.replace('1 hours', '1 hour'), by: 'Ada Example',
+      status: 'Done', detail: null, tone: 'ok', canResume: false, canAbandon: false,
+    });
+  });
+
+  test('a running read shows its progress in parts', () => {
+    const parts = PARTS.map((name, i) => ({ name, done: i < 3 }));
+    expect(requestRow(req({ status: 'running', finishedAt: null, currentPart: 'junior-youth-groups', parts, fullRosters: true }), now))
+      .toEqual(expect.objectContaining({ what: 'Read with full rosters', status: 'Running', detail: '3 of 7 parts · junior youth groups', progress: 3 / 7 }));
+  });
+
+  test('a paused read gives its reason, and can be resumed or abandoned', () => {
+    expect(requestRow(req({ status: 'paused', pausedReason: 'tagging stopped', finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Paused', detail: 'tagging stopped', tone: 'paused', canResume: true, canAbandon: true }));
+  });
+
+  test('a failed read gives its error, and can be resumed', () => {
+    expect(requestRow(req({ status: 'failed', error: 'SRP timed out' }), now))
+      .toEqual(expect.objectContaining({ status: 'Failed', detail: 'SRP timed out', tone: 'warn', canResume: true, canAbandon: false }));
+  });
+
+  test('a pending read not started after a few minutes may be waiting on a suspended worker', () => {
+    expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:50:00Z', startedAt: null, finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Waiting', detail: 'Waiting for the worker (it may be suspended).', tone: 'warn' }));
+    expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:59:00Z', startedAt: null, finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Waiting', detail: null, tone: 'ok' }));
+  });
+
+  test('who asked: the schedule and the worker command read as words', () => {
+    expect(requestRow(req({ requestedBy: 'schedule' }), now).by).toBe('the schedule');
+    expect(requestRow(req({ requestedBy: 'worker-cli' }), now).by).toBe('the worker');
+    expect(requestRow(req({ requestedBy: null }), now).by).toBeNull();
   });
 });
