@@ -18,7 +18,8 @@ export default function BoundaryMap({ boundaries }: { boundaries: NucleusBoundar
       container: el.current,
       style: MAP_STYLE_URL,
       bounds,
-      fitBoundsOptions: { padding: 24 },
+      // Room for the zoom buttons (right) and the credit (bottom), so no edge of a shape sits under them.
+      fitBoundsOptions: { padding: { top: 24, left: 24, right: 52, bottom: 64 } },
       attributionControl: { compact: true },
       cooperativeGestures: true,
     });
