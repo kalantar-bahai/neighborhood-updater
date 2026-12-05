@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { PermissionSet } from '@/lib/access';
 import type { NamedCounts } from '@/lib/clusterNotebook';
-import { Field } from './fields';
-import type { PopulationSourceNote } from '@/lib/populationSource';
+import { Field, SourceNoteLine } from './fields';
+import { MAKEUP_LEGEND, type SourceNote } from '@/lib/sourceNote';
 import type { CommitField, EstimateKey, FormState, SetField, SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
 
@@ -19,9 +19,10 @@ import CollapsibleCard from '../CollapsibleCard';
 // clickable label (for naming specific individuals) -- that's now fully
 // decoupled from the number shown, which the user enters directly instead.
 // Total Population is the first of the nine.
-export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteLine, form, figure, totals, totalsNote, onReadOnlyTap, set, commitField, canWrite: canWriteOwn, nc, permissions, setShowPromotersModal, setShowProtagonistsModal, setShowAccompaniersModal, populationNote }: {
-  // Where an imported Total Population came from (#307); null hides it.
-  populationNote: PopulationSourceNote | null;
+export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteLine, form, figure, totals, totalsNote, onReadOnlyTap, set, commitField, canWrite: canWriteOwn, nc, permissions, setShowPromotersModal, setShowProtagonistsModal, setShowAccompaniersModal, populationNote, makeupNote }: {
+  // Where an imported Total Population (#307) or Makeup of Population came from; null hides it.
+  populationNote: SourceNote | null;
+  makeupNote: SourceNote | null;
   overviewOpen: boolean;
   setOverviewOpen: SetOpen;
   groupNoteLine: ReactNode;
@@ -109,6 +110,8 @@ export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteL
       <div className="field">
         <label>Makeup of Population</label>
         <textarea value={form.makeup || ''} onChange={e => set('makeup', e.target.value)} onBlur={() => commitField('makeup', 'Makeup of Population')} readOnly={!canWriteOwn} />
+        {/* An imported makeup is census shorthand ("W 71% · B 14% · ..."), so its note carries the legend. */}
+        <SourceNoteLine note={makeupNote} info={MAKEUP_LEGEND} />
       </div>
     </CollapsibleCard>
   );

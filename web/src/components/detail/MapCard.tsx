@@ -8,6 +8,8 @@ import { boundaryList, drawableBoundaries, type NucleusBoundary } from '@/lib/bo
 import { BOUNDARY_COLORS } from '@/lib/mapConfig';
 import { readMapMode, writeMapMode, type MapMode } from '@/lib/mapMode';
 import type { SetOpen } from './shared';
+import { SourceNoteLine } from './fields';
+import type { SourceNote } from '@/lib/sourceNote';
 
 // MapLibre loads only when there is something to draw (#297): never on Home, nor on a page whose map stays closed.
 const BoundaryMap = dynamic(() => import('./BoundaryMap'), { ssr: false, loading: () => <p className="map-note">Loading map…</p> });
@@ -22,7 +24,8 @@ function storage(): Storage | null {
 // Map: the nucleus's boundaries (map step 5, owner 2026-12-04). Closed at first; the shapes are read the first time
 // it opens, since they are large. The card shows a still map; tapping it opens a full-screen map that moves with
 // normal controls (#303, Q98 A).
-export default function MapCard({ nucleus, mapOpen, setMapOpen, isAdmin }: { nucleus: string; mapOpen: boolean; setMapOpen: SetOpen; isAdmin: boolean }) {
+// area: "Area: 0.42 sq mi" (lib/sourceNote areaText), read-only, with where it came from (cluster-notebook #286).
+export default function MapCard({ nucleus, mapOpen, setMapOpen, isAdmin, area, areaNote }: { nucleus: string; mapOpen: boolean; setMapOpen: SetOpen; isAdmin: boolean; area: string | null; areaNote: SourceNote | null }) {
   const [boundaries, setBoundaries] = useState<NucleusBoundary[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const [full, setFull] = useState(false);
@@ -109,6 +112,7 @@ export default function MapCard({ nucleus, mapOpen, setMapOpen, isAdmin }: { nuc
                 </li>
               ))}
             </ul>
+            {area && <div className="map-area">{area}<SourceNoteLine note={areaNote} /></div>}
             {isAdmin && (
               <p className="map-note map-test">
                 Test (temporary): {mode === 'tap' ? 'A, tap opens a full-screen map.' : 'B, the map moves in the card.'}{' '}
