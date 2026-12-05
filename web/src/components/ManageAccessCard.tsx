@@ -8,16 +8,12 @@ import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
+import { manageAccessRoles } from '@/lib/manageAccessRoles';
 
 interface Props {
   nucleus: string;
 }
 
-// Accompanier/contact/abm-assistant already have their own dedicated UI
-// elsewhere in DetailView (Overview and Identity cards) -- showing them here
-// too would just be the same assignment reachable two confusing ways
-// (2026-09-24, the user directly).
-const EXCLUDED_ROLES = ['accompanier', 'contact', 'abm-assistant'];
 
 interface Entry {
   id: string;
@@ -40,7 +36,7 @@ function iconBtn(onClick: () => void, title: string, color: string, children: Re
 }
 
 export default function ManageAccessCard({ nucleus }: Props) {
-  // roleOptions: assignable roles here, minus EXCLUDED_ROLES -- both the set of
+  // roleOptions: assignable roles here, minus the roles assigned elsewhere (lib/manageAccessRoles) -- both the set of
   // roles a new entry's dropdown offers, and the set of /api/workers GETs used
   // to build the flat (name, role) table below (one call per role, in parallel;
   // cluster-notebook has no single "everyone's role here" query).
@@ -83,9 +79,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
       .then(r => r.json())
       .then(async (data: { error?: string; roles?: RoleGrant[] }) => {
         if (data.error) { setLoadError(data.error); return; }
-        const options = (data.roles ?? [])
-          .map(r => r.role)
-          .filter(role => !EXCLUDED_ROLES.includes(role));
+        const options = manageAccessRoles((data.roles ?? []).map(r => r.role));
         setRoleOptions(options);
         setNewRole(options[0] ?? '');
 
