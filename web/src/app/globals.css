@@ -309,6 +309,7 @@
 .act-link:hover { text-decoration: underline; }
 
 /* Map card (#297) */
+.field-note { display: block; font-size: 12px; color: #718096; margin-top: 2px; }
 .map-note { font-size: 13px; color: #718096; margin: 0; }
 .map-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }
 .map-list li { display: flex; align-items: center; gap: 6px; margin-top: 4px; }

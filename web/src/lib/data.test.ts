@@ -154,6 +154,18 @@ describe('getRowData', () => {
     await expect(getRowData('Alpha')).rejects.toThrow('cluster-notebook request failed');
   });
 
+  test('carries populationSource onto the row', async () => {
+    mockGetActivitySummaries.mockResolvedValue(null);
+    mockGetNucleusFields.mockResolvedValue({ stage: null, locality: null, populationMakeup: null, population: 812,
+      populationSource: 'ACS 5-year estimate 2020-2024', households: null, connectedPopulation: null, connectedHouseholds: null,
+      cluster: { name: 'NC-1 Example', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      location: null, lastUpdated: null, parentName: null } as never);
+
+    const result = await getRowData('Alpha');
+
+    expect(result?.row.populationSource).toBe('ACS 5-year estimate 2020-2024');
+  });
+
   test('maps nucleusFields onto the row', async () => {
     mockGetActivitySummaries.mockResolvedValue(null);
     mockGetNucleusFields.mockResolvedValue({
@@ -180,6 +192,7 @@ describe('getRowData', () => {
     expect(result?.row.locality).toBe('Durham');
     expect(result?.row.makeup).toBe('Students');
     expect(result?.row.totalPop).toBe('500');
+    expect(result?.row.populationSource).toBeNull();
     expect(result?.row.totalHH).toBe('120');
     expect(result?.row.indNum).toBe('80');
     expect(result?.row.hhNum).toBe('30');

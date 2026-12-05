@@ -190,6 +190,16 @@ describe('getNucleusFields', () => {
     expect(body.variables).toEqual({ name: 'Alpha' });
   });
 
+  test('asks for populationSource, where an imported population came from (cluster-notebook #269)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { population: 812, populationSource: 'ACS 5-year estimate 2020-2024' } } }));
+
+    const result = await getNucleusFields('Alpha');
+
+    expect(result?.populationSource).toBe('ACS 5-year estimate 2020-2024');
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.query).toMatch(/\bpopulationSource\b/);
+  });
+
   test('returns null when the nucleus is not found', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
 

@@ -4,7 +4,9 @@ import { namedToShow } from '@/lib/people';
 import { IcoInfo, IcoList } from './icons';
 import { isValidInt } from './shared';
 
-export function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabelClick, info, labelExtra, named }: {
+export function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabelClick, info, labelExtra, named, note }: {
+  // note: a small grey line under the input, with its full text on hover (e.g. where the population came from).
+  note?: { text: string; title: string } | null;
   // named: people named in this figure's role list, shown after the number as "(4)" (owner, 2026-11-19).
   named?: number;
   label: string; labelExtra?: React.ReactNode; value: string; onChange?: (v: string) => void; onBlur?: () => void; readonly?: boolean; type?: string; integer?: boolean;
@@ -49,6 +51,7 @@ export function Field({ label, value, onChange, onBlur, readonly, type, integer,
           </span>
         )}
       </div>
+      {note && <span className="field-note" title={note.title}>{note.text}</span>}
     </div>
   );
 }

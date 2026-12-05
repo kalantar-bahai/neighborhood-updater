@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { PermissionSet } from '@/lib/access';
 import type { NamedCounts } from '@/lib/clusterNotebook';
 import { Field } from './fields';
+import type { PopulationSourceNote } from '@/lib/populationSource';
 import type { CommitField, EstimateKey, FormState, SetField, SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
 
@@ -18,7 +19,9 @@ import CollapsibleCard from '../CollapsibleCard';
 // clickable label (for naming specific individuals) -- that's now fully
 // decoupled from the number shown, which the user enters directly instead.
 // Total Population is the first of the nine.
-export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteLine, form, figure, totals, totalsNote, onReadOnlyTap, set, commitField, canWrite: canWriteOwn, nc, permissions, setShowPromotersModal, setShowProtagonistsModal, setShowAccompaniersModal }: {
+export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteLine, form, figure, totals, totalsNote, onReadOnlyTap, set, commitField, canWrite: canWriteOwn, nc, permissions, setShowPromotersModal, setShowProtagonistsModal, setShowAccompaniersModal, populationNote }: {
+  // Where an imported Total Population came from (#307); null hides it.
+  populationNote: PopulationSourceNote | null;
   overviewOpen: boolean;
   setOverviewOpen: SetOpen;
   groupNoteLine: ReactNode;
@@ -49,7 +52,7 @@ export default function OverviewCard({ overviewOpen, setOverviewOpen, groupNoteL
       {groupNoteLine}
       <div onClick={totals ? onReadOnlyTap : undefined}>
       <div className="field-grid-3">
-        <Field label="Total Population" value={figure('totalPop')} onChange={v => set('totalPop', v)} onBlur={() => commitField('totalPop', 'Total Population', true)} readonly={!canWrite} integer />
+        <Field label="Total Population" value={figure('totalPop')} onChange={v => set('totalPop', v)} onBlur={() => commitField('totalPop', 'Total Population', true)} readonly={!canWrite} integer note={populationNote} />
         <Field
           label="In Conversation"
           value={figure('inConversation')} onChange={v => set('inConversation', v)} onBlur={() => commitField('inConversation', 'In Conversation', true)} readonly={!canWrite} integer named={nc('inConversation')}

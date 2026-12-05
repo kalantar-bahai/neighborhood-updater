@@ -104,6 +104,10 @@ export interface NucleusFields {
   locality: string | null;
   populationMakeup: string | null;
   population: number | null;
+  // Confirmed with cluster-notebook 2026-12-05 (#269): where an imported population came from, e.g. "ACS 5-year
+  // estimate 2020-2024 (released 2025), census block group acs_pop". Null when entered by hand or read from SRP;
+  // any other change to population clears it. Optional so existing fixtures keep compiling.
+  populationSource?: string | null;
   households: number | null;
   connectedPopulation: number | null;
   connectedHouseholds: number | null;
@@ -353,7 +357,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
   return data.nuclei;
 }
 
-const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population households connectedPopulation connectedHouseholds '
+const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population populationSource households connectedPopulation connectedHouseholds '
   + 'inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities educationalFacilitators helpingOthers accompanying '
   + 'hasSocialAction socialActionDescription hasCommunityGatherings communityGatheringDescription narrative nucleusType '
   + 'cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers } parentName lastUpdated { at by } '
