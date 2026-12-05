@@ -4,17 +4,23 @@ import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { boundaryBounds, boundaryFeatures, type NucleusBoundary } from '@/lib/boundaries';
-import { BOUNDARY_COLORS, FALLBACK_STYLE, MAP_NOTES, MAP_STYLE_URL, STYLE_TIMEOUT_MS } from '@/lib/mapConfig';
+import { BOUNDARY_COLORS, CREDIT_SHOW_MS, FALLBACK_STYLE, MAP_NOTES, MAP_STYLE_URL, STYLE_TIMEOUT_MS } from '@/lib/mapConfig';
+import { collapseCredit } from '@/lib/mapCredit';
 
 // The map itself (#297). Loaded only through MapCard's dynamic import, so MapLibre's code never reaches a page that
 // doesn't open the map. Boundaries only: no people, addresses or pins.
 // The boundaries are drawn whatever happens to the style (#299): if it fails or doesn't arrive in time, they go on a
 // plain background with a note; a browser without WebGL gets a note instead of a broken page.
-export default function BoundaryMap({ boundaries }: { boundaries: NucleusBoundary[] }) {
+// view (#303): 'still' is the card's picture (no controls; tapping the card opens the full-screen map), 'move' moves
+// with one finger in the card (Q98 B, temporary), 'full' fills the full-screen map.
+export type MapView = 'still' | 'move' | 'full';
+
+export default function BoundaryMap({ boundaries, view }: { boundaries: NucleusBoundary[]; view: MapView }) {
   const el = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<string | null>(null);
   // Checked once, up front: MapLibre can't start without WebGL.
   const [webGl] = useState(hasWebGl);
+  const still = view === 'still';
 
   useEffect(() => {
     const bounds = boundaryBounds(boundaries);
@@ -26,16 +32,22 @@ export default function BoundaryMap({ boundaries }: { boundaries: NucleusBoundar
         style: MAP_STYLE_URL,
         bounds,
         // Room for the zoom buttons (right) and the credit (bottom), so no edge of a shape sits under them.
-        fitBoundsOptions: { padding: { top: 24, left: 24, right: 52, bottom: 64 } },
+        fitBoundsOptions: { padding: { top: 24, left: 24, right: still ? 24 : 52, bottom: 64 } },
         attributionControl: { compact: true },
-        cooperativeGestures: true,
+        interactive: !still,
       });
     } catch (e: unknown) {
       // WebGL that passed the check but still fails to start: leave the box empty rather than break the page.
       console.error('map failed to start:', e instanceof Error ? e.message : e);
       return;
     }
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    if (!still) map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+    // The credit shows first, then folds to its (i) after five seconds or as soon as the map moves (#303).
+    const foldCredit = () => { collapseCredit(el.current?.querySelector('.maplibregl-ctrl-attrib') ?? null); };
+    let creditTimer: ReturnType<typeof setTimeout> | undefined;
+    map.once('load', () => { creditTimer = setTimeout(foldCredit, CREDIT_SHOW_MS); });
+    map.on('movestart', foldCredit);
 
     const drawBoundaries = () => {
       if (map.getSource('boundaries')) return;
@@ -63,10 +75,16 @@ export default function BoundaryMap({ boundaries }: { boundaries: NucleusBoundar
     map.on('error', fallBack);
     const timer = setTimeout(fallBack, STYLE_TIMEOUT_MS);
 
-    return () => { clearTimeout(timer); map.remove(); };
-  }, [boundaries, webGl]);
+    return () => { clearTimeout(timer); clearTimeout(creditTimer); map.remove(); };
+  }, [boundaries, webGl, still]);
 
   if (!webGl) return <p className="map-note">{MAP_NOTES.noWebGl}</p>;
+  if (view === 'full') return (
+    <div className="map-full-body">
+      <div ref={el} style={{ flex: 1, minHeight: 0 }} />
+      {note && <p className="map-note" style={{ padding: '6px 12px' }}>{note}</p>}
+    </div>
+  );
   return (
     <>
       <div ref={el} style={{ height: 300, borderRadius: 6, overflow: 'hidden' }} />
