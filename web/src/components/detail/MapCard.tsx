@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import CollapsibleCard from '../CollapsibleCard';
-import { boundaryList, type NucleusBoundary } from '@/lib/boundaries';
+import { boundaryList, drawableBoundaries, type NucleusBoundary } from '@/lib/boundaries';
 import { BOUNDARY_COLORS } from '@/lib/mapConfig';
 import type { SetOpen } from './shared';
 
@@ -16,6 +16,8 @@ export default function MapCard({ nucleus, mapOpen, setMapOpen }: { nucleus: str
   const [boundaries, setBoundaries] = useState<NucleusBoundary[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const started = useRef(false);
+  // Memoized so the map isn't rebuilt on every render of the card.
+  const drawable = useMemo(() => (boundaries ? drawableBoundaries(boundaries) : null), [boundaries]);
 
   async function load() {
     try {
@@ -42,11 +44,13 @@ export default function MapCard({ nucleus, mapOpen, setMapOpen }: { nucleus: str
       {loadError ? <p className="map-note" style={{ color: '#c53030' }}>{loadError}</p>
         : boundaries === null ? <p className="map-note">Loading…</p>
         : boundaries.length === 0 ? <p className="map-note">No boundary yet.</p>
+        : drawable!.shown.length === 0 ? <p className="map-note">{"This nucleus's boundaries couldn't be drawn."}</p>
         : (
           <>
-            <BoundaryMap boundaries={boundaries} />
+            <BoundaryMap boundaries={drawable!.shown} />
+            {drawable!.skipped > 0 && <p className="map-note" style={{ marginTop: 6 }}>{drawable!.skipped === 1 ? "1 boundary couldn't be drawn." : `${drawable!.skipped} boundaries couldn't be drawn.`}</p>}
             <ul className="map-list">
-              {boundaryList(boundaries).map((b, i) => (
+              {boundaryList(drawable!.shown).map((b, i) => (
                 <li key={i}>
                   <span className="map-swatch" style={{ borderColor: b.drawn ? BOUNDARY_COLORS.drawn : BOUNDARY_COLORS.area, borderStyle: b.drawn ? 'solid' : 'dashed' }} />
                   {b.name} <span className="map-what">· {b.what}</span>
