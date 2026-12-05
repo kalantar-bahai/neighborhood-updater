@@ -1025,3 +1025,9 @@ type NucleusBoundary { kind: String! source: String! name: String! key: String g
 - **Cost:** a few KB per drawn shape, up to about 20 KB per block group. The app reads it only when the nucleus
   page's Map card opens (`GET /api/nucleus/boundaries`), never on Home.
 - **Permission:** readable whenever the nucleus is.
+
+## Where an imported population came from, confirmed with cluster-notebook 2026-12-05 (their PR #269; issue #307)
+
+- `Nucleus.populationSource: String` (nullable) says where `population` came from when it was imported. The first import is census estimates for block-group nuclei, e.g. "ACS 5-year estimate 2020-2024 (released 2025), census block group acs_pop".
+- Null means the figure was entered by hand or read from SRP. Any other change to `population` (a hand edit through `updateNucleus`, an SRP read) clears it; we send nothing new.
+- We read it with the nucleus's fields and show it as a small grey note under Total Population ("Census estimate (ACS 2020–2024)", the full text on hover). It is hidden on a parent's group totals and once the figure is edited on the page.

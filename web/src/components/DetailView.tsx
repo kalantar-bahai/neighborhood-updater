@@ -28,6 +28,7 @@ import FamiliesCard from './detail/FamiliesCard';
 import { DarkHeaderButton, HeaderActions } from './PageHeader';
 import IdentityCard from './detail/IdentityCard';
 import MapCard from './detail/MapCard';
+import { populationSourceNote } from '@/lib/populationSource';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
@@ -139,6 +140,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
   const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
   const including = scope === 'including' && childTotal > 0;
+  // Where this nucleus's own imported population came from (#307). Not on the group's totals, and gone once the
+  // figure is edited here, since cluster-notebook then clears the source.
+  const populationNote = !including && form.totalPop === row.totalPop ? populationSourceNote(row.populationSource) : null;
   function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); setTotalsPrompt(null); }
   const countsSeq = useRef(0);
   // The counts and the child count; on a parent page also the figures for the switch's side (#193): "with" the
@@ -734,6 +738,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           set={set} commitField={commitField} canWrite={canWrite} nc={nc} permissions={permissions}
           setShowPromotersModal={setShowPromotersModal} setShowProtagonistsModal={setShowProtagonistsModal}
           setShowAccompaniersModal={setShowAccompaniersModal}
+          populationNote={populationNote}
         />
 
         {/* Manage Access — anyone cluster-notebook lets assign roles here */}

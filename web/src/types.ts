@@ -45,6 +45,8 @@ export interface NucleusRow {
   auxBoard: string;
   makeup: string;
   totalPop: string;
+  // Where an imported totalPop came from (lib/populationSource.ts); null when entered by hand or read from SRP.
+  populationSource?: string | null;
   totalHH: string;
   indNum: string;
   hhNum: string;
