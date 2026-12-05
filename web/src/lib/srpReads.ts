@@ -7,6 +7,25 @@ import type { LocalityRead, SrpReadRequest } from './clusterNotebook/admin';
 export const WAITING_MINUTES = 5;
 const WAITING_NOTE = 'waiting for the worker (it may be suspended).';
 
+// What a pending read is waiting behind. Confirmed with cluster-notebook 2026-12-05: one worker runs one read at a time,
+// across all localities and clusters, oldest first; a paused or failed read doesn't hold the others, except a pause for
+// "tagging stopped", which holds every read until it is resumed or abandoned.
+export type ReadBlocker = { kind: 'running' | 'tagging'; locality: string } | null;
+
+const isTaggingStopped = (reason: string | null) => !!reason?.trim().toLowerCase().startsWith('tagging stopped');
+
+export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): ReadBlocker {
+  const running = requests.find(r => r.status === 'running')?.locality ?? reads.find(r => r.openStatus === 'running')?.locality;
+  if (running) return { kind: 'running', locality: running };
+  const tagging = requests.find(r => r.status === 'paused' && isTaggingStopped(r.pausedReason))?.locality
+    ?? reads.find(r => r.openStatus === 'paused' && isTaggingStopped(r.pausedReason))?.locality;
+  return tagging ? { kind: 'tagging', locality: tagging } : null;
+}
+
+const queuedText = (locality: string) => `starts after the ${locality} read finishes.`;
+const taggingText = (locality: string) => `the ${locality} read is paused (tagging stopped) and must be resumed or abandoned first.`;
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 const minutesSince = (iso: string | null, now: Date) => iso ? (now.getTime() - new Date(iso).getTime()) / 60_000 : 0;
 
 export function sinceText(iso: string | null, now: Date): string {
@@ -21,13 +40,19 @@ export function sinceText(iso: string | null, now: Date): string {
 
 export type ReadRow = { locality: string; lastRead: string; rosters: string; note: string | null; tone: 'ok' | 'warn' | 'paused' };
 
-export function readRow(r: LocalityRead, now: Date): ReadRow {
+export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null): ReadRow {
   const base = { locality: r.locality, lastRead: sinceText(r.lastDoneAt, now), rosters: sinceText(r.lastFullRostersAt, now) };
   if (r.openStatus === 'paused') {
     const why = r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '';
-    return { ...base, tone: 'paused', note: `A read is paused${why}. No reads of this locality run until it is resumed or abandoned.` };
+    const held = isTaggingStopped(r.pausedReason) ? 'No reads run, of any locality,' : 'No reads of this locality run';
+    return { ...base, tone: 'paused', note: `A read is paused${why}. ${held} until it is resumed or abandoned.` };
   }
   if (r.openStatus === 'running') return { ...base, tone: 'ok', note: 'A read is running now.' };
+  if (r.openStatus === 'pending' && blocker && blocker.locality !== r.locality) {
+    return blocker.kind === 'running'
+      ? { ...base, tone: 'ok', note: `A read is queued: it ${queuedText(blocker.locality)}` }
+      : { ...base, tone: 'warn', note: `A read is waiting: ${taggingText(blocker.locality)}` };
+  }
   if (r.openStatus === 'pending' && !r.openStartedAt && minutesSince(r.openRequestedAt, now) >= WAITING_MINUTES) {
     return { ...base, tone: 'warn', note: `A read is ${WAITING_NOTE}` };
   }
@@ -57,7 +82,7 @@ export type RequestRow = {
 const STATUS: Record<string, string> = { pending: 'Waiting', running: 'Running', paused: 'Paused', done: 'Done', failed: 'Failed', abandoned: 'Abandoned' };
 
 // One line of the card's recent requests.
-export function requestRow(r: SrpReadRequest, now: Date): RequestRow {
+export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = null): RequestRow {
   const by = r.requestedBy === 'schedule' ? 'the schedule' : r.requestedBy === 'worker-cli' ? 'the worker' : r.requestedBy || null;
   const row: RequestRow = {
     id: r.id, locality: r.locality, what: r.fullRosters ? 'Read with full rosters' : 'Read', when: agoText(r.requestedAt, now), by,
@@ -72,8 +97,13 @@ export function requestRow(r: SrpReadRequest, now: Date): RequestRow {
   }
   if (r.status === 'paused') return { ...row, tone: 'paused', detail: r.pausedReason?.trim() || null };
   if (r.status === 'failed') return { ...row, tone: 'warn', detail: r.error?.trim() || null };
+  if (r.status === 'pending' && blocker && blocker.locality !== r.locality) {
+    return blocker.kind === 'running'
+      ? { ...row, status: 'Queued', detail: capital(queuedText(blocker.locality)) }
+      : { ...row, tone: 'warn', detail: capital(taggingText(blocker.locality)) };
+  }
   if (r.status === 'pending' && !r.startedAt && minutesSince(r.requestedAt, now) >= WAITING_MINUTES) {
-    return { ...row, tone: 'warn', detail: WAITING_NOTE[0].toUpperCase() + WAITING_NOTE.slice(1) };
+    return { ...row, tone: 'warn', detail: capital(WAITING_NOTE) };
   }
   return row;
 }
