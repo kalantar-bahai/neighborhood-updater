@@ -1038,3 +1038,12 @@ type NucleusBoundary { kind: String! source: String! name: String! key: String g
 - For block-group nuclei the imported `populationMakeup` is census shares, e.g. "W 71% · B 14% · H 8% · A 5% · O 2%". W, B and A are White, Black and Asian, each not Hispanic; H is Hispanic or Latino of any race; O is everyone else, including two or more races.
 - `Nucleus.areaSqMi: Float` is the neighbourhood's area in square miles, to 2 decimals: census land area for block-group nuclei, measured from the shape for drawn ones. It is not sent to SRP, and it is null if not measured or not a Neighborhood. `Nucleus.areaSource: String` says where it came from.
 - We show the same grey source note under Total Households and Makeup of Population, the makeup one with a tap-to-show legend, and "Area: 0.42 sq mi" with its source on the Map card, read only. The area is not on the Home list; it would need adding to the list's batch first.
+
+## Asking for reads of SRP from the Admin page, confirmed with cluster-notebook 2026-12-05 (their #289; issue #311)
+
+A stopgap before timed reads (Q77). Administrator only: a CSO gets FORBIDDEN on the mutations and an empty list.
+- `requestSrpRead(locality: String!, fullRosters: Boolean! = false): SrpReadRequest!`. The locality is the name, as in `lastReads`, and the cluster is the worker's own. Refusals: `READ_OPEN` (a read of that locality is already pending, running or paused) and `UNKNOWN_LOCALITY`.
+- `resumeSrpRead(id)` resumes a paused or failed read; `abandonSrpRead(id)` abandons a paused one. Both refuse with `NOT_PAUSED` otherwise, and `NOT_FOUND` for an unknown id.
+- `srpReadRequests(limit: Int! = 20, cluster: String = null)`, newest first. Each request has id, cluster, locality, fullRosters and status (pending, running, paused, done, failed or abandoned), plus pausedReason, error, requestedAt, startedAt, finishedAt and requestedBy ("schedule", "worker-cli" or a name). It also has currentPart and parts (name, done), in order.
+- `lastReads` gains `openRequestId`, `openRequestedAt` and `openStartedAt`. `openStartedAt` stays null while the worker hasn't taken the request up, which is how we tell when it may be suspended.
+- The app shows progress as the parts done over all of them, labelled with the current part. A read still waiting 5 minutes after it was asked for says it is waiting for the worker.

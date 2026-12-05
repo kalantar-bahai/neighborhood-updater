@@ -60,6 +60,10 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ENTITY_REQUIRED: { status: 400, message: 'Choose where the role applies.' },
   // Confirmed with cluster-notebook 2026-11-24: NOT_FOUND for an unknown role id, person or place.
   NOT_FOUND: { status: 404, message: 'Not found.' },
+  // Confirmed with cluster-notebook 2026-12-05 (#289): reads of SRP asked for from the Admin page (#311).
+  READ_OPEN: { status: 409, message: 'A read of this locality is already waiting, running or paused.' },
+  UNKNOWN_LOCALITY: { status: 400, message: "The worker doesn't read this locality." },
+  NOT_PAUSED: { status: 409, message: "This read isn't paused any more. The list has been refreshed." },
   // Confirmed with cluster-notebook 2026-11-24: invitation errors. ALREADY_HAS_ACCESS's "{name}" is filled in by the route.
   EMAIL_IN_USE: { status: 409, message: 'This address belongs to someone else.' },
   ALREADY_HAS_ACCESS: { status: 409, message: '{name} already has access.' },

@@ -293,13 +293,57 @@ export interface LocalityRead {
   cluster: string; locality: string;
   lastFinishedAt: string | null; lastStatus: string | null; lastDoneAt: string | null; lastFullRostersAt: string | null;
   lastRequestedBy: string | null; openStatus: string | null; pausedReason: string | null;
+  // Confirmed with cluster-notebook 2026-12-05 (#289): the open read's id (for Resume/Abandon), when it was asked for,
+  // and when the worker took it up (null while it waits, e.g. while the worker is suspended).
+  openRequestId: string | null; openRequestedAt: string | null; openStartedAt: string | null;
 }
 
 export async function getLastReads(): Promise<LocalityRead[]> {
   const query = `query LastReads {
-    lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason }
+    lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }
   }`;
   return (await request<{ lastReads: LocalityRead[] }>(query, {})).lastReads;
+}
+
+// Confirmed with cluster-notebook 2026-12-05 (their #289, for #311): reads of SRP asked for from the Admin page, a
+// stopgap before timed reads (Q77). Administrator only: a CSO gets FORBIDDEN on the mutations and an empty list.
+// `locality` is the locality's name, as in lastReads; the cluster is the worker's own. status is pending, running,
+// paused (pausedReason), done, failed (error) or abandoned. requestedBy is "schedule", "worker-cli" or the asker's
+// name. parts are in order (focus-neighbourhoods ... individuals, then activity-rosters or activity-rosters-full);
+// progress is the parts done over all of them, currentPart the one being read (null when all done).
+// Refusals: READ_OPEN (a read of the locality is already pending, running or paused), UNKNOWN_LOCALITY,
+// NOT_PAUSED (resume: unless paused or failed; abandon: unless paused), NOT_FOUND.
+export interface SrpReadPart { name: string; done: boolean }
+export interface SrpReadRequest {
+  id: string; cluster: string; locality: string; fullRosters: boolean; status: string;
+  pausedReason: string | null; error: string | null;
+  requestedAt: string; startedAt: string | null; finishedAt: string | null; requestedBy: string | null;
+  currentPart: string | null; parts: SrpReadPart[];
+}
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done }';
+
+export async function requestSrpRead(locality: string, fullRosters: boolean): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpRead($locality: String!, $fullRosters: Boolean!) {
+    requestSrpRead(locality: $locality, fullRosters: $fullRosters) { ${SRP_READ_REQUEST} }
+  }`;
+  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { locality, fullRosters })).requestSrpRead;
+}
+
+export async function resumeSrpRead(id: string): Promise<SrpReadRequest> {
+  const query = `mutation ResumeSrpRead($id: String!) { resumeSrpRead(id: $id) { ${SRP_READ_REQUEST} } }`;
+  return (await request<{ resumeSrpRead: SrpReadRequest }>(query, { id })).resumeSrpRead;
+}
+
+export async function abandonSrpRead(id: string): Promise<SrpReadRequest> {
+  const query = `mutation AbandonSrpRead($id: String!) { abandonSrpRead(id: $id) { ${SRP_READ_REQUEST} } }`;
+  return (await request<{ abandonSrpRead: SrpReadRequest }>(query, { id })).abandonSrpRead;
+}
+
+export async function getSrpReadRequests(cluster: string, limit: number): Promise<SrpReadRequest[]> {
+  const query = `query SrpReadRequests($limit: Int!, $cluster: String) {
+    srpReadRequests(limit: $limit, cluster: $cluster) { ${SRP_READ_REQUEST} }
+  }`;
+  return (await request<{ srpReadRequests: SrpReadRequest[] }>(query, { cluster, limit })).srpReadRequests;
 }
 
 // Confirmed with cluster-notebook 2026-12-03 (their #240, for #213): people whose SRP comment tag no item reads, for

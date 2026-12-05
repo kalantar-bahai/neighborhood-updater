@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -222,7 +222,7 @@ describe('getLastReads (#264)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { lastReads: [{ cluster: 'North', locality: 'Carrboro' }] } }));
     expect(await getLastReads()).toEqual([{ cluster: 'North', locality: 'Carrboro' }]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason }');
+    expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }');
   });
 });
 
@@ -233,5 +233,35 @@ describe('getItemTagsToFix (#278)', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ clusterName: 'North' });
     expect(body.query.replace(/\s+/g, ' ')).toContain('itemTagsToFix(clusterName: $clusterName) { individualId name place written suggested unknown nearMiss }');
+  });
+});
+
+describe('SRP read requests (#311, cluster-notebook #289)', () => {
+  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done }';
+  const one = { id: 'r1', cluster: 'North', locality: 'Carrboro', status: 'pending' };
+
+  test('requestSrpRead asks for one locality, rosters in full or not', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpRead: one } }));
+    expect(await requestSrpRead('Carrboro', true)).toEqual(one);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ locality: 'Carrboro', fullRosters: true });
+    expect(body.query.replace(/\s+/g, ' ')).toContain(`requestSrpRead(locality: $locality, fullRosters: $fullRosters) { ${REQ} }`);
+  });
+
+  test('resumeSrpRead and abandonSrpRead take the request id', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { resumeSrpRead: one } }));
+    expect(await resumeSrpRead('r1')).toEqual(one);
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ id: 'r1' });
+    mockFetch.mockResolvedValue(jsonResponse({ data: { abandonSrpRead: one } }));
+    expect(await abandonSrpRead('r1')).toEqual(one);
+    expect(JSON.parse(mockFetch.mock.calls[1][1].body as string).query).toContain('abandonSrpRead(id: $id)');
+  });
+
+  test("getSrpReadRequests lists one cluster's newest requests", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { srpReadRequests: [one] } }));
+    expect(await getSrpReadRequests('North', 10)).toEqual([one]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'North', limit: 10 });
+    expect(body.query.replace(/\s+/g, ' ')).toContain(`srpReadRequests(limit: $limit, cluster: $cluster) { ${REQ} }`);
   });
 });
