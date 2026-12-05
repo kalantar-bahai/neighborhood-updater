@@ -36,7 +36,7 @@ const behind = () => [
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.deletePerson, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
-  cn.getLastReads, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
+  cn.getLastReads, cn.getSrpReadRequests, cn.requestSrpRead, cn.resumeSrpRead, cn.abandonSrpRead, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
   cn.getUnlinkedActivities, cn.linkActivity, cn.unlinkActivity,
 ] as unknown as Mock[];
 
@@ -48,6 +48,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'activities DELETE', clusterScoped: true, call: () => activities.DELETE(send('admin/activities', 'DELETE', { cluster, activityId: 'a1' })) },
   { name: 'item-tags GET', clusterScoped: true, call: () => itemTags.GET(get('admin/item-tags', `?cluster=${cluster}`)) },
   { name: 'reads GET', clusterScoped: true, call: () => reads.GET(get('admin/reads', `?cluster=${cluster}`)) },
+  { name: 'reads POST', clusterScoped: true, call: () => reads.POST(send('admin/reads', 'POST', { cluster, action: 'request', locality: 'A' })) },
   { name: 'accounts GET', clusterScoped: true, call: () => accounts.GET(get('admin/accounts', `?cluster=${cluster}`)) },
   { name: 'accounts DELETE', clusterScoped: true, call: () => accounts.DELETE(send('admin/accounts', 'DELETE', { cluster, individualId: 'i1' })) },
   { name: 'address-merges GET', clusterScoped: true, call: () => addressMerges.GET(get('admin/address-merges', `?cluster=${cluster}`)) },
