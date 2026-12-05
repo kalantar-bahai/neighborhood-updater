@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { boundaryBounds, boundaryFeatures, boundaryList, isDrawn, type NucleusBoundary } from './boundaries';
+
+const ring = (x: number, y: number, d = 1) => [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
+const square = (x: number, y: number, d = 1): NucleusBoundary['geometry'] => ({ type: 'Polygon', coordinates: ring(x, y, d) });
+
+const drawn: NucleusBoundary = { kind: 'drawn', source: 'test', name: 'Cedar Walk', key: null, geometry: square(-79, 35), validFrom: '2026-12-01T00:00:00Z' };
+const area: NucleusBoundary = {
+  kind: 'us_block_group', source: 'test', name: 'Block Group 1', key: '000000000001',
+  geometry: { type: 'MultiPolygon', coordinates: [ring(-80, 34, 0.5), ring(-78.5, 36, 0.25)] },
+  validFrom: '2026-12-01T00:00:00Z',
+};
+
+describe('isDrawn', () => {
+  it('is true only for a drawn shape without a key', () => {
+    expect(isDrawn(drawn)).toBe(true);
+    expect(isDrawn(area)).toBe(false);
+    expect(isDrawn({ ...drawn, key: 'x' })).toBe(false);
+    // Any other kind counts as an area (cluster-notebook 2026-12-04).
+    expect(isDrawn({ ...drawn, kind: 'something_new' })).toBe(false);
+  });
+});
+
+describe('boundaryBounds', () => {
+  it('spans every polygon of every boundary', () => {
+    expect(boundaryBounds([drawn, area])).toEqual([[-80, 34], [-78, 36.25]]);
+  });
+  it('is null with no boundaries', () => {
+    expect(boundaryBounds([])).toBeNull();
+  });
+});
+
+describe('boundaryFeatures', () => {
+  it('makes one feature per boundary, marking the drawn ones, areas first so drawn shapes sit on top', () => {
+    const fc = boundaryFeatures([drawn, area]);
+    expect(fc.type).toBe('FeatureCollection');
+    expect(fc.features.map(f => [f.properties.name, f.properties.drawn])).toEqual([['Block Group 1', false], ['Cedar Walk', true]]);
+    expect(fc.features[1].geometry).toBe(drawn.geometry);
+  });
+});
+
+describe('boundaryList', () => {
+  it('names each boundary with what it is, drawn first', () => {
+    expect(boundaryList([area, drawn])).toEqual([
+      { name: 'Cedar Walk', what: 'Drawn boundary', drawn: true },
+      { name: 'Block Group 1', what: 'Census block group', drawn: false },
+    ]);
+  });
+});
+
+describe('boundaryList, other kinds', () => {
+  it('calls an unknown kind an area', () => {
+    expect(boundaryList([{ ...area, kind: 'something_new' }])[0]).toEqual({ name: 'Block Group 1', what: 'Area', drawn: false });
+  });
+});

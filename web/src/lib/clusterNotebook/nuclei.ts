@@ -1,3 +1,4 @@
+import type { NucleusBoundary } from '../boundaries';
 import { request } from './request';
 import { PERMISSION_SET_SELECTION } from './permissions';
 import type { PermissionSet } from './permissions';
@@ -485,6 +486,18 @@ export async function updateActivitySummary(
 // Just the counts, re-read after each change on the page so the "(x)" figures update at once. null when the
 // nucleus isn't found.
 type NucleusCounts = { memberCount: number; namedCounts: NamedCounts };
+// The nucleus's boundaries for the map card (#297), read only when that card opens: each shape's geometry is a few
+// KB, up to about 20 KB (cluster-notebook 2026-12-04). null when the nucleus can't be read.
+export async function getNucleusBoundaries(nucleusName: string): Promise<NucleusBoundary[] | null> {
+  const query = `
+    query NucleusBoundaries($name: String!) {
+      nucleus(name: $name) { boundaries { kind source name key geometry validFrom } }
+    }
+  `;
+  const data = await request<{ nucleus: { boundaries: NucleusBoundary[] } | null }>(query, { name: nucleusName });
+  return data.nucleus?.boundaries ?? null;
+}
+
 export async function getNucleusCounts(nucleusName: string): Promise<NucleusCounts | null> {
   const query = `
     query NucleusCounts($name: String!) {

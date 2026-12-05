@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { createNucleus, deleteNucleus, getActivitySummaries, getAllNuclei, getClusters, getLocationOptions, getNucleusCounts, getNucleusFields, pushNucleusToSrp, updateActivitySummary, updateNucleus } from './nuclei';
+import { createNucleus, deleteNucleus, getActivitySummaries, getAllNuclei, getClusters, getLocationOptions, getNucleusBoundaries, getNucleusCounts, getNucleusFields, pushNucleusToSrp, updateActivitySummary, updateNucleus } from './nuclei';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -733,5 +733,21 @@ describe('SRP actions and coded errors', () => {
     expect(query).toContain('srpAction { action status');
     expect(query).toContain('srpChanged');
     expect(query).toContain('location { type id localityId }');
+  });
+});
+
+describe('getNucleusBoundaries', () => {
+  test('asks for the boundaries of one nucleus and returns them as given', async () => {
+    const boundaries = [{ kind: 'drawn', source: 'test', name: 'Alpha', key: null, geometry: { type: 'Polygon', coordinates: [] }, validFrom: '2026-12-01T00:00:00Z' }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { boundaries } } }));
+    expect(await getNucleusBoundaries('Alpha')).toEqual(boundaries);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ name: 'Alpha' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('boundaries { kind source name key geometry validFrom }');
+  });
+
+  test('is null for a nucleus the caller cannot read', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+    expect(await getNucleusBoundaries('Gone')).toBeNull();
   });
 });
