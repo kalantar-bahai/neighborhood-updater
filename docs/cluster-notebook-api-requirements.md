@@ -1009,3 +1009,19 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 
 - `Household.srpWaitingReason`: CONTACT_HAS_NO_ADDRESS (WAITING or LOCAL_ONLY), PERSON_CREATE_OFF, PERSON_DETAILS_MISSING, POSSIBLE_DUPLICATE, NO_CONTACT (LOCAL_ONLY), or null. srpProblem wins when set, and can now also be OUTCOME_UNKNOWN or PERSON_CREATE_<code>.
 - The app shows only reasons someone can act on, as a next step in the family's row (coordinator, 2026-12-03), and nothing for PERSON_CREATE_OFF. `srpWaitingPerson { individualId name birthYear }` (who the reason is about: the person to edit, the person not in SRP, or the contact) and `srpWaitingMatch` (POSSIBLE_DUPLICATE: the person already in SRP) are null when the caller may not read them (cn #243, #282); the app names them and offers "Edit <name>'s details". An activity change naming a person not in SRP can be refused with POSSIBLE_DUPLICATE (same meaning).
+
+## Nucleus boundaries (map step 5, #297), confirmed with cluster-notebook 2026-12-04 (their #261)
+
+```graphql
+type Nucleus { boundaries: [NucleusBoundary!]! }
+type NucleusBoundary { kind: String! source: String! name: String! key: String geometry: JSON! validFrom: DateTime! }
+```
+
+- **Order:** drawn shapes first, then areas. `[]` when none, never null.
+- **kind:** "drawn" (hand-drawn) or "us_block_group" (census block group). Any other kind, or any non-null `key`
+  (the block group's GEOID), is an area. `source` is a label only; never branch on it.
+- **geometry:** a parsed GeoJSON Polygon or MultiPolygon, [lng, lat] in EPSG:4326, fed to the map as is.
+- **Sharing:** a shape can belong to more than one nucleus.
+- **Cost:** a few KB per drawn shape, up to about 20 KB per block group. The app reads it only when the nucleus
+  page's Map card opens (`GET /api/nucleus/boundaries`), never on Home.
+- **Permission:** readable whenever the nucleus is.

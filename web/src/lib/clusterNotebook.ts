@@ -1,7 +1,7 @@
 // Barrel: the cluster-notebook GraphQL client lives in ./clusterNotebook/*; importers keep using this path.
 export { ClusterNotebookForbiddenError, ClusterNotebookCodedError } from './clusterNotebook/request';
 export type { Individual, PersonName, PlaceSummary, PlaceSync, PersonSummary } from './clusterNotebook/types';
-export { getClusters, getLocationOptions, createNucleus, pushNucleusToSrp, deleteNucleus, getAllNuclei, getNucleusFields, updateNucleus, getActivitySummaries, updateActivitySummary, getNucleusCounts } from './clusterNotebook/nuclei';
+export { getClusters, getLocationOptions, createNucleus, pushNucleusToSrp, deleteNucleus, getAllNuclei, getNucleusFields, updateNucleus, getActivitySummaries, updateActivitySummary, getNucleusCounts, getNucleusBoundaries } from './clusterNotebook/nuclei';
 export type { ActivitySummary, ActivityType, LastUpdated, SrpAction, NamedCounts, ActivityCounts, ActivityTotals, NucleusFields, NucleusSummary, LocalityOption, ActivitySummaries } from './clusterNotebook/nuclei';
 export { searchIndividuals, getNucleusPeople, getPersonDetails, updatePersonDetails, getNucleusId, moveIndividuals, getMoveContext, createIndividual, getNucleusWorkers, updateNucleusWorkers, hideIndividual, unhideIndividual, individualDisplayName, findPeople } from './clusterNotebook/people';
 export type { AgeCategory, DevotionalHostRole, Participation, PersonHide, NucleusPerson, PersonDetails, PersonValues, MoveResult, MoveContext, PersonMatch } from './clusterNotebook/people';

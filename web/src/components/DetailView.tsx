@@ -27,6 +27,7 @@ import type { AlignedRingContent } from './detail/diagrams/AlignedConcentricDiag
 import FamiliesCard from './detail/FamiliesCard';
 import { DarkHeaderButton, HeaderActions } from './PageHeader';
 import IdentityCard from './detail/IdentityCard';
+import MapCard from './detail/MapCard';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
@@ -173,6 +174,8 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   };
   const [identityOpen, setIdentityOpen] = card('identity', false);
   const [childrenOpen, setChildrenOpen] = card('children', false);
+  // The map (#297): closed at first, so its shapes and MapLibre load only when opened.
+  const [mapOpen, setMapOpen] = card('map', false);
   const childNodes = childTree(rows, detail.row.nucleus);
   const canAddChild = addChild.can(detail.row.nucleus);
   // Open by default, right after Identity; the Overview moved after Narrative, closed (owner, 2026-11-23).
@@ -665,6 +668,8 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           membersOnTypeChange={membersOnTypeChange} srpState={srpState} srpMessage={srpMessage}
           srpOutOfStep={srpOutOfStep} pushMode={pushMode} pushing={pushing} pushToSrp={pushToSrp}
         />
+
+        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} />
 
         {/* Child nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
