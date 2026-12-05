@@ -28,7 +28,7 @@ import FamiliesCard from './detail/FamiliesCard';
 import { DarkHeaderButton, HeaderActions } from './PageHeader';
 import IdentityCard from './detail/IdentityCard';
 import MapCard from './detail/MapCard';
-import { populationSourceNote } from '@/lib/populationSource';
+import { areaText, sourceNote } from '@/lib/sourceNote';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
@@ -140,9 +140,11 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
   const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
   const including = scope === 'including' && childTotal > 0;
-  // Where this nucleus's own imported population came from (#307). Not on the group's totals, and gone once the
-  // figure is edited here, since cluster-notebook then clears the source.
-  const populationNote = !including && form.totalPop === row.totalPop ? populationSourceNote(row.populationSource) : null;
+  // Where this nucleus's own imported figures came from (#307, cluster-notebook #286). Each is gone once its figure is
+  // edited here, since cluster-notebook then clears the source; population's is also off the group's totals.
+  const populationNote = !including && form.totalPop === row.totalPop ? sourceNote(row.populationSource) : null;
+  const householdsNote = form.totalHH === row.totalHH ? sourceNote(row.householdsSource) : null;
+  const makeupNote = form.makeup === row.makeup ? sourceNote(row.populationMakeupSource) : null;
   function setScope(next: Scope) { writeScope(deviceStore(), next); setScopeState(next); setTotalsPrompt(null); }
   const countsSeq = useRef(0);
   // The counts and the child count; on a parent page also the figures for the switch's side (#193): "with" the
@@ -675,7 +677,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           srpOutOfStep={srpOutOfStep} pushMode={pushMode} pushing={pushing} pushToSrp={pushToSrp}
         />
 
-        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} isAdmin={isAdmin} />
+        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} isAdmin={isAdmin} area={areaText(row.areaSqMi)} areaNote={sourceNote(row.areaSource)} />
 
         {/* Child nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
@@ -708,7 +710,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           familiesOpen={familiesOpen} setFamiliesOpen={setFamiliesOpen} form={form} set={set}
           commitField={commitField} canWrite={canWrite} permissions={permissions} includeChildren={including} allPermissions={allPermissions} row={row}
           familyCount={familyCount} setFamilyCount={setFamilyCount} peopleRefresh={peopleRefresh}
-          peopleChanged={peopleChanged} setPeopleRefresh={setPeopleRefresh}
+          peopleChanged={peopleChanged} setPeopleRefresh={setPeopleRefresh} householdsNote={householdsNote}
         />
 
         <ActivitiesCard
@@ -738,7 +740,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           set={set} commitField={commitField} canWrite={canWrite} nc={nc} permissions={permissions}
           setShowPromotersModal={setShowPromotersModal} setShowProtagonistsModal={setShowProtagonistsModal}
           setShowAccompaniersModal={setShowAccompaniersModal}
-          populationNote={populationNote}
+          populationNote={populationNote} makeupNote={makeupNote}
         />
 
         {/* Manage Access — anyone cluster-notebook lets assign roles here */}

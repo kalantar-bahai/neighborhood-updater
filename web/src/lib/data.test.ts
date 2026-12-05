@@ -166,6 +166,23 @@ describe('getRowData', () => {
     expect(result?.row.populationSource).toBe('ACS 5-year estimate 2020-2024');
   });
 
+  test('carries the census import fields onto the row, null when absent', async () => {
+    mockGetActivitySummaries.mockResolvedValue(null);
+    const base = { stage: null, locality: null, populationMakeup: null, population: null, households: 300,
+      connectedPopulation: null, connectedHouseholds: null,
+      cluster: { name: 'NC-1 Example', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      location: null, lastUpdated: null, parentName: null };
+    mockGetNucleusFields.mockResolvedValue({ ...base, householdsSource: 'ACS B11001', populationMakeupSource: 'ACS shares',
+      areaSqMi: 0.42, areaSource: 'census land area' } as never);
+
+    const row = (await getRowData('Alpha'))?.row;
+    expect(row).toMatchObject({ householdsSource: 'ACS B11001', populationMakeupSource: 'ACS shares', areaSqMi: 0.42, areaSource: 'census land area' });
+
+    mockGetNucleusFields.mockResolvedValue(base as never);
+    const bare = (await getRowData('Alpha'))?.row;
+    expect(bare).toMatchObject({ householdsSource: null, populationMakeupSource: null, areaSqMi: null, areaSource: null });
+  });
+
   test('maps nucleusFields onto the row', async () => {
     mockGetActivitySummaries.mockResolvedValue(null);
     mockGetNucleusFields.mockResolvedValue({

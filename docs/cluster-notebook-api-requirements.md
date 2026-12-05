@@ -1031,3 +1031,10 @@ type NucleusBoundary { kind: String! source: String! name: String! key: String g
 - `Nucleus.populationSource: String` (nullable) says where `population` came from when it was imported. The first import is census estimates for block-group nuclei, e.g. "ACS 5-year estimate 2020-2024 (released 2025), census block group acs_pop".
 - Null means the figure was entered by hand or read from SRP. Any other change to `population` (a hand edit through `updateNucleus`, an SRP read) clears it; we send nothing new.
 - We read it with the nucleus's fields and show it as a small grey note under Total Population ("Census estimate (ACS 2020–2024)", the full text on hover). It is hidden on a parent's group totals and once the figure is edited on the page.
+
+## Census import: households, makeup and area, confirmed with cluster-notebook 2026-12-05 (their PR #286; issue #309)
+
+- `Nucleus.householdsSource: String` and `Nucleus.populationMakeupSource: String` (nullable) work like `populationSource`: set when `households` or `populationMakeup` came from the census import, null when entered by hand or read from SRP, and cleared by any other change.
+- For block-group nuclei the imported `populationMakeup` is census shares, e.g. "W 71% · B 14% · H 8% · A 5% · O 2%". W, B and A are White, Black and Asian, each not Hispanic; H is Hispanic or Latino of any race; O is everyone else, including two or more races.
+- `Nucleus.areaSqMi: Float` is the neighbourhood's area in square miles, to 2 decimals: census land area for block-group nuclei, measured from the shape for drawn ones. It is not sent to SRP, and it is null if not measured or not a Neighborhood. `Nucleus.areaSource: String` says where it came from.
+- We show the same grey source note under Total Households and Makeup of Population, the makeup one with a tap-to-show legend, and "Area: 0.42 sq mi" with its source on the Map card, read only. The area is not on the Home list; it would need adding to the list's batch first.

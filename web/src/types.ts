@@ -47,6 +47,11 @@ export interface NucleusRow {
   totalPop: string;
   // Where an imported totalPop came from (lib/populationSource.ts); null when entered by hand or read from SRP.
   populationSource?: string | null;
+  // The same for totalHH and makeup, and the neighbourhood's area (sq mi) with its source (cluster-notebook #286).
+  householdsSource?: string | null;
+  populationMakeupSource?: string | null;
+  areaSqMi?: number | null;
+  areaSource?: string | null;
   totalHH: string;
   indNum: string;
   hhNum: string;

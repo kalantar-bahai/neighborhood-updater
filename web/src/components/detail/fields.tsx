@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { namedToShow } from '@/lib/people';
 import { IcoInfo, IcoList } from './icons';
 import { isValidInt } from './shared';
+import type { SourceNote } from '@/lib/sourceNote';
 
 export function Field({ label, value, onChange, onBlur, readonly, type, integer, onLabelClick, info, labelExtra, named, note }: {
   // note: a small grey line under the input, with its full text on hover (e.g. where the population came from).
-  note?: { text: string; title: string } | null;
+  note?: SourceNote | null;
   // named: people named in this figure's role list, shown after the number as "(4)" (owner, 2026-11-19).
   named?: number;
   label: string; labelExtra?: React.ReactNode; value: string; onChange?: (v: string) => void; onBlur?: () => void; readonly?: boolean; type?: string; integer?: boolean;
@@ -51,8 +52,19 @@ export function Field({ label, value, onChange, onBlur, readonly, type, integer,
           </span>
         )}
       </div>
-      {note && <span className="field-note" title={note.title}>{note.text}</span>}
+      <SourceNoteLine note={note} />
     </div>
+  );
+}
+
+// Where an imported figure came from (lib/sourceNote), small and grey under it; info adds a tap-to-show legend.
+export function SourceNoteLine({ note, info }: { note: SourceNote | null | undefined; info?: string }) {
+  if (!note) return null;
+  return (
+    <span className="field-note">
+      <span title={note.title}>{note.text}</span>
+      {info && <InfoTip text={info} />}
+    </span>
   );
 }
 

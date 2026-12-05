@@ -108,6 +108,14 @@ export interface NucleusFields {
   // estimate 2020-2024 (released 2025), census block group acs_pop". Null when entered by hand or read from SRP;
   // any other change to population clears it. Optional so existing fixtures keep compiling.
   populationSource?: string | null;
+  // Confirmed with cluster-notebook 2026-12-05 (#286), the same idea for the census import: householdsSource and
+  // populationMakeupSource say where households and populationMakeup came from (cleared by any other change);
+  // areaSqMi is the neighbourhood's area in square miles (census land area, or measured from a drawn shape; not sent
+  // to SRP; null if not measured or not a Neighborhood) and areaSource where it came from. Optional, as above.
+  householdsSource?: string | null;
+  populationMakeupSource?: string | null;
+  areaSqMi?: number | null;
+  areaSource?: string | null;
   households: number | null;
   connectedPopulation: number | null;
   connectedHouseholds: number | null;
@@ -357,7 +365,7 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
   return data.nuclei;
 }
 
-const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population populationSource households connectedPopulation connectedHouseholds '
+const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population populationSource households householdsSource populationMakeupSource areaSqMi areaSource connectedPopulation connectedHouseholds '
   + 'inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities educationalFacilitators helpingOthers accompanying '
   + 'hasSocialAction socialActionDescription hasCommunityGatherings communityGatheringDescription narrative nucleusType '
   + 'cluster { name groupOfClusters growthMilestone auxiliaryBoardMembers } parentName lastUpdated { at by } '
