@@ -5,3 +5,19 @@ export const MAP_STYLE_URL = 'https://tiles.versatiles.org/assets/styles/colorfu
 
 // The boundary colours: drawn shapes solid blue, census block groups a lighter dashed purple.
 export const BOUNDARY_COLORS = { drawn: '#2b6cb0', area: '#805ad5' } as const;
+
+// Wait this long for the map style before drawing the boundaries on a plain background instead (#299).
+export const STYLE_TIMEOUT_MS = 8000;
+
+// The plain background used when the style can't load, e.g. blocked by a browser extension (#299): the boundaries
+// still show, with no streets under them.
+export const FALLBACK_STYLE = {
+  version: 8 as const,
+  sources: {},
+  layers: [{ id: 'background', type: 'background' as const, paint: { 'background-color': '#f7fafc' } }],
+};
+
+export const MAP_NOTES = {
+  noBackground: "The map background couldn't load (a browser extension or network may be blocking it), so the boundaries are shown on a plain background.",
+  noWebGl: "This browser can't show the map (WebGL is off or unavailable).",
+} as const;

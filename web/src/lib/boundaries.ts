@@ -56,3 +56,31 @@ export function boundaryList(boundaries: NucleusBoundary[]): { name: string; wha
   return [...boundaries.filter(isDrawn), ...boundaries.filter(b => !isDrawn(b))]
     .map(b => ({ name: b.name, what: isDrawn(b) ? 'Drawn boundary' : b.kind === 'us_block_group' ? 'Census block group' : 'Area', drawn: isDrawn(b) }));
 }
+
+// Shapes as the map can draw them (#299). Confirmed with cluster-notebook 2026-12-05: imported geometry is a 2D
+// Polygon or MultiPolygon object in lng/lat. Anything else (a string, a Feature wrapper, positions outside lng/lat)
+// is read where it can be and otherwise skipped, so one bad shape never takes the page down.
+function asGeometry(g: unknown): BoundaryGeometry | null {
+  if (typeof g === 'string') {
+    try { return asGeometry(JSON.parse(g)); } catch { return null; }
+  }
+  if (!g || typeof g !== 'object') return null;
+  const o = g as { type?: unknown; geometry?: unknown; coordinates?: unknown };
+  if (o.type === 'Feature') return asGeometry(o.geometry);
+  const position = (p: unknown) => Array.isArray(p) && p.length >= 2
+    && typeof p[0] === 'number' && typeof p[1] === 'number' && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90;
+  const ring = (r: unknown) => Array.isArray(r) && r.length >= 4 && r.every(position);
+  const polygon = (p: unknown) => Array.isArray(p) && p.length >= 1 && p.every(ring);
+  if (o.type === 'Polygon' && polygon(o.coordinates)) return o as BoundaryGeometry;
+  if (o.type === 'MultiPolygon' && Array.isArray(o.coordinates) && o.coordinates.length >= 1 && o.coordinates.every(polygon)) return o as BoundaryGeometry;
+  return null;
+}
+
+export function drawableBoundaries(boundaries: NucleusBoundary[]): { shown: NucleusBoundary[]; skipped: number } {
+  const shown: NucleusBoundary[] = [];
+  for (const b of boundaries) {
+    const geometry = asGeometry(b.geometry);
+    if (geometry) shown.push(geometry === b.geometry ? b : { ...b, geometry });
+  }
+  return { shown, skipped: boundaries.length - shown.length };
+}

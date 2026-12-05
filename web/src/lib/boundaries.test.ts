@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundaryBounds, boundaryFeatures, boundaryList, isDrawn, type NucleusBoundary } from './boundaries';
+import { boundaryBounds, boundaryFeatures, boundaryList, drawableBoundaries, isDrawn, type NucleusBoundary } from './boundaries';
 
 const ring = (x: number, y: number, d = 1) => [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
 const square = (x: number, y: number, d = 1): NucleusBoundary['geometry'] => ({ type: 'Polygon', coordinates: ring(x, y, d) });
@@ -51,5 +51,27 @@ describe('boundaryList', () => {
 describe('boundaryList, other kinds', () => {
   it('calls an unknown kind an area', () => {
     expect(boundaryList([{ ...area, kind: 'something_new' }])[0]).toEqual({ name: 'Block Group 1', what: 'Area', drawn: false });
+  });
+});
+
+describe('drawableBoundaries', () => {
+  const poly = { type: 'Polygon', coordinates: ring(-79.5, 35) };
+  const withGeometry = (geometry: unknown) => ({ ...drawn, geometry } as unknown as NucleusBoundary);
+
+  it('keeps Polygons and MultiPolygons in lng/lat', () => {
+    expect(drawableBoundaries([drawn, area])).toEqual({ shown: [drawn, area], skipped: 0 });
+  });
+  it('reads a geometry sent as a JSON string or wrapped in a Feature', () => {
+    expect(drawableBoundaries([withGeometry(JSON.stringify(poly))]).shown[0].geometry).toEqual(poly);
+    expect(drawableBoundaries([withGeometry({ type: 'Feature', properties: {}, geometry: poly })]).shown[0].geometry).toEqual(poly);
+  });
+  it('keeps 3D positions', () => {
+    const z = { type: 'Polygon', coordinates: [ring(-79.5, 35)[0].map(([x, y]) => [x, y, 0])] };
+    expect(drawableBoundaries([withGeometry(z)]).skipped).toBe(0);
+  });
+  it('skips what cannot be drawn instead of failing', () => {
+    const projected = { type: 'Polygon', coordinates: [[[1980000, 760000], [1990000, 760000], [1990000, 770000], [1980000, 760000]]] };
+    const bad = [projected, { type: 'Point', coordinates: [-79, 35] }, { type: 'Polygon', coordinates: [] }, null, 'not json', { type: 'Polygon', coordinates: [[['a', 'b']]] }];
+    expect(drawableBoundaries([drawn, ...bad.map(withGeometry)])).toEqual({ shown: [drawn], skipped: bad.length });
   });
 });
