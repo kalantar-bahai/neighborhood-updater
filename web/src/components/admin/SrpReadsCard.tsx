@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { readRow, requestRow, type RequestRow } from '@/lib/srpReads';
+import { readBlocker, readRow, requestRow, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, ROW_BTN } from './styles';
 
@@ -66,10 +66,12 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   }
 
   const now = new Date();
-  const rows = (reads ?? []).map(r => ({ ...readRow(r, now), read: r }));
+  // What any waiting read is behind: the worker runs one read at a time.
+  const blocker = readBlocker(reads ?? [], requests);
+  const rows = (reads ?? []).map(r => ({ ...readRow(r, now, blocker), read: r }));
   const ordered = [...rows.filter(r => r.tone === 'paused'), ...rows.filter(r => r.tone !== 'paused')];
   const paused = rows.filter(r => r.tone === 'paused').length;
-  const recent = requests.map(r => requestRow(r, now));
+  const recent = requests.map(r => requestRow(r, now, blocker));
   // A paused read's Resume and Abandon sit on its locality above; the list offers them only for others (e.g. a failed one).
   const shownAbove = new Set((reads ?? []).map(r => r.openRequestId).filter(Boolean));
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { agoText, readRow, requestRow, sinceText } from './srpReads';
+import { agoText, readBlocker, readRow, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -109,5 +109,59 @@ describe('requestRow', () => {
     expect(requestRow(req({ requestedBy: 'schedule' }), now).by).toBe('the schedule');
     expect(requestRow(req({ requestedBy: 'worker-cli' }), now).by).toBe('the worker');
     expect(requestRow(req({ requestedBy: null }), now).by).toBeNull();
+  });
+});
+
+// Confirmed with cluster-notebook 2026-12-05: one worker runs one read at a time, across all localities and clusters, oldest
+// first. A pause for "tagging stopped" blocks every read until it is resumed or abandoned.
+describe('a pending read behind another (#313)', () => {
+  const pending = { openStatus: 'pending', openRequestedAt: '2026-12-03T19:40:00Z', openStartedAt: null };
+  const req = (over: object = {}) => ({
+    id: 'q1', cluster: 'NC-215 Triangle', locality: 'Chapel Hill', fullRosters: false, status: 'pending', pausedReason: null, error: null,
+    requestedAt: '2026-12-03T19:40:00Z', startedAt: null, finishedAt: null, requestedBy: 'Ada Example', currentPart: null, parts: [], ...over,
+  });
+
+  test('readBlocker finds the running read, from the requests or the localities', () => {
+    expect(readBlocker([], [req({ id: 'r', locality: 'Carrboro', status: 'running', startedAt: '2026-12-03T19:41:00Z' })]))
+      .toEqual({ kind: 'running', locality: 'Carrboro' });
+    expect(readBlocker([row({ openStatus: 'running' })], [])).toEqual({ kind: 'running', locality: 'Carrboro' });
+  });
+
+  test('readBlocker finds a tagging-stopped pause, but not other pauses', () => {
+    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'tagging stopped: SRP refused a tag' })], []))
+      .toEqual({ kind: 'tagging', locality: 'Carrboro' });
+    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'SRP did not answer' })], [])).toBeNull();
+    expect(readBlocker([row()], [req()])).toBeNull();
+  });
+
+  test('a running read wins over a tagging-stopped pause', () => {
+    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'tagging stopped' }), row({ locality: 'Durham', openStatus: 'running' })], []))
+      .toEqual({ kind: 'running', locality: 'Durham' });
+  });
+
+  test('queued behind a running read: no suspended-worker warning, however long it waits', () => {
+    const blocker = { kind: 'running' as const, locality: 'Carrboro' };
+    expect(readRow(row({ locality: 'Chapel Hill', ...pending }), now, blocker))
+      .toEqual(expect.objectContaining({ tone: 'ok', note: 'A read is queued: it starts after the Carrboro read finishes.' }));
+    expect(requestRow(req(), now, blocker))
+      .toEqual(expect.objectContaining({ status: 'Queued', detail: 'Starts after the Carrboro read finishes.', tone: 'ok' }));
+  });
+
+  test('held by a tagging-stopped pause: says which read must be resumed or abandoned', () => {
+    const blocker = { kind: 'tagging' as const, locality: 'Carrboro' };
+    expect(readRow(row({ locality: 'Chapel Hill', ...pending }), now, blocker))
+      .toEqual(expect.objectContaining({ tone: 'warn', note: 'A read is waiting: the Carrboro read is paused (tagging stopped) and must be resumed or abandoned first.' }));
+    expect(requestRow(req(), now, blocker))
+      .toEqual(expect.objectContaining({ status: 'Waiting', detail: 'The Carrboro read is paused (tagging stopped) and must be resumed or abandoned first.', tone: 'warn' }));
+  });
+
+  test('a tagging-stopped pause says it holds every read, not just its locality', () => {
+    expect(readRow(row({ openStatus: 'paused', pausedReason: 'tagging stopped: SRP refused a tag' }), now).note)
+      .toBe('A read is paused: tagging stopped: SRP refused a tag. No reads run, of any locality, until it is resumed or abandoned.');
+  });
+
+  test('nothing ahead of it: the suspended-worker warning still shows after a few minutes', () => {
+    expect(readRow(row(pending), now, null).note).toBe('A read is waiting for the worker (it may be suspended).');
+    expect(requestRow(req(), now, null).detail).toBe('Waiting for the worker (it may be suspended).');
   });
 });
