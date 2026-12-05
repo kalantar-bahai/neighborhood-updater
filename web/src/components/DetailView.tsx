@@ -73,6 +73,8 @@ interface Props {
   rows: NucleusSummary[];
   // "+ Add" on the Child nuclei card and its nested parent bars (owner, 2026-11-27).
   addChild: AddChild;
+  // Administrators see the temporary map switch (#303).
+  isAdmin: boolean;
   // Open/closed state per card, keyed by card name; a missing key means the card's default.
   cardOpen: Record<string, boolean>;
   onCardOpenChange: (key: string, open: boolean) => void;
@@ -88,7 +90,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, cardOpen, onCardOpenChange, onOpenSpace, onOpenActivities, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, isAdmin, cardOpen, onCardOpenChange, onOpenSpace, onOpenActivities, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -669,7 +671,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           srpOutOfStep={srpOutOfStep} pushMode={pushMode} pushing={pushing} pushToSrp={pushToSrp}
         />
 
-        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} />
+        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} isAdmin={isAdmin} />
 
         {/* Child nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the

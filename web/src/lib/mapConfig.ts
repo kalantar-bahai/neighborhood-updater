@@ -21,3 +21,6 @@ export const MAP_NOTES = {
   noBackground: "The map background couldn't load (a browser extension or network may be blocking it), so the boundaries are shown on a plain background.",
   noWebGl: "This browser can't show the map (WebGL is off or unavailable).",
 } as const;
+
+// How long the credit shows on a phone before folding to its (i) (#303), the time OpenStreetMap's guidelines name.
+export const CREDIT_SHOW_MS = 5000;
