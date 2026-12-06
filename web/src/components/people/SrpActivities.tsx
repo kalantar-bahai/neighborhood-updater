@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import type { PersonSrpActivities } from '@/lib/clusterNotebook';
 import { srpActivityEntries, srpCheckPending, srpEmptyText, srpStatusText } from '@/lib/srpActivities';
 
-// A person's activities as SRP lists them (#323), beyond those from the lists we read. Mounted only when the
-// person's activities are opened, so SRP is asked only then (coordinator, 2026-12-06); while the check waits or
-// runs it asks again every 15 s. cluster-notebook returns the last answer for 6 hours instead of asking SRP again.
+// A person's activities as SRP lists them (#323), beyond those from the lists we read. Asked for only when an
+// Administrator presses "Check SRP" (owner, 2026-12-06, #327); while the check waits or runs it asks again every 15 s. cluster-notebook returns the last answer for 6 hours instead of asking SRP again.
 const POLL_MS = 15_000;
 const RETRY_MS = 2_000;
 
@@ -71,6 +70,27 @@ export function SrpActivities({ individualId, inSrp, ownActivityIds }: {
           {e.note && <div style={{ color: '#744210' }}>{e.note}</div>}
         </div>
       ))}
+    </div>
+  );
+}
+
+// The "Check SRP" button, for Administrators only; nothing is asked until it is pressed. Nothing for someone not in
+// SRP. Key it by person so another person starts unpressed.
+export function SrpCheck({ individualId, inSrp, ownActivityIds }: { individualId: string; inSrp: boolean; ownActivityIds: string[] }) {
+  const [checking, setChecking] = useState(false);
+  if (!inSrp) return null;
+  if (!checking) {
+    return (
+      <button type="button" onClick={() => setChecking(true)}
+        style={{ alignSelf: 'flex-start', background: 'white', border: '1px solid #bee3f8', borderRadius: 6, padding: '4px 10px', minHeight: 32, fontSize: 12, color: '#3182ce', cursor: 'pointer' }}>
+        Check SRP for other activities
+      </button>
+    );
+  }
+  return (
+    <div style={{ borderTop: '1px solid #edf2f7', paddingTop: 4 }}>
+      <div style={{ fontSize: 12, color: '#4a5568' }}>In SRP</div>
+      <SrpActivities individualId={individualId} inSrp={inSrp} ownActivityIds={ownActivityIds} />
     </div>
   );
 }

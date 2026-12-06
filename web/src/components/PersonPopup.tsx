@@ -3,23 +3,23 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import Modal from './Modal';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
-import { SrpActivities } from './people/SrpActivities';
+import { SrpCheck } from './people/SrpActivities';
 import { fetchDetails } from './people/api';
 import { btn } from './people/shared';
 import type { Details } from './people/shared';
 
 // A person found by Home's search (#220): the same details and Edit details as on the People card, and a link to their
 // nucleus when they have one. No moves from here (owner, 2026-12-02): those stay on the nucleus's People card.
-export function PersonPopup({ person, onOpenNucleus, onClose }: {
+export function PersonPopup({ person, onOpenNucleus, onClose, canCheckSrp = false }: {
   person: { id: string; name: string; nucleus: string | null; householdSize: number };
   // Left out where a nucleus can't be opened from (the Admin page): no "Open <nucleus>" button.
   onOpenNucleus?: (name: string) => void;
   onClose: () => void;
+  // An Administrator: a "Check SRP" button for the person's activities in SRP (#327).
+  canCheckSrp?: boolean;
 }) {
   const [loaded, setLoaded] = useState<Details | null>(null);
   const [editing, setEditing] = useState(false);
-  // Activities as SRP lists them (#323), asked for only when opened.
-  const [srpOpen, setSrpOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -52,13 +52,10 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
               )}
             </div>
           )}
-          {details && (
+          {canCheckSrp && details?.individual.inSrp && (
             <div className="pd-section">
-              <button type="button" onClick={() => setSrpOpen(o => !o)} aria-expanded={srpOpen}
-                style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, fontSize: 13, color: '#2d3748', cursor: 'pointer', textAlign: 'left', minHeight: 32 }}>
-                <span style={{ fontSize: 11, color: '#718096' }}>{srpOpen ? '▼' : '▶'}</span>Activities in SRP
-              </button>
-              {srpOpen && <SrpActivities key={person.id} individualId={person.id} inSrp={details.individual.inSrp} ownActivityIds={[]} />}
+              <div className="pd-section-label">Activities</div>
+              <SrpCheck key={person.id} individualId={person.id} inSrp ownActivityIds={[]} />
             </div>
           )}
         </PersonPanel>

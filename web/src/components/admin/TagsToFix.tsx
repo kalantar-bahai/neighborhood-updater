@@ -56,7 +56,7 @@ export default function TagsToFix({ cluster }: { cluster: string }) {
           ))}
         </div>
       )}
-      {person && <PersonPopup person={{ ...person, nucleus: null, householdSize: 1 }} onClose={() => setPerson(null)} />}
+      {person && <PersonPopup person={{ ...person, nucleus: null, householdSize: 1 }} canCheckSrp onClose={() => setPerson(null)} />}
     </div>
   );
 }
