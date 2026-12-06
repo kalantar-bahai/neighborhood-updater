@@ -351,7 +351,7 @@ type ActivityLine = { key: string; icon: string; title: string; detail: string }
 // The one-line Activities summary shown before the list is opened (owner, 2026-11-23), counting entries:
 // "🎓 Facilitating 1 · 📖 Participating 2 · 5 past". Current facilitating and participating come first.
 export function activitySummary(participation: Participation[]): string {
-  if (participation.length === 0) return 'No activities in SRP';
+  if (participation.length === 0) return 'None in the activity lists read here';
   const current = participation.filter(p => p.current);
   const facilitating = current.filter(p => p.role === 'FACILITATOR').length;
   const participating = current.length - facilitating;
