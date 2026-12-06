@@ -17,7 +17,9 @@ export type ReadBlocker = { kind: 'running' | 'tagging'; locality: string } | nu
 const isTaggingStopped = (reason: string | null) => !!reason?.trim().toLowerCase().startsWith('tagging stopped');
 
 export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): ReadBlocker {
-  const running = requests.find(r => r.status === 'running')?.locality ?? reads.find(r => r.openStatus === 'running')?.locality;
+  // A pending read the worker has taken up (sending changes first, #317) is next, like a running one.
+  const running = requests.find(r => r.status === 'running' || (r.status === 'pending' && r.sendingChangesSince))?.locality
+    ?? reads.find(r => r.openStatus === 'running')?.locality;
   if (running) return { kind: 'running', locality: running };
   const tagging = requests.find(r => r.status === 'paused' && isTaggingStopped(r.pausedReason))?.locality
     ?? reads.find(r => r.openStatus === 'paused' && isTaggingStopped(r.pausedReason))?.locality;
@@ -26,6 +28,11 @@ export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): 
 
 const queuedText = (locality: string) => `starts after the ${locality} read finishes.`;
 const taggingText = (locality: string) => `the ${locality} read is paused (tagging stopped) and must be resumed or abandoned first.`;
+// The worker is sending queued changes before this read (#317), for how long so far.
+const sendingText = (since: string, now: Date) => {
+  const waited = waitedText(since, now);
+  return `Sending queued changes before the read…${waited ? ` (${waited} so far)` : ''}`;
+};
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const minutesSince = (iso: string | null, now: Date) => iso ? (now.getTime() - new Date(iso).getTime()) / 60_000 : 0;
@@ -51,14 +58,18 @@ export function sinceText(iso: string | null, now: Date): string {
 
 export type ReadRow = { locality: string; lastRead: string; rosters: string; note: string | null; tone: 'ok' | 'warn' | 'paused' };
 
-export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null): ReadRow {
+// sendingSince: the open request's sendingChangesSince, when the worker is sending queued changes before it.
+export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null, sendingSince: string | null = null): ReadRow {
   const base = { locality: r.locality, lastRead: sinceText(r.lastDoneAt, now), rosters: sinceText(r.lastFullRostersAt, now) };
   if (r.openStatus === 'paused') {
     const why = r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '';
     const held = isTaggingStopped(r.pausedReason) ? 'No reads run, of any locality,' : 'No reads of this locality run';
     return { ...base, tone: 'paused', note: `A read is paused${why}. ${held} until it is resumed or abandoned.` };
   }
-  if (r.openStatus === 'running') return { ...base, tone: 'ok', note: 'A read is running now.' };
+  if (r.openStatus === 'running') {
+    return { ...base, tone: 'ok', note: sendingSince ? 'A read is running now; sending queued changes before its next part.' : 'A read is running now.' };
+  }
+  if (r.openStatus === 'pending' && sendingSince) return { ...base, tone: 'ok', note: sendingText(sendingSince, now) };
   if (r.openStatus === 'pending' && blocker && blocker.locality !== r.locality) {
     return blocker.kind === 'running'
       ? { ...base, tone: 'ok', note: `A read is queued: it ${queuedText(blocker.locality)}` }
@@ -106,11 +117,13 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
   };
   if (r.status === 'running') {
     const done = r.parts.filter(p => p.done).length;
-    const part = r.currentPart ? ` · ${r.currentPart.replaceAll('-', ' ')}` : '';
+    const part = r.sendingChangesSince ? ' · sending queued changes first' : r.currentPart ? ` · ${r.currentPart.replaceAll('-', ' ')}` : '';
     return { ...row, detail: `${done} of ${r.parts.length} parts${part}`, progress: r.parts.length ? done / r.parts.length : 0 };
   }
   if (r.status === 'paused') return { ...row, tone: 'paused', detail: r.pausedReason?.trim() || null };
   if (r.status === 'failed') return { ...row, tone: 'warn', detail: r.error?.trim() || null };
+  // The worker has taken this read up, so it is next whatever else is open.
+  if (r.status === 'pending' && r.sendingChangesSince) return { ...row, status: 'Sending changes', detail: sendingText(r.sendingChangesSince, now) };
   if (r.status === 'pending' && blocker && blocker.locality !== r.locality) {
     return blocker.kind === 'running'
       ? { ...row, status: 'Queued', detail: capital(queuedText(blocker.locality)) }
