@@ -39,8 +39,16 @@ describe('admin srp-missing (#319)', () => {
     expect(cn.resolveSrpPersonMissing).not.toHaveBeenCalled();
   });
 
-  it('POST takes only Delete for now', async () => {
+  it('POST marks someone as moved out', async () => {
+    vi.mocked(cn.getSrpPeopleMissing).mockResolvedValue([{ individualId: 'i1' }] as never);
+    vi.mocked(cn.resolveSrpPersonMissing).mockResolvedValue({ individualId: 'i1', outcome: 'MOVED_OUT' });
     const res = await missing.POST(send('admin/srp-missing', 'POST', { cluster: 'North', individualId: 'i1', outcome: 'MOVED_OUT' }));
+    expect(res.status).toBe(200);
+    expect(cn.resolveSrpPersonMissing).toHaveBeenCalledWith('i1', 'MOVED_OUT');
+  });
+
+  it('POST refuses any other outcome', async () => {
+    const res = await missing.POST(send('admin/srp-missing', 'POST', { cluster: 'North', individualId: 'i1', outcome: 'HIDDEN' }));
     expect(res.status).toBe(400);
     expect(cn.resolveSrpPersonMissing).not.toHaveBeenCalled();
   });
@@ -50,10 +58,10 @@ describe('admin srp-missing (#319)', () => {
     vi.mocked(cn.resolveSrpPersonMissing).mockRejectedValue(new ClusterNotebookCodedError('x', 'NOT_MISSING', 'x'));
     let res = await missing.POST(send('admin/srp-missing', 'POST', { cluster: 'North', individualId: 'i1', outcome: 'DELETED' }));
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("A newer SRP read found this person, so they weren't deleted. The list has been refreshed.");
+    expect((await res.json()).error).toBe("A newer SRP read found this person, so they weren't removed. The list has been refreshed.");
     vi.mocked(cn.resolveSrpPersonMissing).mockRejectedValue(new ClusterNotebookCodedError('x', 'APP_USER', 'x'));
     res = await missing.POST(send('admin/srp-missing', 'POST', { cluster: 'North', individualId: 'i1', outcome: 'DELETED' }));
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("This person uses the app, so they can't be deleted here.");
+    expect((await res.json()).error).toBe("This person uses the app or has made changes here, so they can't be removed.");
   });
 });

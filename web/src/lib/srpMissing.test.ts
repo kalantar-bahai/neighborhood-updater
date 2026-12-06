@@ -29,14 +29,21 @@ describe('missingRow (#319)', () => {
   });
 
   test("why Delete isn't offered", () => {
-    expect(missingRow(person({ refusal: 'APP_USER' }), now).refusal).toBe("Can't delete: this person uses the app.");
-    expect(missingRow(person({ refusal: 'SOMETHING_NEW' }), now).refusal).toBe("Can't delete this person here.");
+    expect(missingRow(person({ refusal: 'APP_USER' }), now).refusal).toBe("Can't remove: this person uses the app or has made changes here.");
+    expect(missingRow(person({ refusal: 'SOMETHING_NEW' }), now).refusal).toBe("Can't remove this person here.");
   });
 
-  test('the confirm names the person and says it cannot be undone', () => {
-    expect(missingConfirm('Ada Example')).toEqual([
+  test('the Delete confirm names the person and says it cannot be undone', () => {
+    expect(missingConfirm('Ada Example', 'DELETED')).toEqual([
       'Delete Ada Example? This cannot be undone.',
       'They are removed from Nucleus Assistant. Activity lists keep their name.',
+    ]);
+  });
+
+  test('the Moved out confirm says what happens, and what a later read brings back', () => {
+    expect(missingConfirm('Ada Example', 'MOVED_OUT')).toEqual([
+      'Mark Ada Example as moved out of the cluster?',
+      'They are removed from Nucleus Assistant with their roles and notes. Activity lists keep their name. If they move back into a locality we read, the next read adds them again from SRP, but roles and notes kept only here are not restored.',
     ]);
   });
 });

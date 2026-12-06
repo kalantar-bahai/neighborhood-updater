@@ -386,7 +386,9 @@ export async function getSrpPeopleMissing(cluster: string): Promise<SrpPersonMis
 
 // Both outcomes remove the person here; their activity-list entries stay as names. Administrator only, any cluster
 // (the route checks the person is on its cluster's list). Refusals: NOT_MISSING (a newer read found them, or not
-// listed), APP_USER, FORBIDDEN. MOVED_OUT is for the card's later "Moved out" action.
+// listed), APP_USER (uses the app or has made changes here; blocks both outcomes), FORBIDDEN. Nothing remembers MOVED_OUT:
+// a later read that lists them creates them afresh (new id here, same SRP id) without the old local-only data, and their
+// roster entries re-link at that activity's next roster read; a same-name person here makes it POSSIBLE_DUPLICATE.
 export type SrpMissingOutcome = 'DELETED' | 'MOVED_OUT';
 export async function resolveSrpPersonMissing(individualId: string, outcome: SrpMissingOutcome): Promise<{ individualId: string; outcome: SrpMissingOutcome }> {
   const query = `mutation ResolveSrpPersonMissing($individualId: String!, $outcome: SrpMissingOutcome!) {
