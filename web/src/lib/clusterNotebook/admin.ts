@@ -365,3 +365,34 @@ export async function getItemTagsToFix(clusterName: string): Promise<ItemTagToFi
   }`;
   return (await request<{ itemTagsToFix: ItemTagToFix[] }>(query, { clusterName })).itemTagsToFix;
 }
+
+// Confirmed with cluster-notebook 2026-12-06 (their #310, for #319, owner's Q133): people a read of SRP no longer listed
+// and who weren't found elsewhere in the cluster. Administrator only (empty for anyone else). locality is the locality
+// whose read missed them; place their Setting or Locality; nucleus that Setting's home nucleus. reason is
+// NOT_FOUND_IN_CLUSTER today. missingSince is the first read that missed them, lastSeenAt the start of the last read
+// that still listed them (null if none). roles are "role at place". refusal is APP_USER or null: Delete only when null.
+export interface SrpPersonMissing {
+  individualId: string; name: string; cluster: string; locality: string; place: string | null; nucleus: string | null;
+  reason: string; missingSince: string; lastSeenAt: string | null; readId: string | null;
+  householdSize: number | null; householdContact: boolean; roles: string[]; rosterEntries: number; hasLogin: boolean;
+  refusal: string | null;
+}
+const SRP_PERSON_MISSING = 'individualId name cluster locality place nucleus reason missingSince lastSeenAt readId householdSize householdContact roles rosterEntries hasLogin refusal';
+
+export async function getSrpPeopleMissing(cluster: string): Promise<SrpPersonMissing[]> {
+  const query = `query SrpPeopleMissing($cluster: String) { srpPeopleMissing(cluster: $cluster) { ${SRP_PERSON_MISSING} } }`;
+  return (await request<{ srpPeopleMissing: SrpPersonMissing[] }>(query, { cluster })).srpPeopleMissing;
+}
+
+// Both outcomes remove the person here; their activity-list entries stay as names. Administrator only, any cluster
+// (the route checks the person is on its cluster's list). Refusals: NOT_MISSING (a newer read found them, or not
+// listed), APP_USER (uses the app or has made changes here; blocks both outcomes), FORBIDDEN. Nothing remembers MOVED_OUT:
+// a later read that lists them creates them afresh (new id here, same SRP id) without the old local-only data, and their
+// roster entries re-link at that activity's next roster read; a same-name person here makes it POSSIBLE_DUPLICATE.
+export type SrpMissingOutcome = 'DELETED' | 'MOVED_OUT';
+export async function resolveSrpPersonMissing(individualId: string, outcome: SrpMissingOutcome): Promise<{ individualId: string; outcome: SrpMissingOutcome }> {
+  const query = `mutation ResolveSrpPersonMissing($individualId: String!, $outcome: SrpMissingOutcome!) {
+    resolveSrpPersonMissing(individualId: $individualId, outcome: $outcome) { individualId outcome }
+  }`;
+  return (await request<{ resolveSrpPersonMissing: { individualId: string; outcome: SrpMissingOutcome } }>(query, { individualId, outcome })).resolveSrpPersonMissing;
+}

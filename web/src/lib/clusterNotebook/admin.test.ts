@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -233,6 +233,26 @@ describe('getItemTagsToFix (#278)', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ clusterName: 'North' });
     expect(body.query.replace(/\s+/g, ' ')).toContain('itemTagsToFix(clusterName: $clusterName) { individualId name place written suggested unknown nearMiss }');
+  });
+});
+
+describe('people possibly deleted in SRP (#319, cluster-notebook #310)', () => {
+  const FIELDS = 'individualId name cluster locality place nucleus reason missingSince lastSeenAt readId householdSize householdContact roles rosterEntries hasLogin refusal';
+
+  test("getSrpPeopleMissing lists one cluster's people", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { srpPeopleMissing: [{ individualId: 'i1' }] } }));
+    expect(await getSrpPeopleMissing('North')).toEqual([{ individualId: 'i1' }]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'North' });
+    expect(body.query.replace(/\s+/g, ' ')).toContain(`srpPeopleMissing(cluster: $cluster) { ${FIELDS} }`);
+  });
+
+  test('resolveSrpPersonMissing sends the person and the outcome', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { resolveSrpPersonMissing: { individualId: 'i1', outcome: 'DELETED' } } }));
+    expect(await resolveSrpPersonMissing('i1', 'DELETED')).toEqual({ individualId: 'i1', outcome: 'DELETED' });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: 'i1', outcome: 'DELETED' });
+    expect(body.query.replace(/\s+/g, ' ')).toContain('resolveSrpPersonMissing(individualId: $individualId, outcome: $outcome) { individualId outcome }');
   });
 });
 
