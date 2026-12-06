@@ -47,15 +47,25 @@ describe('readRow', () => {
   });
 });
 
-describe('a read waiting for the worker (#311)', () => {
-  test('still waiting after a few minutes: the worker may be suspended', () => {
-    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:50:00Z', openStartedAt: null }), now))
-      .toEqual(expect.objectContaining({ tone: 'warn', note: 'A read is waiting for the worker (it may be suspended).' }));
+describe('a read waiting for the worker (#311, #315)', () => {
+  test('says how long it has waited, with no warning for the first half hour', () => {
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:48:00Z', openStartedAt: null }), now))
+      .toEqual(expect.objectContaining({ tone: 'ok', note: 'A read has been waiting 12 min.' }));
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:31:00Z', openStartedAt: null }), now).tone).toBe('ok');
+  });
+
+  test('after 30 minutes: the worker may be busy sending changes, or suspended (plain, not a warning)', () => {
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:30:00Z', openStartedAt: null }), now))
+      .toEqual(expect.objectContaining({ tone: 'ok', note: 'A read has been waiting 30 min. The worker may be busy sending changes, or suspended.' }));
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T18:15:00Z', openStartedAt: null }), now).note)
+      .toBe('A read has been waiting 1 h 45 min. The worker may be busy sending changes, or suspended.');
   });
 
   test('just asked for: waiting to start', () => {
-    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:58:30Z', openStartedAt: null }), now).note)
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:59:40Z', openStartedAt: null }), now).note)
       .toBe('A read is waiting to start.');
+    expect(readRow(row({ openStatus: 'pending', openRequestedAt: '2026-12-03T19:58:30Z', openStartedAt: null }), now).note)
+      .toBe('A read has been waiting 1 min.');
   });
 });
 
@@ -98,11 +108,13 @@ describe('requestRow', () => {
       .toEqual(expect.objectContaining({ status: 'Failed', detail: 'SRP timed out', tone: 'warn', canResume: true, canAbandon: false }));
   });
 
-  test('a pending read not started after a few minutes may be waiting on a suspended worker', () => {
+  test('a pending read says how long it has waited, and after 30 minutes why it might be slow', () => {
     expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:50:00Z', startedAt: null, finishedAt: null }), now))
-      .toEqual(expect.objectContaining({ status: 'Waiting', detail: 'Waiting for the worker (it may be suspended).', tone: 'warn' }));
-    expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:59:00Z', startedAt: null, finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Waiting 10 min', detail: null, tone: 'ok' }));
+    expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:59:40Z', startedAt: null, finishedAt: null }), now))
       .toEqual(expect.objectContaining({ status: 'Waiting', detail: null, tone: 'ok' }));
+    expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:15:00Z', startedAt: null, finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Waiting 45 min', detail: 'The worker may be busy sending changes, or suspended.', tone: 'ok' }));
   });
 
   test('who asked: the schedule and the worker command read as words', () => {
@@ -160,8 +172,8 @@ describe('a pending read behind another (#313)', () => {
       .toBe('A read is paused: tagging stopped: SRP refused a tag. No reads run, of any locality, until it is resumed or abandoned.');
   });
 
-  test('nothing ahead of it: the suspended-worker warning still shows after a few minutes', () => {
-    expect(readRow(row(pending), now, null).note).toBe('A read is waiting for the worker (it may be suspended).');
-    expect(requestRow(req(), now, null).detail).toBe('Waiting for the worker (it may be suspended).');
+  test('nothing ahead of it: says how long it has waited', () => {
+    expect(readRow(row(pending), now, null).note).toBe('A read has been waiting 20 min.');
+    expect(requestRow(req(), now, null)).toEqual(expect.objectContaining({ status: 'Waiting 20 min', detail: null }));
   });
 });
