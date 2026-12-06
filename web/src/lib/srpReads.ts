@@ -3,9 +3,10 @@
 // #311 an Administrator can ask for a read, and resume or abandon a paused one, from the card.
 import type { LocalityRead, SrpReadRequest } from './clusterNotebook/admin';
 
-// A read the worker hasn't taken up after this long is probably waiting on a suspended worker.
-export const WAITING_MINUTES = 5;
-const WAITING_NOTE = 'waiting for the worker (it may be suspended).';
+// A read the worker hasn't taken up after this long gets a hint why (#315). Before it, sending queued changes (e.g. 120
+// entries) can hold a read up for a good while, so a shorter wait is shown only as the time waited.
+export const WAITING_MINUTES = 30;
+const WAITING_HINT = 'The worker may be busy sending changes, or suspended.';
 
 // What a pending read is waiting behind. Confirmed with cluster-notebook 2026-12-05: one worker runs one read at a time,
 // across all localities and clusters, oldest first; a paused or failed read doesn't hold the others, except a pause for
@@ -27,6 +28,15 @@ const taggingText = (locality: string) => `the ${locality} read is paused (taggi
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 const minutesSince = (iso: string | null, now: Date) => iso ? (now.getTime() - new Date(iso).getTime()) / 60_000 : 0;
+
+// How long a read has waited, "12 min" or "1 h 45 min"; null under a minute.
+function waitedText(iso: string | null, now: Date): string | null {
+  const minutes = Math.floor(minutesSince(iso, now));
+  if (minutes < 1) return null;
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
+}
 
 export function sinceText(iso: string | null, now: Date): string {
   if (!iso) return 'never';
@@ -53,10 +63,13 @@ export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null)
       ? { ...base, tone: 'ok', note: `A read is queued: it ${queuedText(blocker.locality)}` }
       : { ...base, tone: 'warn', note: `A read is waiting: ${taggingText(blocker.locality)}` };
   }
-  if (r.openStatus === 'pending' && !r.openStartedAt && minutesSince(r.openRequestedAt, now) >= WAITING_MINUTES) {
-    return { ...base, tone: 'warn', note: `A read is ${WAITING_NOTE}` };
+  if (r.openStatus === 'pending') {
+    const waited = r.openStartedAt ? null : waitedText(r.openRequestedAt, now);
+    if (!waited) return { ...base, tone: 'ok', note: 'A read is waiting to start.' };
+    return minutesSince(r.openRequestedAt, now) >= WAITING_MINUTES
+      ? { ...base, tone: 'warn', note: `A read has been waiting ${waited}. ${WAITING_HINT}` }
+      : { ...base, tone: 'ok', note: `A read has been waiting ${waited}.` };
   }
-  if (r.openStatus === 'pending') return { ...base, tone: 'ok', note: 'A read is waiting to start.' };
   if (r.lastStatus === 'failed' || r.lastStatus === 'abandoned') {
     return { ...base, tone: 'warn', note: `The last read ${r.lastStatus === 'failed' ? 'failed' : 'was abandoned'} (${sinceText(r.lastFinishedAt, now)}).` };
   }
@@ -102,8 +115,10 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
       ? { ...row, status: 'Queued', detail: capital(queuedText(blocker.locality)) }
       : { ...row, tone: 'warn', detail: capital(taggingText(blocker.locality)) };
   }
-  if (r.status === 'pending' && !r.startedAt && minutesSince(r.requestedAt, now) >= WAITING_MINUTES) {
-    return { ...row, tone: 'warn', detail: capital(WAITING_NOTE) };
+  if (r.status === 'pending' && !r.startedAt) {
+    const waited = waitedText(r.requestedAt, now);
+    const status = waited ? `Waiting ${waited}` : row.status;
+    return minutesSince(r.requestedAt, now) >= WAITING_MINUTES ? { ...row, status, tone: 'warn', detail: WAITING_HINT } : { ...row, status };
   }
   return row;
 }
