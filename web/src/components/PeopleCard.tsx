@@ -46,11 +46,13 @@ interface Props {
   // Called after anything here that may change who the nucleus's members (or residents) are: a save, a hide or an
   // unhide, so the page can re-read its member count.
   onPeopleChanged: () => void;
+  // An Administrator: a person's activities get a "Check SRP" button (#327).
+  canCheckSrp?: boolean;
 }
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged, canCheckSrp = false }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
@@ -330,7 +332,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           <button type="button" disabled={saving} onClick={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
         </div>
       )}
-      <ActivitiesSection individualId={e.id} inSrp={r.inSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []}
+      <ActivitiesSection individualId={e.id} inSrp={r.inSrp} canCheckSrp={canCheckSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []}
         activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
       {fromChild(e.id) ? (

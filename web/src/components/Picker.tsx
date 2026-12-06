@@ -28,13 +28,15 @@ interface Props {
   onAddIn: (preset: CreatePreset) => void;
   addChild: AddChild;
   onAdmin?: () => void;
+  // An Administrator: Home search's person popup gets a "Check SRP" button (#327).
+  canCheckSrp?: boolean;
 }
 
 function nucleusCountLabel(n: number): string {
   return `${n} nucle${n !== 1 ? 'i' : 'us'}`;
 }
 
-export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin }: Props) {
+export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin, canCheckSrp = false }: Props) {
   // Search by part of a name (owner, 2026-11-28). While it has text, a flat list of matches replaces the groups.
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
@@ -214,7 +216,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       )}
 
       {openPerson && (
-        <PersonPopup person={openPerson} onClose={() => setOpenPerson(null)} onOpenNucleus={name => { setOpenPerson(null); onSelect(name); }} />
+        <PersonPopup person={openPerson} canCheckSrp={canCheckSrp} onClose={() => setOpenPerson(null)} onOpenNucleus={name => { setOpenPerson(null); onSelect(name); }} />
       )}
 
       {!searching && groupingOrder.map(gName => {

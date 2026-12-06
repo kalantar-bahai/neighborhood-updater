@@ -699,7 +699,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         />
 
         {/* Keyed by the switch: changing it closes any open person or family, so nothing stays on a stale list (#189). */}
-        <PeopleSectionCard key={including ? 'people-with-children' : 'people-own'}
+        <PeopleSectionCard key={including ? 'people-with-children' : 'people-own'} canCheckSrp={isAdmin}
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
           permissions={permissions} includeChildren={including} allPermissions={allPermissions} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
           onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}

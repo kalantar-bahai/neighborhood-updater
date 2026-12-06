@@ -12,6 +12,7 @@ import { POST } from './person-srp-activities/route';
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(auth).mockResolvedValue({ userId: 'u1' } as Awaited<ReturnType<typeof auth>>);
+  vi.mocked(cn.getAdminClusters).mockResolvedValue([{ id: 'c1', name: 'North' }]);
 });
 
 describe('person-srp-activities POST (#323)', () => {
@@ -29,6 +30,13 @@ describe('person-srp-activities POST (#323)', () => {
     const res = await POST(send('person-srp-activities', 'POST', { individualId: 'i1' }));
     expect(await res.json()).toEqual({ srpActivities: { status: 'PENDING' } });
     expect(cn.checkSrpActivities).toHaveBeenCalledWith('i1');
+  });
+  it('only an Administrator may ask (#327): 403, nothing asked', async () => {
+    vi.mocked(cn.getAdminClusters).mockResolvedValue([]);
+    const res = await POST(send('person-srp-activities', 'POST', { individualId: 'i1' }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe('Only an Administrator can check SRP here.');
+    expect(cn.checkSrpActivities).not.toHaveBeenCalled();
   });
   it('a refusal is a 403', async () => {
     vi.mocked(cn.checkSrpActivities).mockRejectedValue(new ClusterNotebookForbiddenError('no'));

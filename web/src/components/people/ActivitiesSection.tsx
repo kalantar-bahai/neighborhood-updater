@@ -1,5 +1,5 @@
 import { personActivitiesAsOf } from '@/lib/rostersRead';
-import { SrpActivities } from './SrpActivities';
+import { SrpCheck } from './SrpActivities';
 import { activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
@@ -15,8 +15,10 @@ const CHIP_STYLE: Record<ChipState, { background: string; color: string; border:
   notCompleted: { background: '#edf2f7', color: '#718096', border: '#e2e8f0', mark: '', strike: true },
 };
 
-export function ActivitiesSection({ individualId, inSrp, participation, activitiesOpen, setActivitiesOpen, courseOpen, setCourseOpen, openFullList }: {
+export function ActivitiesSection({ individualId, inSrp, canCheckSrp, participation, activitiesOpen, setActivitiesOpen, courseOpen, setCourseOpen, openFullList }: {
   individualId: string; inSrp: boolean;
+  // An Administrator: a "Check SRP" button asks SRP for activities beyond the lists we read (#327).
+  canCheckSrp: boolean;
   participation: PersonRow['participation'];
   activitiesOpen: boolean; setActivitiesOpen: (update: (open: boolean) => boolean) => void;
   courseOpen: string | null; setCourseOpen: (update: (id: string | null) => string | null) => void;
@@ -28,11 +30,14 @@ export function ActivitiesSection({ individualId, inSrp, participation, activiti
   return (
     <div className="pd-section">
       <div className="pd-section-label">Activities</div>
-      {/* Always openable: opening it also asks SRP for activities beyond the lists we read (#323). */}
-      <button type="button" onClick={() => setActivitiesOpen(o => !o)} aria-expanded={activitiesOpen}
-        style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, fontSize: 13, color: '#2d3748', cursor: 'pointer', textAlign: 'left' }}>
-        <span style={{ fontSize: 11, color: '#718096' }}>{activitiesOpen ? '▼' : '▶'}</span>{summary}
-      </button>
+      {participation.length === 0 ? (
+        <div style={{ fontSize: 13, color: '#718096' }}>{summary}</div>
+      ) : (
+        <button type="button" onClick={() => setActivitiesOpen(o => !o)} aria-expanded={activitiesOpen}
+          style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, fontSize: 13, color: '#2d3748', cursor: 'pointer', textAlign: 'left' }}>
+          <span style={{ fontSize: 11, color: '#718096' }}>{activitiesOpen ? '▼' : '▶'}</span>{summary}
+        </button>
+      )}
       {/* How old each locality's lists are (#321): a stale list otherwise looks current. */}
       {participation.length > 0 && personActivitiesAsOf(participation, new Date()).map(line => (
         <div key={line} style={{ fontSize: 11, color: '#718096' }}>{line}</div>
@@ -62,7 +67,7 @@ export function ActivitiesSection({ individualId, inSrp, participation, activiti
           {open.lines.map((l, k) => <div key={k}>{l}</div>)}
         </div>
       )}
-      {activitiesOpen && participation.length > 0 && (
+      {activitiesOpen && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11, color: '#718096' }}>
           <span>green: facilitating now · ◐ taking part now · grey: not completed · 🎓 facilitated</span>
           <button type="button" onClick={openFullList}
@@ -71,12 +76,7 @@ export function ActivitiesSection({ individualId, inSrp, participation, activiti
           </button>
         </div>
       )}
-      {activitiesOpen && (
-        <div style={{ borderTop: '1px solid #edf2f7', paddingTop: 4 }}>
-          <div style={{ fontSize: 12, color: '#4a5568' }}>Also in SRP</div>
-          <SrpActivities key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />
-        </div>
-      )}
+      {canCheckSrp && <SrpCheck key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />}
     </div>
   );
 }

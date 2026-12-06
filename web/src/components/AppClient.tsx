@@ -366,6 +366,7 @@ export default function AppClient() {
         onAddIn={preset => setCreating({ preset })}
         addChild={addChild}
         onAdmin={initialData.isAdmin ? () => window.location.href = '/admin' : undefined}
+        canCheckSrp={initialData.isAdmin}
       />
 
       {createModal}
