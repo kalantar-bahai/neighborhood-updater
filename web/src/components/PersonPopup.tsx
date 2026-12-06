@@ -3,7 +3,6 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import Modal from './Modal';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
-import { SrpActivities } from './people/SrpActivities';
 import { fetchDetails } from './people/api';
 import { btn } from './people/shared';
 import type { Details } from './people/shared';
@@ -18,8 +17,6 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 }) {
   const [loaded, setLoaded] = useState<Details | null>(null);
   const [editing, setEditing] = useState(false);
-  // Activities as SRP lists them (#323), asked for only when opened.
-  const [srpOpen, setSrpOpen] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -50,15 +47,6 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
               {nucleus && onOpenNucleus && (
                 <button type="button" onClick={() => onOpenNucleus(nucleus)} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleus}</button>
               )}
-            </div>
-          )}
-          {details && (
-            <div className="pd-section">
-              <button type="button" onClick={() => setSrpOpen(o => !o)} aria-expanded={srpOpen}
-                style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, fontSize: 13, color: '#2d3748', cursor: 'pointer', textAlign: 'left', minHeight: 32 }}>
-                <span style={{ fontSize: 11, color: '#718096' }}>{srpOpen ? '▼' : '▶'}</span>Activities in SRP
-              </button>
-              {srpOpen && <SrpActivities key={person.id} individualId={person.id} inSrp={details.individual.inSrp} ownActivityIds={[]} />}
             </div>
           )}
         </PersonPanel>

@@ -330,7 +330,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           <button type="button" disabled={saving} onClick={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
         </div>
       )}
-      <ActivitiesSection individualId={e.id} inSrp={r.inSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []}
+      <ActivitiesSection participation={rows?.find(x => x.id === e.id)?.participation ?? []}
         activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
         courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
       {fromChild(e.id) ? (
