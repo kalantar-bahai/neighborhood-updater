@@ -4,7 +4,8 @@
 import type { LocalityRead, SrpReadRequest } from './clusterNotebook/admin';
 
 // A read the worker hasn't taken up after this long gets a hint why (#315). Before it, sending queued changes (e.g. 120
-// entries) can hold a read up for a good while, so a shorter wait is shown only as the time waited.
+// entries) can hold a read up for a good while, so a shorter wait is shown only as the time waited. The hint is plain,
+// not a warning: a busy worker isn't an error.
 export const WAITING_MINUTES = 30;
 const WAITING_HINT = 'The worker may be busy sending changes, or suspended.';
 
@@ -67,7 +68,7 @@ export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null)
     const waited = r.openStartedAt ? null : waitedText(r.openRequestedAt, now);
     if (!waited) return { ...base, tone: 'ok', note: 'A read is waiting to start.' };
     return minutesSince(r.openRequestedAt, now) >= WAITING_MINUTES
-      ? { ...base, tone: 'warn', note: `A read has been waiting ${waited}. ${WAITING_HINT}` }
+      ? { ...base, tone: 'ok', note: `A read has been waiting ${waited}. ${WAITING_HINT}` }
       : { ...base, tone: 'ok', note: `A read has been waiting ${waited}.` };
   }
   if (r.lastStatus === 'failed' || r.lastStatus === 'abandoned') {
@@ -118,7 +119,7 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
   if (r.status === 'pending' && !r.startedAt) {
     const waited = waitedText(r.requestedAt, now);
     const status = waited ? `Waiting ${waited}` : row.status;
-    return minutesSince(r.requestedAt, now) >= WAITING_MINUTES ? { ...row, status, tone: 'warn', detail: WAITING_HINT } : { ...row, status };
+    return minutesSince(r.requestedAt, now) >= WAITING_MINUTES ? { ...row, status, detail: WAITING_HINT } : { ...row, status };
   }
   return row;
 }
