@@ -64,6 +64,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   READ_OPEN: { status: 409, message: 'A read of this locality is already waiting, running or paused.' },
   UNKNOWN_LOCALITY: { status: 400, message: "The worker doesn't read this locality." },
   NOT_PAUSED: { status: 409, message: "This read isn't paused any more. The list has been refreshed." },
+  // Confirmed with cluster-notebook 2026-12-06 (their #310, for #319): resolveSrpPersonMissing's refusals.
+  NOT_MISSING: { status: 409, message: "A newer SRP read found this person, so they weren't deleted. The list has been refreshed." },
+  APP_USER: { status: 409, message: "This person uses the app, so they can't be deleted here." },
   // Confirmed with cluster-notebook 2026-11-24: invitation errors. ALREADY_HAS_ACCESS's "{name}" is filled in by the route.
   EMAIL_IN_USE: { status: 409, message: 'This address belongs to someone else.' },
   ALREADY_HAS_ACCESS: { status: 409, message: '{name} already has access.' },
