@@ -68,7 +68,8 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const now = new Date();
   // What any waiting read is behind: the worker runs one read at a time.
   const blocker = readBlocker(reads ?? [], requests);
-  const rows = (reads ?? []).map(r => ({ ...readRow(r, now, blocker), read: r }));
+  const sendingSince = (id: string | null) => requests.find(q => q.id === id)?.sendingChangesSince ?? null;
+  const rows = (reads ?? []).map(r => ({ ...readRow(r, now, blocker, sendingSince(r.openRequestId)), read: r }));
   const ordered = [...rows.filter(r => r.tone === 'paused'), ...rows.filter(r => r.tone !== 'paused')];
   const paused = rows.filter(r => r.tone === 'paused').length;
   const recent = requests.map(r => requestRow(r, now, blocker));

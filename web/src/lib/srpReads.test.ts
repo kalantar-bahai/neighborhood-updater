@@ -177,3 +177,46 @@ describe('a pending read behind another (#313)', () => {
     expect(requestRow(req(), now, null)).toEqual(expect.objectContaining({ status: 'Waiting 20 min', detail: null }));
   });
 });
+
+// Confirmed with cluster-notebook 2026-12-06 (their #302): sendingChangesSince is set on the read the worker steps next
+// while it sends queued changes first, and cleared when the read's step starts.
+describe('the worker sending queued changes before a read (#317)', () => {
+  const req = (over: object = {}) => ({
+    id: 'q1', cluster: 'NC-215 Triangle', locality: 'Chapel Hill', fullRosters: false, status: 'pending', pausedReason: null, error: null,
+    requestedAt: '2026-12-03T19:15:00Z', startedAt: null, finishedAt: null, requestedBy: 'Ada Example', currentPart: null, parts: [],
+    sendingChangesSince: null, ...over,
+  });
+
+  test('a pending request says the worker is sending changes, with no busy-or-suspended hint', () => {
+    expect(requestRow(req({ sendingChangesSince: '2026-12-03T19:57:00Z' }), now))
+      .toEqual(expect.objectContaining({ status: 'Sending changes', detail: 'Sending queued changes before the read… (3 min so far)', tone: 'ok' }));
+    expect(requestRow(req({ sendingChangesSince: '2026-12-03T19:59:40Z' }), now).detail).toBe('Sending queued changes before the read…');
+  });
+
+  test('without the field (null or an older server), it is still a waiting read', () => {
+    expect(requestRow(req(), now).status).toBe('Waiting 45 min');
+    const older: Record<string, unknown> = req();
+    delete older.sendingChangesSince;
+    expect(requestRow(older as never, now).status).toBe('Waiting 45 min');
+  });
+
+  test('a running read between parts says so next to its progress', () => {
+    const parts = ['a', 'b', 'c'].map((name, i) => ({ name, done: i < 1 }));
+    expect(requestRow(req({ status: 'running', startedAt: '2026-12-03T19:20:00Z', currentPart: 'b', parts, sendingChangesSince: '2026-12-03T19:58:00Z' }), now))
+      .toEqual(expect.objectContaining({ status: 'Running', detail: '1 of 3 parts · sending queued changes first', progress: 1 / 3 }));
+  });
+
+  test('a read the worker has taken up holds the others, like a running one', () => {
+    expect(readBlocker([], [req({ id: 's1', locality: 'Eastfield', sendingChangesSince: '2026-12-03T19:57:00Z' }), req({ id: 'w1' })]))
+      .toEqual({ kind: 'running', locality: 'Eastfield' });
+  });
+
+  test("the locality's note follows its open request", () => {
+    const pending = row({ locality: 'Chapel Hill', openStatus: 'pending', openRequestId: 'q1', openRequestedAt: '2026-12-03T19:15:00Z', openStartedAt: null });
+    expect(readRow(pending, now, null, '2026-12-03T19:57:00Z'))
+      .toEqual(expect.objectContaining({ tone: 'ok', note: 'Sending queued changes before the read… (3 min so far)' }));
+    expect(readRow(row({ openStatus: 'running' }), now, null, '2026-12-03T19:57:00Z').note)
+      .toBe('A read is running now; sending queued changes before its next part.');
+    expect(readRow(pending, now, null, null).note).toBe('A read has been waiting 45 min. The worker may be busy sending changes, or suspended.');
+  });
+});

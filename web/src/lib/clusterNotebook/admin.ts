@@ -313,14 +313,18 @@ export async function getLastReads(): Promise<LocalityRead[]> {
 // progress is the parts done over all of them, currentPart the one being read (null when all done).
 // Refusals: READ_OPEN (a read of the locality is already pending, running or paused), UNKNOWN_LOCALITY,
 // NOT_PAUSED (resume: unless paused or failed; abandon: unless paused), NOT_FOUND.
+// Confirmed with cluster-notebook 2026-12-06 (their #302, for #317): sendingChangesSince is set on the read the worker
+// steps next while it sends queued changes first, from login until that read's step starts (or the pass ends). Null
+// unless pending or running; a running read gets it at the start of each later pass.
 export interface SrpReadPart { name: string; done: boolean }
 export interface SrpReadRequest {
   id: string; cluster: string; locality: string; fullRosters: boolean; status: string;
   pausedReason: string | null; error: string | null;
   requestedAt: string; startedAt: string | null; finishedAt: string | null; requestedBy: string | null;
   currentPart: string | null; parts: SrpReadPart[];
+  sendingChangesSince?: string | null;
 }
-const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done }';
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince';
 
 export async function requestSrpRead(locality: string, fullRosters: boolean): Promise<SrpReadRequest> {
   const query = `mutation RequestSrpRead($locality: String!, $fullRosters: Boolean!) {

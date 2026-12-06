@@ -237,7 +237,7 @@ describe('getItemTagsToFix (#278)', () => {
 });
 
 describe('SRP read requests (#311, cluster-notebook #289)', () => {
-  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done }';
+  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince';
   const one = { id: 'r1', cluster: 'North', locality: 'Carrboro', status: 'pending' };
 
   test('requestSrpRead asks for one locality, rosters in full or not', async () => {
