@@ -306,3 +306,35 @@ export async function findPeople(search: string, limit: number): Promise<{ peopl
   `;
   return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, { search, limit })).findPeople;
 }
+
+// Confirmed with cluster-notebook 2026-12-06 (their #315; issue #323): a person's activities as SRP lists them, from a
+// lookup the worker makes. checkSrpActivities queues one, waking the worker at once, or returns the current state if a
+// check is pending or one finished (DONE or NOT_FOUND) less than 6 hours ago; a FAILED one is retried. Open to whoever
+// can see the person's details without a nucleus (findPeople's rule); FORBIDDEN or NOT_FOUND otherwise.
+// startedAt null while pending: the worker hasn't picked it up (queued, or suspended). error is NOT_IN_SRP when the
+// person has no SRP link. Entries and their items are newest first; activityId is Activity.id (null when not one we
+// read, notReadHere). notOnOurRoster: we hold the activity, its rosters were read (rostersReadAt), and our roster lacks
+// the person. locality is our activity's when we hold it, else SRP's. Dates are YYYY-MM-DD.
+export type SrpActivitiesStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'NOT_FOUND' | 'FAILED';
+export interface SrpActivityItem {
+  title: string | null; role: 'PARTICIPANT' | 'FACILITATOR' | 'CO_FACILITATOR';
+  completed: boolean | null; startDate: string | null; completedDate: string | null;
+}
+export interface SrpActivityEntry {
+  activityId: string | null; type: string; locality: string | null;
+  notReadHere: boolean; notOnOurRoster: boolean; rostersReadAt: string | null; items: SrpActivityItem[];
+}
+export interface PersonSrpActivities {
+  status: SrpActivitiesStatus; requestedAt: string; startedAt: string | null; checkedAt: string | null;
+  error: string | null; entries: SrpActivityEntry[];
+}
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } }';
+
+export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
+  const query = `
+    mutation CheckSrpActivities($individualId: String!) {
+      checkSrpActivities(individualId: $individualId) { ${SRP_ACTIVITIES_SELECTION} }
+    }
+  `;
+  return (await request<{ checkSrpActivities: PersonSrpActivities }>(query, { individualId })).checkSrpActivities;
+}

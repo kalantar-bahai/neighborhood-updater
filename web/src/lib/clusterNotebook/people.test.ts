@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -357,5 +357,15 @@ describe('findPeople (#220)', () => {
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('findPeople(search: $search, limit: $limit) { people { individual {');
     expect(q).toContain('household { size } } homeNucleus { id name } } more }');
+  });
+});
+
+describe('checkSrpActivities (#323)', () => {
+  test("asks for a check of the person's SRP activities and returns its state", async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { checkSrpActivities: { status: 'PENDING', entries: [] } } }));
+    expect(await checkSrpActivities('i1')).toEqual({ status: 'PENDING', entries: [] });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.variables).toEqual({ individualId: 'i1' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } }');
   });
 });

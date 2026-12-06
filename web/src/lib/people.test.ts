@@ -542,7 +542,7 @@ describe('activitySummary', () => {
     expect(activitySummary([act({ role: 'FACILITATOR' })])).toBe('🎓 Facilitating 1');
   });
   test('none', () => {
-    expect(activitySummary([])).toBe('No activities in SRP');
+    expect(activitySummary([])).toBe('None in the activity lists read here');
   });
 });
 
