@@ -1000,6 +1000,12 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 - `lastReads: [LocalityRead!]!`, for cluster administrators (empty for anyone else): `cluster` and `locality` (SRP's names; reads are keyed by name), `lastFinishedAt`, `lastDoneAt`, `lastFullRostersAt` (ISO DateTime or null), `lastStatus` ("done", "failed", "abandoned" or null), `openStatus` ("pending", "running", "paused" or null), `pausedReason` (set only when paused), `lastRequestedBy` ("schedule" or the person's note). Sorted by cluster, then locality.
 - A paused read blocks that locality's reads until it is resumed or abandoned from the worker CLI; the app only shows it.
 
+## When activity lists were last read, confirmed with cluster-notebook 2026-12-06 (their #312; issue #321)
+
+- Rosters are read with each locality read, not live, and a read may skip them. So each locality has a "rosters last read" time: the `finishedAt` of the latest read of that locality whose rosters part (incremental or full) completed. A later read without rosters, or a failed or paused read, doesn't move it. `DateTime` (ISO 8601 with offset), null when that locality's rosters have never been read.
+- `Activity.rostersReadAt` (beside `localityName`), `Participation.localityName` and `Participation.rostersReadAt`, and `LocalityRead.lastRostersReadAt` on `lastReads` (`lastDoneAt` is later when a read skipped rosters). Matched by locality name. Visible by the same rules as the object it is on; `lastReads` stays for cluster administrators.
+- The app shows "Activity list as of 3 days ago" on the activity page, one "<Locality> activities as of …" line per locality under a person's activities, and on the Admin SRP reads card "Rosters read: …" with a hint when later reads skipped them.
+
 ## Item tags to fix in SRP, confirmed with cluster-notebook 2026-12-03 (their #240, for #213; issue #278)
 
 - `itemTagsToFix(clusterName: String!): [ItemTagToFix!]!`, for an Administrator or CSO of the cluster (FORBIDDEN otherwise; [] for an unknown cluster or one with no item definitions): `individualId`, `name`, `place` (the name of where the person is, "" if not found), `written` (the tag as in SRP), `suggested` (what to write instead), `unknown` (parts no item knows), `nearMiss` (check first: the words may be a note). Sorted by family name, then first name; a person can have several rows; a row goes once the tag is fixed in SRP and read again.

@@ -20,7 +20,7 @@ const item = (over: Partial<ActivityStudyItem> = {}): ActivityStudyItem => ({
 
 const cls: Activity = {
   id: 'a1', activityType: 'cc', title: 'Grade 2, Chapel Hill', startDate: '2025-09-07', endDate: null, completed: false,
-  nucleusId: 'n-maple', placeName: 'Maple Court', localityName: 'Chapel Hill', linkedHere: false,
+  nucleusId: 'n-maple', placeName: 'Maple Court', localityName: 'Chapel Hill', rostersReadAt: null, linkedHere: false,
   commentTags: ['Spanish', 'Saturday'], comments: '#Spanish #Saturday Meets at the library.', srpParticipants: 6,
   facilitators: roster(['Ada Example', 'Ben Example']),
   participants: roster(['Cara Example', 'Dev Example', 'Eli Example', 'Fay Example'], 1),

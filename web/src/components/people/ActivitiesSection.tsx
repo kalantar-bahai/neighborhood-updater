@@ -1,3 +1,4 @@
+import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
@@ -33,6 +34,10 @@ export function ActivitiesSection({ participation, activitiesOpen, setActivities
           <span style={{ fontSize: 11, color: '#718096' }}>{activitiesOpen ? '▼' : '▶'}</span>{summary}
         </button>
       )}
+      {/* How old each locality's lists are (#321): a stale list otherwise looks current. */}
+      {participation.length > 0 && personActivitiesAsOf(participation, new Date()).map(line => (
+        <div key={line} style={{ fontSize: 11, color: '#718096' }}>{line}</div>
+      ))}
       {activitiesOpen && groups.map(g => (
         <div key={g.type}>
           <div style={{ fontSize: 12, color: '#4a5568' }}>{g.label}</div>

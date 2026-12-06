@@ -44,6 +44,9 @@ export type Activity = {
   nucleusId: string | null;
   placeName: string;
   localityName: string | null;
+  // Confirmed with cluster-notebook 2026-12-06 (their #312): when this activity's locality's rosters were last read from
+  // SRP; null if never (#321).
+  rostersReadAt: string | null;
   linkedHere: boolean;
   commentTags: string[];
   // SRP's comment as SRP holds it (srp-client's own tag removed), shown at the bottom of the page like a person's (#263).
@@ -103,7 +106,7 @@ const ROSTER = '{ people { individualId firstName familyName coFacilitator compl
 const CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
-  id activityType title startDate endDate completed nucleusId placeName localityName linkedHere
+  id activityType title startDate endDate completed nucleusId placeName localityName rostersReadAt linkedHere
   commentTags comments srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
   pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp

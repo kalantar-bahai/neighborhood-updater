@@ -56,11 +56,27 @@ export function sinceText(iso: string | null, now: Date): string {
   return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-export type ReadRow = { locality: string; lastRead: string; rosters: string; note: string | null; tone: 'ok' | 'warn' | 'paused' };
+export type ReadRow = {
+  locality: string; lastRead: string; rosters: string;
+  // When rosters (activity lists) were last read, and a hint when they are older than the last read (#321).
+  rostersRead: string; rostersHint: string | null;
+  note: string | null; tone: 'ok' | 'warn' | 'paused';
+};
+
+// A read that skipped rosters leaves activity lists older than the last read; say so when it's by an hour or more.
+function rostersHint(r: LocalityRead, now: Date): string | null {
+  if (!r.lastDoneAt) return null;
+  if (!r.lastRostersReadAt) return 'Rosters have never been read, so activity lists are empty or out of date.';
+  const behind = new Date(r.lastDoneAt).getTime() - new Date(r.lastRostersReadAt).getTime();
+  return behind >= 3_600_000 ? `Later reads skipped the rosters, so activity lists are as of ${sinceText(r.lastRostersReadAt, now)}.` : null;
+}
 
 // sendingSince: the open request's sendingChangesSince, when the worker is sending queued changes before it.
 export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null, sendingSince: string | null = null): ReadRow {
-  const base = { locality: r.locality, lastRead: sinceText(r.lastDoneAt, now), rosters: sinceText(r.lastFullRostersAt, now) };
+  const base = {
+    locality: r.locality, lastRead: sinceText(r.lastDoneAt, now), rosters: sinceText(r.lastFullRostersAt, now),
+    rostersRead: sinceText(r.lastRostersReadAt, now), rostersHint: rostersHint(r, now),
+  };
   if (r.openStatus === 'paused') {
     const why = r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '';
     const held = isTaggingStopped(r.pausedReason) ? 'No reads run, of any locality,' : 'No reads of this locality run';
