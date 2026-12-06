@@ -46,6 +46,7 @@ describe('getActivity', () => {
     const { q, vars } = sent();
     expect(vars).toEqual({ id: 'a1' });
     expect(q).toContain('activity(id: $id) {');
+    expect(q).toContain('localityName rostersReadAt linkedHere');
     expect(q).toContain('completedStudyItems { name shortName title');
     // SRP's whole comment for the page's bottom (#263), and its tags; not the leftover text on its own.
     expect(q).toContain('commentTags comments ');

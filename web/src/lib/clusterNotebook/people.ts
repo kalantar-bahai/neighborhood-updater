@@ -28,6 +28,9 @@ export interface Participation {
   // null only when there is no study item. personCompleted is whether this participant completed it, null for
   // facilitators or when SRP records nothing. completed stays the item's (or activity's) own completion.
   studyItemShortName: string | null; personCompleted: boolean | null;
+  // Confirmed with cluster-notebook 2026-12-06 (their #312): the activity's locality, and when that locality's rosters
+  // were last read from SRP (null if never), to say how old the list is (#321).
+  localityName: string | null; rostersReadAt: string | null;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
 export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
@@ -42,7 +45,7 @@ export interface NucleusPerson {
   // Confirmed with cluster-notebook 2026-12-02 (their #190): the caution's warning, for a ⚠ in lists; null when none.
   cautionWarning?: string | null;
 }
-const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted';
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt';
 
 // individualDisplayName lives in personName.ts so browser code can use it without importing this
 // server-only module; re-exported here for existing callers.

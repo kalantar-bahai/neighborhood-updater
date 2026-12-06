@@ -428,7 +428,7 @@ describe('namedToShow', () => {
 
 function act(over: Partial<Participation>): Participation {
   return { activityId: 'A1', activityType: 'jyg', heldAt: 'Clover Farm', role: 'PARTICIPANT', studyItem: null, studyItemTitle: null,
-    startDate: '2025-09-01', endDate: null, completed: false, current: true, studyItemShortName: null, personCompleted: null, ...over };
+    startDate: '2025-09-01', endDate: null, completed: false, current: true, studyItemShortName: null, personCompleted: null, localityName: null, rostersReadAt: null, ...over };
 }
 
 describe('activity filters', () => {

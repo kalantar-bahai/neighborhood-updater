@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
@@ -147,6 +148,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
         <div style={{ minWidth: 0 }}>
           <h1>{activity?.title ?? kind?.singular ?? 'Activity'}</h1>
           <div className="meta">{activity?.placeName ?? nucleus}</div>
+          {activity && <div className="meta" style={{ fontSize: 12 }}>{activityListAsOf(activity.rostersReadAt, new Date())}</div>}
         </div>
       </div>
     </div>

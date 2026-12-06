@@ -222,7 +222,7 @@ describe('getLastReads (#264)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { lastReads: [{ cluster: 'North', locality: 'Carrboro' }] } }));
     expect(await getLastReads()).toEqual([{ cluster: 'North', locality: 'Carrboro' }]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }');
+    expect(body.query.replace(/\s+/g, ' ')).toContain('lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRostersReadAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }');
   });
 });
 

@@ -4,7 +4,7 @@ import { agoText, readBlocker, readRow, requestRow, sinceText } from './srpReads
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
   cluster: 'NC-215 Triangle', locality: 'Carrboro', lastFinishedAt: null, lastStatus: null, lastDoneAt: null,
-  lastFullRostersAt: null, lastRequestedBy: null, openStatus: null, pausedReason: null,
+  lastFullRostersAt: null, lastRostersReadAt: null, lastRequestedBy: null, openStatus: null, pausedReason: null,
   openRequestId: null, openRequestedAt: null, openStartedAt: null, ...over,
 });
 
@@ -21,11 +21,11 @@ describe('sinceText', () => {
 describe('readRow', () => {
   test('the last good read and the last full roster read', () => {
     expect(readRow(row({ lastDoneAt: '2026-12-02T19:00:00Z', lastFullRostersAt: '2026-11-20T20:00:00Z', lastStatus: 'done', lastFinishedAt: '2026-12-02T19:00:00Z' }), now))
-      .toEqual({ locality: 'Carrboro', lastRead: '1 day ago', rosters: '13 days ago', note: null, tone: 'ok' });
+      .toEqual({ locality: 'Carrboro', lastRead: '1 day ago', rosters: '13 days ago', rostersRead: 'never', rostersHint: 'Rosters have never been read, so activity lists are empty or out of date.', note: null, tone: 'ok' });
   });
 
   test('never read', () => {
-    expect(readRow(row(), now)).toEqual({ locality: 'Carrboro', lastRead: 'never', rosters: 'never', note: null, tone: 'ok' });
+    expect(readRow(row(), now)).toEqual({ locality: 'Carrboro', lastRead: 'never', rosters: 'never', rostersRead: 'never', rostersHint: null, note: null, tone: 'ok' });
   });
 
   test('a read under way or waiting', () => {
@@ -35,7 +35,7 @@ describe('readRow', () => {
 
   test('a paused read stands out, with its reason, and blocks reads', () => {
     expect(readRow(row({ openStatus: 'paused', pausedReason: 'SRP refused: example' }), now)).toEqual({
-      locality: 'Carrboro', lastRead: 'never', rosters: 'never', tone: 'paused',
+      locality: 'Carrboro', lastRead: 'never', rosters: 'never', rostersRead: 'never', rostersHint: null, tone: 'paused',
       note: 'A read is paused: SRP refused: example. No reads of this locality run until it is resumed or abandoned.',
     });
   });
@@ -218,5 +218,26 @@ describe('the worker sending queued changes before a read (#317)', () => {
     expect(readRow(row({ openStatus: 'running' }), now, null, '2026-12-03T19:57:00Z').note)
       .toBe('A read is running now; sending queued changes before its next part.');
     expect(readRow(pending, now, null, null).note).toBe('A read has been waiting 45 min. The worker may be busy sending changes, or suspended.');
+  });
+});
+
+describe('readRow rosters', () => {
+  const now = new Date('2026-12-06T20:00:00Z');
+  test('shows when the rosters were last read', () => {
+    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastRostersReadAt: '2026-12-06T10:00:00Z', lastStatus: 'done' }), now);
+    expect(r.rostersRead).toBe('10 hours ago');
+    expect(r.rostersHint).toBeNull();
+  });
+  test('hints when later reads skipped the rosters', () => {
+    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastRostersReadAt: '2026-12-03T10:00:00Z', lastStatus: 'done' }), now);
+    expect(r.rostersHint).toBe('Later reads skipped the rosters, so activity lists are as of 3 days ago.');
+  });
+  test('hints when the rosters were never read', () => {
+    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastStatus: 'done' }), now);
+    expect(r.rostersRead).toBe('never');
+    expect(r.rostersHint).toBe('Rosters have never been read, so activity lists are empty or out of date.');
+  });
+  test('gives no hint before any read', () => {
+    expect(readRow(row({}), now).rostersHint).toBeNull();
   });
 });

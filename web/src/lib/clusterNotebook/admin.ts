@@ -296,11 +296,14 @@ export interface LocalityRead {
   // Confirmed with cluster-notebook 2026-12-05 (#289): the open read's id (for Resume/Abandon), when it was asked for,
   // and when the worker took it up (null while it waits, e.g. while the worker is suspended).
   openRequestId: string | null; openRequestedAt: string | null; openStartedAt: string | null;
+  // Confirmed with cluster-notebook 2026-12-06 (their #312): when this locality's rosters were last read (the finish of
+  // the latest read whose rosters part completed); null if never. lastDoneAt is later when a read skipped rosters.
+  lastRostersReadAt: string | null;
 }
 
 export async function getLastReads(): Promise<LocalityRead[]> {
   const query = `query LastReads {
-    lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }
+    lastReads { cluster locality lastFinishedAt lastStatus lastDoneAt lastFullRostersAt lastRostersReadAt lastRequestedBy openStatus pausedReason openRequestId openRequestedAt openStartedAt }
   }`;
   return (await request<{ lastReads: LocalityRead[] }>(query, {})).lastReads;
 }

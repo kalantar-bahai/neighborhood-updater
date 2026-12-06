@@ -110,7 +110,8 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
             ...(r.tone === 'paused' ? { background: '#fff5f5', border: '1px solid #feb2b2' } : { borderTop: '1px solid #edf2f7' }),
           }}>
             <div style={{ fontWeight: 600, color: '#2d3748' }}>{r.locality}</div>
-            <div style={MUTED}>Last read: {r.lastRead} · Rosters read in full: {r.rosters}</div>
+            <div style={MUTED}>Last read: {r.lastRead} · Rosters read: {r.rostersRead} · in full: {r.rosters}</div>
+            {r.rostersHint && <div style={{ ...MUTED, marginTop: 2 }}>{r.rostersHint}</div>}
             {r.note && <div role={r.tone === 'paused' ? 'alert' : undefined} style={{ fontSize: 13, marginTop: 4, color: r.tone === 'ok' ? '#2a4365' : '#9b2c2c' }}>{r.note}</div>}
             {r.read.openStatus === 'paused' && r.read.openRequestId && resumeAbandon(r.read.openRequestId, true, true)}
             {r.read.openStatus === 'paused' && r.read.openRequestId && errorFor(r.read.openRequestId)}
