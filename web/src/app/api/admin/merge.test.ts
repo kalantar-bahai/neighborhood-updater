@@ -155,3 +155,48 @@ describe('reading a started merge', () => {
     expect((await merge.GET(get('admin/merge', '?id=m1'))).status).toBe(404);
   });
 });
+
+describe('merges list, abandon and retry (step 3)', () => {
+  it('lists open merges, or recent ones', async () => {
+    vi.mocked(cn.getPersonMerges).mockResolvedValue([{ id: 'm1' }] as never);
+    expect(await (await merge.GET(get('admin/merge', '?merges=open'))).json()).toEqual({ merges: [{ id: 'm1' }] });
+    expect(cn.getPersonMerges).toHaveBeenLastCalledWith(true);
+    await merge.GET(get('admin/merge', '?merges=all'));
+    expect(cn.getPersonMerges).toHaveBeenLastCalledWith(false);
+  });
+
+  it('not an Administrator: no list, no abandon, no retry', async () => {
+    vi.mocked(cn.canMergePeople).mockResolvedValue(false);
+    expect((await merge.GET(get('admin/merge', '?merges=open'))).status).toBe(403);
+    expect((await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'abandon' }))).status).toBe(403);
+    expect(cn.getPersonMerges).not.toHaveBeenCalled();
+    expect(cn.abandonMerge).not.toHaveBeenCalled();
+  });
+
+  it('abandons or retries one merge', async () => {
+    vi.mocked(cn.abandonMerge).mockResolvedValue({ id: 'm1', status: 'ABANDONED' } as never);
+    vi.mocked(cn.retryMerge).mockResolvedValue({ id: 'm1', status: 'PENDING' } as never);
+    expect(await (await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'abandon' }))).json()).toEqual({ merge: { id: 'm1', status: 'ABANDONED' } });
+    expect(await (await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'retry' }))).json()).toEqual({ merge: { id: 'm1', status: 'PENDING' } });
+    expect(cn.abandonMerge).toHaveBeenCalledWith('m1');
+    expect(cn.retryMerge).toHaveBeenCalledWith('m1');
+  });
+
+  it('refuses a missing id or an unknown action without sending', async () => {
+    expect((await merge.PATCH(send('admin/merge', 'PATCH', { action: 'abandon' }))).status).toBe(400);
+    expect((await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'undo' }))).status).toBe(400);
+    expect(cn.abandonMerge).not.toHaveBeenCalled();
+    expect(cn.retryMerge).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['NOT_ABANDONABLE', 'abandon', "This merge can't be stopped now. It has been refreshed."],
+    ['NOT_RETRYABLE', 'retry', "This merge can't be tried again now. It has been refreshed."],
+  ])('%s says so', async (code, action, text) => {
+    vi.mocked(cn.abandonMerge).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'x'));
+    vi.mocked(cn.retryMerge).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'x'));
+    const res = await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: text, code });
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { activityEntryText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import { abandonText, activityEntryText, canAbandon, canRetry, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -231,14 +231,40 @@ describe('mergeStatusText', () => {
     expect(mergeStatusText(m('DONE'))).toBe('Done: Ben Example has been merged into Ada Example.');
     expect(mergeStatusText(m('FAILED'))).toBe('Stopped. Nothing was changed in SRP.');
     expect(mergeStatusText(m('PARTLY_DONE'))).toBe('Stopped part-way: SRP has been partly changed.');
-    expect(mergeStatusText(m('ABANDONED'))).toBe('Abandoned.');
+    expect(mergeStatusText(m('ABANDONED'))).toBe('Stopped by hand.');
   });
+  it("waiting because SRP can't take a step yet (a step not switched on yet)", () => {
+    expect(mergeStatusText(m('WAITING', { code: 'SRP_CANNOT_TAKE_YET', message: 'Roster moves are not sent yet.' })))
+      .toBe("Waiting: SRP can't take the next step yet. Roster moves are not sent yet.");
+    expect(mergeStatusText(m('PENDING', { code: 'SRP_CANNOT_TAKE_YET' }))).toBe("Waiting: SRP can't take the next step yet.");
+    expect(mergeStatusText(m('WAITING', { code: 'WAITING_FOR_SRP_BY_HAND' }))).toBe('Waiting for the things to do by hand in SRP.');
+  });
+
   it("adds cluster-notebook's message when there is one", () => {
     expect(mergeStatusText(m('FAILED', { message: 'SRP refused the change.' }))).toBe('Stopped. Nothing was changed in SRP. SRP refused the change.');
   });
   it('a merge that is still going', () => {
     expect(['PENDING', 'RUNNING', 'WAITING'].map(s => mergeOpen(m(s as PersonMerge['status'])))).toEqual([true, true, true]);
     expect(['DONE', 'FAILED', 'PARTLY_DONE', 'ABANDONED'].map(s => mergeOpen(m(s as PersonMerge['status'])))).toEqual([false, false, false, false]);
+  });
+});
+
+describe('what can be done with a merge', () => {
+  const m = (status: PersonMerge['status'], srpChanged = false): PersonMerge => ({
+    id: 'm1', keepId: 'k', removeId: 'r', keepName: 'Ada Example', removeName: 'Ben Example', status, code: null, message: null,
+    steps: [], srpChanged, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null,
+  });
+  it('abandon: any status but running, done or abandoned', () => {
+    expect((['PENDING', 'WAITING', 'FAILED', 'PARTLY_DONE'] as const).map(s => canAbandon(m(s)))).toEqual([true, true, true, true]);
+    expect((['RUNNING', 'DONE', 'ABANDONED'] as const).map(s => canAbandon(m(s)))).toEqual([false, false, false]);
+  });
+  it('retry: a stopped merge only', () => {
+    expect((['FAILED', 'PARTLY_DONE'] as const).map(s => canRetry(m(s)))).toEqual([true, true]);
+    expect((['PENDING', 'RUNNING', 'WAITING', 'DONE', 'ABANDONED'] as const).map(s => canRetry(m(s)))).toEqual([false, false, false, false, false]);
+  });
+  it('the abandon confirm says what is left behind', () => {
+    expect(abandonText(m('PENDING'))).toBe('Stop merging Ben Example into Ada Example? Both stay as they are now, and nothing more is done. Details already changed on Ada Example stay.');
+    expect(abandonText(m('PARTLY_DONE', true))).toBe('Stop merging Ben Example into Ada Example? SRP has already been partly changed and is left part-way: fix it by hand in SRP. Nothing more is done here.');
   });
 });
 

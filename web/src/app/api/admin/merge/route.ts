@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { ClusterNotebookCodedError, canMergePeople, getAdminClusters, getMergePreview, getPersonMerge, startMerge } from '@/lib/clusterNotebook';
+import { ClusterNotebookCodedError, abandonMerge, canMergePeople, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
 import { parsePatch } from '@/lib/personEditBody';
 
 // Merging two people (Q134, /admin/merge): Administrators only (cluster-notebook's canMergePeople, not requireAdmin, which
 // also lets a CSO in). GET with no one named gives the clusters to search in; with keep and remove, the merge preview;
-// with id, a started merge. POST starts a merge. Reading only reads cluster-notebook's database, never SRP; starting
+// with id, a started merge; with merges=open (or all), the list, newest first. POST starts a merge; PATCH abandons or
+// retries one (step 3, #334). Reading only reads cluster-notebook's database, never SRP; starting
 // only queues work for the worker.
 const FORBIDDEN = 'Only an Administrator can merge people.';
 const NOT_FOUND = "One of these people wasn't found. Search again.";
@@ -33,13 +34,20 @@ function mergeError(e: unknown): NextResponse {
   return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { NOT_FOUND } });
 }
 
+const PATCH_REFUSED: Record<string, string> = {
+  NOT_ABANDONABLE: "This merge can't be stopped now. It has been refreshed.",
+  NOT_RETRYABLE: "This merge can't be tried again now. It has been refreshed.",
+};
+
 export async function GET(req: NextRequest) {
   const keep = (req.nextUrl.searchParams.get('keep') ?? '').trim();
   const remove = (req.nextUrl.searchParams.get('remove') ?? '').trim();
   const id = (req.nextUrl.searchParams.get('id') ?? '').trim();
+  const list = req.nextUrl.searchParams.get('merges');
   try {
     const refused = await gate();
     if (refused) return refused;
+    if (list) return NextResponse.json({ merges: await getPersonMerges(list === 'open') });
     if (id) {
       const merge = await getPersonMerge(id);
       return merge ? NextResponse.json({ merge }) : NextResponse.json({ error: 'That merge was not found.' }, { status: 404 });
@@ -68,6 +76,22 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ merge: await startMerge(keepId, removeId, token, keeper) });
   } catch (e: unknown) {
+    return mergeError(e);
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  try {
+    const refused = await gate();
+    if (refused) return refused;
+    const id = text(body.id);
+    if (!id || (body.action !== 'abandon' && body.action !== 'retry')) return NextResponse.json({ error: 'Missing merge or action' }, { status: 400 });
+    return NextResponse.json({ merge: body.action === 'abandon' ? await abandonMerge(id) : await retryMerge(id) });
+  } catch (e: unknown) {
+    if (e instanceof ClusterNotebookCodedError && PATCH_REFUSED[e.code]) {
+      return NextResponse.json({ error: PATCH_REFUSED[e.code], code: e.code }, { status: 409 });
+    }
     return mergeError(e);
   }
 }

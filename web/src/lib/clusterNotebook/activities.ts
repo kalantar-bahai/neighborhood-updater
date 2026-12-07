@@ -70,7 +70,9 @@ export type Activity = {
 // confirms it. A kind not yet turned on waits PENDING with code SRP_CANNOT_TAKE_YET. Refused at send time: REFUSED with
 // SRP_REFUSED (message has SRP's reason), or FAILED.
 export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
-export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT';
+// MERGE_MOVE (cluster-notebook #331): a merge's move of one roster entry, queued by the merge worker only; never in
+// changeKinds. A kind added later is shown by its summary like any other.
+export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE';
 // Confirmed with cluster-notebook 2026-12-03 (their #238/#239): what the change asks for, so the app can draw it while it
 // waits for SRP, after a reload too. Someone the caller can't see has null id and name. In COMPLETE, people are those
 // added before, those with a mark and those continuing (a continuing teacher has role null: match by id); anyone current

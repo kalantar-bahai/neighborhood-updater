@@ -90,6 +90,11 @@ export function removeLabel(name: string, role: 'teacher' | 'participant'): stri
 // undone (the page is back as it was). It stays until dismissed.
 export function changeBanner(c: ActivityChange): { text: string; action: 'dismiss'; tone: 'error' } | null {
   const what = `“${c.summary}”`;
+  // A merge's roster move: nothing changed on our roster, and the merge records the stop itself (cluster-notebook #331).
+  if (c.kind === 'MERGE_MOVE' && (c.status === 'REFUSED' || c.status === 'FAILED')) {
+    const head = c.status === 'REFUSED' ? `SRP refused ${what}${c.message ? `: ${c.message}` : ''}.` : `${what} couldn't be sent to SRP.`;
+    return { text: `${head} This is part of a merge: see Merge people on the Admin page.`, action: 'dismiss', tone: 'error' };
+  }
   if (c.status === 'REFUSED') {
     // SRP had another grade in progress when a completion or suspension was sent; nothing was sent.
     if (c.code === 'SRP_CHANGED') {
