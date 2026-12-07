@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { MergeActivityEntry, MergeHousehold, MergeLocalData } from './clusterNotebook';
-import { activityEntryText, entryName, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import { activityEntryText, choicesFor, defaultChoices, entryName, keeperPatch, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -93,5 +93,90 @@ describe('localDataLines', () => {
   });
   it('items both have keep the value of the person kept', () => {
     expect(localDataLines({ ...none, items: 3, itemsBothHave: 2 })).toEqual(['3 items (2 both have: the value of the person kept stays)']);
+  });
+});
+
+describe('choosing the kept details (step 2)', () => {
+  const f = (field: string, keepValue: unknown, removeValue: unknown, suggested: 'KEEP' | 'REMOVE' = 'KEEP'): MergeField =>
+    ({ field, keepValue, removeValue, suggested, sentToSrp: true });
+
+  it('starts from the suggested side', () => {
+    expect(defaultChoices([f('firstName', 'Ada', 'Ben'), f('address', null, '1 Elm St', 'REMOVE')])).toEqual({ firstName: 'KEEP', address: 'REMOVE' });
+  });
+
+  it('the choices for each field', () => {
+    expect(choicesFor(f('firstName', 'Ada', 'Ben'))).toEqual(['KEEP', 'REMOVE']);
+    // A first name, sex or birthdate can't be cleared, so a missing one can't be chosen.
+    expect(choicesFor(f('firstName', 'Ada', null))).toEqual(['KEEP']);
+    expect(choicesFor(f('sex', 'FEMALE', null))).toEqual(['KEEP']);
+    expect(choicesFor(f('birthdate', { date: '1990-01-01', estimated: true }, null))).toEqual(['KEEP']);
+    expect(choicesFor(f('address', '1 Elm St', null))).toEqual(['KEEP', 'REMOVE']);
+    // Both, for phones and emails when each has some.
+    expect(choicesFor(f('phones', ['555-0100'], ['555-0101']))).toEqual(['KEEP', 'REMOVE', 'BOTH']);
+    expect(choicesFor(f('emails', [], ['b@example.org']))).toEqual(['KEEP', 'REMOVE']);
+    // A field this page doesn't know stays as the person kept has it.
+    expect(choicesFor(f('nickname', 'A', 'B'))).toEqual(['KEEP']);
+  });
+
+  it('the suggested side is not offered when it is not a choice', () => {
+    expect(defaultChoices([f('firstName', 'Ada', null, 'REMOVE')])).toEqual({ firstName: 'KEEP' });
+  });
+
+  it('keeping every value of the person kept sends no patch', () => {
+    expect(keeperPatch([f('firstName', 'Ada', 'Ben')], { firstName: 'KEEP' })).toBeNull();
+  });
+
+  it("takes the other person's values as the edit form would send them", () => {
+    const fields = [
+      f('firstName', 'Ada', 'Ben'), f('familyName', 'Example', null), f('sex', 'FEMALE', 'MALE'),
+      f('address', null, '1 Elm St'), f('devotionalHost', 'HOST', null), f('phones', ['555-0100'], []),
+    ];
+    const choices = { firstName: 'REMOVE', familyName: 'REMOVE', sex: 'REMOVE', address: 'REMOVE', devotionalHost: 'REMOVE', phones: 'REMOVE' } as const;
+    expect(keeperPatch(fields, choices)).toEqual({ firstName: 'Ben', familyName: null, sex: 'MALE', address: '1 Elm St', devotionalHost: null, phones: [] });
+  });
+
+  it('a birthdate, or an estimated one as its year', () => {
+    expect(keeperPatch([f('birthdate', null, { date: '1970-03-12', estimated: false })], { birthdate: 'REMOVE' })).toEqual({ birthdate: '1970-03-12' });
+    expect(keeperPatch([f('birthdate', null, { date: '1970-01-01', estimated: true })], { birthdate: 'REMOVE' })).toEqual({ estimatedBirthYear: 1970 });
+  });
+
+  it('both: the kept list first, then the other (cluster-notebook drops repeats)', () => {
+    expect(keeperPatch([f('emails', ['a@example.org'], ['b@example.org'])], { emails: 'BOTH' })).toEqual({ emails: ['a@example.org', 'b@example.org'] });
+  });
+
+  it('a choice that is not offered for the field is ignored', () => {
+    expect(keeperPatch([f('firstName', 'Ada', null), f('nickname', 'A', 'B')], { firstName: 'REMOVE', nickname: 'REMOVE' })).toBeNull();
+  });
+});
+
+describe('mergeStatusText', () => {
+  const m = (status: PersonMerge['status'], over: Partial<PersonMerge> = {}): PersonMerge => ({
+    id: 'm1', keepId: 'k', removeId: 'r', keepName: 'Ada Example', removeName: 'Ben Example', status, code: null, message: null,
+    steps: [], srpChanged: false, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null, ...over,
+  });
+  it('says what is happening in plain words', () => {
+    expect(mergeStatusText(m('PENDING'))).toBe('Waiting to start.');
+    expect(mergeStatusText(m('RUNNING'))).toBe('Merging…');
+    expect(mergeStatusText(m('WAITING'))).toBe('Waiting for the things to do by hand in SRP.');
+    expect(mergeStatusText(m('DONE'))).toBe('Done: Ben Example has been merged into Ada Example.');
+    expect(mergeStatusText(m('FAILED'))).toBe('Stopped. Nothing was changed in SRP.');
+    expect(mergeStatusText(m('PARTLY_DONE'))).toBe('Stopped part-way: SRP has been partly changed.');
+    expect(mergeStatusText(m('ABANDONED'))).toBe('Abandoned.');
+  });
+  it("adds cluster-notebook's message when there is one", () => {
+    expect(mergeStatusText(m('FAILED', { message: 'SRP refused the change.' }))).toBe('Stopped. Nothing was changed in SRP. SRP refused the change.');
+  });
+  it('a merge that is still going', () => {
+    expect(['PENDING', 'RUNNING', 'WAITING'].map(s => mergeOpen(m(s as PersonMerge['status'])))).toEqual([true, true, true]);
+    expect(['DONE', 'FAILED', 'PARTLY_DONE', 'ABANDONED'].map(s => mergeOpen(m(s as PersonMerge['status'])))).toEqual([false, false, false, false]);
+  });
+});
+
+describe('stepText', () => {
+  it('names each step', () => {
+    expect(['KEEPER_DETAILS', 'ROSTER_MOVE', 'HOUSEHOLD', 'BY_HAND', 'SRP_DELETE', 'LOCAL_MOVE', 'OTHER'].map(stepText)).toEqual([
+      'Update the details of the person kept', 'Move an activity entry', 'Take the person removed out of their household',
+      'Wait for the things to do by hand in SRP', 'Delete the person removed in SRP', 'Move the rest here and delete the person removed', 'OTHER',
+    ]);
   });
 });

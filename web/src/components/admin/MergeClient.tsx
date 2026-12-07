@@ -1,17 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { AdminCluster, AdminPerson, MergePreview } from '@/lib/clusterNotebook';
-import { adminRead } from '@/lib/apiClient';
+import type { AdminCluster, AdminPerson, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
+import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { activityEntryText, entryName, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from '@/lib/mergePreview';
+import { activityEntryText, choicesFor, defaultChoices, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice } from '@/lib/mergePreview';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
 import PersonFinder from './PersonFinder';
-import { BTN, INPUT, TAG } from './styles';
+import { BLUE, BTN, INPUT, TAG, TALL_BTN } from './styles';
 
-// Merge two people (Q134), step 1: pick the person to keep and the person to remove in one cluster, and see what a
-// merge would do. Read only: nothing is changed, and the preview never asks SRP. Administrators only.
+// Merge two people (Q134). Pick the person to keep and the person to remove in one cluster and see what a merge would
+// do (the preview never asks SRP); choose what the person kept ends up with; Merge… and a confirm naming both start it
+// (step 2, #331), and the page then follows that merge. Administrators only.
 
 type State =
   | { kind: 'loading' }
@@ -58,7 +59,12 @@ function Side({ label, cluster, person, onPick }: {
   );
 }
 
-function PreviewView({ preview, onSwap }: { preview: MergePreview; onSwap: () => void }) {
+const CHOICE_LABEL: Record<MergeChoice, string> = { KEEP: 'Kept', REMOVE: 'Removed', BOTH: 'Both' };
+
+function PreviewView({ preview, choices, onChoose, onSwap, children }: {
+  preview: MergePreview; choices: Record<string, MergeChoice>; onChoose: (field: string, c: MergeChoice) => void; onSwap: () => void;
+  children?: React.ReactNode;
+}) {
   const { fields, activities, household, localData, byHand, blockers } = preview;
   return (
     <div className="card" style={{ padding: 12 }}>
@@ -76,20 +82,28 @@ function PreviewView({ preview, onSwap }: { preview: MergePreview; onSwap: () =>
       {blockers.some(b => b.code === 'SAME_PERSON') ? null : (
         <>
           <div style={{ ...SECTION, marginTop: 0 }}>Details that differ</div>
+          {fields.length > 0 && <div style={{ ...MUTED, marginBottom: 4 }}>Choose what the person kept ends up with.</div>}
           {fields.length === 0 ? <div style={MUTED}>None: their details are the same.</div> : fields.map(f => (
             <div key={f.field} style={{ borderTop: '1px solid #edf2f7', padding: '6px 0' }}>
               <div style={{ fontSize: 13, color: '#4a5568', display: 'flex', gap: 6, alignItems: 'center' }}>
                 {fieldLabel(f.field)}{f.sentToSrp && <span style={TAG} title="Sent to SRP">SRP</span>}
               </div>
-              {(['KEEP', 'REMOVE'] as const).map(side => (
-                <div key={side} style={{ display: 'flex', gap: 8, fontSize: 14, marginTop: 2 }}>
-                  <span style={{ width: 64, flexShrink: 0, ...MUTED }}>{side === 'KEEP' ? 'Kept' : 'Removed'}</span>
-                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere', fontWeight: f.suggested === side ? 600 : 400 }}>
-                    {mergeValueText(f.field, side === 'KEEP' ? f.keepValue : f.removeValue)}
+              {choicesFor(f).map(c => (
+                <label key={c} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, padding: '6px 0', cursor: 'pointer' }}>
+                  <input type="radio" name={`merge-${f.field}`} checked={choices[f.field] === c} onChange={() => onChoose(f.field, c)} style={{ marginTop: 3 }} />
+                  <span style={{ width: 64, flexShrink: 0, ...MUTED }}>{CHOICE_LABEL[c]}</span>
+                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+                    {mergeValueText(f.field, c === 'BOTH' ? [...(f.keepValue as string[]), ...(f.removeValue as string[])] : c === 'KEEP' ? f.keepValue : f.removeValue)}
                   </span>
-                  {f.suggested === side && <span style={{ ...MUTED, whiteSpace: 'nowrap' }}>✓ suggested</span>}
-                </div>
+                  {f.suggested === c && <span style={{ ...MUTED, whiteSpace: 'nowrap' }}>suggested</span>}
+                </label>
               ))}
+              {choicesFor(f).length === 1 && (
+                <div style={{ display: 'flex', gap: 8, fontSize: 14, padding: '2px 0 2px 21px' }}>
+                  <span style={{ width: 64, flexShrink: 0, ...MUTED }}>Removed</span>
+                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere', color: '#718096' }}>{mergeValueText(f.field, f.removeValue)}</span>
+                </div>
+              )}
             </div>
           ))}
 
@@ -120,10 +134,33 @@ function PreviewView({ preview, onSwap }: { preview: MergePreview; onSwap: () =>
           )}
         </>
       )}
-      <div style={{ ...MUTED, marginTop: 14 }}>This is a preview. Nothing has been changed.</div>
+      {children}
     </div>
   );
 }
+
+// A started merge: who into whom, its status in plain words, and its steps once the worker has planned them.
+function MergeView({ merge, onAnother }: { merge: PersonMerge; onAnother: () => void }) {
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div style={{ ...SECTION, marginTop: 0 }}>Merging {merge.removeName} into {merge.keepName}</div>
+      <div style={{ fontSize: 14 }}>{mergeStatusText(merge)}</div>
+      {merge.steps.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          {merge.steps.map((st, i) => (
+            <div key={`${st.kind}:${i}`} style={{ fontSize: 13, padding: '3px 0', color: st.error ? '#c53030' : '#2d3748' }}>
+              {st.done ? '✓' : st.error ? '✗' : '○'} {stepText(st.kind)}{st.error ? `: ${st.error}` : ''}
+            </div>
+          ))}
+        </div>
+      )}
+      {mergeOpen(merge) && <div style={{ ...MUTED, marginTop: 8 }}>This page checks again every 15 seconds.</div>}
+      <div style={{ marginTop: 12 }}><button type="button" style={TALL_BTN} onClick={onAnother}>Merge two other people</button></div>
+    </div>
+  );
+}
+
+const POLL_MS = 15_000;
 
 export default function MergeClient() {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -131,6 +168,12 @@ export default function MergeClient() {
   const [keep, setKeep] = useState<AdminPerson | null>(null);
   const [remove, setRemove] = useState<AdminPerson | null>(null);
   const [preview, setPreview] = useState<Preview>({ kind: 'none' });
+  const [choices, setChoices] = useState<Record<string, MergeChoice>>({});
+  // The confirm under the preview, the start in flight, and why a start was refused.
+  const [confirming, setConfirming] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+  const [merge, setMerge] = useState<PersonMerge | null>(null);
   // Only the latest preview may show, so a slow early answer can't replace a newer one.
   const seq = useRef(0);
 
@@ -147,20 +190,55 @@ export default function MergeClient() {
       .catch(() => setState({ kind: 'error', message: 'Failed to load. Please refresh.' }));
   }, []);
 
+  // Follow a started merge while it is still going. Reads cluster-notebook's database only, never SRP.
+  const mergeId = merge?.id;
+  const following = merge ? mergeOpen(merge) : false;
+  useEffect(() => {
+    if (!mergeId || !following) return;
+    const t = setInterval(async () => {
+      const { data, error } = await adminRead(`/api/admin/merge?id=${encodeURIComponent(mergeId)}`, 'Could not check the merge');
+      if (!error && data.merge) setMerge(data.merge);
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [mergeId, following]);
+
   // Called from the pick handlers, never from an effect.
   const load = async (k: AdminPerson | null, r: AdminPerson | null) => {
     const n = ++seq.current;
+    setConfirming(false);
+    setStartError('');
     if (!k || !r) { setPreview({ kind: 'none' }); return; }
     setPreview({ kind: 'loading' });
     const { data, error } = await adminRead(`/api/admin/merge?keep=${encodeURIComponent(k.individual.id)}&remove=${encodeURIComponent(r.individual.id)}`, 'Could not show what a merge would do');
     if (n !== seq.current) return;
-    setPreview(error ? { kind: 'error', message: error } : { kind: 'ready', preview: data.preview });
+    if (error) { setPreview({ kind: 'error', message: error }); return; }
+    setPreview({ kind: 'ready', preview: data.preview });
+    setChoices(defaultChoices(data.preview.fields));
   };
 
   const pickKeep = (p: AdminPerson | null) => { setKeep(p); void load(p, remove); };
   const pickRemove = (p: AdminPerson | null) => { setRemove(p); void load(keep, p); };
   const swap = () => { setKeep(remove); setRemove(keep); void load(remove, keep); };
   const pickCluster = (name: string) => { setCluster(name); setKeep(null); setRemove(null); void load(null, null); };
+  const another = () => { setMerge(null); setKeep(null); setRemove(null); void load(null, null); };
+
+  const start = async () => {
+    if (preview.kind !== 'ready' || !keep || !remove) return;
+    const p = preview.preview;
+    setStarting(true);
+    setStartError('');
+    const { data, error } = await adminWrite('/api/admin/merge', 'POST',
+      { keepId: p.keepId, removeId: p.removeId, token: p.token, keeper: keeperPatch(p.fields, choices) }, 'Could not start the merge');
+    setStarting(false);
+    setConfirming(false);
+    if (error) {
+      setStartError(error);
+      // Something changed since the preview: show it again as it is now.
+      if (data.code === 'STALE') void load(keep, remove).then(() => setStartError(error));
+      return;
+    }
+    setMerge(data.merge);
+  };
 
   if (state.kind === 'loading') return <div className="loading-state">Loading...</div>;
   if (state.kind !== 'ready') {
@@ -172,26 +250,57 @@ export default function MergeClient() {
     );
   }
 
+  const keepName = keep ? individualDisplayName(keep.individual) : '';
+  const removeName = remove ? individualDisplayName(remove.individual) : '';
+  const removeInSrp = remove?.individual.inSrp === true;
   return (
     <div className="picker-container" style={{ paddingBottom: 40 }}>
       <Header />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
-        {state.clusters.length > 1 && (
-          <select aria-label="Cluster" value={cluster} onChange={e => pickCluster(e.target.value)} style={INPUT}>
-            <option value="">Choose a cluster…</option>
-            {state.clusters.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
-          </select>
-        )}
-        {cluster && (
+        {merge ? <MergeView merge={merge} onAnother={another} /> : (
           <>
-            <Side key={`keep:${cluster}`} label="Keep" cluster={cluster} person={keep} onPick={pickKeep} />
-            <Side key={`remove:${cluster}`} label="Remove" cluster={cluster} person={remove} onPick={pickRemove} />
-            {keep && remove && (
-              <div><button type="button" style={BTN} onClick={swap}>Swap keep and remove</button></div>
+            {state.clusters.length > 1 && (
+              <select aria-label="Cluster" value={cluster} onChange={e => pickCluster(e.target.value)} style={INPUT}>
+                <option value="">Choose a cluster…</option>
+                {state.clusters.map(c => <option key={c.id} value={c.name}>{c.name}</option>)}
+              </select>
             )}
-            {preview.kind === 'loading' && <div style={MUTED}>Working out what a merge would do…</div>}
-            {preview.kind === 'error' && <div style={{ color: '#c53030', fontSize: 13 }}>{preview.message}</div>}
-            {preview.kind === 'ready' && <PreviewView preview={preview.preview} onSwap={swap} />}
+            {cluster && (
+              <>
+                <Side key={`keep:${cluster}`} label="Keep" cluster={cluster} person={keep} onPick={pickKeep} />
+                <Side key={`remove:${cluster}`} label="Remove" cluster={cluster} person={remove} onPick={pickRemove} />
+                {keep && remove && (
+                  <div><button type="button" style={BTN} onClick={swap}>Swap keep and remove</button></div>
+                )}
+                {preview.kind === 'loading' && <div style={MUTED}>Working out what a merge would do…</div>}
+                {preview.kind === 'error' && <div style={{ color: '#c53030', fontSize: 13 }}>{preview.message}</div>}
+                {preview.kind === 'ready' && (
+                  <PreviewView preview={preview.preview} choices={choices} onSwap={swap}
+                    onChoose={(field, c) => setChoices(prev => ({ ...prev, [field]: c }))}>
+                    {startError && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 12 }}>{startError}</div>}
+                    {preview.preview.blockers.length === 0 && (confirming ? (
+                      <div style={{ border: '1px solid #feb2b2', background: '#fff5f5', borderRadius: 6, padding: 10, marginTop: 14 }}>
+                        <div style={{ fontSize: 14, color: '#2d3748' }}>
+                          Merge <b>{removeName}</b> into <b>{keepName}</b>? {removeName} will be removed{removeInSrp ? ', here and in SRP' : ''}.
+                          This cannot be undone.
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                          <button type="button" disabled={starting} onClick={() => void start()}
+                            style={{ ...TALL_BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' }}>
+                            {starting ? 'Starting…' : 'Merge'}
+                          </button>
+                          <button type="button" disabled={starting} onClick={() => setConfirming(false)} style={TALL_BTN}>Cancel</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ marginTop: 14 }}>
+                        <button type="button" onClick={() => { setStartError(''); setConfirming(true); }} style={{ ...TALL_BTN, ...BLUE }}>Merge…</button>
+                      </div>
+                    ))}
+                  </PreviewView>
+                )}
+              </>
+            )}
           </>
         )}
       </div>

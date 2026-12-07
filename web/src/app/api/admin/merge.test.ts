@@ -6,7 +6,7 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('../routeTestSupport'
 
 import * as cn from '@/lib/clusterNotebook';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from '@/lib/clusterNotebook';
-import { get } from '../routeTestSupport';
+import { get, send } from '../routeTestSupport';
 import * as merge from './merge/route';
 import * as clusters from './clusters/route';
 
@@ -79,5 +79,79 @@ describe('admin clusters says whether the caller may merge people', () => {
     const res = await clusters.GET();
     expect(res.status).toBe(200);
     expect((await res.json()).canMergePeople).toBe(false);
+  });
+});
+
+describe('starting a merge (step 2)', () => {
+  const start = (body: unknown) => merge.POST(send('admin/merge', 'POST', body));
+  const ok = { keepId: 'k', removeId: 'r', token: 't', keeper: { firstName: 'Ben' } };
+
+  it('signed out: 401 and nothing is sent', async () => {
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    expect((await start(ok)).status).toBe(401);
+    expect(cn.startMerge).not.toHaveBeenCalled();
+  });
+
+  it('not an Administrator: 403 and nothing is sent', async () => {
+    vi.mocked(cn.canMergePeople).mockResolvedValue(false);
+    expect((await start(ok)).status).toBe(403);
+    expect(cn.startMerge).not.toHaveBeenCalled();
+  });
+
+  it('starts the merge with the keeper patch', async () => {
+    vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
+    const res = await start(ok);
+    expect(await res.json()).toEqual({ merge: { id: 'm1' } });
+    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', { firstName: 'Ben' });
+  });
+
+  it('no patch when the person kept keeps everything', async () => {
+    vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
+    await start({ ...ok, keeper: null });
+    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', null);
+  });
+
+  it.each([
+    ['a missing token', { ...ok, token: '' }],
+    ['a missing person', { ...ok, removeId: '' }],
+    ['an unknown field', { ...ok, keeper: { nickname: 'B' } }],
+    ['items, which a merge does not choose', { ...ok, keeper: { items: [{ definitionId: 'd1', value: 'x' }] } }],
+    ['a wrong value', { ...ok, keeper: { sex: 'OTHER' } }],
+  ])('refuses %s without sending', async (_, body) => {
+    expect((await start(body)).status).toBe(400);
+    expect(cn.startMerge).not.toHaveBeenCalled();
+  });
+
+  it('STALE asks to look again', async () => {
+    vi.mocked(cn.startMerge).mockRejectedValue(new ClusterNotebookCodedError('x', 'STALE', 'x'));
+    const res = await start(ok);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'Something changed since this preview. Look at it again before merging.', code: 'STALE' });
+  });
+
+  it("a blocker is shown in cluster-notebook's words", async () => {
+    vi.mocked(cn.startMerge).mockRejectedValue(new ClusterNotebookCodedError('x', 'INVITATION_PENDING', 'Ben Example has an invitation waiting.'));
+    const res = await start(ok);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'Ben Example has an invitation waiting.', code: 'INVITATION_PENDING' });
+  });
+
+  it("a patch refusal uses the edit form's words", async () => {
+    vi.mocked(cn.startMerge).mockRejectedValue(new ClusterNotebookCodedError('x', 'FIRST_NAME_REQUIRED', 'x'));
+    const res = await start(ok);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('Enter a first name.');
+  });
+});
+
+describe('reading a started merge', () => {
+  it('gives the merge', async () => {
+    vi.mocked(cn.getPersonMerge).mockResolvedValue({ id: 'm1' } as never);
+    expect(await (await merge.GET(get('admin/merge', '?id=m1'))).json()).toEqual({ merge: { id: 'm1' } });
+    expect(cn.getPersonMerge).toHaveBeenCalledWith('m1');
+  });
+  it('404 when there is no such merge', async () => {
+    vi.mocked(cn.getPersonMerge).mockResolvedValue(null);
+    expect((await merge.GET(get('admin/merge', '?id=m1'))).status).toBe(404);
   });
 });
