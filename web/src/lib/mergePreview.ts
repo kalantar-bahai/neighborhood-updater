@@ -1,8 +1,8 @@
-import type { MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import type { MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
 import { localToday } from './activityEdit';
 import { agoText } from './srpReads';
-import { srpActivityEntries } from './srpActivities';
+import { bookView, srpActivityEntries, type BookView } from './srpActivities';
 
 // What the merge preview (Q134, /admin/merge) shows, in plain words. Browser-safe: types only from the client.
 
@@ -256,3 +256,19 @@ export function outOfReachLines(list: MergeOutOfReachActivity[]): string[][] {
   }));
   return srpActivityEntries(entries, new Set(), new Date()).map(e => e.lines);
 }
+
+// Books and Courses records of the person removed (#363): what the merge copies to the person kept, and what is left
+// to do by hand in SRP. Wording suggested by cluster-notebook 2026-12-07. null when there are none.
+export function booksSummary(books: MergeBook[]): string | null {
+  if (!books.length) return null;
+  const copied = books.filter(b => b.copied).length;
+  const byHand = books.length - copied;
+  const parts = [copied ? `${copied} will be copied to the person kept` : null, byHand ? `${byHand} to do by hand` : null];
+  return `Books and Courses records: ${parts.filter(Boolean).join('; ')}.`;
+}
+
+export const bookLines = (books: MergeBook[]): (BookView & { outcome: string; byHand: boolean })[] => books.map((b, n) => ({
+  ...bookView(b, null, n),
+  outcome: b.copied ? 'Copied to the person kept' : b.byHandReason?.trim() ? `By hand in SRP: ${b.byHandReason.trim()}` : 'By hand in SRP',
+  byHand: !b.copied,
+}));

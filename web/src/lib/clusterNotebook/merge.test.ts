@@ -39,6 +39,7 @@ describe('merge client (Q134)', () => {
       'blockers { code message }',
       'srpActivities { status requestedAt startedAt checkedAt error }',
       'outOfReach { type locality items { title role completed startDate completedDate } }',
+      'books { activityType studyItem title role completedDate copied byHandReason }',
       'token',
     ]) expect(q).toContain(part);
   });

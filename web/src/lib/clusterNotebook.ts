@@ -4,7 +4,7 @@ export type { Individual, PersonName, PlaceSummary, PlaceSync, PersonSummary } f
 export { getClusters, getLocationOptions, createNucleus, pushNucleusToSrp, deleteNucleus, getAllNuclei, getNucleusFields, updateNucleus, getActivitySummaries, updateActivitySummary, getNucleusCounts, getNucleusBoundaries } from './clusterNotebook/nuclei';
 export type { ActivitySummary, ActivityType, LastUpdated, SrpAction, NamedCounts, ActivityCounts, ActivityTotals, NucleusFields, NucleusSummary, LocalityOption, ActivitySummaries } from './clusterNotebook/nuclei';
 export { searchIndividuals, getNucleusPeople, getPersonDetails, updatePersonDetails, getNucleusId, moveIndividuals, getMoveContext, createIndividual, getNucleusWorkers, updateNucleusWorkers, hideIndividual, unhideIndividual, individualDisplayName, findPeople, checkSrpActivities } from './clusterNotebook/people';
-export type { AgeCategory, DevotionalHostRole, Participation, PersonHide, NucleusPerson, PersonDetails, PersonValues, MoveResult, MoveContext, PersonMatch, SrpActivitiesStatus, SrpActivityItem, SrpActivityEntry, PersonSrpActivities } from './clusterNotebook/people';
+export type { AgeCategory, DevotionalHostRole, Participation, PersonHide, NucleusPerson, PersonDetails, PersonValues, MoveResult, MoveContext, PersonMatch, SrpActivitiesStatus, SrpActivityItem, SrpBookRecord, SrpActivityEntry, PersonSrpActivities } from './clusterNotebook/people';
 export { getNucleusHouseholds, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold } from './clusterNotebook/households';
 export type { HouseholdMember, HouseholdSrpState, Household } from './clusterNotebook/households';
 export { getMyPermissions, getAssignableRoleDetails } from './clusterNotebook/permissions';
@@ -32,5 +32,5 @@ export type {
 export { canMergePeople, getMergePreview, startMerge, getPersonMerge, getPersonMerges, abandonMerge, retryMerge, recheckMerge } from './clusterNotebook/merge';
 export type {
   MergeActivity, MergeSource, MergeField, MergeActivityOutcome, MergeActivityEntry, MergeHouseholdOutcome, MergeHousehold,
-  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, MergeOutOfReachItem, MergeOutOfReachActivity, PersonMergeStatus, MergeStep, PersonMerge,
+  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, MergeOutOfReachItem, MergeOutOfReachActivity, MergeBook, PersonMergeStatus, MergeStep, PersonMerge,
 } from './clusterNotebook/merge';

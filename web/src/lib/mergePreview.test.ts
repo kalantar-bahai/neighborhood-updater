@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
-import { needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import type { MergeBook, MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
+import { bookLines, booksSummary, needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -309,7 +309,7 @@ describe('activities out of reach (Q150 C)', () => {
   const p = (over: Partial<MergePreview> = {}): MergePreview => ({
     keepId: 'k', removeId: 'r', fields: [], activities: [], household: { outcome: 'NONE', householdId: null, message: null },
     localData: { roles: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false },
-    byHand: [], blockers: [], srpActivities: null, outOfReach: [], token: 't', ...over,
+    byHand: [], blockers: [], srpActivities: null, outOfReach: [], books: [], token: 't', ...over,
   });
   const checking = { status: 'PENDING' as const, requestedAt: '2026-12-07T10:00:00Z', startedAt: null, checkedAt: null, error: null };
   const notChecked = { code: 'SRP_ACTIVITIES_NOT_CHECKED', message: "Checking SRP for this person's activities…" };
@@ -336,5 +336,33 @@ describe('activities out of reach (Q150 C)', () => {
       'Book 2, study circle, Eastfield (not read here), started 2023-05',
     ]]);
     expect(outOfReachLines([{ type: 'cc', locality: null, items: [] }])).toEqual([["Children's class, (not read here)"]]);
+  });
+});
+
+const mbook = (over: Partial<MergeBook> = {}): MergeBook => ({
+  activityType: 'study_circle', studyItem: 'Book 1', title: 'Book 1: Reflections on the Life of the Spirit', role: 'participant',
+  completedDate: '2021-05-30', copied: true, byHandReason: null, ...over,
+});
+
+describe('Books and Courses in the merge preview', () => {
+  it('sums up what is copied and what is left by hand', () => {
+    expect(booksSummary([])).toBeNull();
+    expect(booksSummary([mbook(), mbook(), mbook({ copied: false, byHandReason: 'SRP marks it repeating' })]))
+      .toBe('Books and Courses records: 2 will be copied to the person kept; 1 to do by hand.');
+    expect(booksSummary([mbook()])).toBe('Books and Courses records: 1 will be copied to the person kept.');
+    expect(booksSummary([mbook({ copied: false, byHandReason: 'x' })])).toBe('Books and Courses records: 1 to do by hand.');
+  });
+  it('gives each record its line, its long title and, when not copied, why', () => {
+    expect(bookLines([
+      mbook(),
+      mbook({ activityType: 'children_class', studyItem: 'Grade 1', title: null, role: 'facilitator', completedDate: null, copied: false,
+        byHandReason: 'the merge does not copy Books and Courses records yet' }),
+    ])).toEqual([
+      { key: 'study_circle:Book 1:participant:0', line: 'Book 1, study circle, completed 2021-05', title: 'Book 1: Reflections on the Life of the Spirit', outcome: 'Copied to the person kept', byHand: false },
+      { key: 'children_class:Grade 1:facilitator:1', line: "Grade 1, children's class, facilitator", title: null, outcome: 'By hand in SRP: the merge does not copy Books and Courses records yet', byHand: true },
+    ]);
+  });
+  it('says "By hand in SRP" alone when no reason is given', () => {
+    expect(bookLines([mbook({ copied: false, byHandReason: null })])[0].outcome).toBe('By hand in SRP');
   });
 });

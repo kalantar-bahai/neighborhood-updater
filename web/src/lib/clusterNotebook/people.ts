@@ -324,11 +324,20 @@ export interface SrpActivityEntry {
   activityId: string | null; type: string; locality: string | null;
   notReadHere: boolean; notOnOurRoster: boolean; rostersReadAt: string | null; items: SrpActivityItem[];
 }
+// Confirmed with cluster-notebook 2026-12-07 (their #363, Q161): books are the person's Books and Courses records from
+// the latest check ([] before one). activityType is srp-client's word (children_class, junior_youth_group,
+// study_circle); studyItem is SRP's short name ("Book 1"), title its long one. role is "participant" or "facilitator".
+// linked: an activity's roster keeps it (it's the same item shown under that activity in entries). SRP's repeating and
+// derived flags (meaning unconfirmed) and unit aren't selected: they aren't shown.
+export interface SrpBookRecord {
+  activityType: string; studyItem: string; title: string | null; role: string;
+  completed: boolean; completedDate: string | null; linked: boolean;
+}
 export interface PersonSrpActivities {
   status: SrpActivitiesStatus; requestedAt: string; startedAt: string | null; checkedAt: string | null;
-  error: string | null; entries: SrpActivityEntry[];
+  error: string | null; entries: SrpActivityEntry[]; books: SrpBookRecord[];
 }
-const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } }';
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
   const query = `

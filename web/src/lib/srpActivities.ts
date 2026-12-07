@@ -1,7 +1,7 @@
 // A person's activities as SRP lists them (#323), under the activities from the lists we read. SRP gives no activity
 // name or facilitators, so each item reads "Grade 1, children's class, Westbrook (not read here), completed 2023-01"
 // (coordinator, 2026-12-06). Entries already shown from our own lists are left out.
-import type { PersonSrpActivities, SrpActivityEntry, SrpActivityItem } from './clusterNotebook';
+import type { PersonSrpActivities, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from './clusterNotebook';
 import { agoText, sinceText } from './srpReads';
 
 const TYPES: Record<string, string> = { cc: "children's class", jyg: 'junior youth group', sc: 'study circle' };
@@ -46,5 +46,26 @@ export function srpActivityEntries(entries: SrpActivityEntry[], ownIds: Set<stri
   });
 }
 
-// When a finished check shows nothing: total is how many entries SRP gave.
-export const srpEmptyText = (total: number) => total ? 'SRP lists nothing beyond the activities above.' : 'SRP lists no activities for them.';
+// Books and Courses records (#363) name their type in srp-client's words.
+const BOOK_TYPES: Record<string, string> = { children_class: "children's class", junior_youth_group: 'junior youth group', study_circle: 'study circle' };
+
+export type BookView = { key: string; line: string; title: string | null };
+
+// One Books and Courses record: "Book 1, study circle, facilitator, completed 2021-05", with SRP's long title under it
+// when it says more than the short name.
+export function bookView(b: { activityType: string; studyItem: string; title: string | null; role: string; completedDate: string | null },
+  completed: boolean | null, n: number): BookView {
+  const when = completed === false ? 'not completed' : b.completedDate ? `completed ${month(b.completedDate)}` : completed ? 'completed' : null;
+  return {
+    key: `${b.activityType}:${b.studyItem}:${b.role}:${n}`,
+    line: [b.studyItem, BOOK_TYPES[b.activityType] ?? b.activityType, b.role === 'facilitator' ? 'facilitator' : null, when].filter(Boolean).join(', '),
+    title: b.title && b.title !== b.studyItem ? b.title : null,
+  };
+}
+
+// The person's own records: those an activity keeps (linked) are already shown under that activity.
+export const srpBookLines = (books: SrpBookRecord[]) => books.filter(b => !b.linked).map((b, n) => bookView(b, b.completed, n));
+
+// When a finished check shows nothing: how many entries and Books and Courses records SRP gave.
+export const srpEmptyText = (entries: number, books = 0) =>
+  entries || books ? 'SRP lists nothing beyond the activities above.' : 'SRP lists no activities for them.';
