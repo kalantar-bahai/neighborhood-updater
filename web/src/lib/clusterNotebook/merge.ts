@@ -11,7 +11,12 @@ export type MergeActivity = Pick<Activity, 'id' | 'activityType' | 'title' | 'pl
 // Only the basic details that differ. `field` is PersonDetailsPatch's name. Values are in personDetails' shapes:
 // address a string, phones and emails lists, birthdate {date, estimated}, sex and devotionalHost enum names.
 export type MergeSource = 'KEEP' | 'REMOVE';
-export interface MergeField { field: string; keepValue: unknown; removeValue: unknown; suggested: MergeSource; sentToSrp: boolean }
+export interface MergeField {
+  field: string; keepValue: unknown; removeValue: unknown; suggested: MergeSource; sentToSrp: boolean;
+  // Asked of cluster-notebook 2026-12-06 (owner: edit the final fields, even ones the same but wrong): every basic
+  // detail is listed, and differs says which ones differ. Absent until their change lands: treated as differing.
+  differs?: boolean;
+}
 
 // One row per roster entry of the person being removed, newest first. studyItemTitle is null for the activity's own roster.
 export type MergeActivityOutcome = 'MOVE' | 'KEEPER_ALREADY_THERE' | 'BY_HAND';
