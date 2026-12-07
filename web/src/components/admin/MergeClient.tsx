@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { AdminCluster, AdminPerson, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
+import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { activityEntryText, choicesFor, defaultChoices, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { activityEntryText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -65,6 +65,14 @@ const CHOICE_LABEL: Record<MergeChoice, string> = { KEEP: 'Kept', REMOVE: 'Remov
 // The box for typing the final value (Other).
 function EditBox({ field, value, onChange }: { field: string; value: string; onChange: (v: string) => void }) {
   const label = `${fieldLabel(field)}: the value to keep`;
+  if (field === 'sex') {
+    return (
+      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={INPUT}>
+        <option value="FEMALE">Female</option>
+        <option value="MALE">Male</option>
+      </select>
+    );
+  }
   if (field === 'devotionalHost') {
     return (
       <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={INPUT}>
@@ -90,6 +98,39 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
   children?: React.ReactNode;
 }) {
   const { fields, activities, household, localData, byHand, blockers } = preview;
+  const different = fields.filter(differs);
+  // Shown and editable too (owner: "the user should be able to edit the final fields", e.g. a shared wrong address);
+  // starts closed, and open while one of them is being typed or has a problem.
+  const same = fields.filter(f => !differs(f));
+  const [openSame, setOpenSame] = useState(false);
+  const sameOpen = openSame || same.some(f => choices[f.field] === 'EDIT' || errors[f.field]);
+  const row = (f: MergeField) => (
+    <div key={f.field} style={{ borderTop: '1px solid #edf2f7', padding: '6px 0' }}>
+      <div style={{ fontSize: 13, color: '#4a5568', display: 'flex', gap: 6, alignItems: 'center' }}>
+        {fieldLabel(f.field)}{f.sentToSrp && <span style={TAG} title="Sent to SRP">SRP</span>}
+      </div>
+      {choicesFor(f).map(c => (
+        <label key={c} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, padding: '6px 0', cursor: 'pointer' }}>
+          <input type="radio" name={`merge-${f.field}`} checked={choices[f.field] === c} onChange={() => onChoose(f.field, c)} style={{ marginTop: 3 }} />
+          <span style={{ width: 64, flexShrink: 0, ...MUTED }}>{CHOICE_LABEL[c]}</span>
+          <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
+            {c === 'EDIT' ? 'Type the value to keep' : mergeValueText(f.field, c === 'BOTH' ? [...(f.keepValue as string[]), ...(f.removeValue as string[])] : c === 'KEEP' ? f.keepValue : f.removeValue)}
+          </span>
+          {differs(f) && f.suggested === c && <span style={{ ...MUTED, whiteSpace: 'nowrap' }}>suggested</span>}
+        </label>
+      ))}
+      {choices[f.field] === 'EDIT' && (
+        <div style={{ paddingLeft: 21 }}><EditBox field={f.field} value={edits[f.field] ?? ''} onChange={v => onEdit(f.field, v)} /></div>
+      )}
+      {errors[f.field] && <div role="alert" style={{ color: '#c53030', fontSize: 13, paddingLeft: 21, marginTop: 4 }}>{errors[f.field]}</div>}
+      {differs(f) && !choicesFor(f).includes('REMOVE') && (
+        <div style={{ display: 'flex', gap: 8, fontSize: 14, padding: '2px 0 2px 21px' }}>
+          <span style={{ width: 64, flexShrink: 0, ...MUTED }}>Removed</span>
+          <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere', color: '#718096' }}>{mergeValueText(f.field, f.removeValue)}</span>
+        </div>
+      )}
+    </div>
+  );
   return (
     <div className="card" style={{ padding: 12 }}>
       {blockers.length > 0 && (
@@ -106,34 +147,17 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
       {blockers.some(b => b.code === 'SAME_PERSON') ? null : (
         <>
           <div style={{ ...SECTION, marginTop: 0 }}>Details that differ</div>
-          {fields.length > 0 && <div style={{ ...MUTED, marginBottom: 4 }}>Choose what the person kept ends up with.</div>}
-          {fields.length === 0 ? <div style={MUTED}>None: their details are the same.</div> : fields.map(f => (
-            <div key={f.field} style={{ borderTop: '1px solid #edf2f7', padding: '6px 0' }}>
-              <div style={{ fontSize: 13, color: '#4a5568', display: 'flex', gap: 6, alignItems: 'center' }}>
-                {fieldLabel(f.field)}{f.sentToSrp && <span style={TAG} title="Sent to SRP">SRP</span>}
-              </div>
-              {choicesFor(f).map(c => (
-                <label key={c} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 14, padding: '6px 0', cursor: 'pointer' }}>
-                  <input type="radio" name={`merge-${f.field}`} checked={choices[f.field] === c} onChange={() => onChoose(f.field, c)} style={{ marginTop: 3 }} />
-                  <span style={{ width: 64, flexShrink: 0, ...MUTED }}>{CHOICE_LABEL[c]}</span>
-                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-                    {c === 'EDIT' ? 'Type the value to keep' : mergeValueText(f.field, c === 'BOTH' ? [...(f.keepValue as string[]), ...(f.removeValue as string[])] : c === 'KEEP' ? f.keepValue : f.removeValue)}
-                  </span>
-                  {f.suggested === c && <span style={{ ...MUTED, whiteSpace: 'nowrap' }}>suggested</span>}
-                </label>
-              ))}
-              {choices[f.field] === 'EDIT' && (
-                <div style={{ paddingLeft: 21 }}><EditBox field={f.field} value={edits[f.field] ?? ''} onChange={v => onEdit(f.field, v)} /></div>
-              )}
-              {errors[f.field] && <div role="alert" style={{ color: '#c53030', fontSize: 13, paddingLeft: 21, marginTop: 4 }}>{errors[f.field]}</div>}
-              {choicesFor(f).length === 1 && (
-                <div style={{ display: 'flex', gap: 8, fontSize: 14, padding: '2px 0 2px 21px' }}>
-                  <span style={{ width: 64, flexShrink: 0, ...MUTED }}>Removed</span>
-                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere', color: '#718096' }}>{mergeValueText(f.field, f.removeValue)}</span>
-                </div>
-              )}
-            </div>
-          ))}
+          {different.length > 0 && <div style={{ ...MUTED, marginBottom: 4 }}>Choose what the person kept ends up with.</div>}
+          {different.length === 0 ? <div style={MUTED}>None: their details are the same.</div> : different.map(row)}
+          {same.length > 0 && (
+            <>
+              <button type="button" aria-expanded={sameOpen} onClick={() => setOpenSame(!sameOpen)}
+                style={{ ...SECTION, background: 'none', border: 'none', padding: '6px 0', cursor: 'pointer', display: 'flex', gap: 6, alignItems: 'center', minHeight: 44 }}>
+                <span className={`cluster-arrow${sameOpen ? ' open' : ''}`}>▶</span>Same in both ({same.length})
+              </button>
+              {sameOpen && same.map(row)}
+            </>
+          )}
 
           <div style={SECTION}>Activities of the person removed</div>
           {activities.length === 0 ? <div style={MUTED}>None.</div> : activities.map((a, i) => (

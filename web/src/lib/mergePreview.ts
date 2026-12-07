@@ -83,20 +83,25 @@ export function localDataLines(d: MergeLocalData): string[] {
 // 2026-12-06: "the user should be able to edit the final fields"), e.g. a third address when both are wrong.
 export type MergeChoice = 'KEEP' | 'REMOVE' | 'BOTH' | 'EDIT';
 // A typed value per field, as text: phones and emails one per line; a birthdate as YYYY-MM-DD or an estimated year
-// as YYYY; devotionalHost '', HOST or CO_HOST.
+// as YYYY; devotionalHost '', HOST or CO_HOST; sex FEMALE or MALE.
 export type MergeEdits = Record<string, string>;
 const notRecorded = (v: unknown) => v == null || v === '' || (Array.isArray(v) && v.length === 0);
 // cluster-notebook can't clear these, so a missing value can't be taken.
 const NO_CLEAR = new Set(['firstName', 'sex', 'birthdate']);
 const LISTS = new Set(['phones', 'emails']);
 
+// Whether the two people's values differ. The preview lists every basic detail; one without the flag differs.
+export const differs = (f: MergeField) => f.differs !== false;
+
+// A detail that is the same for both can still be typed anew (a shared wrong address).
 export function choicesFor(f: MergeField): MergeChoice[] {
   if (!Object.hasOwn(FIELD_LABELS, f.field)) return ['KEEP'];
   const out: MergeChoice[] = ['KEEP'];
-  if (!(NO_CLEAR.has(f.field) && notRecorded(f.removeValue))) out.push('REMOVE');
-  if (LISTS.has(f.field) && !notRecorded(f.keepValue) && !notRecorded(f.removeValue)) out.push('BOTH');
-  // Sex has only two values, both offered already.
-  if (f.field !== 'sex') out.push('EDIT');
+  if (differs(f)) {
+    if (!(NO_CLEAR.has(f.field) && notRecorded(f.removeValue))) out.push('REMOVE');
+    if (LISTS.has(f.field) && !notRecorded(f.keepValue) && !notRecorded(f.removeValue)) out.push('BOTH');
+  }
+  out.push('EDIT');
   return out;
 }
 
@@ -150,7 +155,7 @@ function forms(fields: MergeField[], choices: Record<string, MergeChoice>, edits
     if (choice !== 'EDIT') return chosenValue(f, choice);
     const typed = edits[f.field] ?? editStart(f, 'KEEP');
     if (LISTS.has(f.field)) return typed.split('\n');
-    if (f.field === 'devotionalHost') return typed || null;
+    if (f.field === 'devotionalHost' || f.field === 'sex') return typed || null;
     return typed;
   });
   return { before, after };

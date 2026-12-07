@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { activityEntryText, choicesFor, defaultChoices, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import { activityEntryText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -108,9 +108,8 @@ describe('choosing the kept details (step 2)', () => {
     expect(choicesFor(f('firstName', 'Ada', 'Ben'))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // A first name, sex or birthdate can't be cleared, so a missing one can't be chosen.
     expect(choicesFor(f('firstName', 'Ada', null))).toEqual(['KEEP', 'EDIT']);
-    // Sex has only two values, so there is nothing else to type.
-    expect(choicesFor(f('sex', 'FEMALE', null))).toEqual(['KEEP']);
-    expect(choicesFor(f('sex', 'FEMALE', 'MALE'))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(f('sex', 'FEMALE', null))).toEqual(['KEEP', 'EDIT']);
+    expect(choicesFor(f('sex', 'FEMALE', 'MALE'))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     expect(choicesFor(f('birthdate', { date: '1990-01-01', estimated: true }, null))).toEqual(['KEEP', 'EDIT']);
     expect(choicesFor(f('address', '1 Elm St', null))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // Both, for phones and emails when each has some.
@@ -118,6 +117,21 @@ describe('choosing the kept details (step 2)', () => {
     expect(choicesFor(f('emails', [], ['b@example.org']))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // A field this page doesn't know stays as the person kept has it.
     expect(choicesFor(f('nickname', 'A', 'B'))).toEqual(['KEEP']);
+  });
+
+  it('a detail that is the same for both: keep it or type another', () => {
+    expect(choicesFor({ ...f('address', '1 Elm St', '1 Elm St'), differs: false })).toEqual(['KEEP', 'EDIT']);
+    expect(choicesFor({ ...f('phones', ['555-0100'], ['555-0100']), differs: false })).toEqual(['KEEP', 'EDIT']);
+    expect(choicesFor({ ...f('nickname', 'A', 'A'), differs: false })).toEqual(['KEEP']);
+  });
+
+  it('a shared wrong address can be replaced', () => {
+    expect(keeperPatch([{ ...f('address', '1 Elm St', '1 Elm St'), differs: false }], { address: 'EDIT' }, { address: '2 Oak St' })).toEqual({ address: '2 Oak St' });
+  });
+
+  it('tells which details differ (a missing flag counts as differing)', () => {
+    expect(differs(f('address', 'a', 'b'))).toBe(true);
+    expect(differs({ ...f('address', 'a', 'a'), differs: false })).toBe(false);
   });
 
   it('the suggested side is not offered when it is not a choice', () => {
@@ -161,6 +175,7 @@ describe('typing a new value (owner: "the user should be able to edit the final 
     expect(editStart(f('birthdate', { date: '1990-01-01', estimated: true }, null), 'KEEP')).toBe('1990');
     expect(editStart(f('birthdate', { date: '1990-04-02', estimated: false }, null), 'KEEP')).toBe('1990-04-02');
     expect(editStart(f('devotionalHost', 'HOST', null), 'KEEP')).toBe('HOST');
+    expect(editStart(f('sex', 'FEMALE', 'MALE'), 'REMOVE')).toBe('MALE');
     expect(editStart(f('familyName', null, null), 'KEEP')).toBe('');
   });
 
@@ -179,6 +194,10 @@ describe('typing a new value (owner: "the user should be able to edit the final 
 
   it('devotional host chosen from the three', () => {
     expect(keeperPatch([f('devotionalHost', 'HOST', 'CO_HOST')], { devotionalHost: 'EDIT' }, { devotionalHost: '' })).toEqual({ devotionalHost: null });
+  });
+
+  it('sex chosen from the two', () => {
+    expect(keeperPatch([{ ...f('sex', 'FEMALE', 'FEMALE'), differs: false }], { sex: 'EDIT' }, { sex: 'MALE' })).toEqual({ sex: 'MALE' });
   });
 
   it("typing the kept person's own value sends nothing", () => {
