@@ -3,7 +3,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { canMergePeople, getMergePreview, getPersonMerge, startMerge } from './merge';
+import { abandonMerge, canMergePeople, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from './merge';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -66,5 +66,27 @@ describe('starting a merge (Q134 step 2)', () => {
     const { vars, q } = body();
     expect(vars).toEqual({ id: 'm1' });
     expect(q).toContain(`personMerge(id: $id) { ${MERGE} }`);
+  });
+});
+
+describe('open merges, abandon and retry (Q134 step 3)', () => {
+  const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt';
+
+  test('personMerges lists open merges by default', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personMerges: [{ id: 'm1' }] } }));
+    expect(await getPersonMerges(true)).toEqual([{ id: 'm1' }]);
+    const { vars, q } = body();
+    expect(vars).toEqual({ open: true });
+    expect(q).toContain(`personMerges(open: $open) { ${MERGE} }`);
+  });
+
+  test('abandonMerge and retryMerge send the id', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { abandonMerge: { id: 'm1' } } }));
+    expect(await abandonMerge('m1')).toEqual({ id: 'm1' });
+    expect(body().q).toContain(`abandonMerge(id: $id) { ${MERGE} }`);
+    mockFetch.mockResolvedValue(jsonResponse({ data: { retryMerge: { id: 'm1' } } }));
+    expect(await retryMerge('m1')).toEqual({ id: 'm1' });
+    expect(body(1).q).toContain(`retryMerge(id: $id) { ${MERGE} }`);
+    expect(body(1).vars).toEqual({ id: 'm1' });
   });
 });

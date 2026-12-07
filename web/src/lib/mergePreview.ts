@@ -192,10 +192,11 @@ const STATUS: Record<PersonMerge['status'], (m: PersonMerge) => string> = {
   DONE: m => `Done: ${m.removeName} has been merged into ${m.keepName}.`,
   FAILED: () => 'Stopped. Nothing was changed in SRP.',
   PARTLY_DONE: () => 'Stopped part-way: SRP has been partly changed.',
-  ABANDONED: () => 'Abandoned.',
+  ABANDONED: () => 'Stopped by hand.',
 };
 export function mergeStatusText(m: PersonMerge): string {
-  const base = STATUS[m.status]?.(m) ?? m.status;
+  // cluster-notebook 2026-12-06: a step SRP isn't switched on for yet (e.g. roster moves) holds the merge here.
+  const base = m.code === 'SRP_CANNOT_TAKE_YET' && mergeOpen(m) ? "Waiting: SRP can't take the next step yet." : STATUS[m.status]?.(m) ?? m.status;
   return m.message?.trim() ? `${base} ${m.message.trim()}` : base;
 }
 export const mergeOpen = (m: PersonMerge) => m.status === 'PENDING' || m.status === 'RUNNING' || m.status === 'WAITING';
@@ -209,3 +210,15 @@ const STEPS: Record<string, string> = {
   LOCAL_MOVE: 'Move the rest here and delete the person removed',
 };
 export const stepText = (kind: string) => STEPS[kind] ?? kind;
+
+// cluster-notebook: abandonMerge refuses RUNNING, DONE and ABANDONED; retryMerge takes FAILED and PARTLY_DONE.
+export const canAbandon = (m: PersonMerge) => !['RUNNING', 'DONE', 'ABANDONED'].includes(m.status);
+export const canRetry = (m: PersonMerge) => m.status === 'FAILED' || m.status === 'PARTLY_DONE';
+
+// The confirm before Abandon. Abandoning never undoes anything: the keeper's patch was applied at the start.
+export function abandonText(m: PersonMerge): string {
+  const head = `Stop merging ${m.removeName} into ${m.keepName}?`;
+  return m.srpChanged
+    ? `${head} SRP has already been partly changed and is left part-way: fix it by hand in SRP. Nothing more is done here.`
+    : `${head} Both stay as they are now, and nothing more is done. Details already changed on ${m.keepName} stay.`;
+}

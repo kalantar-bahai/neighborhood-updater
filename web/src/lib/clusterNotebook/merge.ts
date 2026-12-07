@@ -99,3 +99,23 @@ export async function getPersonMerge(id: string): Promise<PersonMerge | null> {
   const query = `query PersonMerge($id: String!) { personMerge(id: $id) { ${MERGE} } }`;
   return (await request<{ personMerge: PersonMerge | null }>(query, { id })).personMerge;
 }
+
+// Newest first; open: only PENDING, RUNNING and WAITING. Empty for someone who isn't an Administrator.
+export async function getPersonMerges(open: boolean): Promise<PersonMerge[]> {
+  const query = `query PersonMerges($open: Boolean) { personMerges(open: $open) { ${MERGE} } }`;
+  return (await request<{ personMerges: PersonMerge[] }>(query, { open })).personMerges;
+}
+
+// Allowed in any status but RUNNING, DONE and ABANDONED (NOT_ABANDONABLE). Once SRP has changed (srpChanged), SRP is
+// left part-way; nothing more is done in SRP or here.
+export async function abandonMerge(id: string): Promise<PersonMerge> {
+  const query = `mutation AbandonMerge($id: String!) { abandonMerge(id: $id) { ${MERGE} } }`;
+  return (await request<{ abandonMerge: PersonMerge }>(query, { id })).abandonMerge;
+}
+
+// Confirmed with cluster-notebook 2026-12-06 (their #327): FAILED or PARTLY_DONE only (NOT_RETRYABLE); carries on from
+// the step that failed. Only queues work for the worker.
+export async function retryMerge(id: string): Promise<PersonMerge> {
+  const query = `mutation RetryMerge($id: String!) { retryMerge(id: $id) { ${MERGE} } }`;
+  return (await request<{ retryMerge: PersonMerge }>(query, { id })).retryMerge;
+}

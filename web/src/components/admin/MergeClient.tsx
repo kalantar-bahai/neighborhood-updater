@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { activityEntryText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { abandonText, activityEntryText, canAbandon, canRetry, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -192,7 +192,26 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
 }
 
 // A started merge: who into whom, its status in plain words, and its steps once the worker has planned them.
-function MergeView({ merge, onAnother }: { merge: PersonMerge; onAnother: () => void }) {
+function MergeView({ merge, onChange, onBack }: { merge: PersonMerge; onChange: (m: PersonMerge) => void; onBack: () => void }) {
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const act = async (action: 'abandon' | 'retry') => {
+    setBusy(true);
+    setError('');
+    const { data, error: failed } = await adminWrite('/api/admin/merge', 'PATCH', { id: merge.id, action },
+      action === 'abandon' ? 'Could not stop the merge' : 'Could not try again');
+    setBusy(false);
+    setConfirmAbandon(false);
+    if (failed) {
+      setError(failed);
+      // Refused because the merge moved on: show it as it is now.
+      const { data: fresh } = await adminRead(`/api/admin/merge?id=${encodeURIComponent(merge.id)}`, 'Could not check the merge');
+      if (fresh.merge) onChange(fresh.merge);
+      return;
+    }
+    onChange(data.merge);
+  };
   return (
     <div className="card" style={{ padding: 12 }}>
       <div style={{ ...SECTION, marginTop: 0 }}>Merging {merge.removeName} into {merge.keepName}</div>
@@ -207,7 +226,63 @@ function MergeView({ merge, onAnother }: { merge: PersonMerge; onAnother: () => 
         </div>
       )}
       {mergeOpen(merge) && <div style={{ ...MUTED, marginTop: 8 }}>This page checks again every 15 seconds.</div>}
-      <div style={{ marginTop: 12 }}><button type="button" style={TALL_BTN} onClick={onAnother}>Merge two other people</button></div>
+      {error && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 8 }}>{error}</div>}
+      {confirmAbandon ? (
+        <div style={{ border: '1px solid #feb2b2', background: '#fff5f5', borderRadius: 6, padding: 10, marginTop: 12 }}>
+          <div style={{ fontSize: 14, color: '#2d3748' }}>{abandonText(merge)}</div>
+          <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+            <button type="button" disabled={busy} onClick={() => void act('abandon')}
+              style={{ ...TALL_BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' }}>{busy ? 'Stopping…' : 'Stop the merge'}</button>
+            <button type="button" disabled={busy} onClick={() => setConfirmAbandon(false)} style={TALL_BTN}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+          {canRetry(merge) && <button type="button" disabled={busy} onClick={() => void act('retry')} style={{ ...TALL_BTN, ...BLUE }}>{busy ? 'Trying again…' : 'Try again'}</button>}
+          {canAbandon(merge) && <button type="button" disabled={busy} onClick={() => { setError(''); setConfirmAbandon(true); }} style={TALL_BTN}>Stop this merge…</button>}
+          <button type="button" style={TALL_BTN} onClick={onBack}>Back</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Merges already started, newest first: the open ones, or every one. Each opens its progress view.
+function MergesList({ onOpen }: { onOpen: (m: PersonMerge) => void }) {
+  const [all, setAll] = useState(false);
+  const [merges, setMerges] = useState<PersonMerge[] | null>(null);
+  const [error, setError] = useState('');
+  const read = async (everyOne: boolean) => {
+    const { data, error: failed } = await adminRead(`/api/admin/merge?merges=${everyOne ? 'all' : 'open'}`, 'Could not list the merges');
+    setError(failed);
+    setMerges(failed ? null : data.merges);
+  };
+  useEffect(() => {
+    adminRead('/api/admin/merge?merges=open', 'Could not list the merges').then(({ data, error: failed }) => {
+      setError(failed);
+      setMerges(failed ? null : data.merges);
+    });
+  }, []);
+  const toggle = () => { const next = !all; setAll(next); void read(next); };
+  if (!error && merges !== null && merges.length === 0 && !all) {
+    return <div style={MUTED}>No merges under way. <button type="button" onClick={toggle} style={{ ...BTN, marginLeft: 4 }}>Show finished ones</button></div>;
+  }
+  return (
+    <div className="card" style={{ padding: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...SECTION, margin: 0 }}>{all ? 'Merges' : 'Merges under way'}</div>
+        <button type="button" onClick={toggle} style={BTN}>{all ? 'Only those under way' : 'Show finished ones'}</button>
+      </div>
+      {error && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{error}</div>}
+      {merges === null && !error && <div style={{ ...MUTED, marginTop: 6 }}>Loading…</div>}
+      {merges?.length === 0 && <div style={{ ...MUTED, marginTop: 6 }}>None yet.</div>}
+      {merges?.map(m => (
+        <button key={m.id} type="button" onClick={() => onOpen(m)}
+          style={{ display: 'block', width: '100%', textAlign: 'left', background: 'white', border: '1px solid #cbd5e0', borderRadius: 6, padding: '8px 10px', marginTop: 6, cursor: 'pointer', minHeight: 44 }}>
+          <div style={{ fontSize: 14, color: '#2d3748' }}>{m.removeName} into {m.keepName}</div>
+          <div style={{ fontSize: 12, color: '#718096' }}>{mergeStatusText(m)}</div>
+        </button>
+      ))}
     </div>
   );
 }
@@ -323,8 +398,9 @@ export default function MergeClient() {
     <div className="picker-container" style={{ paddingBottom: 40 }}>
       <Header />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
-        {merge ? <MergeView merge={merge} onAnother={another} /> : (
+        {merge ? <MergeView merge={merge} onChange={setMerge} onBack={another} /> : (
           <>
+            <MergesList onOpen={setMerge} />
             {state.clusters.length > 1 && (
               <select aria-label="Cluster" value={cluster} onChange={e => pickCluster(e.target.value)} style={INPUT}>
                 <option value="">Choose a cluster…</option>
