@@ -1084,7 +1084,9 @@ asks SRP; reasons not to merge come back as `blockers`, not errors. It lists:
 - **activities**: one row per roster entry of the person removed, newest first, with the `activity`, `studyItemTitle`
   (null for the activity's own roster), role and outcome (MOVE, KEEPER_ALREADY_THERE, BY_HAND);
 - **household**: the outcome for the person removed (the keeper always keeps their own household);
-- **localData**: counts of what moves to the keeper (hides and cautions count only current ones);
+- **localData**: counts of what moves to the keeper (cautions count only current ones). The removed person's
+  hides are dropped, not moved (owner 2026-12-07, cluster-notebook #361: being hidden is why they are removed);
+  `hides` is deprecated, always 0, and not queried;
 - **byHand**: things to do by hand in SRP (empty when the person removed isn't in SRP);
 - **blockers**: SAME_PERSON (comes alone), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (swap them), MERGE_OPEN,
   CHANGES_WAITING, REMOVE_IS_HOUSEHOLD_CONTACT, INVITATION_PENDING;

@@ -66,7 +66,6 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 export function localDataLines(d: MergeLocalData): string[] {
   const lines: string[] = [];
   if (d.roles) lines.push(count(d.roles, 'role', 'roles'));
-  if (d.hides) lines.push(count(d.hides, 'hide', 'hides'));
   if (d.cautions) lines.push(count(d.cautions, 'caution', 'cautions'));
   if (d.contacts) lines.push(count(d.contacts, 'contact', 'contacts'));
   if (d.linkedContacts) lines.push(count(d.linkedContacts, "link as someone's contact", "links as someone's contact"));

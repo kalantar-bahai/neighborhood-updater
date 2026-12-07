@@ -31,10 +31,11 @@ export interface MergeActivityEntry {
 export type MergeHouseholdOutcome = 'NONE' | 'REMOVE_LEAVES' | 'REMOVE_HOUSEHOLD_ENDS' | 'SAME_HOUSEHOLD';
 export interface MergeHousehold { outcome: MergeHouseholdOutcome; householdId: string | null; message: string | null }
 
-// Counts of what moves to the keeper. itemsBothHave: the keeper's value stays unless the patch sets it. Hides and
-// cautions count only current ones.
+// Counts of what moves to the keeper. itemsBothHave: the keeper's value stays unless the patch sets it. Cautions count
+// only current ones. Hides aren't moved: cluster-notebook #361 drops the removed person's hides (owner 2026-12-07), so
+// the deprecated `hides` (always 0) isn't queried.
 export interface MergeLocalData {
-  roles: number; hides: number; cautions: number; contacts: number; linkedContacts: number; items: number; itemsBothHave: number;
+  roles: number; cautions: number; contacts: number; linkedContacts: number; items: number; itemsBothHave: number;
   spaceRecords: number; login: boolean;
 }
 
@@ -71,7 +72,7 @@ const PREVIEW = `keepId removeId
   fields { field keepValue removeValue suggested sentToSrp differs }
   activities { ${ACTIVITY} studyItemTitle completed role coFacilitator outcome }
   household { outcome householdId message }
-  localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }
+  localData { roles cautions contacts linkedContacts items itemsBothHave spaceRecords login }
   byHand { kind ${ACTIVITY} studyItemTitle message }
   blockers { code message }
   srpActivities { status requestedAt startedAt checkedAt error }

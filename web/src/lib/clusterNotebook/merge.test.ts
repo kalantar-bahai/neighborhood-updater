@@ -34,7 +34,7 @@ describe('merge client (Q134)', () => {
       'fields { field keepValue removeValue suggested sentToSrp differs }',
       'activities { activity { id activityType title placeName localityName } studyItemTitle completed role coFacilitator outcome }',
       'household { outcome householdId message }',
-      'localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }',
+      'localData { roles cautions contacts linkedContacts items itemsBothHave spaceRecords login }',
       'byHand { kind activity { id activityType title placeName localityName } studyItemTitle message }',
       'blockers { code message }',
       'srpActivities { status requestedAt startedAt checkedAt error }',
