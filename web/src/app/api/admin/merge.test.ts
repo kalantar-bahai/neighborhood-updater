@@ -9,6 +9,7 @@ import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from '@/lib/
 import { get, send } from '../routeTestSupport';
 import * as merge from './merge/route';
 import * as clusters from './clusters/route';
+import * as checkSrp from './merge/check-srp/route';
 
 const signedIn = () => vi.mocked(auth).mockResolvedValue({ userId: 'u1' } as Awaited<ReturnType<typeof auth>>);
 
@@ -218,5 +219,23 @@ describe('check again (step 4)', () => {
     vi.mocked(cn.canMergePeople).mockResolvedValue(false);
     expect((await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'recheck' }))).status).toBe(403);
     expect(cn.recheckMerge).not.toHaveBeenCalled();
+  });
+});
+
+describe("checking the removed person's activities in SRP (Q150 C)", () => {
+  it('asks SRP for that person', async () => {
+    vi.mocked(cn.checkSrpActivities).mockResolvedValue({ status: 'PENDING' } as never);
+    const res = await checkSrp.POST(send('admin/merge/check-srp', 'POST', { individualId: 'r' }));
+    expect(await res.json()).toEqual({ srpActivities: { status: 'PENDING' } });
+    expect(cn.checkSrpActivities).toHaveBeenCalledWith('r');
+  });
+  it('not an Administrator, signed out or no one named: nothing is asked', async () => {
+    vi.mocked(cn.canMergePeople).mockResolvedValue(false);
+    expect((await checkSrp.POST(send('admin/merge/check-srp', 'POST', { individualId: 'r' }))).status).toBe(403);
+    vi.mocked(cn.canMergePeople).mockResolvedValue(true);
+    expect((await checkSrp.POST(send('admin/merge/check-srp', 'POST', {}))).status).toBe(400);
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    expect((await checkSrp.POST(send('admin/merge/check-srp', 'POST', { individualId: 'r' }))).status).toBe(401);
+    expect(cn.checkSrpActivities).not.toHaveBeenCalled();
   });
 });

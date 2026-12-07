@@ -1,7 +1,8 @@
-import type { MergeActivity, MergeActivityEntry, MergeByHandItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import type { MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
 import { localToday } from './activityEdit';
 import { agoText } from './srpReads';
+import { srpActivityEntries } from './srpActivities';
 
 // What the merge preview (Q134, /admin/merge) shows, in plain words. Browser-safe: types only from the client.
 
@@ -238,4 +239,21 @@ export function checkedText(m: PersonMerge, now: Date): string {
 // cluster-notebook's words, then the activity it is about (none for Books and Courses, registration or SRP's own count).
 export function byHandLines(b: MergeByHandItem): string[] {
   return b.activity ? [b.message, entryName(b.activity, b.studyItemTitle)] : [b.message];
+}
+
+// ---- Activities the merge can't move (Q150 C) ----
+
+const hasBlocker = (p: MergePreview, code: string) => p.blockers.some(b => b.code === code);
+// The removed person's activities haven't been checked in SRP yet (or the check failed). cluster-notebook sends this
+// blocker only for someone in SRP; srpActivities is null until the first check.
+export const needsSrpCheck = (p: MergePreview) => hasBlocker(p, 'SRP_ACTIVITIES_NOT_CHECKED');
+export const srpCheckFailed = (p: MergePreview) => needsSrpCheck(p) && p.srpActivities?.status === 'FAILED';
+
+// Each activity's lines, worded as the person page words SRP's own list (all in localities we don't read).
+export function outOfReachLines(list: MergeOutOfReachActivity[]): string[][] {
+  const entries: SrpActivityEntry[] = list.map(a => ({
+    activityId: null, type: a.type, locality: a.locality, notReadHere: true, notOnOurRoster: false, rostersReadAt: null,
+    items: a.items.map(i => ({ ...i, role: i.role as SrpActivityItem['role'] })),
+  }));
+  return srpActivityEntries(entries, new Set(), new Date()).map(e => e.lines);
 }

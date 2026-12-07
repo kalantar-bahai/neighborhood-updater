@@ -1110,3 +1110,14 @@ WAITING_FOR_SRP_BY_HAND with an SRP_STILL_LINKS item if SRP still links the pers
 merge at WAITING with SRP_CANNOT_TAKE_YET until the owner's watched first sends. Stop codes: DELETE_NOT_TAKEN,
 OUTCOME_UNKNOWN (PARTLY_DONE; retry looks it up first), SRP_REFUSED, HOUSEHOLD_SRP_PROBLEM, a refused MERGE_MOVE's code.
 `cancelActivityChange` refuses a MERGE_MOVE with PART_OF_MERGE; `abandonMerge` cancels the merge's unsent moves.
+
+### Activities the merge can't move (their #339; issue #338, owner's Q150 C)
+
+`MergePreview.srpActivities` (status, requestedAt, startedAt, checkedAt, error; null when the removed person isn't in
+SRP, and before the first check) and `outOfReach [{type (cc, jyg, sc), locality, items {title role completed startDate
+completedDate}}]`: the removed person's activities, as SRP lists them, in localities we don't read. Blockers:
+SRP_ACTIVITIES_NOT_CHECKED (no check yet, pending or running; or failed, when calling checkSrpActivities again re-asks at
+once) and ACTIVITIES_OUT_OF_REACH (put the person kept on those activities in SRP, then open the preview again). No
+check blocker when SRP no longer has the person. The token changes with either, so an old preview is STALE. The owner
+(via the coordinator, 2026-12-07) approved asking SRP once when the preview for a pair opens: choosing two people to
+merge is a deliberate Administrator act.

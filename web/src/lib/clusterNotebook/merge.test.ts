@@ -37,6 +37,8 @@ describe('merge client (Q134)', () => {
       'localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }',
       'byHand { kind activity { id activityType title placeName localityName } studyItemTitle message }',
       'blockers { code message }',
+      'srpActivities { status requestedAt startedAt checkedAt error }',
+      'outOfReach { type locality items { title role completed startDate completedDate } }',
       'token',
     ]) expect(q).toContain(part);
   });
