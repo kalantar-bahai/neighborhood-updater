@@ -31,7 +31,7 @@ describe('merge client (Q134)', () => {
     expect(vars).toEqual({ keepId: 'k', removeId: 'r' });
     expect(q).toContain('mergePreview(keepId: $keepId, removeId: $removeId)');
     for (const part of [
-      'fields { field keepValue removeValue suggested sentToSrp }',
+      'fields { field keepValue removeValue suggested sentToSrp differs }',
       'activities { activity { id activityType title placeName localityName } studyItemTitle completed role coFacilitator outcome }',
       'household { outcome householdId message }',
       'localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }',

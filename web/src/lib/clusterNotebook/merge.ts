@@ -8,13 +8,14 @@ import type { PersonDetailsPatch } from '../personEdit';
 // The activity as the preview names it (the same Activity object as elsewhere, only these fields selected).
 export type MergeActivity = Pick<Activity, 'id' | 'activityType' | 'title' | 'placeName' | 'localityName'>;
 
-// Only the basic details that differ. `field` is PersonDetailsPatch's name. Values are in personDetails' shapes:
+// Every basic detail (differs says which differ). `field` is PersonDetailsPatch's name. Values are in personDetails' shapes:
 // address a string, phones and emails lists, birthdate {date, estimated}, sex and devotionalHost enum names.
 export type MergeSource = 'KEEP' | 'REMOVE';
 export interface MergeField {
   field: string; keepValue: unknown; removeValue: unknown; suggested: MergeSource; sentToSrp: boolean;
-  // Asked of cluster-notebook 2026-12-06 (owner: edit the final fields, even ones the same but wrong): every basic
-  // detail is listed, and differs says which ones differ. Absent until their change lands: treated as differing.
+  // Confirmed with cluster-notebook 2026-12-06 (their #329; owner: edit the final fields, even ones the same but wrong):
+  // all eight details are listed, in PersonDetailsPatch order; differs compares the values as given (phones and emails
+  // as exact lists). A matching one has equal values and suggested KEEP. Optional only so a missing one counts as differing.
   differs?: boolean;
 }
 
@@ -54,7 +55,7 @@ export interface MergePreview {
 
 const ACTIVITY = 'activity { id activityType title placeName localityName }';
 const PREVIEW = `keepId removeId
-  fields { field keepValue removeValue suggested sentToSrp }
+  fields { field keepValue removeValue suggested sentToSrp differs }
   activities { ${ACTIVITY} studyItemTitle completed role coFacilitator outcome }
   household { outcome householdId message }
   localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }
