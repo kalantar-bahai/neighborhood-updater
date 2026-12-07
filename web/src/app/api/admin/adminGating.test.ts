@@ -32,7 +32,7 @@ const signedOut = () => vi.mocked(auth).mockResolvedValue({ userId: null } as Aw
 
 // Every function a route may call after the gate; none may run for a refused caller.
 const behind = () => [
-  cn.getAccounts, cn.removeAccess, cn.getMe, cn.getHiddenPeople, cn.unhideIndividual,
+  cn.getAccounts, cn.removeAccess, cn.getMe, cn.canMergePeople, cn.getMergePreview, cn.getHiddenPeople, cn.unhideIndividual,
   cn.getInvitations, cn.inviteIndividual, cn.resendInvitation, cn.revokeInvitation, cn.getChangeLog,
   cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.deletePerson, cn.searchPeople,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,

@@ -1069,3 +1069,28 @@ A stopgap before timed reads (Q77). Administrator only: a CSO gets FORBIDDEN on 
 - `resolveSrpPersonMissing(individualId: String!, outcome: SrpMissingOutcome!)` returns `{ individualId outcome }`; outcome is `DELETED` or `MOVED_OUT`. Both remove the person here; their activity-list entries stay as names. Administrator is a global role, so it isn't checked per cluster: our route checks the person is on its cluster's list first. Refusals: FORBIDDEN, NOT_MISSING (a newer read found them, or not listed), APP_USER.
 - APP_USER blocks both outcomes; it also covers someone the records show making changes here (e.g. setting a caution) without using the app. The app offers "Moved out…" and "Delete…" only when refusal is null.
 - Nothing remembers MOVED_OUT. If they move back into a locality we read, the next complete read creates them afresh (same SRP id, new id here) with SRP's details, without roles, notes, cautions, contacts, hides or household membership kept only here. Their roster entries re-link at that activity's next roster read. If someone with the same name is already here, the read holds them as POSSIBLE_DUPLICATE instead.
+
+## Merging two people, confirmed with cluster-notebook 2026-12-06 (their #323 and #325; issue #329, owner's Q134)
+
+Administrators only (`canMergePeople: Boolean!`, a top-level Query field; FORBIDDEN otherwise), both people in one cluster.
+`mergePreview(keepId, removeId): MergePreview!` (errors FORBIDDEN, NOT_FOUND) only reads cluster-notebook's database and never
+asks SRP; reasons not to merge come back as `blockers`, not errors. It lists:
+- **fields**: only the basic details that differ (`field` is PersonDetailsPatch's name), with `keepValue` and `removeValue`
+  in personDetails' shapes (address a string, phones and emails lists, birthdate `{date, estimated}`, sex and devotionalHost
+  enum names), `suggested` (KEEP or REMOVE) and `sentToSrp`;
+- **activities**: one row per roster entry of the person removed, newest first, with the `activity`, `studyItemTitle`
+  (null for the activity's own roster), role and outcome (MOVE, KEEPER_ALREADY_THERE, BY_HAND);
+- **household**: the outcome for the person removed (the keeper always keeps their own household);
+- **localData**: counts of what moves to the keeper (hides and cautions count only current ones);
+- **byHand**: things to do by hand in SRP (empty when the person removed isn't in SRP);
+- **blockers**: SAME_PERSON (comes alone), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (swap them), MERGE_OPEN,
+  CHANGES_WAITING, REMOVE_IS_HOUSEHOLD_CONTACT, INVITATION_PENDING;
+- **token**, handed back to `startMerge`.
+
+`startMerge(keepId, removeId, token, keeper: PersonDetailsPatch): PersonMerge!` is all or nothing. It refuses with STALE
+if anything the preview showed has changed, a blocker's code, or updatePersonDetails' codes for the patch. Steps, in order:
+KEEPER_DETAILS, ROSTER_MOVE (one per roster entry), HOUSEHOLD, BY_HAND, SRP_DELETE, LOCAL_MOVE. A merge where neither
+person is in SRP, or only the keeper is, has only LOCAL_MOVE. FAILED means nothing changed in SRP. PARTLY_DONE means SRP
+took at least one step. Both can be retried. WAITING is the wait for by-hand items: the worker checks once by itself, then
+only when an Administrator asks (`recheckMerge`). `abandonMerge` works in any status but RUNNING and DONE (NOT_ABANDONABLE),
+and once SRP has changed it leaves SRP part-way. `PersonMerge` keeps `keepName` and `removeName` from the start.
