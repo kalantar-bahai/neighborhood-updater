@@ -1009,6 +1009,7 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 ## A person's activities as SRP lists them, confirmed with cluster-notebook 2026-12-06 (their #315; issue #323)
 
 - `checkSrpActivities(individualId: String!): PersonSrpActivities!` queues one SRP lookup and wakes the worker at once (seconds when idle; after queued edits and at most one read step when busy; PENDING with `startedAt` null while the worker is suspended). If a check is pending, or one finished DONE or NOT_FOUND less than 6 hours ago, it returns that instead; a FAILED one is retried. Allowed by findPeople's rule (an Administrator, a CSO of the person's cluster, or whoever can see People-card details at one of their nuclei); FORBIDDEN or NOT_FOUND otherwise. Also `PersonDetails.srpActivities` (null before the first check).
+- Confirmed 2026-12-07 (their #363, Q161): `PersonSrpActivities.books` lists the person's Books and Courses records from the latest check ([] before one): `activityType` (children_class, junior_youth_group, study_circle), `studyItem` (short name, shown first), `title` (SRP's long title, shown under it), `role` (participant or facilitator), `completed`, `completedDate`, and `linked` (an activity's roster keeps it, so it's already shown under that activity; the person page leaves those out). SRP's `repeating` and `derived` flags (meaning unconfirmed) and `unit` aren't shown.
 - `PersonSrpActivities { status (PENDING|RUNNING|DONE|NOT_FOUND|FAILED), requestedAt, startedAt, checkedAt, error, entries }`; error is NOT_IN_SRP when the person has no SRP link. `SrpActivityEntry { activityId, type (cc|jyg|sc), locality, notReadHere, notOnOurRoster, rostersReadAt, items }`, `SrpActivityItem { title, role (PARTICIPANT|FACILITATOR|CO_FACILITATOR), completed, startDate, completedDate }`. Newest first; dates YYYY-MM-DD. activityId is Activity.id and Participation.activityId (null when not an activity we read); locality is our activity's when we hold it, else SRP's. notOnOurRoster only when we hold the activity, its rosters were read and our roster lacks the person.
 - The app asks only when a person's activities are opened (coordinator, 2026-12-06), polls every 15 s while pending, leaves out activities already listed from our rosters, and words each item "Grade 1, children's class, Westbrook (not read here), completed 2023-01".
 - Two first checks at once for the same person failed one with INTERNAL (reported 2026-12-06); the app retries once after 2 s.
@@ -1090,6 +1091,10 @@ asks SRP; reasons not to merge come back as `blockers`, not errors. It lists:
 - **byHand**: things to do by hand in SRP (empty when the person removed isn't in SRP);
 - **blockers**: SAME_PERSON (comes alone), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (swap them), MERGE_OPEN,
   CHANGES_WAITING, REMOVE_IS_HOUSEHOLD_CONTACT, INVITATION_PENDING;
+- **books** (their #363, Q161): the removed person's own Books and Courses records (`activityType` in srp-client's
+  words, `studyItem`, `title`, `role`, `completedDate`), each `copied` to the person kept or with a `byHandReason`.
+  Records an activity keeps follow the roster moves and aren't listed. The preview sums them up as "Books and Courses
+  records: N will be copied to the person kept; M to do by hand.";
 - **token**, handed back to `startMerge`.
 
 `startMerge(keepId, removeId, token, keeper: PersonDetailsPatch): PersonMerge!` is all or nothing. It refuses with STALE

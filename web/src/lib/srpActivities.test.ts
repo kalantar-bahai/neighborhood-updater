@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { srpActivityEntries, srpCheckPending, srpEmptyText, srpStatusText } from './srpActivities';
-import type { PersonSrpActivities, SrpActivityEntry } from './clusterNotebook';
+import { srpActivityEntries, srpBookLines, srpCheckPending, srpEmptyText, srpStatusText } from './srpActivities';
+import type { PersonSrpActivities, SrpActivityEntry, SrpBookRecord } from './clusterNotebook';
 
 const now = new Date('2026-12-06T20:00:00Z');
 const check = (over: Partial<PersonSrpActivities> = {}): PersonSrpActivities => ({
   status: 'DONE', requestedAt: '2026-12-06T19:50:00Z', startedAt: '2026-12-06T19:50:05Z', checkedAt: '2026-12-06T19:50:20Z',
-  error: null, entries: [], ...over,
+  error: null, entries: [], books: [], ...over,
 });
 const entry = (over: Partial<SrpActivityEntry> = {}): SrpActivityEntry => ({
   activityId: null, type: 'cc', locality: 'Westbrook', notReadHere: true, notOnOurRoster: false, rostersReadAt: null,
@@ -71,5 +71,40 @@ describe('srpEmptyText', () => {
   it('says why nothing is listed', () => {
     expect(srpEmptyText(0)).toBe('SRP lists no activities for them.');
     expect(srpEmptyText(2)).toBe('SRP lists nothing beyond the activities above.');
+  });
+});
+
+const book = (over: Partial<SrpBookRecord> = {}): SrpBookRecord => ({
+  activityType: 'study_circle', studyItem: 'Book 1', title: 'Book 1: Reflections on the Life of the Spirit', role: 'participant',
+  completed: true, completedDate: '2021-05-30', linked: false, ...over,
+});
+
+describe('srpBookLines', () => {
+  it('lists the person\'s own records with the short name first and SRP\'s long title under it', () => {
+    expect(srpBookLines([book()])).toEqual([
+      { key: 'study_circle:Book 1:participant:0', line: 'Book 1, study circle, completed 2021-05', title: 'Book 1: Reflections on the Life of the Spirit' },
+    ]);
+  });
+  it('leaves out records an activity keeps: they are shown under that activity', () => {
+    expect(srpBookLines([book({ linked: true })])).toEqual([]);
+  });
+  it('names the facilitator role, the type in words, and records not completed', () => {
+    expect(srpBookLines([
+      book({ activityType: 'children_class', studyItem: 'Grade 2', title: null, role: 'facilitator', completed: false, completedDate: null }),
+      book({ activityType: 'junior_youth_group', studyItem: 'Wellspring of Joy', title: 'Wellspring of Joy', completedDate: null }),
+    ]).map(b => [b.line, b.title])).toEqual([
+      ["Grade 2, children's class, facilitator, not completed", null],
+      ['Wellspring of Joy, junior youth group, completed', null],
+    ]);
+  });
+  it('shows an unknown type as given', () => {
+    expect(srpBookLines([book({ activityType: 'devotional', title: null })])[0].line).toBe('Book 1, devotional, completed 2021-05');
+  });
+});
+
+describe('srpEmptyText with books', () => {
+  it('counts the person\'s own records as something SRP lists', () => {
+    expect(srpEmptyText(0, 1)).toBe('SRP lists nothing beyond the activities above.');
+    expect(srpEmptyText(0, 0)).toBe('SRP lists no activities for them.');
   });
 });

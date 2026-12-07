@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -98,7 +98,7 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
   onCheckSrp: () => void;
   children?: React.ReactNode;
 }) {
-  const { fields, activities, household, localData, byHand, blockers } = preview;
+  const { fields, activities, household, localData, byHand, blockers, books } = preview;
   const different = fields.filter(differs);
   // Shown and editable too (owner: "the user should be able to edit the final fields", e.g. a shared wrong address);
   // starts closed, and open while one of them is being typed or has a problem.
@@ -184,6 +184,20 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
 
           <div style={SECTION}>Also moves to the person kept</div>
           {localDataLines(localData).map(l => <div key={l} style={{ fontSize: 14 }}>{l}</div>)}
+
+          {books.length > 0 && (
+            <>
+              <div style={SECTION}>Books and Courses</div>
+              <div style={{ fontSize: 14 }}>{booksSummary(books)}</div>
+              {bookLines(books).map(b => (
+                <div key={b.key} style={{ borderTop: '1px solid #edf2f7', padding: '6px 0', overflowWrap: 'anywhere' }}>
+                  <div style={{ fontSize: 14 }}>{b.line}</div>
+                  {b.title && <div style={MUTED}>{b.title}</div>}
+                  <div style={{ fontSize: 12, color: b.byHand ? '#c05621' : '#718096' }}>{b.outcome}</div>
+                </div>
+              ))}
+            </>
+          )}
 
           {byHand.length > 0 && (
             <>

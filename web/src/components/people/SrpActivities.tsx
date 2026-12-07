@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PersonSrpActivities } from '@/lib/clusterNotebook';
-import { srpActivityEntries, srpCheckPending, srpEmptyText, srpStatusText } from '@/lib/srpActivities';
+import { srpActivityEntries, srpBookLines, srpCheckPending, srpEmptyText, srpStatusText } from '@/lib/srpActivities';
 
 // A person's activities as SRP lists them (#323), beyond those from the lists we read. Mounted only when the
 // person's activities are opened, so SRP is asked only then (coordinator, 2026-12-06); while the check waits or
@@ -61,14 +61,23 @@ export function SrpActivities({ individualId, inSrp, ownActivityIds }: {
   const now = new Date();
   const s = state.s;
   const entries = s?.status === 'DONE' ? srpActivityEntries(s.entries, new Set(ownActivityIds), now) : [];
+  // Their own Books and Courses records (#363), beyond those an activity keeps.
+  const books = s?.status === 'DONE' ? srpBookLines(s.books) : [];
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <div style={muted} aria-live="polite">{srpStatusText(s, now)}</div>
-      {s?.status === 'DONE' && entries.length === 0 && <div style={muted}>{srpEmptyText(s.entries.length)}</div>}
+      {s?.status === 'DONE' && entries.length === 0 && books.length === 0 && <div style={muted}>{srpEmptyText(s.entries.length, s.books.length)}</div>}
       {entries.map(e => (
         <div key={e.key} style={{ fontSize: 12, color: '#2d3748' }}>
           {e.lines.map((l, i) => <div key={i}>{l}</div>)}
           {e.note && <div style={{ color: '#744210' }}>{e.note}</div>}
+        </div>
+      ))}
+      {books.length > 0 && <div style={{ ...muted, marginTop: 4 }}>Books and Courses</div>}
+      {books.map(b => (
+        <div key={b.key} style={{ fontSize: 12, color: '#2d3748' }}>
+          <div>{b.line}</div>
+          {b.title && <div style={muted}>{b.title}</div>}
         </div>
       ))}
     </div>

@@ -41,9 +41,11 @@ export interface MergeLocalData {
 
 // Things to do by hand in SRP. Empty when the removed person isn't in SRP. BOOKS_AND_COURSES and REGISTRATION have no
 // activity and are always "check in SRP" (cluster-notebook can't see them); REGISTRATION only when the removed person is registered.
+// BOOK_RECORD (cluster-notebook #362): one per Books and Courses record the merge couldn't copy, with studyItemTitle
+// set and the role and reason in message; while the copy step is off, the single BOOKS_AND_COURSES item comes instead.
 // SRP_STILL_LINKS (on a started merge only): SRP's own check before the delete found the person still linked; its message
 // gives SRP's counts.
-export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'REGISTRATION' | 'SRP_STILL_LINKS';
+export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'BOOK_RECORD' | 'REGISTRATION' | 'SRP_STILL_LINKS';
 export interface MergeByHandItem { kind: MergeByHandKind; activity: MergeActivity | null; studyItemTitle: string | null; message: string }
 
 // Codes: SRP_ACTIVITIES_NOT_CHECKED, ACTIVITIES_OUT_OF_REACH (Q150 C), SAME_PERSON (comes alone, every other list empty), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (only the
@@ -55,6 +57,15 @@ export interface MergeBlocker { code: string; message: string }
 export interface MergeOutOfReachItem { title: string | null; role: string | null; completed: boolean; startDate: string | null; completedDate: string | null }
 export interface MergeOutOfReachActivity { type: string; locality: string | null; items: MergeOutOfReachItem[] }
 
+// Confirmed with cluster-notebook 2026-12-07 (their #363, Q161): the removed person's own Books and Courses records
+// (none an activity keeps: those follow the roster moves), from their latest check; [] when they aren't in SRP. Part of
+// the token. copied: the merge copies it to the person kept, then removes it from the person removed; otherwise
+// byHandReason says why in words (while the copy step is off, "the merge does not copy Books and Courses records yet").
+export interface MergeBook {
+  activityType: string; studyItem: string; title: string | null; role: string; completedDate: string | null;
+  copied: boolean; byHandReason: string | null;
+}
+
 export interface MergePreview {
   keepId: string; removeId: string; fields: MergeField[]; activities: MergeActivityEntry[]; household: MergeHousehold;
   localData: MergeLocalData; byHand: MergeByHandItem[]; blockers: MergeBlocker[];
@@ -63,6 +74,7 @@ export interface MergePreview {
   // has a result the SRP_ACTIVITIES_NOT_CHECKED blocker is there; ACTIVITIES_OUT_OF_REACH while outOfReach isn't empty.
   srpActivities: Pick<PersonSrpActivities, 'status' | 'requestedAt' | 'startedAt' | 'checkedAt' | 'error'> | null;
   outOfReach: MergeOutOfReachActivity[];
+  books: MergeBook[];
   // Handed back to startMerge, which refuses with STALE if anything shown here has changed.
   token: string;
 }
@@ -76,6 +88,7 @@ const PREVIEW = `keepId removeId
   byHand { kind ${ACTIVITY} studyItemTitle message }
   blockers { code message }
   srpActivities { status requestedAt startedAt checkedAt error }
+  books { activityType studyItem title role completedDate copied byHandReason }
   outOfReach { type locality items { title role completed startDate completedDate } }
   token`;
 
