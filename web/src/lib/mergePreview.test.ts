@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { activityEntryText, choicesFor, defaultChoices, entryName, keeperPatch, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import { activityEntryText, choicesFor, defaultChoices, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -105,15 +105,17 @@ describe('choosing the kept details (step 2)', () => {
   });
 
   it('the choices for each field', () => {
-    expect(choicesFor(f('firstName', 'Ada', 'Ben'))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(f('firstName', 'Ada', 'Ben'))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // A first name, sex or birthdate can't be cleared, so a missing one can't be chosen.
-    expect(choicesFor(f('firstName', 'Ada', null))).toEqual(['KEEP']);
+    expect(choicesFor(f('firstName', 'Ada', null))).toEqual(['KEEP', 'EDIT']);
+    // Sex has only two values, so there is nothing else to type.
     expect(choicesFor(f('sex', 'FEMALE', null))).toEqual(['KEEP']);
-    expect(choicesFor(f('birthdate', { date: '1990-01-01', estimated: true }, null))).toEqual(['KEEP']);
-    expect(choicesFor(f('address', '1 Elm St', null))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(f('sex', 'FEMALE', 'MALE'))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(f('birthdate', { date: '1990-01-01', estimated: true }, null))).toEqual(['KEEP', 'EDIT']);
+    expect(choicesFor(f('address', '1 Elm St', null))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // Both, for phones and emails when each has some.
-    expect(choicesFor(f('phones', ['555-0100'], ['555-0101']))).toEqual(['KEEP', 'REMOVE', 'BOTH']);
-    expect(choicesFor(f('emails', [], ['b@example.org']))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(f('phones', ['555-0100'], ['555-0101']))).toEqual(['KEEP', 'REMOVE', 'BOTH', 'EDIT']);
+    expect(choicesFor(f('emails', [], ['b@example.org']))).toEqual(['KEEP', 'REMOVE', 'EDIT']);
     // A field this page doesn't know stays as the person kept has it.
     expect(choicesFor(f('nickname', 'A', 'B'))).toEqual(['KEEP']);
   });
@@ -123,7 +125,7 @@ describe('choosing the kept details (step 2)', () => {
   });
 
   it('keeping every value of the person kept sends no patch', () => {
-    expect(keeperPatch([f('firstName', 'Ada', 'Ben')], { firstName: 'KEEP' })).toBeNull();
+    expect(keeperPatch([f('firstName', 'Ada', 'Ben')], { firstName: 'KEEP' }, {})).toBeNull();
   });
 
   it("takes the other person's values as the edit form would send them", () => {
@@ -132,20 +134,69 @@ describe('choosing the kept details (step 2)', () => {
       f('address', null, '1 Elm St'), f('devotionalHost', 'HOST', null), f('phones', ['555-0100'], []),
     ];
     const choices = { firstName: 'REMOVE', familyName: 'REMOVE', sex: 'REMOVE', address: 'REMOVE', devotionalHost: 'REMOVE', phones: 'REMOVE' } as const;
-    expect(keeperPatch(fields, choices)).toEqual({ firstName: 'Ben', familyName: null, sex: 'MALE', address: '1 Elm St', devotionalHost: null, phones: [] });
+    expect(keeperPatch(fields, choices, {})).toEqual({ firstName: 'Ben', familyName: null, sex: 'MALE', address: '1 Elm St', devotionalHost: null, phones: [] });
   });
 
   it('a birthdate, or an estimated one as its year', () => {
-    expect(keeperPatch([f('birthdate', null, { date: '1970-03-12', estimated: false })], { birthdate: 'REMOVE' })).toEqual({ birthdate: '1970-03-12' });
-    expect(keeperPatch([f('birthdate', null, { date: '1970-01-01', estimated: true })], { birthdate: 'REMOVE' })).toEqual({ estimatedBirthYear: 1970 });
+    expect(keeperPatch([f('birthdate', null, { date: '1970-03-12', estimated: false })], { birthdate: 'REMOVE' }, {})).toEqual({ birthdate: '1970-03-12' });
+    expect(keeperPatch([f('birthdate', null, { date: '1970-01-01', estimated: true })], { birthdate: 'REMOVE' }, {})).toEqual({ estimatedBirthYear: 1970 });
   });
 
   it('both: the kept list first, then the other (cluster-notebook drops repeats)', () => {
-    expect(keeperPatch([f('emails', ['a@example.org'], ['b@example.org'])], { emails: 'BOTH' })).toEqual({ emails: ['a@example.org', 'b@example.org'] });
+    expect(keeperPatch([f('emails', ['a@example.org'], ['b@example.org'])], { emails: 'BOTH' }, {})).toEqual({ emails: ['a@example.org', 'b@example.org'] });
   });
 
   it('a choice that is not offered for the field is ignored', () => {
-    expect(keeperPatch([f('firstName', 'Ada', null), f('nickname', 'A', 'B')], { firstName: 'REMOVE', nickname: 'REMOVE' })).toBeNull();
+    expect(keeperPatch([f('firstName', 'Ada', null), f('nickname', 'A', 'B')], { firstName: 'REMOVE', nickname: 'REMOVE' }, {})).toBeNull();
+  });
+});
+
+describe('typing a new value (owner: "the user should be able to edit the final fields")', () => {
+  const f = (field: string, keepValue: unknown, removeValue: unknown): MergeField => ({ field, keepValue, removeValue, suggested: 'KEEP', sentToSrp: true });
+  const today = '2026-12-06';
+
+  it('starts the typed value from the side chosen so far', () => {
+    expect(editStart(f('address', '1 Elm St', '2 Oak St'), 'REMOVE')).toBe('2 Oak St');
+    expect(editStart(f('phones', ['555-0100'], ['555-0101']), 'BOTH')).toBe('555-0100\n555-0101');
+    expect(editStart(f('birthdate', { date: '1990-01-01', estimated: true }, null), 'KEEP')).toBe('1990');
+    expect(editStart(f('birthdate', { date: '1990-04-02', estimated: false }, null), 'KEEP')).toBe('1990-04-02');
+    expect(editStart(f('devotionalHost', 'HOST', null), 'KEEP')).toBe('HOST');
+    expect(editStart(f('familyName', null, null), 'KEEP')).toBe('');
+  });
+
+  it('a third address, a family name cleared, phones one per line', () => {
+    const fields = [f('address', '1 Elm St', '2 Oak St'), f('familyName', 'Example', 'Sample'), f('phones', ['555-0100'], ['555-0101'])];
+    const choices = { address: 'EDIT', familyName: 'EDIT', phones: 'EDIT' } as const;
+    expect(keeperPatch(fields, choices, { address: ' 3 Pine Rd ', familyName: '', phones: '555-0102\n\n555-0102\n555-0103' }))
+      .toEqual({ address: '3 Pine Rd', familyName: null, phones: ['555-0102', '555-0103'] });
+  });
+
+  it('a birthdate or a year', () => {
+    const fields = [f('birthdate', { date: '1990-01-01', estimated: true }, { date: '1991-01-01', estimated: true })];
+    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '1985' })).toEqual({ estimatedBirthYear: 1985 });
+    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '1985-06-30' })).toEqual({ birthdate: '1985-06-30' });
+  });
+
+  it('devotional host chosen from the three', () => {
+    expect(keeperPatch([f('devotionalHost', 'HOST', 'CO_HOST')], { devotionalHost: 'EDIT' }, { devotionalHost: '' })).toEqual({ devotionalHost: null });
+  });
+
+  it("typing the kept person's own value sends nothing", () => {
+    expect(keeperPatch([f('address', '1 Elm St', '2 Oak St')], { address: 'EDIT' }, { address: '1 Elm St' })).toBeNull();
+  });
+
+  it("checks the typed values as the person edit form does, for the fields shown", () => {
+    const fields = [f('firstName', 'Ada', 'Ben'), f('birthdate', { date: '1990-01-01', estimated: true }, null), f('address', '1 Elm St', '2 Oak St')];
+    const choices = { firstName: 'EDIT', birthdate: 'EDIT', address: 'EDIT' } as const;
+    expect(mergeErrors(fields, choices, { firstName: ' ', birthdate: '2099', address: '' }, { inSrp: true, today }))
+      .toEqual({ firstName: 'Enter a first name', birthdate: 'Enter a year like 1990', address: 'Enter an address' });
+    expect(mergeErrors(fields, choices, { firstName: 'Ada', birthdate: '2030-01-01', address: '3 Pine Rd' }, { inSrp: true, today }))
+      .toEqual({ birthdate: "Birthdate can't be in the future" });
+    expect(mergeErrors(fields, choices, { firstName: 'Ada', birthdate: '1985', address: '' }, { inSrp: false, today })).toEqual({});
+  });
+
+  it("doesn't flag details that aren't shown (they don't differ, so the page doesn't know them)", () => {
+    expect(mergeErrors([f('address', '1 Elm St', '2 Oak St')], { address: 'REMOVE' }, {}, { inSrp: true, today })).toEqual({});
   });
 });
 

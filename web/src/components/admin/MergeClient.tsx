@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { activityEntryText, choicesFor, defaultChoices, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice } from '@/lib/mergePreview';
+import { activityEntryText, choicesFor, defaultChoices, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
 import PersonFinder from './PersonFinder';
@@ -59,10 +60,33 @@ function Side({ label, cluster, person, onPick }: {
   );
 }
 
-const CHOICE_LABEL: Record<MergeChoice, string> = { KEEP: 'Kept', REMOVE: 'Removed', BOTH: 'Both' };
+const CHOICE_LABEL: Record<MergeChoice, string> = { KEEP: 'Kept', REMOVE: 'Removed', BOTH: 'Both', EDIT: 'Other' };
 
-function PreviewView({ preview, choices, onChoose, onSwap, children }: {
-  preview: MergePreview; choices: Record<string, MergeChoice>; onChoose: (field: string, c: MergeChoice) => void; onSwap: () => void;
+// The box for typing the final value (Other).
+function EditBox({ field, value, onChange }: { field: string; value: string; onChange: (v: string) => void }) {
+  const label = `${fieldLabel(field)}: the value to keep`;
+  if (field === 'devotionalHost') {
+    return (
+      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={INPUT}>
+        <option value="">Not a host</option>
+        <option value="HOST">Host</option>
+        <option value="CO_HOST">Co-host</option>
+      </select>
+    );
+  }
+  if (field === 'phones' || field === 'emails') {
+    return <textarea aria-label={label} value={value} onChange={e => onChange(e.target.value)} rows={3} placeholder="One per line" style={{ ...INPUT, resize: 'vertical' }} />;
+  }
+  return (
+    <input type="text" aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={INPUT}
+      placeholder={field === 'birthdate' ? 'A birthdate like 1990-04-02, or a year like 1990' : undefined}
+      inputMode={field === 'birthdate' ? 'numeric' : undefined} />
+  );
+}
+
+function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap, children }: {
+  preview: MergePreview; choices: Record<string, MergeChoice>; edits: MergeEdits; errors: Record<string, string>;
+  onChoose: (field: string, c: MergeChoice) => void; onEdit: (field: string, v: string) => void; onSwap: () => void;
   children?: React.ReactNode;
 }) {
   const { fields, activities, household, localData, byHand, blockers } = preview;
@@ -93,11 +117,15 @@ function PreviewView({ preview, choices, onChoose, onSwap, children }: {
                   <input type="radio" name={`merge-${f.field}`} checked={choices[f.field] === c} onChange={() => onChoose(f.field, c)} style={{ marginTop: 3 }} />
                   <span style={{ width: 64, flexShrink: 0, ...MUTED }}>{CHOICE_LABEL[c]}</span>
                   <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-                    {mergeValueText(f.field, c === 'BOTH' ? [...(f.keepValue as string[]), ...(f.removeValue as string[])] : c === 'KEEP' ? f.keepValue : f.removeValue)}
+                    {c === 'EDIT' ? 'Type the value to keep' : mergeValueText(f.field, c === 'BOTH' ? [...(f.keepValue as string[]), ...(f.removeValue as string[])] : c === 'KEEP' ? f.keepValue : f.removeValue)}
                   </span>
                   {f.suggested === c && <span style={{ ...MUTED, whiteSpace: 'nowrap' }}>suggested</span>}
                 </label>
               ))}
+              {choices[f.field] === 'EDIT' && (
+                <div style={{ paddingLeft: 21 }}><EditBox field={f.field} value={edits[f.field] ?? ''} onChange={v => onEdit(f.field, v)} /></div>
+              )}
+              {errors[f.field] && <div role="alert" style={{ color: '#c53030', fontSize: 13, paddingLeft: 21, marginTop: 4 }}>{errors[f.field]}</div>}
               {choicesFor(f).length === 1 && (
                 <div style={{ display: 'flex', gap: 8, fontSize: 14, padding: '2px 0 2px 21px' }}>
                   <span style={{ width: 64, flexShrink: 0, ...MUTED }}>Removed</span>
@@ -169,6 +197,7 @@ export default function MergeClient() {
   const [remove, setRemove] = useState<AdminPerson | null>(null);
   const [preview, setPreview] = useState<Preview>({ kind: 'none' });
   const [choices, setChoices] = useState<Record<string, MergeChoice>>({});
+  const [edits, setEdits] = useState<MergeEdits>({});
   // The confirm under the preview, the start in flight, and why a start was refused.
   const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -214,6 +243,7 @@ export default function MergeClient() {
     if (error) { setPreview({ kind: 'error', message: error }); return; }
     setPreview({ kind: 'ready', preview: data.preview });
     setChoices(defaultChoices(data.preview.fields));
+    setEdits({});
   };
 
   const pickKeep = (p: AdminPerson | null) => { setKeep(p); void load(p, remove); };
@@ -228,7 +258,7 @@ export default function MergeClient() {
     setStarting(true);
     setStartError('');
     const { data, error } = await adminWrite('/api/admin/merge', 'POST',
-      { keepId: p.keepId, removeId: p.removeId, token: p.token, keeper: keeperPatch(p.fields, choices) }, 'Could not start the merge');
+      { keepId: p.keepId, removeId: p.removeId, token: p.token, keeper: keeperPatch(p.fields, choices, edits) }, 'Could not start the merge');
     setStarting(false);
     setConfirming(false);
     if (error) {
@@ -253,6 +283,18 @@ export default function MergeClient() {
   const keepName = keep ? individualDisplayName(keep.individual) : '';
   const removeName = remove ? individualDisplayName(remove.individual) : '';
   const removeInSrp = remove?.individual.inSrp === true;
+  const fieldErrors = preview.kind === 'ready'
+    ? mergeErrors(preview.preview.fields, choices, edits, { inSrp: keep?.individual.inSrp === true, today: localToday(new Date()) })
+    : {};
+  const hasErrors = Object.keys(fieldErrors).length > 0;
+  // Picking Other starts the box from the value chosen so far.
+  const choose = (field: string, c: MergeChoice) => {
+    if (preview.kind !== 'ready') return;
+    const f = preview.preview.fields.find(x => x.field === field);
+    if (c === 'EDIT' && f && edits[field] === undefined) setEdits(prev => ({ ...prev, [field]: editStart(f, choices[field] ?? 'KEEP') }));
+    setChoices(prev => ({ ...prev, [field]: c }));
+    setConfirming(false);
+  };
   return (
     <div className="picker-container" style={{ paddingBottom: 40 }}>
       <Header />
@@ -275,8 +317,8 @@ export default function MergeClient() {
                 {preview.kind === 'loading' && <div style={MUTED}>Working out what a merge would do…</div>}
                 {preview.kind === 'error' && <div style={{ color: '#c53030', fontSize: 13 }}>{preview.message}</div>}
                 {preview.kind === 'ready' && (
-                  <PreviewView preview={preview.preview} choices={choices} onSwap={swap}
-                    onChoose={(field, c) => setChoices(prev => ({ ...prev, [field]: c }))}>
+                  <PreviewView preview={preview.preview} choices={choices} edits={edits} errors={fieldErrors} onSwap={swap} onChoose={choose}
+                    onEdit={(field, v) => { setEdits(prev => ({ ...prev, [field]: v })); setConfirming(false); }}>
                     {startError && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 12 }}>{startError}</div>}
                     {preview.preview.blockers.length === 0 && (confirming ? (
                       <div style={{ border: '1px solid #feb2b2', background: '#fff5f5', borderRadius: 6, padding: 10, marginTop: 14 }}>
@@ -294,7 +336,9 @@ export default function MergeClient() {
                       </div>
                     ) : (
                       <div style={{ marginTop: 14 }}>
-                        <button type="button" onClick={() => { setStartError(''); setConfirming(true); }} style={{ ...TALL_BTN, ...BLUE }}>Merge…</button>
+                        <button type="button" disabled={hasErrors} onClick={() => { setStartError(''); setConfirming(true); }}
+                          style={{ ...TALL_BTN, ...BLUE, ...(hasErrors ? { opacity: 0.5, cursor: 'default' } : {}) }}>Merge…</button>
+                        {hasErrors && <div style={{ ...MUTED, marginTop: 6 }}>Fix the details above first.</div>}
                       </div>
                     ))}
                   </PreviewView>
