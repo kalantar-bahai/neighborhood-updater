@@ -39,7 +39,9 @@ export interface MergeLocalData {
 
 // Things to do by hand in SRP. Empty when the removed person isn't in SRP. BOOKS_AND_COURSES and REGISTRATION have no
 // activity and are always "check in SRP" (cluster-notebook can't see them); REGISTRATION only when the removed person is registered.
-export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'REGISTRATION';
+// SRP_STILL_LINKS (on a started merge only): SRP's own check before the delete found the person still linked; its message
+// gives SRP's counts.
+export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'REGISTRATION' | 'SRP_STILL_LINKS';
 export interface MergeByHandItem { kind: MergeByHandKind; activity: MergeActivity | null; studyItemTitle: string | null; message: string }
 
 // Codes: SAME_PERSON (comes alone, every other list empty), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (only the
@@ -81,8 +83,12 @@ export interface MergeStep { kind: string; done: boolean; error: string | null }
 export interface PersonMerge {
   id: string; keepId: string; removeId: string; keepName: string; removeName: string; status: PersonMergeStatus;
   code: string | null; message: string | null; steps: MergeStep[]; srpChanged: boolean; requestedAt: string; finishedAt: string | null;
+  // Confirmed with cluster-notebook 2026-12-06 (their #333): what is still to do by hand in SRP while the merge waits
+  // (WAITING, code WAITING_FOR_SRP_BY_HAND), and when SRP last checked (null before any check).
+  byHandItems: MergeByHandItem[]; byHandCheckedAt: string | null;
 }
-const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt';
+const MERGE = `id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt
+  byHandItems { kind ${ACTIVITY} studyItemTitle message } byHandCheckedAt`;
 
 // All or nothing: refuses with STALE (anything the preview showed has changed), a blocker's code, or
 // updatePersonDetails' codes for the patch, and then nothing is applied. `keeper` is applied to the person kept as an
@@ -118,4 +124,12 @@ export async function abandonMerge(id: string): Promise<PersonMerge> {
 export async function retryMerge(id: string): Promise<PersonMerge> {
   const query = `mutation RetryMerge($id: String!) { retryMerge(id: $id) { ${MERGE} } }`;
   return (await request<{ retryMerge: PersonMerge }>(query, { id })).retryMerge;
+}
+
+// The "Done — check again" button: asks the worker to try the SRP delete, srp-client re-reading the record first. If SRP
+// still links the person, the merge comes back to WAITING_FOR_SRP_BY_HAND with an SRP_STILL_LINKS item. Refused with
+// NOT_WAITING_BY_HAND unless the merge is waiting by hand. Only queues work for the worker.
+export async function recheckMerge(id: string): Promise<PersonMerge> {
+  const query = `mutation RecheckMerge($id: String!) { recheckMerge(id: $id) { ${MERGE} } }`;
+  return (await request<{ recheckMerge: PersonMerge }>(query, { id })).recheckMerge;
 }

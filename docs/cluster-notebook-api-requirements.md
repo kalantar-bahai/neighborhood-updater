@@ -1098,3 +1098,15 @@ took at least one step. Both can be retried. WAITING is the wait for by-hand ite
 only when an Administrator asks (`recheckMerge`). `retryMerge(id)` (their #327) is allowed for FAILED or PARTLY_DONE (NOT_RETRYABLE otherwise). A merge that needs SRP
 stays PENDING with code SRP_CANNOT_TAKE_YET until the worker's SRP steps land. `abandonMerge` works in any status but RUNNING and DONE (NOT_ABANDONABLE),
 and once SRP has changed it leaves SRP part-way. `PersonMerge` keeps `keepName` and `removeName` from the start.
+
+### Things to do by hand in SRP during a merge (their #333; issue #336)
+
+`PersonMerge.byHandItems` (the preview's MergeByHandItem, plus SRP_STILL_LINKS: SRP's own check before the delete found
+the person still linked, its message giving SRP's counts) and `byHandCheckedAt` (null before any check). A merge waiting
+by hand is WAITING with code WAITING_FOR_SRP_BY_HAND; the first wait always needs one click, since Books and Courses can't
+be seen from here. `recheckMerge(id)` (errors FORBIDDEN, NOT_FOUND, NOT_WAITING_BY_HAND) is the "Done — check again"
+button: code WAITING_FOR_SRP while the worker tries the delete (srp-client re-reads first), back to
+WAITING_FOR_SRP_BY_HAND with an SRP_STILL_LINKS item if SRP still links the person. A kind not switched on yet holds a
+merge at WAITING with SRP_CANNOT_TAKE_YET until the owner's watched first sends. Stop codes: DELETE_NOT_TAKEN,
+OUTCOME_UNKNOWN (PARTLY_DONE; retry looks it up first), SRP_REFUSED, HOUSEHOLD_SRP_PROBLEM, a refused MERGE_MOVE's code.
+`cancelActivityChange` refuses a MERGE_MOVE with PART_OF_MERGE; `abandonMerge` cancels the merge's unsent moves.

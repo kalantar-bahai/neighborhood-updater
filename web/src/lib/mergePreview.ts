@@ -1,6 +1,7 @@
-import type { MergeActivity, MergeActivityEntry, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import type { MergeActivity, MergeActivityEntry, MergeByHandItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
 import { localToday } from './activityEdit';
+import { agoText } from './srpReads';
 
 // What the merge preview (Q134, /admin/merge) shows, in plain words. Browser-safe: types only from the client.
 
@@ -196,7 +197,9 @@ const STATUS: Record<PersonMerge['status'], (m: PersonMerge) => string> = {
 };
 export function mergeStatusText(m: PersonMerge): string {
   // cluster-notebook 2026-12-06: a step SRP isn't switched on for yet (e.g. roster moves) holds the merge here.
-  const base = m.code === 'SRP_CANNOT_TAKE_YET' && mergeOpen(m) ? "Waiting: SRP can't take the next step yet." : STATUS[m.status]?.(m) ?? m.status;
+  const base = m.code === 'SRP_CANNOT_TAKE_YET' && mergeOpen(m) ? "Waiting: SRP can't take the next step yet."
+    : m.code === 'WAITING_FOR_SRP' && mergeOpen(m) ? 'Checking with SRP…'
+    : STATUS[m.status]?.(m) ?? m.status;
   return m.message?.trim() ? `${base} ${m.message.trim()}` : base;
 }
 export const mergeOpen = (m: PersonMerge) => m.status === 'PENDING' || m.status === 'RUNNING' || m.status === 'WAITING';
@@ -221,4 +224,18 @@ export function abandonText(m: PersonMerge): string {
   return m.srpChanged
     ? `${head} SRP has already been partly changed and is left part-way: fix it by hand in SRP. Nothing more is done here.`
     : `${head} Both stay as they are now, and nothing more is done. Details already changed on ${m.keepName} stay.`;
+}
+
+// The "Done — check again" button: only while the merge waits for things done by hand in SRP.
+export const canRecheck = (m: PersonMerge) => m.status === 'WAITING' && m.code === 'WAITING_FOR_SRP_BY_HAND';
+
+export function checkedText(m: PersonMerge, now: Date): string {
+  return m.byHandCheckedAt
+    ? `SRP last checked ${agoText(m.byHandCheckedAt, now)} and still found these.`
+    : 'SRP has not checked yet. Do the things below in SRP, then press Done — check again.';
+}
+
+// cluster-notebook's words, then the activity it is about (none for Books and Courses, registration or SRP's own count).
+export function byHandLines(b: MergeByHandItem): string[] {
+  return b.activity ? [b.message, entryName(b.activity, b.studyItemTitle)] : [b.message];
 }
