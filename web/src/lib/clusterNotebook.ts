@@ -29,8 +29,8 @@ export type {
   Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson, ActivityChange, ActivityChangeKind, ActivityChangeStatus, ActivityRole, StudyItem,
   CompleteInput, CreateInput, CorrectInput,
 } from './clusterNotebook/activities';
-export { canMergePeople, getMergePreview } from './clusterNotebook/merge';
+export { canMergePeople, getMergePreview, startMerge, getPersonMerge } from './clusterNotebook/merge';
 export type {
   MergeActivity, MergeSource, MergeField, MergeActivityOutcome, MergeActivityEntry, MergeHouseholdOutcome, MergeHousehold,
-  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview,
+  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, PersonMergeStatus, MergeStep, PersonMerge,
 } from './clusterNotebook/merge';

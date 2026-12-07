@@ -1,5 +1,6 @@
 import { request } from './request';
 import type { Activity, ActivityRole } from './activities';
+import type { PersonDetailsPatch } from '../personEdit';
 
 // Merging two people (Q134, /admin/merge). Confirmed with cluster-notebook 2026-12-06 (their #323): Administrator only
 // (FORBIDDEN otherwise), both people in one cluster. The preview only reads cluster-notebook's database, never SRP.
@@ -7,10 +8,16 @@ import type { Activity, ActivityRole } from './activities';
 // The activity as the preview names it (the same Activity object as elsewhere, only these fields selected).
 export type MergeActivity = Pick<Activity, 'id' | 'activityType' | 'title' | 'placeName' | 'localityName'>;
 
-// Only the basic details that differ. `field` is PersonDetailsPatch's name. Values are in personDetails' shapes:
+// Every basic detail (differs says which differ). `field` is PersonDetailsPatch's name. Values are in personDetails' shapes:
 // address a string, phones and emails lists, birthdate {date, estimated}, sex and devotionalHost enum names.
 export type MergeSource = 'KEEP' | 'REMOVE';
-export interface MergeField { field: string; keepValue: unknown; removeValue: unknown; suggested: MergeSource; sentToSrp: boolean }
+export interface MergeField {
+  field: string; keepValue: unknown; removeValue: unknown; suggested: MergeSource; sentToSrp: boolean;
+  // Confirmed with cluster-notebook 2026-12-06 (their #329; owner: edit the final fields, even ones the same but wrong):
+  // all eight details are listed, in PersonDetailsPatch order; differs compares the values as given (phones and emails
+  // as exact lists). A matching one has equal values and suggested KEEP. Optional only so a missing one counts as differing.
+  differs?: boolean;
+}
 
 // One row per roster entry of the person being removed, newest first. studyItemTitle is null for the activity's own roster.
 export type MergeActivityOutcome = 'MOVE' | 'KEEPER_ALREADY_THERE' | 'BY_HAND';
@@ -48,7 +55,7 @@ export interface MergePreview {
 
 const ACTIVITY = 'activity { id activityType title placeName localityName }';
 const PREVIEW = `keepId removeId
-  fields { field keepValue removeValue suggested sentToSrp }
+  fields { field keepValue removeValue suggested sentToSrp differs }
   activities { ${ACTIVITY} studyItemTitle completed role coFacilitator outcome }
   household { outcome householdId message }
   localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }
@@ -64,4 +71,31 @@ export async function canMergePeople(): Promise<boolean> {
 export async function getMergePreview(keepId: string, removeId: string): Promise<MergePreview> {
   const query = `query MergePreview($keepId: String!, $removeId: String!) { mergePreview(keepId: $keepId, removeId: $removeId) { ${PREVIEW} } }`;
   return (await request<{ mergePreview: MergePreview }>(query, { keepId, removeId })).mergePreview;
+}
+
+// A started merge. keepName and removeName are as the preview showed them (before the patch); removeId is a plain id,
+// since the person removed is gone at the end. steps are empty until the worker plans the merge.
+export type PersonMergeStatus = 'PENDING' | 'RUNNING' | 'WAITING' | 'DONE' | 'PARTLY_DONE' | 'FAILED' | 'ABANDONED';
+// In order: KEEPER_DETAILS, ROSTER_MOVE (one per roster entry), HOUSEHOLD, BY_HAND, SRP_DELETE, LOCAL_MOVE.
+export interface MergeStep { kind: string; done: boolean; error: string | null }
+export interface PersonMerge {
+  id: string; keepId: string; removeId: string; keepName: string; removeName: string; status: PersonMergeStatus;
+  code: string | null; message: string | null; steps: MergeStep[]; srpChanged: boolean; requestedAt: string; finishedAt: string | null;
+}
+const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt';
+
+// All or nothing: refuses with STALE (anything the preview showed has changed), a blocker's code, or
+// updatePersonDetails' codes for the patch, and then nothing is applied. `keeper` is applied to the person kept as an
+// ordinary edit; null changes nothing. Only queues work for the worker.
+export async function startMerge(keepId: string, removeId: string, token: string, keeper: PersonDetailsPatch | null): Promise<PersonMerge> {
+  const query = `mutation StartMerge($keepId: String!, $removeId: String!, $token: String!, $keeper: PersonDetailsPatch) {
+    startMerge(keepId: $keepId, removeId: $removeId, token: $token, keeper: $keeper) { ${MERGE} }
+  }`;
+  return (await request<{ startMerge: PersonMerge }>(query, { keepId, removeId, token, keeper })).startMerge;
+}
+
+// Null for someone who isn't an Administrator, or an unknown id. Reads cluster-notebook's database only.
+export async function getPersonMerge(id: string): Promise<PersonMerge | null> {
+  const query = `query PersonMerge($id: String!) { personMerge(id: $id) { ${MERGE} } }`;
+  return (await request<{ personMerge: PersonMerge | null }>(query, { id })).personMerge;
 }

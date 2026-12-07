@@ -1075,9 +1075,12 @@ A stopgap before timed reads (Q77). Administrator only: a CSO gets FORBIDDEN on 
 Administrators only (`canMergePeople: Boolean!`, a top-level Query field; FORBIDDEN otherwise), both people in one cluster.
 `mergePreview(keepId, removeId): MergePreview!` (errors FORBIDDEN, NOT_FOUND) only reads cluster-notebook's database and never
 asks SRP; reasons not to merge come back as `blockers`, not errors. It lists:
-- **fields**: only the basic details that differ (`field` is PersonDetailsPatch's name), with `keepValue` and `removeValue`
-  in personDetails' shapes (address a string, phones and emails lists, birthdate `{date, estimated}`, sex and devotionalHost
-  enum names), `suggested` (KEEP or REMOVE) and `sentToSrp`;
+- **fields**: all eight basic details, in order firstName, familyName, sex, birthdate, address, phones, emails,
+  devotionalHost (`field` is PersonDetailsPatch's name), with `keepValue` and `removeValue` in personDetails' shapes
+  (address a string, phones and emails lists, birthdate `{date, estimated}`, sex and devotionalHost enum names),
+  `suggested` (KEEP or REMOVE), `sentToSrp` and `differs` (their #329: the values compared as given, phones and emails
+  as exact lists; a matching one has suggested KEEP). The owner wants every final detail editable, even one that is the
+  same for both but wrong;
 - **activities**: one row per roster entry of the person removed, newest first, with the `activity`, `studyItemTitle`
   (null for the activity's own roster), role and outcome (MOVE, KEEPER_ALREADY_THERE, BY_HAND);
 - **household**: the outcome for the person removed (the keeper always keeps their own household);
@@ -1092,5 +1095,6 @@ if anything the preview showed has changed, a blocker's code, or updatePersonDet
 KEEPER_DETAILS, ROSTER_MOVE (one per roster entry), HOUSEHOLD, BY_HAND, SRP_DELETE, LOCAL_MOVE. A merge where neither
 person is in SRP, or only the keeper is, has only LOCAL_MOVE. FAILED means nothing changed in SRP. PARTLY_DONE means SRP
 took at least one step. Both can be retried. WAITING is the wait for by-hand items: the worker checks once by itself, then
-only when an Administrator asks (`recheckMerge`). `abandonMerge` works in any status but RUNNING and DONE (NOT_ABANDONABLE),
+only when an Administrator asks (`recheckMerge`). `retryMerge(id)` (their #327) is allowed for FAILED or PARTLY_DONE (NOT_RETRYABLE otherwise). A merge that needs SRP
+stays PENDING with code SRP_CANNOT_TAKE_YET until the worker's SRP steps land. `abandonMerge` works in any status but RUNNING and DONE (NOT_ABANDONABLE),
 and once SRP has changed it leaves SRP part-way. `PersonMerge` keeps `keepName` and `removeName` from the start.
