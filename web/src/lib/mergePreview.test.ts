@@ -5,7 +5,7 @@ import { needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEn
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
   ({ activity, studyItemTitle: null, completed: false, role: 'PARTICIPANT', coFacilitator: false, outcome: 'MOVE', ...over });
-const none: MergeLocalData = { roles: 0, hides: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false };
+const none: MergeLocalData = { roles: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false };
 
 describe('fieldLabel', () => {
   it('names each field the preview can list', () => {
@@ -87,8 +87,8 @@ describe('localDataLines', () => {
     expect(localDataLines(none)).toEqual(['Nothing else moves.']);
   });
   it('one line per kind, singular or plural, only the ones there are', () => {
-    expect(localDataLines({ ...none, roles: 1, hides: 2, cautions: 1, contacts: 3, linkedContacts: 1, items: 4, spaceRecords: 2, login: true })).toEqual([
-      '1 role', '2 hides', '1 caution', '3 contacts', "1 link as someone's contact", '4 items', '2 participation records', 'Their login',
+    expect(localDataLines({ ...none, roles: 1, cautions: 1, contacts: 3, linkedContacts: 1, items: 4, spaceRecords: 2, login: true })).toEqual([
+      '1 role', '1 caution', '3 contacts', "1 link as someone's contact", '4 items', '2 participation records', 'Their login',
     ]);
   });
   it('items both have keep the value of the person kept', () => {
@@ -308,7 +308,7 @@ describe('stepText', () => {
 describe('activities out of reach (Q150 C)', () => {
   const p = (over: Partial<MergePreview> = {}): MergePreview => ({
     keepId: 'k', removeId: 'r', fields: [], activities: [], household: { outcome: 'NONE', householdId: null, message: null },
-    localData: { roles: 0, hides: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false },
+    localData: { roles: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false },
     byHand: [], blockers: [], srpActivities: null, outOfReach: [], token: 't', ...over,
   });
   const checking = { status: 'PENDING' as const, requestedAt: '2026-12-07T10:00:00Z', startedAt: null, checkedAt: null, error: null };
