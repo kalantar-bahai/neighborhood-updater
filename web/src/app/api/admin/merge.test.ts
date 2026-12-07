@@ -200,3 +200,23 @@ describe('merges list, abandon and retry (step 3)', () => {
     expect(await res.json()).toEqual({ error: text, code });
   });
 });
+
+describe('check again (step 4)', () => {
+  it('asks SRP to check again', async () => {
+    vi.mocked(cn.recheckMerge).mockResolvedValue({ id: 'm1', code: 'WAITING_FOR_SRP' } as never);
+    const res = await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'recheck' }));
+    expect(await res.json()).toEqual({ merge: { id: 'm1', code: 'WAITING_FOR_SRP' } });
+    expect(cn.recheckMerge).toHaveBeenCalledWith('m1');
+  });
+  it('NOT_WAITING_BY_HAND says so', async () => {
+    vi.mocked(cn.recheckMerge).mockRejectedValue(new ClusterNotebookCodedError('x', 'NOT_WAITING_BY_HAND', 'x'));
+    const res = await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'recheck' }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("This merge isn't waiting for things done by hand any more. It has been refreshed.");
+  });
+  it('not an Administrator: nothing sent', async () => {
+    vi.mocked(cn.canMergePeople).mockResolvedValue(false);
+    expect((await merge.PATCH(send('admin/merge', 'PATCH', { id: 'm1', action: 'recheck' }))).status).toBe(403);
+    expect(cn.recheckMerge).not.toHaveBeenCalled();
+  });
+});

@@ -38,6 +38,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['LOCATION_NOT_FOUND', 400, "That place doesn't exist any more. Reload and try again."],
     ['NOT_A_PLACE', 400, 'People can only be moved to a locality or a neighbourhood in SRP.'],
     ['SELF_LOCKOUT', 409, "You can't end your own last admin role here."],
+    ['PART_OF_MERGE', 409, 'This change is part of a merge. Stop the merge under Merge people on the Admin page instead.'],
     ['UNKNOWN_ROLE', 400, "That role can't be given here."],
     ['ENTITY_REQUIRED', 400, 'Choose where the role applies.'],
     ['NOT_FOUND', 404, 'Not found.'],

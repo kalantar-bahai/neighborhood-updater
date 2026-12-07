@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { ClusterNotebookCodedError, abandonMerge, canMergePeople, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
+import { ClusterNotebookCodedError, abandonMerge, canMergePeople, recheckMerge, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
 import { parsePatch } from '@/lib/personEditBody';
 
 // Merging two people (Q134, /admin/merge): Administrators only (cluster-notebook's canMergePeople, not requireAdmin, which
 // also lets a CSO in). GET with no one named gives the clusters to search in; with keep and remove, the merge preview;
-// with id, a started merge; with merges=open (or all), the list, newest first. POST starts a merge; PATCH abandons or
-// retries one (step 3, #334). Reading only reads cluster-notebook's database, never SRP; starting
+// with id, a started merge; with merges=open (or all), the list, newest first. POST starts a merge; PATCH abandons,
+// retries (step 3, #334) or rechecks (step 4, #336) one. Reading only reads cluster-notebook's database, never SRP; starting
 // only queues work for the worker.
 const FORBIDDEN = 'Only an Administrator can merge people.';
 const NOT_FOUND = "One of these people wasn't found. Search again.";
@@ -37,6 +37,7 @@ function mergeError(e: unknown): NextResponse {
 const PATCH_REFUSED: Record<string, string> = {
   NOT_ABANDONABLE: "This merge can't be stopped now. It has been refreshed.",
   NOT_RETRYABLE: "This merge can't be tried again now. It has been refreshed.",
+  NOT_WAITING_BY_HAND: "This merge isn't waiting for things done by hand any more. It has been refreshed.",
 };
 
 export async function GET(req: NextRequest) {
@@ -80,14 +81,18 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// recheck: the "Done — check again" button (step 4, #336).
+const ACTIONS: Record<string, (id: string) => Promise<unknown>> = { abandon: abandonMerge, retry: retryMerge, recheck: recheckMerge };
+
 export async function PATCH(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   try {
     const refused = await gate();
     if (refused) return refused;
     const id = text(body.id);
-    if (!id || (body.action !== 'abandon' && body.action !== 'retry')) return NextResponse.json({ error: 'Missing merge or action' }, { status: 400 });
-    return NextResponse.json({ merge: body.action === 'abandon' ? await abandonMerge(id) : await retryMerge(id) });
+    const run = ACTIONS[body.action as string];
+    if (!id || !run) return NextResponse.json({ error: 'Missing merge or action' }, { status: 400 });
+    return NextResponse.json({ merge: await run(id) });
   } catch (e: unknown) {
     if (e instanceof ClusterNotebookCodedError && PATCH_REFUSED[e.code]) {
       return NextResponse.json({ error: PATCH_REFUSED[e.code], code: e.code }, { status: 409 });

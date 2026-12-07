@@ -3,7 +3,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { abandonMerge, canMergePeople, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from './merge';
+import { abandonMerge, canMergePeople, recheckMerge, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from './merge';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ describe('merge client (Q134)', () => {
 });
 
 describe('starting a merge (Q134 step 2)', () => {
-  const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt';
+  const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt byHandItems { kind activity { id activityType title placeName localityName } studyItemTitle message } byHandCheckedAt';
 
   test('startMerge sends both ids, the token and the keeper patch', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { startMerge: { id: 'm1' } } }));
@@ -70,7 +70,7 @@ describe('starting a merge (Q134 step 2)', () => {
 });
 
 describe('open merges, abandon and retry (Q134 step 3)', () => {
-  const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt';
+  const MERGE = 'id keepId removeId keepName removeName status code message steps { kind done error } srpChanged requestedAt finishedAt byHandItems { kind activity { id activityType title placeName localityName } studyItemTitle message } byHandCheckedAt';
 
   test('personMerges lists open merges by default', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personMerges: [{ id: 'm1' }] } }));
@@ -88,5 +88,15 @@ describe('open merges, abandon and retry (Q134 step 3)', () => {
     expect(await retryMerge('m1')).toEqual({ id: 'm1' });
     expect(body(1).q).toContain(`retryMerge(id: $id) { ${MERGE} }`);
     expect(body(1).vars).toEqual({ id: 'm1' });
+  });
+});
+
+describe('by hand in SRP (Q134 step 4)', () => {
+  test('recheckMerge sends the id', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { recheckMerge: { id: 'm1' } } }));
+    expect(await recheckMerge('m1')).toEqual({ id: 'm1' });
+    expect(body().vars).toEqual({ id: 'm1' });
+    expect(body().q).toContain('recheckMerge(id: $id) { id ');
+    expect(body().q).toContain('byHandItems { kind');
   });
 });

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { abandonText, activityEntryText, canAbandon, canRetry, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -196,11 +196,11 @@ function MergeView({ merge, onChange, onBack }: { merge: PersonMerge; onChange: 
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const act = async (action: 'abandon' | 'retry') => {
+  const act = async (action: 'abandon' | 'retry' | 'recheck') => {
     setBusy(true);
     setError('');
     const { data, error: failed } = await adminWrite('/api/admin/merge', 'PATCH', { id: merge.id, action },
-      action === 'abandon' ? 'Could not stop the merge' : 'Could not try again');
+      action === 'abandon' ? 'Could not stop the merge' : action === 'retry' ? 'Could not try again' : 'Could not ask SRP to check again');
     setBusy(false);
     setConfirmAbandon(false);
     if (failed) {
@@ -223,6 +223,20 @@ function MergeView({ merge, onChange, onBack }: { merge: PersonMerge; onChange: 
               {st.done ? '✓' : st.error ? '✗' : '○'} {stepText(st.kind)}{st.error ? `: ${st.error}` : ''}
             </div>
           ))}
+        </div>
+      )}
+      {canRecheck(merge) && (
+        <div style={{ border: '1px solid #fbd38d', background: '#fffaf0', borderRadius: 6, padding: 10, marginTop: 10 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#2d3748' }}>To do by hand in SRP</div>
+          <div style={{ ...MUTED, marginTop: 2 }}>{checkedText(merge, new Date())}</div>
+          {merge.byHandItems.map((b, i) => (
+            <div key={`${b.kind}:${i}`} style={{ fontSize: 14, borderTop: '1px solid #feebc8', padding: '6px 0', marginTop: 4, overflowWrap: 'anywhere' }}>
+              {byHandLines(b).map((line, j) => <div key={j} style={j ? { fontSize: 12, color: '#718096' } : undefined}>{line}</div>)}
+            </div>
+          ))}
+          <button type="button" disabled={busy} onClick={() => void act('recheck')} style={{ ...TALL_BTN, ...BLUE, marginTop: 8 }}>
+            {busy ? 'Asking SRP…' : 'Done — check again'}
+          </button>
         </div>
       )}
       {mergeOpen(merge) && <div style={{ ...MUTED, marginTop: 8 }}>This page checks again every 15 seconds.</div>}

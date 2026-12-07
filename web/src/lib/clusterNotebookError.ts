@@ -200,6 +200,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ITEM_TAG_IN_USE: { status: 409, message: null },
   ITEM_BAD_NEW_OPTION: { status: 400, message: null },
   ITEM_NEW_OPTION_NOT_ALLOWED: { status: 409, message: null },
+  // Confirmed with cluster-notebook 2026-12-06 (their #333): a merge's roster move can't be cancelled on its own.
+  PART_OF_MERGE: { status: 409, message: 'This change is part of a merge. Stop the merge under Merge people on the Admin page instead.' },
 };
 
 // Options let a route word its own 403 (`forbidden`), fill the "{name}" placeholder (`name`; "That person" when absent),

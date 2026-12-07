@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { abandonText, activityEntryText, canAbandon, canRetry, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import { abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -222,7 +222,7 @@ describe('typing a new value (owner: "the user should be able to edit the final 
 describe('mergeStatusText', () => {
   const m = (status: PersonMerge['status'], over: Partial<PersonMerge> = {}): PersonMerge => ({
     id: 'm1', keepId: 'k', removeId: 'r', keepName: 'Ada Example', removeName: 'Ben Example', status, code: null, message: null,
-    steps: [], srpChanged: false, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null, ...over,
+    steps: [], srpChanged: false, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null, byHandItems: [], byHandCheckedAt: null, ...over,
   });
   it('says what is happening in plain words', () => {
     expect(mergeStatusText(m('PENDING'))).toBe('Waiting to start.');
@@ -252,7 +252,7 @@ describe('mergeStatusText', () => {
 describe('what can be done with a merge', () => {
   const m = (status: PersonMerge['status'], srpChanged = false): PersonMerge => ({
     id: 'm1', keepId: 'k', removeId: 'r', keepName: 'Ada Example', removeName: 'Ben Example', status, code: null, message: null,
-    steps: [], srpChanged, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null,
+    steps: [], srpChanged, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null, byHandItems: [], byHandCheckedAt: null,
   });
   it('abandon: any status but running, done or abandoned', () => {
     expect((['PENDING', 'WAITING', 'FAILED', 'PARTLY_DONE'] as const).map(s => canAbandon(m(s)))).toEqual([true, true, true, true]);
@@ -265,6 +265,34 @@ describe('what can be done with a merge', () => {
   it('the abandon confirm says what is left behind', () => {
     expect(abandonText(m('PENDING'))).toBe('Stop merging Ben Example into Ada Example? Both stay as they are now, and nothing more is done. Details already changed on Ada Example stay.');
     expect(abandonText(m('PARTLY_DONE', true))).toBe('Stop merging Ben Example into Ada Example? SRP has already been partly changed and is left part-way: fix it by hand in SRP. Nothing more is done here.');
+  });
+});
+
+describe('by hand in SRP (step 4)', () => {
+  const m = (over: Partial<PersonMerge> = {}): PersonMerge => ({
+    id: 'm1', keepId: 'k', removeId: 'r', keepName: 'Ada Example', removeName: 'Ben Example', status: 'WAITING',
+    code: 'WAITING_FOR_SRP_BY_HAND', message: null, steps: [], srpChanged: true, requestedAt: '2026-12-06T10:00:00Z', finishedAt: null,
+    byHandItems: [], byHandCheckedAt: null, ...over,
+  });
+  it('check again only while waiting by hand', () => {
+    expect(canRecheck(m())).toBe(true);
+    expect(canRecheck(m({ code: 'SRP_CANNOT_TAKE_YET' }))).toBe(false);
+    expect(canRecheck(m({ status: 'RUNNING', code: 'WAITING_FOR_SRP_BY_HAND' }))).toBe(false);
+  });
+  it('waiting for SRP after a check', () => {
+    expect(mergeStatusText(m({ code: 'WAITING_FOR_SRP' }))).toBe('Checking with SRP…');
+  });
+  it('when SRP last checked', () => {
+    const now = new Date('2026-12-06T10:30:00Z');
+    expect(checkedText(m(), now)).toBe('SRP has not checked yet. Do the things below in SRP, then press Done — check again.');
+    expect(checkedText(m({ byHandCheckedAt: '2026-12-06T10:21:00Z' }), now)).toBe('SRP last checked 9 min ago and still found these.');
+  });
+  it('an item with its activity', () => {
+    const activity = { id: 'a1', activityType: 'cc' as const, title: 'Grade 2, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
+    expect(byHandLines({ kind: 'COMPLETED_FACILITATOR', activity, studyItemTitle: 'Grade 1', message: 'Change the facilitator in SRP.' }))
+      .toEqual(['Change the facilitator in SRP.', 'Grade 1, Westbrook']);
+    expect(byHandLines({ kind: 'SRP_STILL_LINKS', activity: null, studyItemTitle: null, message: 'SRP still links this person: 1 grade or book entry.' }))
+      .toEqual(['SRP still links this person: 1 grade or book entry.']);
   });
 });
 
