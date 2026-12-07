@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -92,9 +92,10 @@ function EditBox({ field, value, onChange }: { field: string; value: string; onC
   );
 }
 
-function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap, children }: {
+function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap, onCheckSrp, children }: {
   preview: MergePreview; choices: Record<string, MergeChoice>; edits: MergeEdits; errors: Record<string, string>;
   onChoose: (field: string, c: MergeChoice) => void; onEdit: (field: string, v: string) => void; onSwap: () => void;
+  onCheckSrp: () => void;
   children?: React.ReactNode;
 }) {
   const { fields, activities, household, localData, byHand, blockers } = preview;
@@ -140,8 +141,19 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
             <div key={b.code} style={{ fontSize: 13, color: '#2d3748', marginTop: 4 }}>
               {b.message}
               {b.code === 'KEEP_NOT_IN_SRP' && <> <button type="button" style={BTN} onClick={onSwap}>Swap them</button></>}
+              {b.code === 'SRP_ACTIVITIES_NOT_CHECKED' && srpCheckFailed(preview) && <> <button type="button" style={BTN} onClick={onCheckSrp}>Try again</button></>}
             </div>
           ))}
+          {preview.outOfReach.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#2d3748' }}>In SRP, in places this app doesn&apos;t read</div>
+              {outOfReachLines(preview.outOfReach).map((lines, i) => (
+                <div key={i} style={{ borderTop: '1px solid #fed7d7', padding: '4px 0', marginTop: 4 }}>
+                  {lines.map((l, j) => <div key={j} style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{l}</div>)}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {blockers.some(b => b.code === 'SAME_PERSON') ? null : (
@@ -302,6 +314,8 @@ function MergesList({ onOpen }: { onOpen: (m: PersonMerge) => void }) {
 }
 
 const POLL_MS = 15_000;
+// A check of someone's activities in SRP normally takes seconds.
+const SRP_POLL_MS = 5_000;
 
 export default function MergeClient() {
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -318,6 +332,11 @@ export default function MergeClient() {
   const [merge, setMerge] = useState<PersonMerge | null>(null);
   // Only the latest preview may show, so a slow early answer can't replace a newer one.
   const seq = useRef(0);
+  // People whose activities this page has asked SRP about (Q150 C), and the pair shown, for refresh.
+  const srpAsked = useRef(new Set<string>());
+  const keepRef = useRef<AdminPerson | null>(null);
+  const removeRef = useRef<AdminPerson | null>(null);
+  useEffect(() => { keepRef.current = keep; removeRef.current = remove; }, [keep, remove]);
 
   useEffect(() => {
     fetch('/api/admin/merge')
@@ -357,7 +376,39 @@ export default function MergeClient() {
     setPreview({ kind: 'ready', preview: data.preview });
     setChoices(defaultChoices(data.preview.fields));
     setEdits({});
+    // Owner's Q150 C (2026-12-07, via the coordinator): choosing the pair asks SRP once for the removed person's
+    // activities, to find any the merge can't move. Not again for the same person on this page, except on Try again.
+    if (needsSrpCheck(data.preview) && !srpAsked.current.has(r.individual.id)) {
+      srpAsked.current.add(r.individual.id);
+      void checkSrp(r.individual.id);
+    }
   };
+
+  const checkSrp = async (individualId: string) => {
+    const { error } = await adminWrite('/api/admin/merge/check-srp', 'POST', { individualId }, 'Could not ask SRP');
+    if (error) setStartError(error);
+    else void refresh();
+  };
+
+  // The same pair's preview again, keeping what has been chosen and typed. Reads cluster-notebook's database only.
+  const refresh = async () => {
+    if (!keepRef.current || !removeRef.current) return;
+    const n = seq.current;
+    const { data, error } = await adminRead(`/api/admin/merge?keep=${encodeURIComponent(keepRef.current.individual.id)}&remove=${encodeURIComponent(removeRef.current.individual.id)}`, 'Could not show what a merge would do');
+    if (n !== seq.current || error) return;
+    setPreview({ kind: 'ready', preview: data.preview });
+    setChoices(prev => ({ ...defaultChoices(data.preview.fields), ...prev }));
+  };
+
+  // While SRP is being asked about the removed person's activities, read the preview again until it has the answer.
+  const srpWaiting = preview.kind === 'ready' && needsSrpCheck(preview.preview) && !srpCheckFailed(preview.preview);
+  const refreshRef = useRef(refresh);
+  useEffect(() => { refreshRef.current = refresh; });
+  useEffect(() => {
+    if (!srpWaiting) return;
+    const t = setInterval(() => { void refreshRef.current(); }, SRP_POLL_MS);
+    return () => clearInterval(t);
+  }, [srpWaiting]);
 
   const pickKeep = (p: AdminPerson | null) => { setKeep(p); void load(p, remove); };
   const pickRemove = (p: AdminPerson | null) => { setRemove(p); void load(keep, p); };
@@ -432,6 +483,7 @@ export default function MergeClient() {
                 {preview.kind === 'error' && <div style={{ color: '#c53030', fontSize: 13 }}>{preview.message}</div>}
                 {preview.kind === 'ready' && (
                   <PreviewView preview={preview.preview} choices={choices} edits={edits} errors={fieldErrors} onSwap={swap} onChoose={choose}
+                    onCheckSrp={() => { if (remove) void checkSrp(remove.individual.id); }}
                     onEdit={(field, v) => { setEdits(prev => ({ ...prev, [field]: v })); setConfirming(false); }}>
                     {startError && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginTop: 12 }}>{startError}</div>}
                     {preview.preview.blockers.length === 0 && (confirming ? (

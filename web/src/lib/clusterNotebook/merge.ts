@@ -1,5 +1,6 @@
 import { request } from './request';
 import type { Activity, ActivityRole } from './activities';
+import type { PersonSrpActivities } from './people';
 import type { PersonDetailsPatch } from '../personEdit';
 
 // Merging two people (Q134, /admin/merge). Confirmed with cluster-notebook 2026-12-06 (their #323): Administrator only
@@ -44,13 +45,23 @@ export interface MergeLocalData {
 export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'REGISTRATION' | 'SRP_STILL_LINKS';
 export interface MergeByHandItem { kind: MergeByHandKind; activity: MergeActivity | null; studyItemTitle: string | null; message: string }
 
-// Codes: SAME_PERSON (comes alone, every other list empty), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (only the
+// Codes: SRP_ACTIVITIES_NOT_CHECKED, ACTIVITIES_OUT_OF_REACH (Q150 C), SAME_PERSON (comes alone, every other list empty), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (only the
 // removed person is in SRP: swap them), MERGE_OPEN, CHANGES_WAITING, REMOVE_IS_HOUSEHOLD_CONTACT, INVITATION_PENDING.
 export interface MergeBlocker { code: string; message: string }
+
+// Confirmed with cluster-notebook 2026-12-07 (their #339, owner's Q150 C): the removed person's activities, as SRP lists
+// them, in localities we don't read, which the merge can't move. type is cc, jyg or sc; role as SRP gives it.
+export interface MergeOutOfReachItem { title: string | null; role: string | null; completed: boolean; startDate: string | null; completedDate: string | null }
+export interface MergeOutOfReachActivity { type: string; locality: string | null; items: MergeOutOfReachItem[] }
 
 export interface MergePreview {
   keepId: string; removeId: string; fields: MergeField[]; activities: MergeActivityEntry[]; household: MergeHousehold;
   localData: MergeLocalData; byHand: MergeByHandItem[]; blockers: MergeBlocker[];
+  // The removed person's check of their activities in SRP (checkSrpActivities); null when they aren't in SRP, and before
+// the first check. Until it
+  // has a result the SRP_ACTIVITIES_NOT_CHECKED blocker is there; ACTIVITIES_OUT_OF_REACH while outOfReach isn't empty.
+  srpActivities: Pick<PersonSrpActivities, 'status' | 'requestedAt' | 'startedAt' | 'checkedAt' | 'error'> | null;
+  outOfReach: MergeOutOfReachActivity[];
   // Handed back to startMerge, which refuses with STALE if anything shown here has changed.
   token: string;
 }
@@ -63,6 +74,8 @@ const PREVIEW = `keepId removeId
   localData { roles hides cautions contacts linkedContacts items itemsBothHave spaceRecords login }
   byHand { kind ${ACTIVITY} studyItemTitle message }
   blockers { code message }
+  srpActivities { status requestedAt startedAt checkedAt error }
+  outOfReach { type locality items { title role completed startDate completedDate } }
   token`;
 
 export async function canMergePeople(): Promise<boolean> {

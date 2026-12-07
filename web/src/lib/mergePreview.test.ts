@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import type { MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
+import { needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -302,5 +302,39 @@ describe('stepText', () => {
       'Update the details of the person kept', 'Move an activity entry', 'Take the person removed out of their household',
       'Wait for the things to do by hand in SRP', 'Delete the person removed in SRP', 'Move the rest here and delete the person removed', 'OTHER',
     ]);
+  });
+});
+
+describe('activities out of reach (Q150 C)', () => {
+  const p = (over: Partial<MergePreview> = {}): MergePreview => ({
+    keepId: 'k', removeId: 'r', fields: [], activities: [], household: { outcome: 'NONE', householdId: null, message: null },
+    localData: { roles: 0, hides: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false },
+    byHand: [], blockers: [], srpActivities: null, outOfReach: [], token: 't', ...over,
+  });
+  const checking = { status: 'PENDING' as const, requestedAt: '2026-12-07T10:00:00Z', startedAt: null, checkedAt: null, error: null };
+  const notChecked = { code: 'SRP_ACTIVITIES_NOT_CHECKED', message: "Checking SRP for this person's activities…" };
+
+  it('asks SRP only for someone in SRP whose activities are not checked yet', () => {
+    expect(needsSrpCheck(p({ srpActivities: checking, blockers: [notChecked] }))).toBe(true);
+    // Before any check srpActivities is null; the blocker alone says one is needed (cluster-notebook #339 in local-test).
+    expect(needsSrpCheck(p({ srpActivities: null, blockers: [notChecked] }))).toBe(true);
+    expect(needsSrpCheck(p({ srpActivities: null, blockers: [] }))).toBe(false);
+    expect(needsSrpCheck(p({ srpActivities: { ...checking, status: 'DONE' }, blockers: [] }))).toBe(false);
+  });
+
+  it('a failed check can be asked again', () => {
+    expect(srpCheckFailed(p({ srpActivities: { ...checking, status: 'FAILED' }, blockers: [notChecked] }))).toBe(true);
+    expect(srpCheckFailed(p({ srpActivities: checking, blockers: [notChecked] }))).toBe(false);
+  });
+
+  it('lists each activity as SRP gives it, not read here', () => {
+    expect(outOfReachLines([{ type: 'sc', locality: 'Eastfield', items: [
+      { title: 'Book 1', role: 'FACILITATOR', completed: true, startDate: '2023-01-10', completedDate: '2023-04-02' },
+      { title: 'Book 2', role: 'PARTICIPANT', completed: false, startDate: '2023-05-01', completedDate: null },
+    ] }])).toEqual([[
+      'Book 1, study circle, Eastfield (not read here), facilitator, completed 2023-04',
+      'Book 2, study circle, Eastfield (not read here), started 2023-05',
+    ]]);
+    expect(outOfReachLines([{ type: 'cc', locality: null, items: [] }])).toEqual([["Children's class, (not read here)"]]);
   });
 });
