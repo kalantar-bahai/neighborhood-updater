@@ -1,24 +1,73 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { canMergePeople, getAdminClusters, getMergePreview } from '@/lib/clusterNotebook';
+import { ClusterNotebookCodedError, canMergePeople, getAdminClusters, getMergePreview, getPersonMerge, startMerge } from '@/lib/clusterNotebook';
+import { parsePatch } from '@/lib/personEditBody';
 
 // Merging two people (Q134, /admin/merge): Administrators only (cluster-notebook's canMergePeople, not requireAdmin, which
-// also lets a CSO in). With no one named it gives the clusters to search in; with keep and remove, the merge preview.
-// The preview only reads cluster-notebook's database; nothing is sent to SRP.
+// also lets a CSO in). GET with no one named gives the clusters to search in; with keep and remove, the merge preview;
+// with id, a started merge. POST starts a merge. Reading only reads cluster-notebook's database, never SRP; starting
+// only queues work for the worker.
 const FORBIDDEN = 'Only an Administrator can merge people.';
+const NOT_FOUND = "One of these people wasn't found. Search again.";
+// The preview's blockers; startMerge refuses with the first one, in cluster-notebook's words.
+const BLOCKERS = new Set(['SAME_PERSON', 'NOT_SAME_CLUSTER', 'BOTH_HAVE_LOGIN', 'KEEP_NOT_IN_SRP', 'MERGE_OPEN', 'CHANGES_WAITING', 'REMOVE_IS_HOUSEHOLD_CONTACT', 'INVITATION_PENDING']);
+// What a merge may change on the person kept: the details the preview compares.
+const KEEPER_FIELDS = new Set(['firstName', 'familyName', 'sex', 'birthdate', 'estimatedBirthYear', 'address', 'phones', 'emails', 'devotionalHost']);
+const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-export async function GET(req: NextRequest) {
+async function gate(): Promise<NextResponse | null> {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  if (!(await canMergePeople())) return NextResponse.json({ error: FORBIDDEN }, { status: 403 });
+  return null;
+}
+
+function mergeError(e: unknown): NextResponse {
+  if (e instanceof ClusterNotebookCodedError && e.code === 'STALE') {
+    return NextResponse.json({ error: 'Something changed since this preview. Look at it again before merging.', code: e.code }, { status: 409 });
+  }
+  if (e instanceof ClusterNotebookCodedError && BLOCKERS.has(e.code)) {
+    return NextResponse.json({ error: e.upstreamMessage, code: e.code }, { status: 409 });
+  }
+  return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { NOT_FOUND } });
+}
+
+export async function GET(req: NextRequest) {
   const keep = (req.nextUrl.searchParams.get('keep') ?? '').trim();
   const remove = (req.nextUrl.searchParams.get('remove') ?? '').trim();
+  const id = (req.nextUrl.searchParams.get('id') ?? '').trim();
   try {
-    if (!(await canMergePeople())) return NextResponse.json({ error: FORBIDDEN }, { status: 403 });
+    const refused = await gate();
+    if (refused) return refused;
+    if (id) {
+      const merge = await getPersonMerge(id);
+      return merge ? NextResponse.json({ merge }) : NextResponse.json({ error: 'That merge was not found.' }, { status: 404 });
+    }
     if (!keep && !remove) return NextResponse.json({ clusters: await getAdminClusters() });
     if (!keep || !remove) return NextResponse.json({ error: 'Choose both people.' }, { status: 400 });
     return NextResponse.json({ preview: await getMergePreview(keep, remove) });
   } catch (e: unknown) {
-    return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { NOT_FOUND: "One of these people wasn't found. Search again." } });
+    return mergeError(e);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  try {
+    const refused = await gate();
+    if (refused) return refused;
+    const keepId = text(body.keepId), removeId = text(body.removeId), token = text(body.token);
+    if (!keepId || !removeId || !token) return NextResponse.json({ error: 'Choose both people.' }, { status: 400 });
+    let keeper = null;
+    if (body.keeper != null) {
+      if (Object.keys(body.keeper).some(k => !KEEPER_FIELDS.has(k))) return NextResponse.json({ error: 'Wrong details to keep.' }, { status: 400 });
+      const parsed = parsePatch(body.keeper);
+      if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      keeper = parsed;
+    }
+    return NextResponse.json({ merge: await startMerge(keepId, removeId, token, keeper) });
+  } catch (e: unknown) {
+    return mergeError(e);
   }
 }
