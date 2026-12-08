@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -98,11 +98,13 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
   onCheckSrp: () => void;
   children?: React.ReactNode;
 }) {
-  const { fields, activities, household, localData, byHand, blockers, books } = preview;
-  const different = fields.filter(differs);
+  const { fields, activities, household, localData, byHand, blockers, books, records } = preview;
+  // Registration and the Bahá'í ID (#379) sit with the other details: Keep or Remove only.
+  const all = [...fields, ...records];
+  const different = all.filter(differs);
   // Shown and editable too (owner: "the user should be able to edit the final fields", e.g. a shared wrong address);
   // starts closed, and open while one of them is being typed or has a problem.
-  const same = fields.filter(f => !differs(f));
+  const same = all.filter(f => !differs(f));
   const [openSame, setOpenSame] = useState(false);
   const sameOpen = openSame || same.some(f => choices[f.field] === 'EDIT' || errors[f.field]);
   const row = (f: MergeField) => (
@@ -388,7 +390,7 @@ export default function MergeClient() {
     if (n !== seq.current) return;
     if (error) { setPreview({ kind: 'error', message: error }); return; }
     setPreview({ kind: 'ready', preview: data.preview });
-    setChoices(defaultChoices(data.preview.fields));
+    setChoices(defaultChoices([...data.preview.fields, ...data.preview.records]));
     setEdits({});
     // Owner's Q150 C (2026-12-07, via the coordinator): choosing the pair asks SRP once for the removed person's
     // activities, to find any the merge can't move. Not again for the same person on this page, except on Try again.
@@ -411,7 +413,7 @@ export default function MergeClient() {
     const { data, error } = await adminRead(`/api/admin/merge?keep=${encodeURIComponent(keepRef.current.individual.id)}&remove=${encodeURIComponent(removeRef.current.individual.id)}`, 'Could not show what a merge would do');
     if (n !== seq.current || error) return;
     setPreview({ kind: 'ready', preview: data.preview });
-    setChoices(prev => ({ ...defaultChoices(data.preview.fields), ...prev }));
+    setChoices(prev => ({ ...defaultChoices([...data.preview.fields, ...data.preview.records]), ...prev }));
   };
 
   // While SRP is being asked about the removed person's activities, read the preview again until it has the answer.
@@ -436,7 +438,8 @@ export default function MergeClient() {
     setStarting(true);
     setStartError('');
     const { data, error } = await adminWrite('/api/admin/merge', 'POST',
-      { keepId: p.keepId, removeId: p.removeId, token: p.token, keeper: keeperPatch(p.fields, choices, edits) }, 'Could not start the merge');
+      { keepId: p.keepId, removeId: p.removeId, token: p.token, keeper: keeperPatch(p.fields, choices, edits),
+        keeperRecords: keeperRecords(p.records, choices) }, 'Could not start the merge');
     setStarting(false);
     setConfirming(false);
     if (error) {

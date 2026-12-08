@@ -39,6 +39,7 @@ describe('merge client (Q134)', () => {
       'blockers { code message }',
       'srpActivities { status requestedAt startedAt checkedAt error }',
       'outOfReach { type locality items { title role completed startDate completedDate } }',
+      'records { field keepValue removeValue suggested sentToSrp differs }',
       'books { activityType studyItem title role completedDate copied byHandReason }',
       'token',
     ]) expect(q).toContain(part);
@@ -61,6 +62,19 @@ describe('starting a merge (Q134 step 2)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { startMerge: { id: 'm1' } } }));
     await startMerge('k', 'r', 't', null);
     expect(body().vars).toEqual({ keepId: 'k', removeId: 'r', token: 't', keeper: null });
+  });
+
+  test('startMerge sends the chosen registration and Bahá\'í ID only when there are some (#379)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { startMerge: { id: 'm1' } } }));
+    await startMerge('k', 'r', 't', null, { registration: { registered: true, date: '2001-02-03' }, bahaiId: null });
+    const { vars, q } = body();
+    expect(vars).toEqual({ keepId: 'k', removeId: 'r', token: 't', keeper: null, keeperRecords: { registration: { registered: true, date: '2001-02-03' }, bahaiId: null } });
+    expect(q).toContain('$keeperRecords: MergeKeeperRecords');
+    expect(q).toContain('keeper: $keeper, keeperRecords: $keeperRecords)');
+    mockFetch.mockClear();
+    await startMerge('k', 'r', 't', null, null);
+    expect(body().vars).not.toHaveProperty('keeperRecords');
+    expect(body().q).not.toContain('keeperRecords');
   });
 
   test('personMerge reads one merge', async () => {

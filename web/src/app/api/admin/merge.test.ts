@@ -103,13 +103,13 @@ describe('starting a merge (step 2)', () => {
     vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
     const res = await start(ok);
     expect(await res.json()).toEqual({ merge: { id: 'm1' } });
-    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', { firstName: 'Ben' });
+    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', { firstName: 'Ben' }, null);
   });
 
   it('no patch when the person kept keeps everything', async () => {
     vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
     await start({ ...ok, keeper: null });
-    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', null);
+    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', null, null);
   });
 
   it.each([
@@ -118,6 +118,10 @@ describe('starting a merge (step 2)', () => {
     ['an unknown field', { ...ok, keeper: { nickname: 'B' } }],
     ['items, which a merge does not choose', { ...ok, keeper: { items: [{ definitionId: 'd1', value: 'x' }] } }],
     ['a wrong value', { ...ok, keeper: { sex: 'OTHER' } }],
+    ['an unknown record', { ...ok, keeperRecords: { nickname: 'B' } }],
+    ['a registration without its flag', { ...ok, keeperRecords: { registration: { date: '2001-02-03' } } }],
+    ['a registration date that is not a date', { ...ok, keeperRecords: { registration: { registered: true, date: 'soon' } } }],
+    ["a Bahá'í ID that is not text", { ...ok, keeperRecords: { bahaiId: 7 } }],
   ])('refuses %s without sending', async (_, body) => {
     expect((await start(body)).status).toBe(400);
     expect(cn.startMerge).not.toHaveBeenCalled();
@@ -135,6 +139,25 @@ describe('starting a merge (step 2)', () => {
     const res = await start(ok);
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'Ben Example has an invitation waiting.', code: 'INVITATION_PENDING' });
+  });
+
+  it("sends the chosen registration and Bahá'í ID (#379)", async () => {
+    vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
+    const keeperRecords = { registration: { registered: true, date: '2001-02-03' }, bahaiId: null };
+    await start({ ...ok, keeperRecords });
+    expect(cn.startMerge).toHaveBeenCalledWith('k', 'r', 't', { firstName: 'Ben' }, keeperRecords);
+    await start({ ...ok, keeperRecords: { registration: null, bahaiId: 'X1' } });
+    expect(cn.startMerge).toHaveBeenLastCalledWith('k', 'r', 't', { firstName: 'Ben' }, { registration: null, bahaiId: 'X1' });
+  });
+
+  it.each([
+    ['REGISTRATION_DATE_REQUIRED', 'A registration needs its date. Choose the other registration, or set it in SRP by hand after the merge.'],
+    ['REGISTRATION_DATE_WITHOUT_REGISTRATION', 'A registration date needs a registration. Look at the preview again.'],
+  ])('%s is said in plain words', async (code, message) => {
+    vi.mocked(cn.startMerge).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'x'));
+    const res = await start(ok);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: message, code });
   });
 
   it("a patch refusal uses the edit form's words", async () => {

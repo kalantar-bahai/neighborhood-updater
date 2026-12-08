@@ -66,6 +66,15 @@ export interface MergeBook {
   copied: boolean; byHandReason: string | null;
 }
 
+// Confirmed with cluster-notebook 2026-12-07 (their #379, owner's Q158: only a merge sets these): the preview's
+// records list registration, then bahaiId, shaped like fields. registration's values are {registered, date} or null
+// (not registered); bahaiId's are text. startMerge's keeperRecords sets them on the person kept, at the end (step
+// KEEPER_RECORDS), after the person removed is deleted in SRP: a field left out keeps the keeper's value, null clears it.
+// Refusals: REGISTRATION_DATE_REQUIRED, REGISTRATION_DATE_WITHOUT_REGISTRATION. If they can't be sent, the merge stops
+// with code KEEPER_RECORDS_NOT_SENT and a message saying to set them in SRP by hand.
+export interface MergeRegistration { registered: boolean; date: string | null }
+export interface MergeKeeperRecords { registration?: MergeRegistration | null; bahaiId?: string | null }
+
 export interface MergePreview {
   keepId: string; removeId: string; fields: MergeField[]; activities: MergeActivityEntry[]; household: MergeHousehold;
   localData: MergeLocalData; byHand: MergeByHandItem[]; blockers: MergeBlocker[];
@@ -75,6 +84,7 @@ export interface MergePreview {
   srpActivities: Pick<PersonSrpActivities, 'status' | 'requestedAt' | 'startedAt' | 'checkedAt' | 'error'> | null;
   outOfReach: MergeOutOfReachActivity[];
   books: MergeBook[];
+  records: MergeField[];
   // Handed back to startMerge, which refuses with STALE if anything shown here has changed.
   token: string;
 }
@@ -89,6 +99,7 @@ const PREVIEW = `keepId removeId
   blockers { code message }
   srpActivities { status requestedAt startedAt checkedAt error }
   books { activityType studyItem title role completedDate copied byHandReason }
+  records { field keepValue removeValue suggested sentToSrp differs }
   outOfReach { type locality items { title role completed startDate completedDate } }
   token`;
 
@@ -120,11 +131,15 @@ const MERGE = `id keepId removeId keepName removeName status code message steps 
 // All or nothing: refuses with STALE (anything the preview showed has changed), a blocker's code, or
 // updatePersonDetails' codes for the patch, and then nothing is applied. `keeper` is applied to the person kept as an
 // ordinary edit; null changes nothing. Only queues work for the worker.
-export async function startMerge(keepId: string, removeId: string, token: string, keeper: PersonDetailsPatch | null): Promise<PersonMerge> {
-  const query = `mutation StartMerge($keepId: String!, $removeId: String!, $token: String!, $keeper: PersonDetailsPatch) {
-    startMerge(keepId: $keepId, removeId: $removeId, token: $token, keeper: $keeper) { ${MERGE} }
+// keeperRecords is left out of the request when none are chosen, so the keeper's registration and Bahá'í ID stay.
+export async function startMerge(keepId: string, removeId: string, token: string, keeper: PersonDetailsPatch | null,
+  keeperRecords: MergeKeeperRecords | null = null): Promise<PersonMerge> {
+  const records = keeperRecords != null;
+  const query = `mutation StartMerge($keepId: String!, $removeId: String!, $token: String!, $keeper: PersonDetailsPatch${records ? ', $keeperRecords: MergeKeeperRecords' : ''}) {
+    startMerge(keepId: $keepId, removeId: $removeId, token: $token, keeper: $keeper${records ? ', keeperRecords: $keeperRecords' : ''}) { ${MERGE} }
   }`;
-  return (await request<{ startMerge: PersonMerge }>(query, { keepId, removeId, token, keeper })).startMerge;
+  const vars = { keepId, removeId, token, keeper, ...(records ? { keeperRecords } : {}) };
+  return (await request<{ startMerge: PersonMerge }>(query, vars)).startMerge;
 }
 
 // Null for someone who isn't an Administrator, or an unknown id. Reads cluster-notebook's database only.

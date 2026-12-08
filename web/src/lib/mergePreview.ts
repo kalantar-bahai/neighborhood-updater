@@ -1,4 +1,4 @@
-import type { MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import type { MergeKeeperRecords, MergeRegistration, MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
 import { localToday } from './activityEdit';
 import { agoText } from './srpReads';
@@ -9,7 +9,10 @@ import { bookView, srpActivityEntries, type BookView } from './srpActivities';
 const FIELD_LABELS: Record<string, string> = {
   firstName: 'First name', familyName: 'Family name', sex: 'Sex', birthdate: 'Birthdate', address: 'Address',
   phones: 'Phones', emails: 'Emails', devotionalHost: 'Devotional host',
+  registration: 'Registration', bahaiId: "Bahá'í ID",
 };
+// The records only a merge sets (#379, Q158): Keep or Remove, never typed.
+const RECORDS = new Set(['registration', 'bahaiId']);
 export const fieldLabel = (field: string) => FIELD_LABELS[field] ?? field;
 
 const ENUM_TEXT: Record<string, Record<string, string>> = {
@@ -19,6 +22,10 @@ const ENUM_TEXT: Record<string, Record<string, string>> = {
 
 // A value as personDetails holds it. Not recorded (null, '' or an empty list) is a dash: never a made-up value.
 export function mergeValueText(field: string, value: unknown): string {
+  if (field === 'registration') {
+    const r = value as MergeRegistration | null;
+    return !r?.registered ? 'Not registered' : r.date ? `Registered ${r.date}` : 'Registered, no date';
+  }
   if (value == null || value === '' || (Array.isArray(value) && value.length === 0)) return '—';
   if (Array.isArray(value)) return value.map(String).join('\n');
   if (field === 'birthdate' && typeof value === 'object') {
@@ -96,6 +103,7 @@ export const differs = (f: MergeField) => f.differs !== false;
 
 // A detail that is the same for both can still be typed anew (a shared wrong address).
 export function choicesFor(f: MergeField): MergeChoice[] {
+  if (RECORDS.has(f.field)) return differs(f) ? ['KEEP', 'REMOVE'] : ['KEEP'];
   if (!Object.hasOwn(FIELD_LABELS, f.field)) return ['KEEP'];
   const out: MergeChoice[] = ['KEEP'];
   if (differs(f)) {
@@ -169,6 +177,18 @@ export function keeperPatch(fields: MergeField[], choices: Record<string, MergeC
   return Object.keys(patch).length ? patch : null;
 }
 
+// The registration and Bahá'í ID for startMerge: the person removed's value where it was chosen (null clears the
+// keeper's); null when the person kept keeps both.
+export function keeperRecords(records: MergeField[], choices: Record<string, MergeChoice>): MergeKeeperRecords | null {
+  const out: MergeKeeperRecords = {};
+  for (const f of records) {
+    if (choices[f.field] !== 'REMOVE' || !choicesFor(f).includes('REMOVE')) continue;
+    if (f.field === 'registration') out.registration = (f.removeValue as MergeRegistration | null) ?? null;
+    else if (f.field === 'bahaiId') out.bahaiId = (f.removeValue as string | null) ?? null;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 const ERROR_TO_FIELD: Partial<Record<keyof FormErrors, string>> = {
   firstName: 'firstName', sex: 'sex', birthdate: 'birthdate', birthYear: 'birthdate', estAge: 'birthdate', address: 'address',
 };
@@ -211,6 +231,7 @@ const STEPS: Record<string, string> = {
   BY_HAND: 'Wait for the things to do by hand in SRP',
   SRP_DELETE: 'Delete the person removed in SRP',
   LOCAL_MOVE: 'Move the rest here and delete the person removed',
+  KEEPER_RECORDS: "Set the registration and Bahá'í ID of the person kept in SRP",
 };
 export const stepText = (kind: string) => STEPS[kind] ?? kind;
 
