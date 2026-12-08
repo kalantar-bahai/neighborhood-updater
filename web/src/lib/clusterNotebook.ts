@@ -32,5 +32,5 @@ export type {
 export { canMergePeople, getMergePreview, startMerge, getPersonMerge, getPersonMerges, abandonMerge, retryMerge, recheckMerge } from './clusterNotebook/merge';
 export type {
   MergeActivity, MergeSource, MergeField, MergeActivityOutcome, MergeActivityEntry, MergeHouseholdOutcome, MergeHousehold,
-  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, MergeOutOfReachItem, MergeOutOfReachActivity, MergeBook, PersonMergeStatus, MergeStep, PersonMerge,
+  MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, MergeOutOfReachItem, MergeOutOfReachActivity, MergeBook, MergeRegistration, MergeKeeperRecords, PersonMergeStatus, MergeStep, PersonMerge,
 } from './clusterNotebook/merge';

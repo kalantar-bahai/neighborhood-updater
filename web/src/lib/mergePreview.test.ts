@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { MergeBook, MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
-import { bookLines, booksSummary, needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import { keeperRecords, bookLines, booksSummary, needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -296,11 +296,49 @@ describe('by hand in SRP (step 4)', () => {
   });
 });
 
+describe("registration and Bahá'í ID (#379)", () => {
+  const r = (field: string, keepValue: unknown, removeValue: unknown, suggested: 'KEEP' | 'REMOVE' = 'KEEP', differs = true): MergeField =>
+    ({ field, keepValue, removeValue, suggested, sentToSrp: false, differs });
+  const reg = (date: string | null) => ({ registered: true, date });
+
+  it('names them and shows their values', () => {
+    expect(fieldLabel('registration')).toBe('Registration');
+    expect(fieldLabel('bahaiId')).toBe("Bahá'í ID");
+    expect(mergeValueText('registration', reg('2001-02-03'))).toBe('Registered 2001-02-03');
+    expect(mergeValueText('registration', reg(null))).toBe('Registered, no date');
+    expect(mergeValueText('registration', { registered: false, date: null })).toBe('Not registered');
+    expect(mergeValueText('registration', null)).toBe('Not registered');
+    expect(mergeValueText('bahaiId', 'X-100')).toBe('X-100');
+    expect(mergeValueText('bahaiId', null)).toBe('—');
+  });
+
+  it('offers Keep, and Remove when they differ; never typing', () => {
+    expect(choicesFor(r('registration', null, reg('2001-02-03')))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(r('bahaiId', 'X-100', null))).toEqual(['KEEP', 'REMOVE']);
+    expect(choicesFor(r('bahaiId', 'X-100', 'X-100', 'KEEP', false))).toEqual(['KEEP']);
+    expect(defaultChoices([r('registration', null, reg('2001-02-03'), 'REMOVE')])).toEqual({ registration: 'REMOVE' });
+  });
+
+  it("sends the removed person's value only where it was chosen, and nothing when all are kept", () => {
+    const records = [r('registration', null, reg('2001-02-03')), r('bahaiId', 'X-100', null)];
+    expect(keeperRecords(records, { registration: 'KEEP', bahaiId: 'KEEP' })).toBeNull();
+    expect(keeperRecords(records, {})).toBeNull();
+    expect(keeperRecords(records, { registration: 'REMOVE', bahaiId: 'KEEP' })).toEqual({ registration: reg('2001-02-03') });
+    // Not recorded on the person removed: choosing it clears the keeper's.
+    expect(keeperRecords(records, { registration: 'KEEP', bahaiId: 'REMOVE' })).toEqual({ bahaiId: null });
+  });
+
+  it('ignores a Remove that is not offered (the same in both)', () => {
+    expect(keeperRecords([r('bahaiId', 'X-100', 'X-100', 'KEEP', false)], { bahaiId: 'REMOVE' })).toBeNull();
+  });
+});
+
 describe('stepText', () => {
   it('names each step', () => {
-    expect(['KEEPER_DETAILS', 'ROSTER_MOVE', 'HOUSEHOLD', 'BY_HAND', 'SRP_DELETE', 'LOCAL_MOVE', 'OTHER'].map(stepText)).toEqual([
+    expect(['KEEPER_DETAILS', 'ROSTER_MOVE', 'HOUSEHOLD', 'BY_HAND', 'SRP_DELETE', 'LOCAL_MOVE', 'KEEPER_RECORDS', 'OTHER'].map(stepText)).toEqual([
       'Update the details of the person kept', 'Move an activity entry', 'Take the person removed out of their household',
-      'Wait for the things to do by hand in SRP', 'Delete the person removed in SRP', 'Move the rest here and delete the person removed', 'OTHER',
+      'Wait for the things to do by hand in SRP', 'Delete the person removed in SRP', 'Move the rest here and delete the person removed',
+      "Set the registration and Bahá'í ID of the person kept in SRP", 'OTHER',
     ]);
   });
 });
@@ -309,7 +347,7 @@ describe('activities out of reach (Q150 C)', () => {
   const p = (over: Partial<MergePreview> = {}): MergePreview => ({
     keepId: 'k', removeId: 'r', fields: [], activities: [], household: { outcome: 'NONE', householdId: null, message: null },
     localData: { roles: 0, cautions: 0, contacts: 0, linkedContacts: 0, items: 0, itemsBothHave: 0, spaceRecords: 0, login: false },
-    byHand: [], blockers: [], srpActivities: null, outOfReach: [], books: [], token: 't', ...over,
+    byHand: [], blockers: [], srpActivities: null, outOfReach: [], books: [], records: [], token: 't', ...over,
   });
   const checking = { status: 'PENDING' as const, requestedAt: '2026-12-07T10:00:00Z', startedAt: null, checkedAt: null, error: null };
   const notChecked = { code: 'SRP_ACTIVITIES_NOT_CHECKED', message: "Checking SRP for this person's activities…" };

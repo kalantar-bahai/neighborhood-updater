@@ -1095,6 +1095,14 @@ asks SRP; reasons not to merge come back as `blockers`, not errors. It lists:
   words, `studyItem`, `title`, `role`, `completedDate`), each `copied` to the person kept or with a `byHandReason`.
   Records an activity keeps follow the roster moves and aren't listed. The preview sums them up as "Books and Courses
   records: N will be copied to the person kept; M to do by hand.";
+- **records** (their #379, owner's Q158: only a merge sets these): `registration` (values `{registered, date}`, or null
+  when not registered) and then `bahaiId` (text), shaped like `fields`. They aren't in PersonDetailsPatch. The merge page
+  shows them with the other details and offers only Keep, and Remove when they differ. `startMerge`'s
+  `keeperRecords: {registration, bahaiId}` carries the removed person's value where Remove was chosen; a field left out
+  keeps the keeper's, and null clears it. The app leaves `keeperRecords` out when both are kept. They are set at the end
+  (step KEEPER_RECORDS), after the person removed is deleted in SRP. Refusals REGISTRATION_DATE_REQUIRED and
+  REGISTRATION_DATE_WITHOUT_REGISTRATION; if they can't be sent, the merge stops with KEEPER_RECORDS_NOT_SENT and a
+  message saying to set them in SRP by hand;
 - **token**, handed back to `startMerge`.
 
 `startMerge(keepId, removeId, token, keeper: PersonDetailsPatch): PersonMerge!` is all or nothing. It refuses with STALE
