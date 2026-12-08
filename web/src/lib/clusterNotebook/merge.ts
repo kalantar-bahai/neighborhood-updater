@@ -43,9 +43,12 @@ export interface MergeLocalData {
 // activity and are always "check in SRP" (cluster-notebook can't see them); REGISTRATION only when the removed person is registered.
 // BOOK_RECORD (cluster-notebook #362): one per Books and Courses record the merge couldn't copy, with studyItemTitle
 // set and the role and reason in message; while the copy step is off, the single BOOKS_AND_COURSES item comes instead.
+// COMPLETED_ACTIVITY (cluster-notebook #367): a roster entry on an ended activity while moving those in SRP is off.
+// BAHAI_ID (#383): like REGISTRATION, no activity; listed only while the merge records gate (#381) is off.
+// Every kind is shown from its message (byHandLines), so a new one needs no change here beyond this list.
 // SRP_STILL_LINKS (on a started merge only): SRP's own check before the delete found the person still linked; its message
 // gives SRP's counts.
-export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'BOOK_RECORD' | 'REGISTRATION' | 'SRP_STILL_LINKS';
+export type MergeByHandKind = 'COMPLETED_FACILITATOR' | 'CO_TUTOR' | 'BOOKS_AND_COURSES' | 'BOOK_RECORD' | 'COMPLETED_ACTIVITY' | 'REGISTRATION' | 'BAHAI_ID' | 'SRP_STILL_LINKS';
 export interface MergeByHandItem { kind: MergeByHandKind; activity: MergeActivity | null; studyItemTitle: string | null; message: string }
 
 // Codes: SRP_ACTIVITIES_NOT_CHECKED, ACTIVITIES_OUT_OF_REACH (Q150 C), SAME_PERSON (comes alone, every other list empty), NOT_SAME_CLUSTER, BOTH_HAVE_LOGIN, KEEP_NOT_IN_SRP (only the
