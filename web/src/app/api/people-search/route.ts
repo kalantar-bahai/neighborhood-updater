@@ -16,7 +16,9 @@ export async function GET(req: NextRequest) {
   const limit = Number.isInteger(asked) && asked >= 1 ? Math.min(asked, PEOPLE_MORE) : PEOPLE_FIRST;
 
   try {
-    return NextResponse.json(await findPeople(search, limit));
+    // archived=1: an Administrator's or CSO's "Include archived" (owner's Q174); cluster-notebook ignores it for anyone else.
+    const archived = req.nextUrl.searchParams.get('archived') === '1';
+    return NextResponse.json(await findPeople(search, limit, archived));
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);
   }
