@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import { archiveConfirm, archivedNote, unarchiveConfirm } from '@/lib/archive';
+import { archiveConfirm, archiveDoneNote, archivedNote, unarchiveConfirm } from '@/lib/archive';
 import { individualDisplayName } from '@/lib/personName';
 import { sendArchive } from './api';
 import { btn } from './shared';
@@ -30,7 +30,7 @@ export function ArchiveField({ details, disabled, onChanged }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const [waiting, setWaiting] = useState('');
+  const [note, setNote] = useState('');
   if (!details.canArchive) return null;
 
   const name = individualDisplayName(details.individual);
@@ -39,14 +39,15 @@ export function ArchiveField({ details, disabled, onChanged }: {
   const off = disabled || busy;
 
   async function send() {
-    setBusy(true); setFailure(''); setWaiting('');
+    setBusy(true); setFailure(''); setNote('');
     try {
       const r = await sendArchive(details.individual.id, name, !archived);
       if (r.status === 'DONE') {
+        setNote(archiveDoneNote(r.code) ?? '');
         onChanged({ ...details, archivedAt: archived ? null : (r.finishedAt ?? new Date().toISOString()), archivedIn: archived ? null : 'HERE' });
       } else {
         // Someone in SRP: the worker carries it out (cluster-notebook's part C).
-        setWaiting(r.status === 'FAILED' ? (r.message ?? "This didn't finish.") : 'Requested. It finishes once SRP has it.');
+        setNote(r.status === 'FAILED' ? (r.message ?? "This didn't finish.") : 'Requested. It finishes once SRP has it.');
       }
     } catch (e: unknown) {
       setFailure(e instanceof Error ? e.message : archived ? "Couldn't unarchive this person" : "Couldn't archive this person");
@@ -77,7 +78,7 @@ export function ArchiveField({ details, disabled, onChanged }: {
           {archived ? 'Unarchive…' : 'Archive…'}
         </button>
       )}
-      {waiting && <div style={{ fontSize: 13, color: '#4a5568' }}>{waiting}</div>}
+      {note && <div style={{ fontSize: 13, color: '#4a5568' }}>{note}</div>}
       {failure && <div role="alert" style={ERROR}>{failure}</div>}
     </div>
   );

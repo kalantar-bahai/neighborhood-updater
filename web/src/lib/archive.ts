@@ -22,9 +22,16 @@ export function archivedNote(archivedAt: string, archivedIn: ArchivedIn | null):
   return archivedIn === 'SRP' ? `Archived ${date}, here and in SRP.` : `Archived ${date}.`;
 }
 
+/** Said after an archive that finished with a note (cluster-notebook #396); null when there is nothing to say. */
+export function archiveDoneNote(code: string | null): string | null {
+  return code === 'LOGIN_NOT_DELETED'
+    ? 'Archived. Their access is removed, but the sign-in service kept their login: delete it in the Clerk dashboard.'
+    : null;
+}
+
 // The archive route's wording for each refusal, keyed by cluster-notebook's code. The route fills "{name}" with the
 // name the page sent, or "This person", so a sentence may start with it.
-// No HAS_LOGIN: archiving removes access (owner's Q174).
+// No HAS_LOGIN: archiving removes access and ends roles (owner's Q174, cluster-notebook #396).
 export const ARCHIVE_MESSAGES: Partial<Record<string, string>> = {
   NOT_FOUND: 'Person not found.',
   ALREADY_ARCHIVED: '{name} is already archived.',
@@ -35,4 +42,7 @@ export const ARCHIVE_MESSAGES: Partial<Record<string, string>> = {
   MERGE_OPEN: '{name} is part of a merge that is under way. Finish or stop it under Merge people first.',
   ARCHIVE_OPEN: '{name} is already being archived or unarchived.',
   CONTACT_MUST_STAY: "{name} is their family's contact. Make someone else the contact first.",
+  // Confirmed with cluster-notebook 2026-12-08 (their #396): archiving removes access and ends roles.
+  SELF_LOCKOUT: "You can't archive yourself.",
+  CLERK_NOT_CONFIGURED: "The sign-in service isn't set up here, so access can't be removed. Nothing changed.",
 };

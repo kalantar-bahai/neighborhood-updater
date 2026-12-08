@@ -7,7 +7,8 @@ import { ARCHIVE_MESSAGES } from '@/lib/archive';
 // Archive (POST) or unarchive (DELETE) a person (owner's Q172), from the Admin page or the person page. Only an
 // Administrator or CSO of the person's cluster may, which cluster-notebook checks (PersonDetails.canArchive); this route
 // requires only a signed-in caller. `name` is the person's name as the page shows it, for the refusal text.
-const FORBIDDEN = "Only an Administrator or CSO of this person's cluster can archive or unarchive them.";
+// cluster-notebook #396: also refused when a CSO couldn't end one of the person's roles (as with Remove access).
+const FORBIDDEN = "You don't have permission to archive or unarchive this person. Only an Administrator or CSO of their cluster can, and a CSO only someone whose roles they could end.";
 
 async function run(req: NextRequest, send: (individualId: string) => Promise<unknown>): Promise<NextResponse> {
   const signedOut = await requireSignedIn();

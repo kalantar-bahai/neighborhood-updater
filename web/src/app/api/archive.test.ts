@@ -66,6 +66,6 @@ describe('person-archive (Q172)', () => {
     vi.mocked(cn.unarchivePerson).mockRejectedValue(new ClusterNotebookForbiddenError('Not authenticated.'));
     const res = await archive.DELETE(send('person-archive', 'DELETE', { individualId: 'i1' }));
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("Only an Administrator or CSO of this person's cluster can archive or unarchive them.");
+    expect((await res.json()).error).toBe("You don't have permission to archive or unarchive this person. Only an Administrator or CSO of their cluster can, and a CSO only someone whose roles they could end.");
   });
 });
