@@ -34,3 +34,5 @@ export type {
   MergeActivity, MergeSource, MergeField, MergeActivityOutcome, MergeActivityEntry, MergeHouseholdOutcome, MergeHousehold,
   MergeLocalData, MergeByHandKind, MergeByHandItem, MergeBlocker, MergePreview, MergeOutOfReachItem, MergeOutOfReachActivity, MergeBook, MergeRegistration, MergeKeeperRecords, PersonMergeStatus, MergeStep, PersonMerge,
 } from './clusterNotebook/merge';
+export { archivePerson, unarchivePerson } from './clusterNotebook/archive';
+export type { PersonArchive, ArchiveAction, ArchiveStatus, ArchivedIn } from './clusterNotebook/archive';

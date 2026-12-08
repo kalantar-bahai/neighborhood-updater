@@ -162,6 +162,7 @@ describe('getPersonDetails', () => {
     expect(q).toContain('ageCategory } estimatedAge');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
     expect(q).toContain('caution { warning reason setAt canEdit } canEditCaution');
+    expect(q).toContain('archivedAt archivedIn canArchive');
   });
 
   test('with no nucleus, sends a query that has no nucleusName at all', async () => {

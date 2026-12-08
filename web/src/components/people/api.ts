@@ -2,7 +2,7 @@ import type { AddressBook } from '@/lib/addressGroups';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
-import type { Caution, PersonDetails } from '@/lib/clusterNotebook';
+import type { Caution, PersonArchive, PersonDetails } from '@/lib/clusterNotebook';
 import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
 import type { EntryChoice } from '@/lib/itemEntries';
@@ -106,6 +106,12 @@ export async function saveCaution(nucleus: string | null, individualId: string, 
     : await sendJson('/api/person-caution', 'DELETE', { ...(nucleus === null ? {} : { nucleus }), individualId });
   const data = await readJson(res, set ? "Couldn't save the caution" : "Couldn't remove the caution");
   return set ? data.caution : null;
+}
+
+// Archive (true) or unarchive (false) a person (owner's Q172). `name` words a refusal; throws with the server's words.
+export async function sendArchive(individualId: string, name: string, archive: boolean): Promise<PersonArchive> {
+  const res = await sendJson('/api/person-archive', archive ? 'POST' : 'DELETE', { individualId, name });
+  return (await readJson(res, archive ? "Couldn't archive this person" : "Couldn't unarchive this person")).archive;
 }
 
 // Quick fill for an item of entries by year (cluster-notebook #206). Null when it can't be had (refused, offline or

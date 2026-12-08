@@ -126,6 +126,13 @@ describe('clusterNotebookErrorResponse', () => {
     expect(await res.json()).toEqual({ error: 'Nope.' });
   });
 
+  test.each(['ALREADY_ARCHIVED', 'NOT_ARCHIVED', 'IN_SRP_NOT_YET', 'ARCHIVE_OPEN', 'MERGE_OPEN', 'PERSON_ARCHIVED'])(
+    "archive refusal %s is a 409 in cluster-notebook's words unless a route rewords it", async code => {
+      const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', code, 'Their words.'));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: 'Their words.', code });
+    });
+
   test('fills {name} and keeps the code', async () => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', 'ALREADY_HAS_ACCESS', 'u'), { name: 'Ana Lopez' });
     expect(res.status).toBe(409);

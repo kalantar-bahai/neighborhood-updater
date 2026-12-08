@@ -13,7 +13,7 @@ import type { MergeKeeperRecords } from '@/lib/clusterNotebook';
 const FORBIDDEN = 'Only an Administrator can merge people.';
 const NOT_FOUND = "One of these people wasn't found. Search again.";
 // The preview's blockers; startMerge refuses with the first one, in cluster-notebook's words.
-const BLOCKERS = new Set(['SAME_PERSON', 'NOT_SAME_CLUSTER', 'BOTH_HAVE_LOGIN', 'KEEP_NOT_IN_SRP', 'MERGE_OPEN', 'CHANGES_WAITING', 'REMOVE_IS_HOUSEHOLD_CONTACT', 'INVITATION_PENDING']);
+const BLOCKERS = new Set(['SAME_PERSON', 'NOT_SAME_CLUSTER', 'BOTH_HAVE_LOGIN', 'KEEP_NOT_IN_SRP', 'MERGE_OPEN', 'CHANGES_WAITING', 'REMOVE_IS_HOUSEHOLD_CONTACT', 'INVITATION_PENDING', 'PERSON_ARCHIVED', 'ARCHIVE_OPEN']);
 // What a merge may change on the person kept: the details the preview compares.
 const KEEPER_FIELDS = new Set(['firstName', 'familyName', 'sex', 'birthdate', 'estimatedBirthYear', 'address', 'phones', 'emails', 'devotionalHost']);
 // The registration and Bahá'í ID a merge may set on the person kept (#379); a field left out keeps the keeper's value.
