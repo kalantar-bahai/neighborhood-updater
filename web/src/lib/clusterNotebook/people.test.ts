@@ -159,10 +159,10 @@ describe('getPersonDetails', () => {
     expect(q).toContain('homeNucleus { id name }');
     expect(q).toContain('addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }');
     expect(q).toContain('items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } display }');
-    expect(q).toContain('ageCategory } estimatedAge');
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
     expect(q).toContain('caution { warning reason setAt canEdit } canEditCaution');
     expect(q).toContain('archivedAt archivedIn canArchive');
+    expect(q).toContain('ageCategory household { id contact { id } members { id firstName familyName middleNames nickname } } } estimatedAge');
   });
 
   test('with no nucleus, sends a query that has no nucleusName at all', async () => {

@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { ARCHIVE_MESSAGES, archiveConfirm, archiveDoneNote, archivedNote, unarchiveConfirm } from './archive';
+import { ARCHIVE_MESSAGES, archiveConfirm, archiveDoneNote, archivedNote, newContactChoices, unarchiveConfirm } from './archive';
 
 describe('archiveConfirm', () => {
   test('says they leave lists, lose access and roles, and who can undo it (Q172, Q174)', () => {
@@ -44,5 +44,19 @@ describe('archiveDoneNote (cluster-notebook #396)', () => {
   test('nothing otherwise', () => {
     expect(archiveDoneNote(null)).toBeNull();
     expect(archiveDoneNote('SOMETHING_ELSE')).toBeNull();
+  });
+});
+
+describe('newContactChoices (CONTACT_MUST_STAY)', () => {
+  const m = (id: string, firstName: string) => ({ id, firstName, familyName: 'Lima', middleNames: null, nickname: null });
+  const household = { id: 'h1', contact: { id: 'a' }, members: [m('a', 'Ana'), m('b', 'Bea'), m('c', 'Caio')] };
+  test("the other members, when the person is their family's contact", () => {
+    expect(newContactChoices('a', household)).toEqual([{ id: 'b', name: 'Bea Lima' }, { id: 'c', name: 'Caio Lima' }]);
+  });
+  test('null when someone else is the contact, they live alone, or there is no household', () => {
+    expect(newContactChoices('b', household)).toBeNull();
+    expect(newContactChoices('a', { id: 'h2', contact: { id: 'a' }, members: [m('a', 'Ana')] })).toBeNull();
+    expect(newContactChoices('a', null)).toBeNull();
+    expect(newContactChoices('a', undefined)).toBeNull();
   });
 });

@@ -1,7 +1,8 @@
 import { request } from './request';
 import { PERSON_SUMMARY_SELECTION } from './types';
 import type { PersonSummary } from './types';
-import { HOUSEHOLD_PERSON_SELECTION } from './households';
+import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_PERSON_SELECTION } from './households';
+import type { ContactHousehold } from './households';
 import type { Household } from './households';
 import type { AgeCategory, PersonHide } from './people';
 import { PERMISSION_SET_SELECTION } from './permissions';
@@ -19,7 +20,9 @@ export async function getAdminClusters(): Promise<AdminCluster[]> {
   return data.adminClusters;
 }
 
-export interface AdminPerson { individual: PersonSummary; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
+export interface AdminPerson {
+  // household: selected only by getPeopleNotInSrp, to pick a new contact before archiving (owner's Q172).
+  individual: PersonSummary & { household?: ContactHousehold | null }; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
   // Confirmed with cluster-notebook 2026-11-24: the person's pending invitation, if any. Selected only by this admin search.
   pendingInvitation: { id: string; expiresAt: string } | null;
   // Confirmed with cluster-notebook 2026-12-01 (their #163): selected only by searchPeople, for the finder's second line
@@ -43,7 +46,8 @@ export interface AdminPerson { individual: PersonSummary; ageCategory: AgeCatego
 
 export type SrpPersonStatus = 'IN_SRP' | 'SCHEDULED' | 'NOT_GOING';
 
-const ADMIN_PERSON_SELECTION = `individual { ${PERSON_SUMMARY_SELECTION} } ageCategory placePath hasAccess pendingInvitation { id expiresAt }`;
+const ADMIN_PERSON_REST = 'ageCategory placePath hasAccess pendingInvitation { id expiresAt }';
+const ADMIN_PERSON_SELECTION = `individual { ${PERSON_SUMMARY_SELECTION} } ${ADMIN_PERSON_REST}`;
 
 // Confirmed with cluster-notebook 2026-11-24: allowed for an Administrator or a CSO of the cluster. Names repeat,
 // so every result carries ageCategory and placePath; later calls use the person's id.
@@ -65,7 +69,7 @@ export async function getPeopleNotInSrp(clusterName: string): Promise<AdminPerso
   const query = `
     query GetPeopleNotInSrp($clusterName: String!) {
       peopleNotInSrp(clusterName: $clusterName) {
-        ${ADMIN_PERSON_SELECTION} createdAt createdBy { ${PERSON_SUMMARY_SELECTION} } srpStatus srpStatusReason deleteRefusal
+        individual { ${PERSON_SUMMARY_SELECTION} ${CONTACT_HOUSEHOLD_SELECTION} } ${ADMIN_PERSON_REST} createdAt createdBy { ${PERSON_SUMMARY_SELECTION} } srpStatus srpStatusReason deleteRefusal
       }
     }
   `;

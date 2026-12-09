@@ -50,6 +50,7 @@ describe('admin client', () => {
     expect(q).toContain('individual {');
     expect(q).toContain('ageCategory placePath hasAccess pendingInvitation { id expiresAt }');
     expect(q).toContain('createdAt createdBy { ');
+    expect(q).toContain('household { id contact { id } members { id firstName familyName middleNames nickname } }');
     // cluster-notebook #251: the SRP status and whether this caller may delete them, only on this list.
     expect(q).toContain('srpStatus srpStatusReason deleteRefusal');
   });
