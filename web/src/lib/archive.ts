@@ -5,6 +5,11 @@ import { formatDate } from './people';
 // Archiving a person (owner's Q172 and Q174): the words the app shows. cluster-notebook's refusals are in
 // clusterNotebook/archive.ts.
 
+/** A name where an archived person stays listed in text (records, the log): "Ana Lima (archived)". */
+export function archivedName(name: string, archivedAt: string | null | undefined): string {
+  return archivedAt ? `${name} (archived)` : name;
+}
+
 /** The Archive… confirm: a question and what archiving does (owner's Q172, Q174). */
 export function archiveConfirm(name: string): [string, string] {
   return [`Archive ${name}?`,

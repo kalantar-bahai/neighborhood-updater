@@ -184,6 +184,10 @@ describe('namedPeople', () => {
     expect(namedPeople([p('Ana', 'Example'), p('Ben', 'Sample')])).toBe('Ana Example, Ben Sample');
     expect(namedPeople([])).toBe('');
   });
+  test('marks an archived person (Q172)', () => {
+    const ana = { id: 'a', firstName: 'Ana', familyName: 'Example', archivedAt: '2026-12-08T10:00:00Z' } as unknown as PersonSummary;
+    expect(namedPeople([ana])).toBe('Ana Example (archived)');
+  });
 });
 
 describe('recordFormChanged', () => {

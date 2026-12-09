@@ -103,7 +103,7 @@ export async function getRoleHoldersWithoutAccess(clusterName: string): Promise<
 
 // Confirmed with cluster-notebook 2026-11-25: `changes` is { field: { old, new } } (create: old null; delete: new null;
 // update: changed fields only). actor is null for the SRP sync, scripts, anything not done by a signed-in person.
-export interface LogEntry { id: string; occurredAt: string; actor: PersonSummary | null; mutation: string | null; entityType: string; entityId: string; changeType: string;
+export interface LogEntry { id: string; occurredAt: string; actor: (PersonSummary & { archivedAt?: string | null }) | null; mutation: string | null; entityType: string; entityId: string; changeType: string;
   changes: Record<string, { old: unknown; new: unknown }>;
   // Confirmed with cluster-notebook 2026-11-25: the place, person, invitation or account name (or a role/hide
   // description); null if the row is gone. The Log card's headline uses it.
@@ -120,7 +120,7 @@ export async function getChangeLog(clusterName: string, page?: { before: string;
   const query = `
     query GetChangeLog($clusterName: String!, $limit: Int!, $before: DateTime, $beforeId: String) {
       changeLog(clusterName: $clusterName, limit: $limit, before: $before, beforeId: $beforeId) {
-        id occurredAt actor { ${PERSON_SUMMARY_SELECTION} } mutation entityType entityId changeType changes entityName reason names
+        id occurredAt actor { ${PERSON_SUMMARY_SELECTION} archivedAt } mutation entityType entityId changeType changes entityName reason names
       }
     }
   `;

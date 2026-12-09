@@ -18,6 +18,9 @@ export type RosterPerson = {
   coFacilitator: boolean | null;
   completed: boolean | null;
   current: boolean | null;
+  // Confirmed with cluster-notebook 2026-12-08 (their #398, owner's Q172): set for an archived person, who stays on
+  // rosters, listed by name to anyone who may see the roster. Only their person page is limited to an Administrator or CSO.
+  archivedAt?: string | null;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -104,7 +107,7 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 // A grade, text or book, in SRP's order. Its `name` is what a change names it by.
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current } others outsideRegion total }';
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt } others outsideRegion total }';
 const CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `

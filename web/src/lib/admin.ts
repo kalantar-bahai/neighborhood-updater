@@ -2,6 +2,7 @@
 import type { AccountInfo, AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, Invitation, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
 import { AGE_LABELS, formatDate, refusalText, roleLabel } from './people';
 import { individualDisplayName } from './personName';
+import { archivedName } from './archive';
 
 // Names repeat, so a result shows age and the whole place path to tell two people apart.
 export function adminPersonLine(p: AdminPerson): string {
@@ -241,7 +242,7 @@ export const LOG_PAGE = 100;
 const LOG_ENTITY_WORD: Record<string, string> = { role_in_ne: 'role', person_hide: 'hide' };
 
 export function logHeadline(e: LogEntry): string {
-  const who = e.actor ? individualDisplayName(e.actor) : 'System';
+  const who = e.actor ? archivedName(individualDisplayName(e.actor), e.actor.archivedAt) : 'System';
   const what = e.entityName || `${LOG_ENTITY_WORD[e.entityType] ?? e.entityType} ${e.entityId}`;
   return `${who} · ${e.mutation ?? e.changeType} · ${what}`;
 }
