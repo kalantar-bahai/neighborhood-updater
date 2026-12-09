@@ -348,6 +348,9 @@ describe('logHeadline', () => {
   test('who, what, on what', () => {
     expect(logHeadline(entry())).toBe('Ben Okafor · grantRole · role r1');
   });
+  test('marks an archived actor (Q172)', () => {
+    expect(logHeadline(entry({ actor: { ...summary('Ben', 'Okafor'), archivedAt: '2026-12-08T10:00:00Z' } }))).toBe('Ben Okafor (archived) · grantRole · role r1');
+  });
   test('uses entityName when it is non-empty', () => {
     expect(logHeadline(entry({ entityName: 'Ana Lopez · CSO at Triangle' }))).toBe('Ben Okafor · grantRole · Ana Lopez · CSO at Triangle');
     expect(logHeadline(entry({ entityName: '' }))).toBe('Ben Okafor · grantRole · role r1');

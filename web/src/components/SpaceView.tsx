@@ -7,6 +7,7 @@ import { canRecord, namedLabel, namedPeople, shortDate } from '@/lib/participati
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
+import { ArchivedTag } from './ArchivedTag';
 
 interface Props {
   nucleus: string;
@@ -185,7 +186,7 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
             {people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one named yet.</div>}
             {people.map(p => (
               <div key={p.individual.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, minHeight: 36, alignItems: 'center', borderBottom: '1px solid #edf2f7', fontSize: 14, color: '#2d3748' }}>
-                <span>{individualDisplayName(p.individual)}</span>
+                <span>{individualDisplayName(p.individual)}{p.individual.archivedAt && <ArchivedTag />}</span>
                 <span style={{ fontSize: 12, color: '#718096', flexShrink: 0 }}>{p.records} of {space.people.recordCount}</span>
               </div>
             ))}

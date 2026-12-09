@@ -7,15 +7,16 @@ import type { PersonSummary } from './types';
 
 export type SpaceMode = 'EACH_TIME' | 'RUNNING';
 export interface SpaceKind { key: string; label: string }
-export interface ParticipationRecord { id: string; date: string; count: number; note: string | null; people: PersonSummary[]; createdAt: string; updatedAt: string }
+export interface ParticipationRecord { id: string; date: string; count: number; note: string | null; people: (PersonSummary & { archivedAt?: string | null })[]; createdAt: string; updatedAt: string }
 export interface ParticipationSpace {
   id: string; name: string; kind: string; mode: SpaceMode; createdAt: string; archivedAt: string | null;
   recordCount: number; total: number; latestRecord: ParticipationRecord | null;
 }
-interface SpacePeople { recordCount: number; people: { individual: PersonSummary; records: number }[] }
+interface SpacePeople { recordCount: number; people: { individual: PersonSummary & { archivedAt?: string | null }; records: number }[] }
 export type SpaceDetail = ParticipationSpace & { records: ParticipationRecord[]; people: SpacePeople };
 
-const SPACE_RECORD_SELECTION = `id date count note people { ${PERSON_SUMMARY_SELECTION} } createdAt updatedAt`;
+// archivedAt: archived people stay on records, marked (owner's Q172; confirmed with cluster-notebook 2026-12-08).
+const SPACE_RECORD_SELECTION = `id date count note people { ${PERSON_SUMMARY_SELECTION} archivedAt } createdAt updatedAt`;
 const SPACE_SELECTION = `id name kind mode createdAt archivedAt recordCount total latestRecord { ${SPACE_RECORD_SELECTION} }`;
 
 export async function getSpaceKinds(): Promise<SpaceKind[]> {
@@ -44,7 +45,7 @@ export async function getParticipationSpace(nucleusName: string, spaceId: string
         participationSpaces(includeArchived: true) {
           ${SPACE_SELECTION}
           records(limit: $limit, offset: $offset) { ${SPACE_RECORD_SELECTION} }
-          people(since: $since) { recordCount people { individual { ${PERSON_SUMMARY_SELECTION} } records } }
+          people(since: $since) { recordCount people { individual { ${PERSON_SUMMARY_SELECTION} archivedAt } records } }
         }
       }
     }

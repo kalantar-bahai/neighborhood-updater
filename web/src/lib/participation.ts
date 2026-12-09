@@ -1,5 +1,6 @@
 import type { ParticipationRecord, ParticipationSpace, PersonName, PersonSummary, SpaceKind, SpaceMode } from './clusterNotebook';
 import { individualDisplayName } from './personName';
+import { archivedName } from './archive';
 
 // Pure helpers for the Participation card and its routes.
 
@@ -173,8 +174,9 @@ export function countValid(count: number | null, named: number): boolean {
 }
 
 // Who came, for a record row: everyone can see the names, not only those who may open the editor.
-export function namedPeople(people: PersonName[]): string {
-  return people.map(individualDisplayName).join(', ');
+// An archived person stays named, marked (owner's Q172).
+export function namedPeople(people: (PersonName & { archivedAt?: string | null })[]): string {
+  return people.map(p => archivedName(individualDisplayName(p), p.archivedAt)).join(', ');
 }
 
 // The record form as typed. A backdrop tap must not throw away anything typed, so it closes the form only while

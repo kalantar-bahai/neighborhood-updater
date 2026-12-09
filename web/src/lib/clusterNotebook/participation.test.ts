@@ -29,6 +29,10 @@ describe('participation spaces', () => {
     expect(await getParticipationSpace('Alpha', 'zzz', '2026-09-04')).toBeNull();
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.query).toContain('participationSpaces(includeArchived: true)');
+    // Archived people stay on records, marked (Q172).
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toMatch(/note people \{ [^}]*\} placeSync \{ status code \} archivedAt \} createdAt/);
+    expect(q).toMatch(/people \{ individual \{ [^}]*\} placeSync \{ status code \} archivedAt \} records \}/);
     expect(body.variables).toEqual({ name: 'Alpha', since: '2026-09-04', limit: 20, offset: 0 });
   });
 

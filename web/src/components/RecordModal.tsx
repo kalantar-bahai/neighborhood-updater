@@ -7,6 +7,7 @@ import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, par
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import PersonSearch from './PersonSearch';
 import Modal from './Modal';
+import { archivedName } from '@/lib/archive';
 
 interface Props {
   nucleus: string;
@@ -32,7 +33,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
   }));
   const [date, setDate] = useState(initial.date);
   const [countText, setCountText] = useState(initial.countText);
-  const [picked, setPicked] = useState<Picked[]>(() => (record?.people ?? []).map(p => ({ id: p.id, name: individualDisplayName(p) })));
+  const [picked, setPicked] = useState<Picked[]>(() => (record?.people ?? []).map(p => ({ id: p.id, name: archivedName(individualDisplayName(p), p.archivedAt) })));
   const [note, setNote] = useState(initial.note);
   const [searching, setSearching] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);

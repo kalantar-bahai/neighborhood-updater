@@ -1177,6 +1177,10 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   search and the merge picker), the cluster `individuals` search, the address search, and the admin searchPeople,
   peopleNotInSrp, hiddenPeople and missing-from-SRP lists. Kept and marked with `archivedAt`: activity rosters and their
   study items, space records, the change log, and nucleus worker and role lists (roles stay until Q174).
+- Marked where they stay (issue #354), confirmed with cluster-notebook 2026-12-08: `RosterPerson.archivedAt` (their #398) on
+  activity rosters and study items' rosters, listed by name to anyone who may see the roster; `PersonSummary.archivedAt` on `ParticipationRecord.people` and `SpacePerson.individual` (listed to anyone
+  who may read the space) and on `LogEntry.actor`. The app shows an "Archived" tag on rosters and a space's people, and
+  "(archived)" after the name in record lines and the log.
 - Only an Administrator or CSO of their cluster can read an archived person; for anyone else `personDetails` is null.
 - `mergePreview` and `startMerge` refuse an archived person (`PERSON_ARCHIVED`) or one with an open archive
   (`ARCHIVE_OPEN`).

@@ -16,6 +16,7 @@ import { CommentText } from './people/CommentSegments';
 import { fetchDetails } from './people/api';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
+import { ArchivedTag } from './ArchivedTag';
 
 interface Props {
   nucleus: string;
@@ -51,7 +52,7 @@ function People({ roster, marks = false, onRemove, role }: { roster: Roster; mar
         const mark = marks && p.completed !== null ? (p.completed ? ' ✓' : ' ✗') : '';
         return (
           <div key={p.individualId ?? `srp-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: onRemove ? 44 : undefined }}>
-            <span>{name}{mark}</span>
+            <span>{name}{mark}{p.archivedAt && <ArchivedTag />}</span>
             {onRemove && p.individualId && (
               <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant')} title={removeLabel(name, role ?? 'participant')}
                 onClick={() => onRemove(p.individualId!)}>−</button>

@@ -20,7 +20,7 @@ const sent = () => {
   return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
 };
 
-const roster = '{ people { individualId firstName familyName coFacilitator completed current } others outsideRegion total }';
+const roster = '{ people { individualId firstName familyName coFacilitator completed current archivedAt } others outsideRegion total }';
 
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
@@ -82,7 +82,7 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
     await getActivity('a1');
     const { q } = lastCall();
-    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current }');
+    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current archivedAt }');
     expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId }');
     expect(q).toContain('changeKinds');
     expect(q).toContain('canAddPeopleNotInSrp');
