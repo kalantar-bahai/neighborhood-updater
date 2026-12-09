@@ -201,6 +201,14 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ITEM_BAD_NEW_OPTION: { status: 400, message: null },
   ITEM_NEW_OPTION_NOT_ALLOWED: { status: 409, message: null },
   // Confirmed with cluster-notebook 2026-12-06 (their #333): a merge's roster move can't be cancelled on its own.
+  // Confirmed with cluster-notebook 2026-12-08 (their #392, archive part A): archive and unarchive refusals, and the merge
+  // blockers they add. The archive route words them (ARCHIVE_MESSAGES in archive.ts); elsewhere cluster-notebook's text.
+  ALREADY_ARCHIVED: { status: 409, message: null },
+  NOT_ARCHIVED: { status: 409, message: null },
+  IN_SRP_NOT_YET: { status: 409, message: null },
+  ARCHIVE_OPEN: { status: 409, message: null },
+  MERGE_OPEN: { status: 409, message: null },
+  PERSON_ARCHIVED: { status: 409, message: null },
   PART_OF_MERGE: { status: 409, message: 'This change is part of a merge. Stop the merge under Merge people on the Admin page instead.' },
 };
 

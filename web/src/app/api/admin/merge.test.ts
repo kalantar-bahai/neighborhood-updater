@@ -141,6 +141,13 @@ describe('starting a merge (step 2)', () => {
     expect(await res.json()).toEqual({ error: 'Ben Example has an invitation waiting.', code: 'INVITATION_PENDING' });
   });
 
+  it.each(['PERSON_ARCHIVED', 'ARCHIVE_OPEN'])("archive blocker %s is shown in cluster-notebook's words", async code => {
+    vi.mocked(cn.startMerge).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'Ben Example is archived.'));
+    const res = await start(ok);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'Ben Example is archived.', code });
+  });
+
   it("sends the chosen registration and Bahá'í ID (#379)", async () => {
     vi.mocked(cn.startMerge).mockResolvedValue({ id: 'm1' } as never);
     const keeperRecords = { registration: { registered: true, date: '2001-02-03' }, bahaiId: null };

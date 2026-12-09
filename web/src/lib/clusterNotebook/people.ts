@@ -1,4 +1,5 @@
 import { request } from './request';
+import type { ArchivedIn } from './archive';
 import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from './types';
 import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
@@ -114,6 +115,10 @@ export interface PersonDetails extends PersonValues {
   // Confirmed with cluster-notebook 2026-12-02 (their #188): SRP's comment in pieces; definitionId null for text not
   // converted to an item. Null unless the caller is an Administrator or CSO of the cluster (so is srpComments).
   comment?: { segments: { text: string; definitionId: string | null }[] } | null;
+  // Confirmed with cluster-notebook 2026-12-08 (their #392, owner's Q172): archivedAt is null while active; archivedIn
+  // says whether SRP has archived them too; canArchive (an Administrator or CSO of the person's cluster) covers both
+  // archive and unarchive. Only those may read an archived person at all.
+  archivedAt?: string | null; archivedIn?: ArchivedIn | null; canArchive?: boolean;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -125,7 +130,8 @@ const PERSON_DETAILS_SELECTION = `
         contacts { id relationship name phone email } canEditContacts
         caution { ${CAUTION_SELECTION} } canEditCaution
         homeNucleus { id name }
-        comment { segments { text definitionId } }`;
+        comment { segments { text definitionId } }
+        archivedAt archivedIn canArchive`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

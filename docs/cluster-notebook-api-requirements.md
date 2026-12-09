@@ -1136,3 +1136,38 @@ once) and ACTIVITIES_OUT_OF_REACH (put the person kept on those activities in SR
 check blocker when SRP no longer has the person. The token changes with either, so an old preview is STALE. The owner
 (via the coordinator, 2026-12-07) approved asking SRP once when the preview for a pair opens: choosing two people to
 merge is a deliberate Administrator act.
+
+## Archiving people, confirmed with cluster-notebook 2026-12-08 (their PR #392, archive part A; issue #348, owner's Q172 and Q174)
+
+The app archives and unarchives from Edit details (`ArchiveField`), for those with `canArchive`, through
+`/api/person-archive`.
+
+
+- `archivePerson(individualId: String!): PersonArchive!` and `unarchivePerson(individualId: String!): PersonArchive!`.
+  Allowed for an Administrator or a CSO of the person's cluster (`PersonDetails.canArchive`, which covers both).
+  Whether the person can be archived right now comes back only as a refusal.
+- `PersonArchive { id individualId action: ARCHIVE|UNARCHIVE status: PENDING|RUNNING|WAITING|DONE|FAILED|ABANDONED code
+  message requestedAt finishedAt requestedBy: PersonSummary steps { kind done error } }`. For someone not in SRP it
+  is DONE at once, with no steps. Someone in SRP is refused with `IN_SRP_NOT_YET` until part C, which runs the SRP
+  steps in the worker.
+- Refusals: FORBIDDEN (also a CSO archiving someone with a role the CSO couldn't end), NOT_FOUND, ALREADY_ARCHIVED,
+  NOT_ARCHIVED, IN_SRP_NOT_YET, MAY_BE_IN_SRP, ON_ITS_WAY_TO_SRP, MERGE_OPEN, ARCHIVE_OPEN, CONTACT_MUST_STAY (make someone
+  else the contact first with `setHouseholdContact`), SELF_LOCKOUT (archiving yourself), CLERK_NOT_CONFIGURED. The app
+  words them in `ARCHIVE_MESSAGES` (`web/src/lib/archive.ts`).
+- Their #396 (owner's Q174): archivePerson ends every current role and removes access in the same call (accounts
+  disabled, pending invitations revoked, login deleted in Clerk); HAS_LOGIN is gone. If Clerk keeps the login the
+  archive still stands: DONE with code LOGIN_NOT_DELETED, which the app explains. unarchivePerson restores nothing
+  (household, roles, access). grantRole and inviteIndividual refuse an archived person with PERSON_ARCHIVED.
+- `includeArchived: Boolean = false` on findPeople and searchPeople (their #396); an archived result has
+  `individual.archivedAt` set. findPeople ignores it, per person, for anyone not an Administrator or CSO of that
+  person's cluster; searchPeople always honours it. The app shows the box only to those.
+- `PersonDetails` adds `archivedAt`, `archivedIn: HERE|SRP`, `canArchive: Boolean!` and `archive: PersonArchive` (the
+  open or latest request; null without canArchive). `archivedAt` is also on `PersonSummary` and `Individual`.
+- `archivedPeople` was removed in their #396; archived people are found through search with `includeArchived`.
+- Left out on their side for everyone: the nucleus People card, people counts, households lists, findPeople (Home
+  search and the merge picker), the cluster `individuals` search, the address search, and the admin searchPeople,
+  peopleNotInSrp, hiddenPeople and missing-from-SRP lists. Kept and marked with `archivedAt`: activity rosters and their
+  study items, space records, the change log, and nucleus worker and role lists (roles stay until Q174).
+- Only an Administrator or CSO of their cluster can read an archived person; for anyone else `personDetails` is null.
+- `mergePreview` and `startMerge` refuse an archived person (`PERSON_ARCHIVED`) or one with an open archive
+  (`ARCHIVE_OPEN`).
