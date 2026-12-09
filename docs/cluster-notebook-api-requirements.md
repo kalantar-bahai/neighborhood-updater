@@ -1165,6 +1165,11 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
 - `includeArchived: Boolean = false` on findPeople and searchPeople (their #396); an archived result has
   `individual.archivedAt` set. findPeople ignores it, per person, for anyone not an Administrator or CSO of that
   person's cluster; searchPeople always honours it. The app shows the box only to those.
+- New contact first (issue #352), confirmed with cluster-notebook 2026-12-08: the picker reads `PersonSummary.household
+  { id contact { id } members { … } }` on `personDetails.individual` and on peopleNotInSrp's `individual` (hidden people
+  already have it). `/api/person-archive` then calls `setHouseholdContact` itself before `archivePerson`. Its rule is
+  moving the person: an Administrator always; otherwise WRITE on their home nucleus or, with none, on any live nucleus in
+  their cluster, so a CSO of the person's cluster passes. Refusals: NOT_A_MEMBER, HOUSEHOLD_NOT_FOUND, FORBIDDEN.
 - `PersonDetails` adds `archivedAt`, `archivedIn: HERE|SRP`, `canArchive: Boolean!` and `archive: PersonArchive` (the
   open or latest request; null without canArchive). `archivedAt` is also on `PersonSummary` and `Individual`.
 - `archivedPeople` was removed in their #396; archived people are found through search with `includeArchived`.

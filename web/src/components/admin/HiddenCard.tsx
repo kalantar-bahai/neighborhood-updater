@@ -10,6 +10,7 @@ import { householdMove, type HouseholdMove } from '@/lib/households';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
 import CollapsibleCard from '../CollapsibleCard';
 import PlaceTree from './PlaceTree';
+import ArchiveConfirm from './ArchiveConfirm';
 import { useClusterList } from './useClusterList';
 import { BLUE, BTN, SMALL_BTN } from './styles';
 
@@ -30,6 +31,9 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [move, setMove] = useState<MoveForm | null>(null);
   const [busy, setBusy] = useState<Record<string, 'unhide' | 'move'>>({});
+  // The row whose Archive… confirm is open (owner's Q172), and a note left after an archive (a login Clerk kept).
+  const [archiving, setArchiving] = useState<string | null>(null);
+  const [archivedNote, setArchivedNote] = useState('');
 
   // Row whose Move form is open. A places reply for any other row (or after the form was closed) is dropped.
   const moveKey = useRef<string | null>(null);
@@ -112,6 +116,7 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
       onToggle={() => setOpen(o => !o)}
     >
       {loadError && <div style={{ color: '#c53030', fontSize: 13 }}>{loadError}</div>}
+      {archivedNote && <div role="status" style={{ fontSize: 13, color: '#4a5568', marginBottom: 6 }}>{archivedNote}</div>}
       {!hidden && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
       {hidden && hidden.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one is hidden in this cluster.</div>}
       {hidden && hidden.map(h => {
@@ -125,8 +130,12 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
             <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               <button type="button" disabled={rowBusy} onClick={() => unhide(h)} style={BTN}>{busy[key] === 'unhide' ? 'Unhiding…' : 'Unhide'}</button>
               <button type="button" disabled={rowBusy || move?.key === key} onClick={() => openMove(h)} style={BTN}>Move…</button>
-              <button type="button" disabled title="Coming later" style={{ ...BTN, opacity: 0.5, cursor: 'not-allowed' }}>Archive</button>
+              <button type="button" disabled={rowBusy || archiving === key} onClick={() => { closeMove(); setArchivedNote(''); setArchiving(key); }} style={BTN}>Archive…</button>
             </div>
+            {archiving === key && (
+              <ArchiveConfirm individualId={h.individual.id} name={individualDisplayName(h.individual)} household={h.individual.household} onCancel={() => setArchiving(null)}
+                onDone={note => { setArchiving(null); setArchivedNote(note ?? ''); void reload(); }} />
+            )}
             {move?.key === key && moveView(h, move, busy[key] === 'move')}
             {rowErrors[key] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[key]}</div>}
           </div>

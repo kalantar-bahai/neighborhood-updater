@@ -68,4 +68,27 @@ describe('person-archive (Q172)', () => {
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("You don't have permission to archive or unarchive this person. Only an Administrator or CSO of their cluster can, and a CSO only someone whose roles they could end.");
   });
+
+  it('POST with a new contact sets it first, then archives', async () => {
+    vi.mocked(cn.setHouseholdContact).mockResolvedValue({ id: 'h1' } as never);
+    vi.mocked(cn.archivePerson).mockResolvedValue(DONE as never);
+    const res = await archive.POST(send('person-archive', 'POST', { individualId: 'i1', name: 'Ana Lima', newContact: { householdId: 'h1', individualId: 'i2' } }));
+    expect(res.status).toBe(200);
+    expect(cn.setHouseholdContact).toHaveBeenCalledWith('h1', 'i2');
+    expect(vi.mocked(cn.setHouseholdContact).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(cn.archivePerson).mock.invocationCallOrder[0]);
+  });
+
+  it('a refused new contact stops before archiving', async () => {
+    vi.mocked(cn.setHouseholdContact).mockRejectedValue(new ClusterNotebookCodedError('x', 'NOT_A_MEMBER', 'raw'));
+    const res = await archive.POST(send('person-archive', 'POST', { individualId: 'i1', name: 'Ana Lima', newContact: { householdId: 'h1', individualId: 'i9' } }));
+    expect(res.status).toBe(409);
+    expect(cn.archivePerson).not.toHaveBeenCalled();
+  });
+
+  it('400 for a malformed new contact, without sending anything', async () => {
+    const res = await archive.POST(send('person-archive', 'POST', { individualId: 'i1', newContact: { householdId: 'h1' } }));
+    expect(res.status).toBe(400);
+    expect(cn.setHouseholdContact).not.toHaveBeenCalled();
+    expect(cn.archivePerson).not.toHaveBeenCalled();
+  });
 });

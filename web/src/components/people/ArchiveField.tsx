@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import { archiveConfirm, archiveDoneNote, archivedNote, unarchiveConfirm } from '@/lib/archive';
+import { archiveConfirm, archiveDoneNote, archivedNote, newContactChoices, unarchiveConfirm } from '@/lib/archive';
+import { NewContactPicker } from '../NewContactPicker';
 import { individualDisplayName } from '@/lib/personName';
 import { sendArchive } from './api';
 import { btn } from './shared';
@@ -31,17 +32,22 @@ export function ArchiveField({ details, disabled, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [note, setNote] = useState('');
+  const [newContact, setNewContact] = useState<string | null>(null);
   if (!details.canArchive) return null;
 
   const name = individualDisplayName(details.individual);
   const archived = Boolean(details.archivedAt);
   const [question, detail] = archived ? unarchiveConfirm(name) : archiveConfirm(name);
   const off = disabled || busy;
+  const household = details.individual.household;
+  const choices = archived ? null : newContactChoices(details.individual.id, household);
+  const ready = !choices || newContact !== null;
 
   async function send() {
     setBusy(true); setFailure(''); setNote('');
     try {
-      const r = await sendArchive(details.individual.id, name, !archived);
+      const r = await sendArchive(details.individual.id, name, !archived,
+        choices && household && newContact ? { householdId: household.id, individualId: newContact } : null);
       if (r.status === 'DONE') {
         setNote(archiveDoneNote(r.code) ?? '');
         onChanged({ ...details, archivedAt: archived ? null : (r.finishedAt ?? new Date().toISOString()), archivedIn: archived ? null : 'HERE' });
@@ -65,9 +71,10 @@ export function ArchiveField({ details, disabled, onChanged }: {
           style={{ ...BOX, border: `1px solid ${archived ? '#bee3f8' : '#feb2b2'}`, background: archived ? '#ebf8ff' : '#fff5f5' }}>
           <div style={{ fontWeight: 600 }}>{question}</div>
           <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>
+          {choices && <NewContactPicker name={name} choices={choices} value={newContact} disabled={off} onChange={setNewContact} />}
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button type="button" disabled={off} onClick={() => setConfirming(false)} style={btn('white', '#4a5568', '#cbd5e0')}>Cancel</button>
-            <button type="button" disabled={off} onClick={() => void send()} style={archived ? btn('#3182ce', 'white') : btn('#c53030', 'white')}>
+            <button type="button" disabled={off || !ready} onClick={() => void send()} style={archived ? btn('#3182ce', 'white') : btn('#c53030', 'white')}>
               {busy ? (archived ? 'Unarchiving…' : 'Archiving…') : (archived ? 'Unarchive' : 'Archive')}
             </button>
           </div>

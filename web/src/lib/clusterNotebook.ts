@@ -6,7 +6,7 @@ export type { ActivitySummary, ActivityType, LastUpdated, SrpAction, NamedCounts
 export { searchIndividuals, getNucleusPeople, getPersonDetails, updatePersonDetails, getNucleusId, moveIndividuals, getMoveContext, createIndividual, getNucleusWorkers, updateNucleusWorkers, hideIndividual, unhideIndividual, individualDisplayName, findPeople, checkSrpActivities } from './clusterNotebook/people';
 export type { AgeCategory, DevotionalHostRole, Participation, PersonHide, NucleusPerson, PersonDetails, PersonValues, MoveResult, MoveContext, PersonMatch, SrpActivitiesStatus, SrpActivityItem, SrpBookRecord, SrpActivityEntry, PersonSrpActivities } from './clusterNotebook/people';
 export { getNucleusHouseholds, createHousehold, addHouseholdMember, removeHouseholdMember, setHouseholdContact, retryHouseholdSrp, takeSrpHousehold } from './clusterNotebook/households';
-export type { HouseholdMember, HouseholdSrpState, Household } from './clusterNotebook/households';
+export type { HouseholdMember, HouseholdSrpState, Household, ContactHousehold } from './clusterNotebook/households';
 export { getMyPermissions, getAssignableRoleDetails } from './clusterNotebook/permissions';
 export type { PermissionSet, RoleGrant } from './clusterNotebook/permissions';
 export { getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getAdminClusters, searchPeople, getPeopleNotInSrp, deletePerson, getRoleHoldersWithoutAccess, getChangeLog, getIndividualRoles, getAdminPlaces, getAssignableRolesAt, grantRole, endRole, getHiddenPeople, getMe, inviteIndividual, resendInvitation, revokeInvitation, removeAccess, getInvitations, getAccounts } from './clusterNotebook/admin';

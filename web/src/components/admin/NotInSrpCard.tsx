@@ -7,6 +7,7 @@ import { adminPersonLine, adminPersonTags, createdNote, deletePersonConfirm, del
 import { individualDisplayName } from '@/lib/personName';
 import { PersonStatusDot } from '../SrpBadge';
 import CollapsibleCard from '../CollapsibleCard';
+import ArchiveConfirm from './ArchiveConfirm';
 import { INPUT, ROW_BTN, TAG } from './styles';
 
 const DANGER: React.CSSProperties = { ...ROW_BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' };
@@ -26,6 +27,9 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  // The row whose Archive… confirm is open (owner's Q172): archive is offered beside Delete…, and to everyone listed.
+  const [archiving, setArchiving] = useState<string | null>(null);
+  const [archivedNote, setArchivedNote] = useState('');
 
   // Latest read; an older read never overwrites a newer one.
   const readSeq = useRef(0);
@@ -71,6 +75,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
           {!people && <button type="button" onClick={() => void load()} style={ROW_BTN}>Try again</button>}
         </div>
       )}
+      {archivedNote && <div role="status" style={{ fontSize: 13, color: '#4a5568', marginBottom: 6 }}>{archivedNote}</div>}
       {!people && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
       {people && people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one here is missing from SRP.</div>}
       {people && people.length > 0 && (
@@ -103,10 +108,19 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
                 </div>
               </div>
             ) : p.deleteRefusal === null ? (
-              <div style={{ width: '100%' }}>
-                <button type="button" disabled={!!deleting} onClick={() => { setRowErrors(e => { const n = { ...e }; delete n[id]; return n; }); setConfirming(id); }} style={ROW_BTN}>Delete…</button>
+              <div>
+                <button type="button" disabled={!!deleting} onClick={() => { setRowErrors(e => { const n = { ...e }; delete n[id]; return n; }); setArchiving(null); setConfirming(id); }} style={ROW_BTN}>Delete…</button>
               </div>
             ) : null}
+            {archiving === id ? (
+              <ArchiveConfirm individualId={id} name={individualDisplayName(p.individual)} household={p.individual.household} onCancel={() => setArchiving(null)}
+                onDone={note => { setArchiving(null); setArchivedNote(note ?? ''); void load(); }} />
+            ) : confirming !== id && (
+              // Beside Delete… when that is offered.
+              <div>
+                <button type="button" disabled={!!deleting} onClick={() => { setConfirming(null); setArchivedNote(''); setArchiving(id); }} style={ROW_BTN}>Archive…</button>
+              </div>
+            )}
             {rowErrors[id] && <div style={{ width: '100%', color: '#c53030', fontSize: 13 }}>{rowErrors[id]}</div>}
           </div>
         );

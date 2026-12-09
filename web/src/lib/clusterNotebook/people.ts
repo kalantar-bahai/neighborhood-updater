@@ -2,7 +2,8 @@ import { request } from './request';
 import type { ArchivedIn } from './archive';
 import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from './types';
 import type { Individual, PersonSummary, PlaceSummary } from './types';
-import { HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
+import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
+import type { ContactHousehold } from './households';
 import type { Household } from './households';
 import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
@@ -96,7 +97,8 @@ export interface PersonValues {
 // SRP. fieldSync is the latest state per field; a field sent cleanly is left out.
 export interface PersonDetails extends PersonValues {
   // ageCategory: filled in when adding an entry by year (confirmed with cluster-notebook 2026-12-02, their #206).
-  individual: PersonSummary & { ageCategory?: AgeCategory | null }; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
+  // household: to pick a new contact before archiving them (owner's Q172).
+  individual: PersonSummary & { ageCategory?: AgeCategory | null; household?: ContactHousehold | null }; estimatedAge: number | null; isRegistered: boolean | null; registrationDate: string | null;
   srpComments: string | null; checks: PersonChecks | null;
   canEdit: boolean; srp: PersonValues | null; fieldSync: PersonFieldSync[];
   // Stage 4: what was recognised in the address, and where it is (the latest recorded for that building or street
@@ -122,7 +124,7 @@ export interface PersonDetails extends PersonValues {
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
-        individual { ${PERSON_SUMMARY_SELECTION} ageCategory } estimatedAge isRegistered registrationDate srpComments
+        individual { ${PERSON_SUMMARY_SELECTION} ageCategory ${CONTACT_HOUSEHOLD_SELECTION} } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field definitionId status code requestedAt }
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }

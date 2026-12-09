@@ -1,4 +1,5 @@
-import type { ArchivedIn } from './clusterNotebook';
+import type { ArchivedIn, ContactHousehold } from './clusterNotebook';
+import { individualDisplayName } from './personName';
 import { formatDate } from './people';
 
 // Archiving a person (owner's Q172 and Q174): the words the app shows. cluster-notebook's refusals are in
@@ -29,6 +30,14 @@ export function archiveDoneNote(code: string | null): string | null {
     : null;
 }
 
+/** Who could become their family's contact, when archiving the person would leave it without one (CONTACT_MUST_STAY):
+ * the other members, when the person is the contact of a household of more than one; else null. */
+export function newContactChoices(personId: string, household: ContactHousehold | null | undefined): { id: string; name: string }[] | null {
+  if (!household || household.contact?.id !== personId) return null;
+  const others = household.members.filter(m => m.id !== personId);
+  return others.length ? others.map(m => ({ id: m.id, name: individualDisplayName(m) })) : null;
+}
+
 // The archive route's wording for each refusal, keyed by cluster-notebook's code. The route fills "{name}" with the
 // name the page sent, or "This person", so a sentence may start with it.
 // No HAS_LOGIN: archiving removes access and ends roles (owner's Q174, cluster-notebook #396).
@@ -43,6 +52,9 @@ export const ARCHIVE_MESSAGES: Partial<Record<string, string>> = {
   ARCHIVE_OPEN: '{name} is already being archived or unarchived.',
   CONTACT_MUST_STAY: "{name} is their family's contact. Make someone else the contact first.",
   // Confirmed with cluster-notebook 2026-12-08 (their #396): archiving removes access and ends roles.
+  // Setting the new contact first (setHouseholdContact): their family changed meanwhile.
+  NOT_A_MEMBER: "{name}'s family changed. Close this and try again.",
+  HOUSEHOLD_NOT_FOUND: "{name}'s family changed. Close this and try again.",
   SELF_LOCKOUT: "You can't archive yourself.",
   CLERK_NOT_CONFIGURED: "The sign-in service isn't set up here, so access can't be removed. Nothing changed.",
 };

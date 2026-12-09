@@ -109,8 +109,10 @@ export async function saveCaution(nucleus: string | null, individualId: string, 
 }
 
 // Archive (true) or unarchive (false) a person (owner's Q172). `name` words a refusal; throws with the server's words.
-export async function sendArchive(individualId: string, name: string, archive: boolean): Promise<PersonArchive> {
-  const res = await sendJson('/api/person-archive', archive ? 'POST' : 'DELETE', { individualId, name });
+// newContact: the member to make their family's contact first (CONTACT_MUST_STAY).
+export async function sendArchive(individualId: string, name: string, archive: boolean,
+  newContact: { householdId: string; individualId: string } | null = null): Promise<PersonArchive> {
+  const res = await sendJson('/api/person-archive', archive ? 'POST' : 'DELETE', { individualId, name, ...(newContact ? { newContact } : {}) });
   return (await readJson(res, archive ? "Couldn't archive this person" : "Couldn't unarchive this person")).archive;
 }
 

@@ -25,6 +25,11 @@ export interface Household {
 const HOUSEHOLD_MEMBER_SELECTION = `${PERSON_NAME_SELECTION} inSrp`;
 export type WaitingPerson = { individualId: string; name: string; birthYear: number | null };
 
+// Just enough of a person's household to pick a new contact before archiving them (owner's Q172). Confirmed with
+// cluster-notebook 2026-12-08: PersonSummary.household is on personDetails.individual and AdminPerson.individual.
+export interface ContactHousehold { id: string; contact: { id: string } | null; members: PersonName[] }
+export const CONTACT_HOUSEHOLD_SELECTION = `household { id contact { id } members { ${PERSON_NAME_SELECTION} } }`;
+
 export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
 
 // A person's households are read together with the person; only id size contact members are used there.
