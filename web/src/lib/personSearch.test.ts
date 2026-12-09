@@ -5,9 +5,12 @@ const ind = { id: 'p1', firstName: 'Ada', middleNames: null, familyName: 'Exampl
 
 describe('personHit (#220)', () => {
   it('names the person and their nucleus', () => {
-    expect(personHit({ individual: ind, homeNucleus: { id: 'n1', name: 'Maple Court' } })).toEqual({ id: 'p1', name: 'Ada Example', where: 'Maple Court', nucleus: 'Maple Court' });
+    expect(personHit({ individual: ind, homeNucleus: { id: 'n1', name: 'Maple Court' } })).toEqual({ id: 'p1', name: 'Ada Example', where: 'Maple Court', nucleus: 'Maple Court', archived: false });
   });
   it('says "no nucleus" for someone in none', () => {
-    expect(personHit({ individual: ind, homeNucleus: null })).toEqual({ id: 'p1', name: 'Ada Example', where: 'no nucleus', nucleus: null });
+    expect(personHit({ individual: ind, homeNucleus: null })).toEqual({ id: 'p1', name: 'Ada Example', where: 'no nucleus', nucleus: null, archived: false });
+  });
+  it('marks an archived person (Q174)', () => {
+    expect(personHit({ individual: { ...ind, archivedAt: '2026-12-08T10:00:00Z' }, homeNucleus: null }).archived).toBe(true);
   });
 });

@@ -47,8 +47,12 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   // People too (#220): only those the user may open, a few first, then "More" for this search.
   const [moreFor, setMoreFor] = useState('');
   const peopleLimit = moreFor === addressQuery ? PEOPLE_MORE : PEOPLE_FIRST;
-  const peopleResult = usePeopleSearch(query, peopleLimit);
-  const peopleShown = peopleResult.forQuery === addressQuery ? peopleResult : null;
+  // "Include archived" (owner's Q174), for Administrators and CSOs: those with the Admin link. cluster-notebook decides,
+  // per person, who may see an archived one.
+  const [withArchived, setWithArchived] = useState(false);
+  const includeArchived = Boolean(onAdmin) && withArchived;
+  const peopleResult = usePeopleSearch(query, peopleLimit, includeArchived);
+  const peopleShown = peopleResult.forQuery === addressQuery && peopleResult.archived === includeArchived ? peopleResult : null;
   const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number } | null>(null);
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
@@ -169,7 +173,15 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
           </div>
           {addressQuery.length >= 2 && (
             <div aria-live="polite">
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', padding: '8px 4px 4px' }}>People</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 4px 4px' }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#4a5568' }}>People</span>
+                {onAdmin && (
+                  <label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#4a5568', minHeight: 44, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={withArchived} onChange={e => setWithArchived(e.target.checked)} style={{ width: 18, height: 18 }} />
+                    Include archived
+                  </label>
+                )}
+              </div>
               {peopleShown === null && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>Searching people…</div>}
               {peopleShown?.failed && <div style={{ fontSize: 12, color: '#c53030', padding: '2px 4px' }}>Couldn&apos;t search people.</div>}
               {peopleShown && !peopleShown.failed && peopleShown.people.length === 0 && <div style={{ fontSize: 12, color: '#718096', padding: '2px 4px' }}>No person matches.</div>}
@@ -178,7 +190,9 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
                 return (
                   <button key={hit.id} type="button" className="picker-item" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', minWidth: 0 }}
                     onClick={() => setOpenPerson({ id: hit.id, name: hit.name, nucleus: hit.nucleus, householdSize: m.individual.household?.size ?? 0 })}>
-                    <span style={{ display: 'block', fontSize: 14, color: '#2d3748' }}>{hit.name}</span>
+                    <span style={{ display: 'block', fontSize: 14, color: hit.archived ? '#718096' : '#2d3748' }}>
+                      {hit.name}{hit.archived && <span style={{ marginLeft: 6, fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px' }}>Archived</span>}
+                    </span>
                     <span style={{ display: 'block', fontSize: 12, color: '#718096', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>→ {hit.where}</span>
                   </button>
                 );

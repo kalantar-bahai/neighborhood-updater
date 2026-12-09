@@ -303,14 +303,17 @@ export async function unhideIndividual(individualId: string, nucleusName: string
 // Home's person search (#220). Confirmed with cluster-notebook 2026-12-02: every word typed must appear in the first
 // name, family name or nickname, ignoring case and accents; ordered by family name, then first name; only people the
 // caller may open (hidden people included); limit 1-50, `more` when there are more; under 2 characters, nothing.
-export interface PersonMatch { individual: PersonSummary & { household?: { size: number } | null }; homeNucleus: NucleusRef | null }
-export async function findPeople(search: string, limit: number): Promise<{ people: PersonMatch[]; more: boolean }> {
+// Confirmed with cluster-notebook 2026-12-08 (their #396, owner's Q174): includeArchived adds archived people, for an
+// Administrator or CSO of each one's cluster only (ignored, per person, for anyone else); archivedAt marks them.
+export interface PersonMatch { individual: PersonSummary & { household?: { size: number } | null; archivedAt?: string | null }; homeNucleus: NucleusRef | null }
+export async function findPeople(search: string, limit: number, includeArchived = false): Promise<{ people: PersonMatch[]; more: boolean }> {
   const query = `
-    query FindPeople($search: String!, $limit: Int) {
-      findPeople(search: $search, limit: $limit) { people { individual { ${PERSON_SUMMARY_SELECTION} household { size } } homeNucleus { id name } } more }
+    query FindPeople($search: String!, $limit: Int${includeArchived ? ', $includeArchived: Boolean' : ''}) {
+      findPeople(search: $search, limit: $limit${includeArchived ? ', includeArchived: $includeArchived' : ''}) { people { individual { ${PERSON_SUMMARY_SELECTION} household { size } archivedAt } homeNucleus { id name } } more }
     }
   `;
-  return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, { search, limit })).findPeople;
+  const vars = { search, limit, ...(includeArchived ? { includeArchived } : {}) };
+  return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, vars)).findPeople;
 }
 
 // Confirmed with cluster-notebook 2026-12-06 (their #315; issue #323): a person's activities as SRP lists them, from a

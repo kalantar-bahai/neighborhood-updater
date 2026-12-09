@@ -31,14 +31,21 @@ describe('people-search GET (#220)', () => {
     const matches = { people: [{ individual: { id: 'p1', firstName: 'Ada', familyName: 'Example' }, homeNucleus: { id: 'n1', name: 'Maple Court' } }], more: true };
     vi.mocked(cn.findPeople).mockResolvedValue(matches as never);
     const res = await GET(get('people-search', '?search=%20ada%20ex%20'));
-    expect(cn.findPeople).toHaveBeenCalledWith('ada ex', 5);
+    expect(cn.findPeople).toHaveBeenCalledWith('ada ex', 5, false);
     expect(await res.json()).toEqual(matches);
     await GET(get('people-search', '?search=ada&limit=50'));
-    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 50);
+    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 50, false);
     await GET(get('people-search', '?search=ada&limit=500'));
-    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 50);
+    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 50, false);
     await GET(get('people-search', '?search=ada&limit=x'));
-    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 5);
+    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 5, false);
+  });
+  it('archived=1 asks for archived people too; cluster-notebook decides per person who sees them (Q174)', async () => {
+    vi.mocked(cn.findPeople).mockResolvedValue({ people: [], more: false });
+    await GET(get('people-search', '?search=ada&archived=1'));
+    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 5, true);
+    await GET(get('people-search', '?search=ada&archived=0'));
+    expect(cn.findPeople).toHaveBeenLastCalledWith('ada', 5, false);
   });
   it('a server refusal is mapped, not a crash', async () => {
     vi.mocked(cn.findPeople).mockRejectedValue(new cn.ClusterNotebookForbiddenError('no'));

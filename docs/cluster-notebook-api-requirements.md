@@ -923,6 +923,10 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
 ## Home: search for a person, confirmed with cluster-notebook 2026-12-02 (issue #220)
 
 - `findPeople(search: String!, limit: Int = 10): PersonMatches!`, where `PersonMatches { people: [PersonMatch!]!, more: Boolean! }` and `PersonMatch { individual: PersonSummary!, homeNucleus: NucleusRef }` (null means no nucleus).
+- `findPeople(..., includeArchived: Boolean = false)` (their #396, owner's Q174; issue #350): archived people are left out
+  unless it's true, and then only for an Administrator or CSO of each one's cluster (ignored per person, no error, for
+  anyone else). An archived result has `individual.archivedAt` set. Home sends it from "Include archived", shown to
+  those with the Admin link.
   - Every word typed must appear in the first name, family name or nickname, ignoring case and accents.
   - Results are ordered by family name, then first name.
   - `limit` runs from 1 to 50, and `more` means there are more matches the caller may see.

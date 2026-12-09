@@ -357,7 +357,19 @@ describe('findPeople (#220)', () => {
     expect(body.variables).toEqual({ search: 'ada ex', limit: 5 });
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('findPeople(search: $search, limit: $limit) { people { individual {');
-    expect(q).toContain('household { size } } homeNucleus { id name } } more }');
+    expect(q).toContain('household { size } archivedAt } homeNucleus { id name } } more }');
+  });
+
+  test('includeArchived is sent only when asked for (Q174, cluster-notebook #396)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { findPeople: { people: [], more: false } } }));
+    await findPeople('ada', 5, true);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ search: 'ada', limit: 5, includeArchived: true });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('findPeople(search: $search, limit: $limit, includeArchived: $includeArchived)');
+    await findPeople('ada', 5);
+    const plain = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(plain.variables).toEqual({ search: 'ada', limit: 5 });
+    expect(plain.query).not.toContain('includeArchived');
   });
 });
 
