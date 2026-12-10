@@ -1,5 +1,6 @@
 import type { PermissionSet } from '@/lib/clusterNotebook';
 import { householdMove } from '@/lib/households';
+import { revealOnOpen } from '@/lib/reveal';
 import { RESIDENT, canEditRole, roleLabel, srpAtNote } from '@/lib/people';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
 import { btn, type Editing, type PendingMove } from './shared';
@@ -13,7 +14,7 @@ function confirmMove({ e, m, srpAt, saving, setPendingMove, finish }: {
 }) {
   const hm = householdMove(e.household, e.id);
   return (
-      <div style={{ border: '1px solid #bee3f8', background: '#ebf8ff', borderRadius: 6, padding: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div ref={revealOnOpen} style={{ border: '1px solid #bee3f8', background: '#ebf8ff', borderRadius: 6, padding: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div style={{ fontWeight: 600 }}>{m.kind === 'in' ? `Move ${e.name} here?` : `Move ${e.name} out of ${m.oldName}?`}</div>
         <div>{m.kind === 'in' ? `Lives in: ${e.placePath || 'not recorded'}` : `To: ${m.to.path}`}</div>
         {m.kind === 'in' && srpAtNote(srpAt) && <div>{srpAtNote(srpAt)}</div>}

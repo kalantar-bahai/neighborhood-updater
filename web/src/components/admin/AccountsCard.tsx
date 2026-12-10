@@ -5,6 +5,7 @@ import type { AccountInfo, AdminPerson } from '@/lib/clusterNotebook';
 import { adminWrite } from '@/lib/apiClient';
 import { accountInvitePerson, accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
+import { revealOnOpen } from '@/lib/reveal';
 import CollapsibleCard from '../CollapsibleCard';
 import { useClusterList } from './useClusterList';
 import { INPUT, ROW_BTN as BTN } from './styles';
@@ -58,7 +59,7 @@ export default function AccountsCard({ cluster, me, onInvite }: { cluster: strin
     const id = a.individual.id;
     const rowBusy = !!busy[id];
     return (
-      <div style={{ marginTop: 8, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div ref={revealOnOpen} style={{ marginTop: 8, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: 14, fontWeight: 600 }}>
           {removeAccessConfirm(individualDisplayName(a.individual))}
         </div>

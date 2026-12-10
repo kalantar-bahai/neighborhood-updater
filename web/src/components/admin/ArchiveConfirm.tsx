@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ContactHousehold, PersonArchive } from '@/lib/clusterNotebook';
 import { adminWrite } from '@/lib/apiClient';
 import { archiveConfirm, archiveDoneNote, newContactChoices } from '@/lib/archive';
+import { revealOnOpen } from '@/lib/reveal';
 import { NewContactPicker } from '../NewContactPicker';
 import { ROW_BTN } from './styles';
 
@@ -36,7 +37,7 @@ export default function ArchiveConfirm({ individualId, name, household, onDone, 
   };
 
   return (
-    <div style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div ref={revealOnOpen} style={{ width: '100%', boxSizing: 'border-box', marginTop: 6, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontWeight: 600, fontSize: 14 }}>{question}</div>
       <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>
       {choices && <NewContactPicker name={name} choices={choices} value={newContact} disabled={busy} onChange={setNewContact} />}

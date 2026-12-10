@@ -3,6 +3,7 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import { archiveConfirm, archiveDoneNote, archivedNote, newContactChoices, unarchiveConfirm } from '@/lib/archive';
 import { NewContactPicker } from '../NewContactPicker';
 import { individualDisplayName } from '@/lib/personName';
+import { revealOnOpen } from '@/lib/reveal';
 import { sendArchive } from './api';
 import { btn } from './shared';
 
@@ -67,7 +68,7 @@ export function ArchiveField({ details, disabled, onChanged }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid #e2e8f0', paddingTop: 12 }}>
       {confirming ? (
         // Scrolled into view on opening: at the end of a long form it would open below the fold on a phone.
-        <div ref={el => el?.scrollIntoView({ block: 'nearest' })}
+        <div ref={revealOnOpen}
           style={{ ...BOX, border: `1px solid ${archived ? '#bee3f8' : '#feb2b2'}`, background: archived ? '#ebf8ff' : '#fff5f5' }}>
           <div style={{ fontWeight: 600 }}>{question}</div>
           <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>

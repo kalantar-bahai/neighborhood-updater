@@ -5,6 +5,7 @@ import type { AdminPerson } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { adminPersonLine, adminPersonTags, createdNote, deletePersonConfirm, deleteRefusalText, findPeople, srpStatusLabel } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
+import { revealOnOpen } from '@/lib/reveal';
 import { PersonStatusDot } from '../SrpBadge';
 import CollapsibleCard from '../CollapsibleCard';
 import ArchiveConfirm from './ArchiveConfirm';
@@ -99,7 +100,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
             {p.deleteRefusal ? (
               <div style={{ width: '100%', fontSize: 12, color: '#718096' }}>{deleteRefusalText(p.deleteRefusal)}</div>
             ) : p.deleteRefusal === null && confirming === id ? (
-              <div style={{ width: '100%', marginTop: 4, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div ref={revealOnOpen} style={{ width: '100%', marginTop: 4, padding: 10, border: '1px solid #fed7d7', borderRadius: 6, background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ fontWeight: 600 }}>{question}</div>
                 <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>
                 <div style={{ display: 'flex', gap: 8 }}>
