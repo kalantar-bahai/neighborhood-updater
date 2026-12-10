@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
@@ -650,5 +650,27 @@ describe('pickMoveResult', () => {
   });
   test('no results gives nothing', () => {
     expect(pickMoveResult([], 'a')).toBeUndefined();
+  });
+});
+
+describe('applyHide', () => {
+  const hide = { hiddenAt: '2026-12-09T10:00:00Z', hiddenBy: null, reason: 'moved away' };
+  test('marks the person hidden at once, from the row the hide returned', () => {
+    const rows = [row('Ada', []), row('Ben', ['promoter'])];
+    const out = applyHide(rows, { ...row('Ben', ['promoter']), hidden: true, hide });
+    expect(out.map(r => [r.id, r.hidden, r.hide])).toEqual([['Ada', false, null], ['Ben', true, hide]]);
+  });
+  test('keeps the rest of the listed row, such as the child nucleus it belongs to on a parent page', () => {
+    const listed = { ...row('Ben', ['promoter']), nucleus: 'Child Court' };
+    const [out] = applyHide([listed], { ...row('Ben', []), hidden: true, hide });
+    expect(out).toEqual({ ...listed, hidden: true, hide });
+  });
+  test('marks an unhidden person visible again', () => {
+    const [out] = applyHide([{ ...row('Ben', []), hidden: true, hide }], row('Ben', []));
+    expect([out.hidden, out.hide]).toEqual([false, null]);
+  });
+  test('leaves the list alone when the person is not in it', () => {
+    const rows = [row('Ada', [])];
+    expect(applyHide(rows, { ...row('Zed', []), hidden: true, hide })).toEqual(rows);
   });
 });

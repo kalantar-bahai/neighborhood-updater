@@ -16,7 +16,7 @@ import { childTag, itemPermissions } from '@/lib/parentScope';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type HideConfirm, type Moves, type PendingMove } from './people/shared';
 import {
-  AGE_FILTERS, editorRoleList, canEditRole, filterPeople, isMoving,
+  AGE_FILTERS, applyHide, editorRoleList, canEditRole, filterPeople, isMoving,
   peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
   type PersonRow,
 } from '@/lib/people';
@@ -269,7 +269,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     setSaving(true);
     setHideError('');
     try {
-      await postHide(nucleusOf(target.id), target.id, hidden, reason?.trim() || undefined);
+      const person = await postHide(nucleusOf(target.id), target.id, hidden, reason?.trim() || undefined);
+      // The name leaves (or returns to) the list as the panel closes; the re-read below confirms it.
+      setRows(rs => rs && applyHide(rs, person));
       if (editingId.current === target.id) close();
       setHideConfirm(null);
       // Hidden role holders drop out of the page's name lists (and come back on unhide).
