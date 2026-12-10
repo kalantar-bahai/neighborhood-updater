@@ -314,7 +314,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   const fullListRow = fullListFor ? rows.find(r => r.id === fullListFor) : undefined;
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
-  // button, then (for editors) Hide or Unhide.
+  // button, then (for editors) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
+  // message can't be dropped unseen (#356).
   // The open person: the shared PersonPanel (same look as the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
   const heldDetail = (r: PersonRow) => {
@@ -342,7 +343,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {onShowOwn && <button type="button" onClick={onShowOwn} style={btn('white', '#3182ce', '#bee3f8')}>This neighbourhood only</button>}
             {onOpenNucleus && <button type="button" onClick={() => onOpenNucleus(nucleusOf(e.id))} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleusOf(e.id)}</button>}
-            <button type="button" onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
+            <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
           </div>
         </div>
       ) : canEditPerson ? (
@@ -352,7 +353,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
         </div>
       ) : (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
-          <button type="button" onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
+          <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
         </div>
       )}
       <HideSection e={e} row={rows?.find(x => x.id === e.id)} canWrite={permissionsOf(e.id).canWrite} nucleus={nucleusOf(e.id)} saving={saving}

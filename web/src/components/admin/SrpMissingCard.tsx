@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { SrpMissingOutcome, SrpPersonMissing } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { missingConfirm, missingRow } from '@/lib/srpMissing';
+import { revealOnOpen } from '@/lib/reveal';
 import CollapsibleCard from '../CollapsibleCard';
 import { ROW_BTN, TAG } from './styles';
 
@@ -86,7 +87,7 @@ export default function SrpMissingCard({ cluster }: { cluster: string }) {
             {r.refusal ? (
               <div style={{ fontSize: 12, color: '#718096' }}>{r.refusal}</div>
             ) : outcome ? (
-              <div style={{ marginTop: 4, padding: 10, borderRadius: 6, display: 'flex', flexDirection: 'column', gap: 6,
+              <div ref={revealOnOpen} style={{ marginTop: 4, padding: 10, borderRadius: 6, display: 'flex', flexDirection: 'column', gap: 6,
                 ...(moved ? { border: '1px solid #bee3f8', background: '#ebf8ff' } : { border: '1px solid #fed7d7', background: '#fff5f5' }) }}>
                 <div style={{ fontWeight: 600 }}>{question}</div>
                 <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>

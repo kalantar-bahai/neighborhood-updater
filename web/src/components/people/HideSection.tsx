@@ -1,4 +1,5 @@
 import { hideNote, hideRolesLine, type PersonRow } from '@/lib/people';
+import { revealOnOpen } from '@/lib/reveal';
 import { btn, type Editing, type HideConfirm, type PendingMove } from './shared';
 
 // Editors (canWrite) only: Hide… with its confirm, or for a hidden person who/when/why and Unhide.
@@ -24,7 +25,7 @@ export function HideSection({ e, row, canWrite, nucleus, saving, pendingMove, hi
           </div>
         </>
       ) : confirm ? (
-        <div style={{ border: '1px solid #e2e8f0', background: '#f7fafc', borderRadius: 6, padding: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div ref={revealOnOpen} style={{ border: '1px solid #e2e8f0', background: '#f7fafc', borderRadius: 6, padding: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div style={{ fontWeight: 600 }}>Hide {e.name} from {nucleus}?</div>
           <div>Stays in SRP; a CSO can review and archive.</div>
           {rolesLine && <div>{rolesLine}</div>}
