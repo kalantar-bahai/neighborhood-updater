@@ -456,3 +456,10 @@ function courseChip(key: string, entries: Participation[]): CourseChip {
     state, facilitated, lines,
   };
 }
+
+// After a hide or unhide succeeds: mark the person hidden (or not) from the row /api/hide returned, at once, so the
+// name leaves or returns as the panel closes rather than when the re-read lands (#358). Only the hide fields are
+// taken: the listed row keeps the rest, such as the child nucleus it belongs to on a parent page.
+export function applyHide(rows: PersonRow[], person: PersonRow): PersonRow[] {
+  return rows.map(r => (r.id === person.id ? { ...r, hidden: person.hidden, hide: person.hide } : r));
+}

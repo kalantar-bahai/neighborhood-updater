@@ -59,13 +59,12 @@ export async function writeRole(nucleus: string, role: string, personId: string,
   await readJson(post, `Failed to save ${roleLabel(role).label}`);
 }
 
-// Hide or unhide one person at a nucleus.
-export async function postHide(nucleus: string, individualId: string, hidden: boolean, reason?: string) {
+// Hide or unhide one person at a nucleus. Returns them as they now are there.
+export async function postHide(nucleus: string, individualId: string, hidden: boolean, reason?: string): Promise<PersonRow> {
   const res = await sendJson('/api/hide', 'POST', { nucleus, individualId, hidden, ...(reason ? { reason } : {}) });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || (hidden ? "Couldn't hide" : "Couldn't unhide"));
-  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || (hidden ? "Couldn't hide" : "Couldn't unhide"));
+  return data.person;
 }
 
 // The roles a person holds at another nucleus that the caller may clear there. Empty when that
