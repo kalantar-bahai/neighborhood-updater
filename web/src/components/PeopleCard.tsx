@@ -7,7 +7,6 @@ import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
 import { ActivitiesSection } from './people/ActivitiesSection';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
-import { FullListDialog } from './people/FullListDialog';
 import { HideSection } from './people/HideSection';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
@@ -72,9 +71,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   const [details, setDetails] = useState<Details | null>(null);
   // The open "Hide…" confirm (its reason as typed), and a Hide/Unhide error, for the open person.
   const [hideConfirm, setHideConfirm] = useState<HideConfirm | null>(null);
-  const [activitiesOpen, setActivitiesOpen] = useState(false);
-  const [courseOpen, setCourseOpen] = useState<string | null>(null);
-  const [fullListFor, setFullListFor] = useState<string | null>(null);
   const [hideError, setHideError] = useState('');
   // The open person's "Edit details" screen is showing.
   // The person whose "Edit details" screen is open, as they were when it opened: the screen stays open even if they
@@ -120,8 +116,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     setCardError('');
     setHideConfirm(null);
     setHideError('');
-    setActivitiesOpen(false);
-    setCourseOpen(null);
     setDetailsFor(null);
     setAdding(false);
     // Read details on each open; a new person isn't one of this nucleus's people yet, so has none here.
@@ -313,7 +307,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   };
 
   // The row whose full activity list is open.
-  const fullListRow = fullListFor ? rows.find(r => r.id === fullListFor) : undefined;
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
   // button, then (for editors) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
@@ -333,9 +326,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           <button type="button" disabled={saving} onClick={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
         </div>
       )}
-      <ActivitiesSection individualId={e.id} inSrp={r.inSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []}
-        activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
-        courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullListFor(e.id)} />
+      <ActivitiesSection key={e.id} individualId={e.id} name={r.name} inSrp={r.inSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []} />
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>
@@ -450,7 +441,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           {peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')}
         </div>
       )}
-      {fullListRow && <FullListDialog name={fullListRow.name} participation={fullListRow.participation} close={() => setFullListFor(null)} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
         <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}

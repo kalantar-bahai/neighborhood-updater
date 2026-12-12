@@ -4,7 +4,6 @@ import Modal from './Modal';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { ActivitiesSection } from './people/ActivitiesSection';
-import { FullListDialog } from './people/FullListDialog';
 import { fetchDetails } from './people/api';
 import { btn } from './people/shared';
 import type { Details } from './people/shared';
@@ -19,10 +18,6 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 }) {
   const [loaded, setLoaded] = useState<Details | null>(null);
   const [editing, setEditing] = useState(false);
-  // The Activities section's state, as on the People card (#367).
-  const [activitiesOpen, setActivitiesOpen] = useState(false);
-  const [courseOpen, setCourseOpen] = useState<string | null>(null);
-  const [fullList, setFullList] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -57,15 +52,11 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
           )}
           {details && (
             // The same section as on the People card (#367): our saved activities at once; SRP asked only when opened.
-            <ActivitiesSection individualId={person.id} inSrp={details.individual.inSrp} participation={details.participation ?? []}
-              activitiesOpen={activitiesOpen} setActivitiesOpen={setActivitiesOpen}
-              courseOpen={courseOpen} setCourseOpen={setCourseOpen} openFullList={() => setFullList(true)} />
+            <ActivitiesSection key={person.id} individualId={person.id} name={person.name} inSrp={details.individual.inSrp}
+              participation={details.participation ?? []} />
           )}
         </PersonPanel>
       </Modal>
-      {fullList && details && (
-        <FullListDialog name={person.name} participation={details.participation ?? []} close={() => setFullList(false)} />
-      )}
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
       {editing && details && (
         <PersonDetailsEditor nucleus={null} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize}
