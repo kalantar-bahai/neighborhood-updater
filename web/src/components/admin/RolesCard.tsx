@@ -103,7 +103,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
       keepBody
     >
       {!person ? <PersonFinder cluster={cluster} onPick={pick} /> : (
-        <PersonPanel name={name} details={detailsState}
+        <PersonPanel name={name} inSrp={person.individual.inSrp} details={detailsState}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>

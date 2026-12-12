@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { PersonSrpDot } from './SrpBadge';
+import { PersonName } from './PersonName';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
@@ -316,7 +316,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     return note?.tone === 'held' ? <div style={{ fontSize: 13, color: '#744210' }}>{note.detail}</div> : null;
   };
   const panel = (e: Editing, r: PersonRow) => (
-    <PersonPanel name={r.name} nameExtra={<><PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></>} details={detailsState(e.id)}
+    <PersonPanel name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={nucleus} row={r} />} details={detailsState(e.id)}
       action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {heldDetail(r)}
       {details?.personId === e.id && details.status === 'ok' && details.details?.canEdit && (
@@ -418,7 +418,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
                     {!open && (
                       <div onClick={!saving ? () => startEdit(fromRow(r)) : undefined}
                         style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}>
-                        <span style={{ fontSize: 14 }}>{r.name}<PersonSrpDot inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
+                        <span style={{ fontSize: 14 }}><PersonName name={r.name} inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
                         <RoleMarks row={r} isHome={isHome} />
                       </div>
                     )}

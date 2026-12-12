@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonName } from './PersonName';
 import React, { useState } from 'react';
 import { NucleusSummary } from '@/types';
 import NucleusListRow from './NucleusListRow';
@@ -53,7 +54,7 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const includeArchived = Boolean(onAdmin) && withArchived;
   const peopleResult = usePeopleSearch(query, peopleLimit, includeArchived);
   const peopleShown = peopleResult.forQuery === addressQuery && peopleResult.archived === includeArchived ? peopleResult : null;
-  const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number } | null>(null);
+  const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number; inSrp?: boolean } | null>(null);
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
@@ -189,9 +190,9 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
                 const hit = personHit(m);
                 return (
                   <button key={hit.id} type="button" className="picker-item" style={{ display: 'block', width: '100%', textAlign: 'left', font: 'inherit', minWidth: 0 }}
-                    onClick={() => setOpenPerson({ id: hit.id, name: hit.name, nucleus: hit.nucleus, householdSize: m.individual.household?.size ?? 0 })}>
+                    onClick={() => setOpenPerson({ id: hit.id, name: hit.name, nucleus: hit.nucleus, householdSize: m.individual.household?.size ?? 0, inSrp: hit.inSrp })}>
                     <span style={{ display: 'block', fontSize: 14, color: hit.archived ? '#718096' : '#2d3748' }}>
-                      {hit.name}{hit.archived && <span style={{ marginLeft: 6, fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px' }}>Archived</span>}
+                      <PersonName name={hit.name} inSrp={hit.inSrp} archived={hit.archived} />
                     </span>
                     <span style={{ display: 'block', fontSize: 12, color: '#718096', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>→ {hit.where}</span>
                   </button>

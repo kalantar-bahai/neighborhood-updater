@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
-import { PersonSrpDot } from './SrpBadge';
+import { PersonName } from './PersonName';
 import type { PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
@@ -138,7 +138,7 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                     const removable = canRemoveMember(f, m.id);
                     return (
                       <div key={m.id} style={{ padding: '2px 0' }}>
-                        {m.isContact ? '★ ' : ''}{m.name}<PersonSrpDot inSrp={m.inSrp} />
+                        {m.isContact ? '★ ' : ''}<PersonName name={m.name} inSrp={m.inSrp} />
                         {canEdit && isHousehold && (
                           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
                             {!m.isContact && (

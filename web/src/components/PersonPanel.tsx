@@ -1,5 +1,6 @@
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { detailsView, initials, type DetailsView } from '@/lib/people';
+import { PersonName } from './PersonName';
 
 // Today's local date as YYYY-MM-DD, to compare with SRP's ISO dates.
 export function localToday(): string {
@@ -18,8 +19,10 @@ export type DetailsState = { status: 'loading' } | { status: 'error'; error: str
 // Registered", `action` on the right), their SRP details, then the caller's sections
 // (`children`, each a .pd-section). With `onHeaderClick` the header sticks to the top of a scrolling list
 // and a click on it closes the panel (owner, 2026-11-21).
-export function PersonPanel({ name, nameExtra, details, action, onHeaderClick, children }: {
-  name: string; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
+// The name is PersonName (#371): its SRP dot and Archived tag, the same as in every list. inSrp is required, so no
+// screen leaves the dot out; null only while it isn't known yet (a popup still loading). nameExtra is the screen's own.
+export function PersonPanel({ name, inSrp, archived = false, nameExtra, details, action, onHeaderClick, children }: {
+  name: string; inSrp: boolean | null; archived?: boolean; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
   onHeaderClick?: () => void; children?: React.ReactNode;
 }) {
   const summary = details?.status === 'ready' ? details.view.summary : null;
@@ -28,7 +31,7 @@ export function PersonPanel({ name, nameExtra, details, action, onHeaderClick, c
       <div className={`pd-header${onHeaderClick ? ' pd-header-sticky' : ''}`} onClick={onHeaderClick}>
         <div className="pd-avatar" aria-hidden="true">{initials(name)}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-          <div className="pd-name">{name}{nameExtra}</div>
+          <div className="pd-name">{inSrp === null ? name : <PersonName name={name} inSrp={inSrp} archived={archived} />}{nameExtra}</div>
           {summary && <div className="pd-summary">{summary}</div>}
         </div>
         {action}
