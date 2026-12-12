@@ -36,7 +36,10 @@ describe('NotesList', () => {
   });
   test("the app's notes grey; Delete only where allowed; See more when there are more", () => {
     expect(h).toMatch(/data-by-app="true"[^>]*color:#718096/);
-    expect(h.match(/>Delete</g)?.length).toBe(1);
+    // Quiet (coordinator after #408): a small grey icon, not a red word on every note.
+    expect(h.match(/aria-label="Delete note"/g)?.length).toBe(1);
+    expect(h).not.toContain('>Delete<');
+    expect(h).not.toContain('#c53030');
     expect(h).toContain('>See more<');
   });
 });

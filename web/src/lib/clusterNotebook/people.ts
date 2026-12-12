@@ -409,14 +409,17 @@ export async function newPersonTemplate(cluster: string): Promise<PersonDetails>
 // createPerson: makes the person with every field of the patch, all or nothing; moveTo (a Location.id in the cluster)
 // places them, else they're placed at the cluster. Kept here only: nothing goes to SRP.
 // FIRST_NAME_REQUIRED, FORBIDDEN, NOT_FOUND, OTHER_CLUSTER, LOCATION_NOT_FOUND, NOT_A_PLACE and the patch's own codes.
-export async function createPerson(cluster: string, patch: PersonDetailsPatch, moveTo: string | null): Promise<PersonDetails> {
+export async function createPerson(cluster: string, patch: PersonDetailsPatch, moveTo: string | null, note: string | null = null): Promise<PersonDetails> {
+  // note (Q194 part 2, cluster-notebook #445): their first note, "How do you know them?", in the same call.
+  const decl = ['$cluster: String!', '$patch: PersonDetailsPatch!', ...(moveTo ? ['$moveTo: String'] : []), ...(note ? ['$note: String'] : [])];
+  const args = ['cluster: $cluster', 'patch: $patch', ...(moveTo ? ['moveTo: $moveTo'] : []), ...(note ? ['note: $note'] : [])];
   const mutation = `
-    mutation CreatePerson($cluster: String!, $patch: PersonDetailsPatch!${moveTo ? ', $moveTo: String' : ''}) {
-      createPerson(cluster: $cluster, patch: $patch${moveTo ? ', moveTo: $moveTo' : ''}) {${PERSON_DETAILS_SELECTION}
+    mutation CreatePerson(${decl.join(', ')}) {
+      createPerson(${args.join(', ')}) {${PERSON_DETAILS_SELECTION}
       }
     }
   `;
-  return (await request<{ createPerson: PersonDetails }>(mutation, { cluster, patch, ...(moveTo ? { moveTo } : {}) })).createPerson;
+  return (await request<{ createPerson: PersonDetails }>(mutation, { cluster, patch, ...(moveTo ? { moveTo } : {}), ...(note ? { note } : {}) })).createPerson;
 }
 
 // Notes on people (Q194; confirmed with cluster-notebook 2026-12-12). Newest first; before: the id of the oldest shown.

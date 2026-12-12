@@ -13,7 +13,7 @@ import { createPersonDetails, fetchAddressNucleus, fetchLocalities, fetchDetails
 import { NeighborhoodField } from './NeighborhoodField';
 import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
-import { keepStart, srpMissing } from '@/lib/addPerson';
+import { holdSave, keepStart, srpMissing } from '@/lib/addPerson';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
@@ -105,6 +105,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const needSrp = create?.require === 'srp';
   const mark = needSrp ? ' *' : '';
   const [hoodError, setHoodError] = useState('');
+  // Add person: "How do you know them?", their first note (Q194), saved with the same Save. Optional.
+  const [firstNote, setFirstNote] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
   const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
   const srpCluster = needSrp ? create?.cluster ?? null : null;
@@ -159,8 +161,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [hoodChoices, setHoodChoices] = useState<string[] | null | 'failed'>(null);
   // A starting nucleus that isn't a neighborhood they can be placed in (Add person from a page that isn't one) is no pick.
   const hood = neighborhoodChoice(keepStart(chosen, create?.startNucleus ?? null, hoodChoices), current);
-  // Add person with a starting neighborhood: Save waits for the choices (or their failure), so a quick Save can't lose it.
-  const waitingChoices = Boolean(create?.startNucleus) && hoodChoices === null;
   const moving = canMove && hood.moveTo !== null;
   // A move saved from here: the screen hears of it once the editor closes (the People card closes the panel and
   // re-reads the people and the name lists, as after Move).
@@ -171,6 +171,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const oldRoles = rolesHeldAt(saved, current).changeable;
   const [keepRoles, setKeepRoles] = useState(true);
   const editingHood = canMove && !viewing;
+  // Add person with a starting neighborhood: Save waits for the choices (or their failure), so a quick Save can't lose
+  // it; only while they're being read (holdSave), so someone who can't be placed is never held.
+  const waitingChoices = holdSave(editingHood, create?.startNucleus ?? null, hoodChoices);
   useEffect(() => {
     if (!editingHood || !cluster) return;
     let live = true;
@@ -189,9 +192,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     }, 400);
     return () => { live = false; clearTimeout(t); };
   }, [ask, typed, details.individual.id, askCluster]);
-  const dirty = hasChanges(baseline, form, localToday()) || moving;
+  const dirty = hasChanges(baseline, form, localToday()) || moving || Boolean(firstNote.trim());
   // Add person: tell the caller what has been entered (a Cluster change or "Already here?" asks before dropping it).
-  const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving);
+  const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving || Boolean(firstNote.trim()));
   const onEntered = create?.onEntered;
   useEffect(() => { onEntered?.({ any: dirty, beyondName }); }, [onEntered, dirty, beyondName]);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
@@ -298,7 +301,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       const moveTo = moving ? hood.moveTo : null;
       if (create) {
         // One Save makes them, all or nothing; then the caller shows them.
-        const made = await createPersonDetails(create.cluster, patch, moveTo);
+        const made = await createPersonDetails(create.cluster, patch, moveTo, firstNote);
         onClose();
         create.onMade(made);
         return;
@@ -554,6 +557,15 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         })}
 
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
+
+        {/* Last, where it invites an answer without getting in the way (coordinator): their first note. */}
+        {create && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label htmlFor="person-edit-first-note" style={LABEL}>How do you know them?</label>
+            <textarea id="person-edit-first-note" value={firstNote} maxLength={2000} rows={3} disabled={saving} onChange={ev => { setFirstNote(ev.target.value); setJustSaved(false); }}
+              style={{ ...INPUT, resize: 'vertical' }} />
+          </div>
+        )}
 
       </div>
 

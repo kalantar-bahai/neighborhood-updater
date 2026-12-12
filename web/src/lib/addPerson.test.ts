@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { keepStart, localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
+import { holdSave, keepStart, localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
 
 // Q195 (owner: yes, 2026-12-12).
 describe('splitStartName', () => {
@@ -48,5 +48,19 @@ describe('keepStart', () => {
   test('a pick of the user\'s own is never touched', () => {
     expect(keepStart('Birch Row', 'Example Network', ['Cedar Walk'])).toBe('Birch Row');
     expect(keepStart(null, 'Cedar Walk', null)).toBeNull();
+  });
+});
+
+// Review of #412: Save waits for the choices only while they are actually being read (editingHood: canMove and a
+// cluster); someone whose template says canMove false is never held for good.
+describe('holdSave', () => {
+  test('held while the choices load for a starting neighborhood', () => {
+    expect(holdSave(true, 'Cedar Walk', null)).toBe(true);
+  });
+  test('not held once they arrive or fail, without a starting neighborhood, or when none are read', () => {
+    expect(holdSave(true, 'Cedar Walk', ['Cedar Walk'])).toBe(false);
+    expect(holdSave(true, 'Cedar Walk', 'failed')).toBe(false);
+    expect(holdSave(true, null, null)).toBe(false);
+    expect(holdSave(false, 'Cedar Walk', null)).toBe(false);
   });
 });
