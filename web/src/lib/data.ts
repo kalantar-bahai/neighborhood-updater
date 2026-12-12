@@ -1,9 +1,10 @@
 import {
   getActivitySummaries, updateActivitySummary, getNucleusFields, updateNucleus,
-  getNucleusWorkers, individualDisplayName, createNucleus, deleteNucleus, getLocationOptions,
+  getNucleusWorkers, createNucleus, deleteNucleus, getLocationOptions,
 } from './clusterNotebook';
-import type { ActivitySummary, ActivitySummaries, ActivityType, NucleusFields, Individual } from './clusterNotebook';
-import type { Activity, Worker } from '@/types';
+import { toWorkers } from '@/lib/workers';
+import type { ActivitySummary, ActivitySummaries, ActivityType, NucleusFields } from './clusterNotebook';
+import type { Activity } from '@/types';
 import { srpStateFor } from './srp';
 
 // Lets callers (route handlers) distinguish error cases (e.g. 409 vs 400)
@@ -140,9 +141,6 @@ function nucleusFieldsFromClusterNotebook(fields: NucleusFields | null) {
   };
 }
 
-function toWorkers(individuals: Individual[]): Worker[] {
-  return individuals.map(ind => ({ id: ind.id, name: individualDisplayName(ind), email: ind.email }));
-}
 
 export async function getRowData(nucleusName: string) {
   const [accompanierWorkers, protagonistWorkers, abmAssistantWorkers, contactWorkers, promoterWorkers, activitySummaries, nucleusFields] = await Promise.all([

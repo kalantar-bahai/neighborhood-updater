@@ -99,6 +99,7 @@ export interface Worker {
   id: string;
   name: string;
   email: string | null;
+  inSrp: boolean; // the SRP dot after the name (#379)
 }
 
 export interface NucleusDetail {

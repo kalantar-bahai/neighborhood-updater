@@ -344,7 +344,7 @@ describe('getRowData', () => {
     expect(result?.row.auxBoard).toBe('');
   });
 
-  test('fetches accompanier/protagonist/abm-assistant/contact/promoter workers from cluster-notebook, mapped to {id, name, email}', async () => {
+  test('fetches accompanier/protagonist/abm-assistant/contact/promoter workers from cluster-notebook, mapped to {id, name, email, inSrp}', async () => {
     mockGetActivitySummaries.mockResolvedValue(null);
     mockGetNucleusFields.mockResolvedValue({
       stage: null, locality: null, populationMakeup: null,
@@ -359,12 +359,12 @@ describe('getRowData', () => {
       lastUpdated: null,
       location: null,
     });
-    const blank = { familyName: null, middleNames: null, nickname: null, sex: null, phone: null, ageCategory: null };
+    const blank = { familyName: null, middleNames: null, nickname: null, sex: null, phone: null, ageCategory: null, inSrp: true };
     mockGetNucleusWorkers.mockImplementation(async (_name: string, role: string) => {
       if (role === 'accompanier') return [{ id: '1', firstName: 'Alice', email: null, ...blank }];
       if (role === 'protagonist') return [{ id: '2', firstName: 'Bob', email: null, ...blank }];
       if (role === 'abm-assistant') return [{ id: '3', firstName: 'Carol', email: null, ...blank }];
-      if (role === 'contact') return [{ id: '4', firstName: 'Dave', email: 'dave@x.com', ...blank }];
+      if (role === 'contact') return [{ id: '4', firstName: 'Dave', email: 'dave@example.com', ...blank }];
       if (role === 'promoter') return [{ id: '5', firstName: 'Erin', email: null, ...blank }];
       return [];
     });
@@ -376,11 +376,11 @@ describe('getRowData', () => {
     expect(mockGetNucleusWorkers).toHaveBeenCalledWith('Alpha', 'abm-assistant');
     expect(mockGetNucleusWorkers).toHaveBeenCalledWith('Alpha', 'contact');
     expect(mockGetNucleusWorkers).toHaveBeenCalledWith('Alpha', 'promoter');
-    expect(result?.accompanierNames).toEqual([{ id: '1', name: 'Alice', email: null }]);
-    expect(result?.protagonistNames).toEqual([{ id: '2', name: 'Bob', email: null }]);
-    expect(result?.abmAssistantNames).toEqual([{ id: '3', name: 'Carol', email: null }]);
-    expect(result?.contactNames).toEqual([{ id: '4', name: 'Dave', email: 'dave@x.com' }]);
-    expect(result?.promoterNames).toEqual([{ id: '5', name: 'Erin', email: null }]);
+    expect(result?.accompanierNames).toEqual([{ id: '1', name: 'Alice', email: null, inSrp: true }]);
+    expect(result?.protagonistNames).toEqual([{ id: '2', name: 'Bob', email: null, inSrp: true }]);
+    expect(result?.abmAssistantNames).toEqual([{ id: '3', name: 'Carol', email: null, inSrp: true }]);
+    expect(result?.contactNames).toEqual([{ id: '4', name: 'Dave', email: 'dave@example.com', inSrp: true }]);
+    expect(result?.promoterNames).toEqual([{ id: '5', name: 'Erin', email: null, inSrp: true }]);
     expect('peopleCounts' in (result ?? {})).toBe(false);
   });
 
