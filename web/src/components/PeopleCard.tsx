@@ -129,6 +129,13 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     editingId.current = null;
     setEditing(null);
   }
+  // Closing the open person by its name: a note typed and not saved asks first (Q194).
+  const notesDirty = useRef(false);
+  function askClose() {
+    if (notesDirty.current && !window.confirm('Discard your changes?')) return;
+    notesDirty.current = false;
+    close();
+  }
 
   // The nucleus a person's row belongs to, and the rights there (#189).
   const nucleusOf = (personId: string) => rows?.find(r => r.id === personId)?.nucleus ?? nucleus;
@@ -292,7 +299,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
       onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, person) => personChanged(r.id, person)}
-      nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
+      nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? askClose : undefined} onNotesDirty={d => { notesDirty.current = d; }}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>

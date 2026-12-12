@@ -159,6 +159,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.
   FIRST_NAME_REQUIRED: { status: 400, message: 'Enter a first name.' },
+  // Notes on people (Q194; confirmed with cluster-notebook 2026-12-12).
+  NOTE_EMPTY: { status: 400, message: 'Type a note first.' },
+  NOTE_TOO_LONG: { status: 400, message: 'At most 2000 characters.' },
   SEX_REQUIRED: { status: 400, message: 'Choose their sex.' },
   BIRTHDATE_REQUIRED: { status: 400, message: 'Enter a birthdate or an estimated age.' },
   BIRTHDATE_IMPLAUSIBLE: { status: 400, message: 'Check the birthdate.' },

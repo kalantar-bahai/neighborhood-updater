@@ -1281,3 +1281,23 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   BAD_INPUT). With `cluster`, FORBIDDEN unless the caller may create a person there.
 - `Cluster.myPermissions.createableEntityTypes` containing "individual" is the same can_create check createPerson
   enforces. It decides whether Home's "+ Add" offers Person….
+
+## Notes on people, confirmed with cluster-notebook 2026-12-12 (their #443; owner's Q194)
+
+- `PersonDetails.noteCount: Int!` counts the notes this caller may see. `PersonDetails.canAddNote: Boolean!` is
+  can_edit_person, and it is true on newPersonTemplate.
+- `personNotes(individualId, nucleusId = null, limit = 10, before = null): { notes, more }`: newest first. `before` is
+  the id of the oldest note already shown, and limit is 1–50. nucleusId follows personDetails' visibility path. Null
+  when the caller may not see the person.
+  - `PersonNote { id, createdAt, text, author: PersonSummary (null only when there's no one to name), byApp, kind,
+    canDelete }`.
+  - `kind` is null for a typed note, else CREATED | MOVED | ROLE_GIVEN | ROLE_ENDED | HIDDEN | UNHIDDEN | ARCHIVED |
+    UNARCHIVED | MERGED.
+  - Only the notes the caller may see: a hide's notes only to those who may see the hide, a role's only to those who
+    may read its nucleus or place.
+- `addPersonNote(individualId, text): PersonNote!`: FORBIDDEN unless canAddNote; NOT_FOUND; NOTE_EMPTY;
+  NOTE_TOO_LONG over 2000 characters. Stored as typed, trimmed at both ends, with line breaks kept.
+- `deletePersonNote(noteId): Boolean!`: for good. NOT_FOUND; FORBIDDEN unless canDelete. Authors may delete their own
+  typed notes, and an Administrator any note. Only Administrators may delete the app's notes.
+- Plain text, never HTML.
+- Part 2 (the app's own notes, and createPerson's `note`) follows.

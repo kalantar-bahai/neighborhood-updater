@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import Modal from './Modal';
+import Modal, { closeGuard } from './Modal';
 import { PersonView, detailsLoad, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from './PersonView';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { fetchDetails } from './people/api';
@@ -30,6 +30,8 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
     return () => { live = false; };
   }, [person.id, reads]);
 
+  // A note typed and not saved: closing asks first (Q194).
+  const [notesDirty, setNotesDirty] = useState(false);
   const details: PersonDetails | null = loaded?.status === 'ok' && loaded.details ? loaded.details : null;
   const basics = details ? personFromDetails(details) : personBeforeDetails(person.id, person.name, person.inSrp ?? null, person.nucleus);
   // A popup always asks, so a 404 is a failure here, not silence as on the People card.
@@ -38,11 +40,12 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 
   return (
     <>
-      <Modal portal onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label={person.name}
+      <Modal portal onBackdropClick={onClose} onEscape={onClose} dirty={notesDirty} role="dialog" aria-modal="true" aria-label={person.name}
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })} onOpenNucleus={onOpenNucleus}
           onChanged={what => (what === 'gone' ? onClose() : setReads(n => n + 1))}
-          action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>} />
+          onNotesDirty={setNotesDirty}
+          action={<button type="button" autoFocus onClick={closeGuard(onClose, notesDirty)} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>} />
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
       {editing && details && (
