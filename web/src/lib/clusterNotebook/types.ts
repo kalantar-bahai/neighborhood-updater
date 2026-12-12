@@ -5,13 +5,15 @@ export interface Individual {
   familyName: string | null;
   middleNames: string | null;
   nickname: string | null;
+  // Confirmed with cluster-notebook 2026-12-12 (their #427): as PersonSummary.inSrp.
+  inSrp: boolean;
   sex: string | null;
   phone: string | null;
   email: string | null;
   ageCategory: string | null;
 }
 
-export const INDIVIDUAL_SELECTION = 'id firstName familyName middleNames nickname sex phone email ageCategory';
+export const INDIVIDUAL_SELECTION = 'id firstName familyName middleNames nickname sex phone email ageCategory inSrp';
 
 // The name fields only. Confirmed with cluster-notebook 2026-11-18: individuals() returns PersonSummary,
 // which has no sex, phone, email or ageCategory. These fields are valid on both Individual and PersonSummary.

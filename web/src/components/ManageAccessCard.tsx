@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonName } from './PersonName';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { RoleGrant } from '@/lib/clusterNotebook';
@@ -18,6 +19,7 @@ interface Props {
 interface Entry {
   id: string;
   name: string;
+  inSrp: boolean; // the SRP dot (#379)
   role: string;
 }
 
@@ -87,7 +89,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
         const results = await Promise.all(options.map(async role => {
           const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}`);
           const workersData = await readJsonStrict(res, `Failed to load current ${role}s`);
-          return (workersData.workers as Worker[]).map(w => ({ id: w.id, name: w.name, role }));
+          return (workersData.workers as Worker[]).map(w => ({ id: w.id, name: w.name, inSrp: w.inSrp, role }));
         }));
         setEntries(results.flat());
       })
@@ -141,7 +143,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
     try {
       const res = await sendJson('/api/workers', 'POST', { nucleus, type: role, personIds });
       const data = await readJsonStrict(res, 'Save failed');
-      const updated = (data.workers as Worker[]).map(w => ({ id: w.id, name: w.name, role }));
+      const updated = (data.workers as Worker[]).map(w => ({ id: w.id, name: w.name, inSrp: w.inSrp, role }));
       setEntries(prev => [...(prev ?? []).filter(e => e.role !== role), ...updated]);
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : String(e));
@@ -232,7 +234,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
                   <td style={{ padding: '4px 8px' }}>
                     {iconBtn(() => removeEntry(entry), 'Remove', '#e53e3e', <IcoTrash />, saving)}
                   </td>
-                  <td style={{ padding: '4px 8px' }}>{entry.name}</td>
+                  <td style={{ padding: '4px 8px' }}><PersonName name={entry.name} inSrp={entry.inSrp} /></td>
                   <td style={{ padding: '4px 8px', color: '#718096' }}>{entry.role}</td>
                 </tr>
               ))}

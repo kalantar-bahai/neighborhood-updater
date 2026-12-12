@@ -16,17 +16,17 @@ beforeEach(() => {
 
 describe('individualDisplayName', () => {
   test('joins first/middle/family names', () => {
-    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: 'Q', familyName: 'Doe', nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: 'Q', familyName: 'Doe', nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     expect(individualDisplayName(ind)).toBe('Jane Q Doe');
   });
 
   test('appends nickname in parentheses when present', () => {
-    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: null, familyName: 'Doe', nickname: 'JJ', sex: null, phone: null, email: null, ageCategory: null };
+    const ind: Individual = { id: '1', firstName: 'Jane', middleNames: null, familyName: 'Doe', nickname: 'JJ', sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     expect(individualDisplayName(ind)).toBe('Jane Doe (JJ)');
   });
 
   test('falls back to (unnamed) when no name parts exist', () => {
-    const ind: Individual = { id: '1', firstName: null, middleNames: null, familyName: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    const ind: Individual = { id: '1', firstName: null, middleNames: null, familyName: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     expect(individualDisplayName(ind)).toBe('(unnamed)');
   });
 });
@@ -82,7 +82,7 @@ describe('searchIndividuals', () => {
 
 describe('createIndividual', () => {
   test('sends name and nucleusName, returns the created individual', async () => {
-    const created: Individual = { id: '99', firstName: 'New Person', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    const created: Individual = { id: '99', firstName: 'New Person', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     mockFetch.mockResolvedValue(jsonResponse({ data: { createIndividual: created } }));
 
     const result = await createIndividual('New Person', 'Alpha');
@@ -259,7 +259,7 @@ describe('getMoveContext', () => {
 
 describe('getNucleusWorkers', () => {
   test('returns the workers for the given role', async () => {
-    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { workers: [bob] } } }));
 
     const result = await getNucleusWorkers('Alpha', 'accompanier');
@@ -288,7 +288,7 @@ describe('getNucleusWorkers', () => {
 
 describe('updateNucleusWorkers', () => {
   test('sends the full ordered personIds list and returns the updated workers', async () => {
-    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null };
+    const bob: Individual = { id: '2', firstName: 'Bob', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
     mockFetch.mockResolvedValue(jsonResponse({ data: { updateNucleusWorkers: { workers: [bob] } } }));
 
     const result = await updateNucleusWorkers('Alpha', 'accompanier', ['2']);

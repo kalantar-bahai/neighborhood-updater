@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonName } from './PersonName';
 import { useState, useEffect } from 'react';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
@@ -224,7 +225,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
                   style={{ background: 'none', border: 'none', cursor: i === list.length - 1 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== list.length - 1 ? 0.4 : 1, color: i === list.length - 1 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↓</button>
               </>
             )}
-            <span style={{ flex: 1, fontSize: 14 }}>{worker.name}</span>
+            <span style={{ flex: 1, fontSize: 14 }}><PersonName name={worker.name} inSrp={worker.inSrp} /></span>
             {iconBtn(() => remove(worker.id), 'Remove', '#e53e3e', <IcoTrash />, saving)}
           </div>
         ))}

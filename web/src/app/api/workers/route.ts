@@ -1,13 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getNucleusWorkers, updateNucleusWorkers, individualDisplayName } from '@/lib/clusterNotebook';
-import type { Individual } from '@/lib/clusterNotebook';
+import { toWorkers } from '@/lib/workers';
+import { getNucleusWorkers, updateNucleusWorkers } from '@/lib/clusterNotebook';
 import { INFORMAL_WORKER_TYPES } from '@/lib/config';
-import type { Worker } from '@/types';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
-function toWorkers(individuals: Individual[]): Worker[] {
-  return individuals.map(ind => ({ id: ind.id, name: individualDisplayName(ind), email: ind.email }));
-}
 
 export async function GET(req: NextRequest) {
   const signedOut = await requireSignedIn();
