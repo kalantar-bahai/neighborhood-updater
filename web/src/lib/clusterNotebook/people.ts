@@ -1,5 +1,5 @@
 import { request } from './request';
-import type { ArchivedIn } from './archive';
+import { ARCHIVE_EFFECTS_SELECTION, ARCHIVE_SELECTION, type ArchiveEffects, type ArchivedIn, type PersonArchive } from './archive';
 import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from './types';
 import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
@@ -121,6 +121,9 @@ export interface PersonDetails extends PersonValues {
   // says whether SRP has archived them too; canArchive (an Administrator or CSO of the person's cluster) covers both
   // archive and unarchive. Only those may read an archived person at all.
   archivedAt?: string | null; archivedIn?: ArchivedIn | null; canArchive?: boolean;
+  // Confirmed with cluster-notebook 2026-12-11 (#362): the open archive request, else the latest; and what archiving
+  // them would change. Both only for canArchive callers (else null).
+  archive?: PersonArchive | null; archiveEffects?: ArchiveEffects | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -133,7 +136,7 @@ const PERSON_DETAILS_SELECTION = `
         caution { ${CAUTION_SELECTION} } canEditCaution
         homeNucleus { id name }
         comment { segments { text definitionId } }
-        archivedAt archivedIn canArchive`;
+        archivedAt archivedIn canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
 // person isn't one of that nucleus's people. `checks` is null unless the caller has tier 2.

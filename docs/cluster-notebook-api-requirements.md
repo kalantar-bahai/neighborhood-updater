@@ -1182,5 +1182,33 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   who may read the space) and on `LogEntry.actor`. The app shows an "Archived" tag on rosters and a space's people, and
   "(archived)" after the name in record lines and the log.
 - Only an Administrator or CSO of their cluster can read an archived person; for anyone else `personDetails` is null.
+
+### Archiving people who are in SRP, confirmed with cluster-notebook 2026-12-11 (their #402 and #406; our issue #362)
+
+- For someone in SRP, or archived in SRP, archivePerson / unarchivePerson return a PENDING request that the worker
+  carries out. `canArchive` (on `PersonDetails` and on hiddenPeople's `HiddenPerson`) is false for them while archiving
+  in SRP is switched off (their #404 switches it on), so the app shows nothing that could only be refused.
+- `archiveEffects: ArchiveEffects { household: Boolean! roles: Int! login: Boolean! openActivities: Int! }` on
+  `PersonDetails` and `HiddenPerson`: what archiving them would do now (in a household of more than one; roles held
+  anywhere; an enabled account or a pending invitation; open activities they'd be marked not current on, counting any
+  facilitator entry). Null for callers without canArchive and for someone already archived. The confirm lists only what
+  applies.
+- `HiddenPerson` also gets `canArchive` and `archive` (the open request, else the latest), under the same rules.
+- Archive does these at once, before the request runs: they leave their household, every role ends, and access is
+  removed (account disabled, login deleted, invitations revoked). `PersonArchive.effects` records what it did (measured
+  before anything changed; null for unarchive and for someone not in SRP). Unarchive changes nothing at once.
+- Steps, in order: archive HERE (done when filed), EDITS (their changes still waiting for SRP go first), HOUSEHOLD (SRP
+  takes the household change), ARCHIVE (in SRP), LOCAL (here, and marked not current on activities that haven't
+  ended; completed grades, books and ended activities stay); unarchive UNARCHIVE, LOCAL. The current step is the first not
+  done; while it waits, `message` says why (codes WAITING_FOR_SRP, SRP_CANNOT_TAKE_YET). A step's `error` is set only on
+  a stop.
+- `archivedAt` changes only when the request is DONE (rarely a little earlier, from a read of their locality). They stay
+  in lists, rosters and search until then; their roles have already ended. No list shows that a request is open.
+- Stops are FAILED, never PARTLY_DONE: HOUSEHOLD_SRP_PROBLEM, IN_HOUSEHOLD, IN_SRP_HOUSEHOLD, NOT_FOUND_IN_SRP,
+  NOT_IN_SRP, NO_LOCALITY, OUTCOME_UNKNOWN (ask again), SRP_REFUSED, ERROR. `message` is written to be shown, except
+  after SRP_REFUSED and ERROR (technical detail), where the app shows a general line. Nothing sets ABANDONED.
+- There is no retry mutation: calling archivePerson / unarchivePerson again files a new request. Steps already done
+  are no-ops the second time, and asking SRP again is safe. The app offers Try again and no Stop.
+- LOGIN_NOT_DELETED is kept on the DONE request for someone in SRP.
 - `mergePreview` and `startMerge` refuse an archived person (`PERSON_ARCHIVED`) or one with an open archive
   (`ARCHIVE_OPEN`).

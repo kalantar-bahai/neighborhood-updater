@@ -201,6 +201,8 @@ describe('admin client', () => {
     expect(q).toContain('hiddenPeople(clusterName: $clusterName)');
     expect(q).toContain('nucleusName roles isResident hide { hiddenAt reason hiddenBy {');
     expect(q).toContain('household { id size address srpState srpProblem');
+    expect(q).toContain('canArchive archive { id individualId action status code message');
+    expect(q).toContain('archiveEffects { household roles login openActivities }');
   });
 
   test('getPersonDetails with null nucleus omits the variable and the argument', async () => {

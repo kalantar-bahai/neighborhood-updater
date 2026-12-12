@@ -17,6 +17,7 @@ import { btn } from './shared';
 import { ContactsField, contactInputId } from './ContactsField';
 import { CautionField } from './CautionField';
 import { ArchiveField, ArchivedBanner } from './ArchiveField';
+import { archiveOpen } from '@/lib/archiveInSrp';
 import { suggestAddresses } from '@/lib/addressSuggest';
 import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
 import { sendJson } from '@/lib/apiClient';
@@ -96,7 +97,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     }
     onSaved(next);
   });
-  const waiting = isPending(saved.fieldSync);
+  // Also while an archive request for someone in SRP is under way (#362), so its steps follow it.
+  const waiting = isPending(saved.fieldSync) || archiveOpen(saved.archive);
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => {
@@ -250,7 +252,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       </div>
 
       <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <ArchivedBanner details={saved} />
+        <ArchivedBanner details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
         <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
           disabled={saving} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
