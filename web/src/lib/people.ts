@@ -398,9 +398,10 @@ export function activityLines(participation: Participation[]): ActivityLine[] {
 // ---- Hidden people ----
 
 // "Hidden by Ben Okafor on 2026-11-23: moved away"; the hider and the reason are left out when unknown.
-export function hideNote(h: PersonHide): string {
+// at: the nucleus, when not said by the page ("Hidden from Cedar Walk by …").
+export function hideNote(h: PersonHide, at?: string): string {
   const by = h.hiddenBy ? ` by ${individualDisplayName(h.hiddenBy)}` : '';
-  return `Hidden${by} on ${h.hiddenAt.slice(0, 10)}${h.reason ? `: ${h.reason}` : ''}`;
+  return `Hidden${at ? ` from ${at}` : ''}${by} on ${h.hiddenAt.slice(0, 10)}${h.reason ? `: ${h.reason}` : ''}`;
 }
 
 // Shown when hiding someone who holds roles here: hiding keeps them. Null when they hold none.

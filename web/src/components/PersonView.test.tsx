@@ -63,11 +63,13 @@ describe('PersonView (#373)', () => {
   });
 });
 
-// Coordinator 2026-12-12 (#392): a hidden person's who/when/why shows on the person, where known (the People card).
+// Coordinator 2026-12-12 (#392): a hidden person's who/when/why shows on the person; from PersonDetails.hides
+// (cluster-notebook #435), so on every screen.
 describe('PersonView, hidden', () => {
-  test('one small line with who hid them, when and why', () => {
-    const html = render({ ...fromRow, hide: { hiddenAt: '2026-11-23T10:00:00Z', hiddenBy: null, reason: 'moved away' } });
-    expect(html).toContain('Hidden on 2026-11-23: moved away');
+  test('one small line with who hid them, when and why, naming the nucleus', () => {
+    const hides = [{ nucleus: { id: 'n1', name: 'Maple Court' }, hiddenAt: '2026-11-23T10:00:00Z', hiddenBy: null, reason: 'moved away' }];
+    const html = render(fromRow, { details: { status: 'ready', details: { ...details, hides } } });
+    expect(html).toContain('Hidden from Maple Court on 2026-11-23: moved away');
   });
   test('nothing when not hidden', () => {
     expect(render(fromRow)).not.toContain('Hidden on');
