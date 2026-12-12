@@ -1,4 +1,5 @@
 import type { AdminPerson, PersonDetails } from './clusterNotebook';
+import { hideNote } from './people';
 
 // Q191 (owner: "yes", 2026-12-12): the actions on a person, the same in the shared PersonView on every screen. Words in
 // the "⋯" menu, as few as the pictures. Move, Hide, Archive and Delete join once cluster-notebook says who may.
@@ -78,4 +79,18 @@ export function askAddressNucleus(typed: string, saved: string, current: string 
 // A suggestion belongs to the address it was asked for: shown only while that's what is typed.
 export function shownSuggestion(s: { address: string; nucleus: string | null } | null, typed: string): string | null {
   return s && s.address === typed.trim() ? s.nucleus : null;
+}
+
+// The hide lines under a person's name, from PersonDetails.hides (cluster-notebook #435), the same on every screen:
+// the page's own first, as "Hidden by …"; any other names its nucleus.
+export function hideLines(d: PersonDetails | null | undefined, here: string | null): string[] {
+  const hides = d?.hides ?? [];
+  return [...hides.filter(h => h.nucleus.name === here), ...hides.filter(h => h.nucleus.name !== here)]
+    .map(h => hideNote(h, h.nucleus.name === here ? undefined : h.nucleus.name));
+}
+
+// Their roles at a nucleus and the ones the user may change (PersonDetails.rolesAt, cluster-notebook #435).
+export function rolesHeldAt(d: PersonDetails | null | undefined, nucleus: string | null): { roles: string[]; changeable: string[] } {
+  const at = nucleus ? d?.rolesAt?.find(r => r.nucleus.name === nucleus) : undefined;
+  return { roles: at?.roles ?? [], changeable: at?.changeable ?? [] };
 }

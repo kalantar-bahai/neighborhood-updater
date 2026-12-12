@@ -1256,3 +1256,8 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   cluster-notebook holds only, no outside geocoding. It tries a recorded location, then people at the same building,
   then the same street, and answers only when they are all at one nucleus. Only people whose addresses the caller may
   edit count. Null when it can't tell; `FORBIDDEN` unless the caller may edit the person.
+- `PersonDetails.hides: [PersonHideAt!]!` (their #435): `{ nucleus { id name } hiddenAt hiddenBy reason }`, one for each open
+  hide the caller could see on that nucleus's People card. These are the nuclei of `unhideAt`.
+- `PersonDetails.rolesAt: [NucleusRoles!]!` (their #435): `{ nucleus { id name } roles changeable }`, one for each live
+  nucleus where they hold a current role the caller may read, ordered by name. `roles` is never empty. `changeable`
+  lists the ones the caller may assign or end. A nucleus that isn't listed holds no role of theirs.

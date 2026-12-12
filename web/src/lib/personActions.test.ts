@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
+import { hideLines, rolesHeldAt, askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -119,5 +119,28 @@ describe('address suggestion', () => {
     expect(shownSuggestion(s, '12 Example La')).toBeNull();
     expect(shownSuggestion(s, '')).toBeNull();
     expect(shownSuggestion(null, '12 Example Lane')).toBeNull();
+  });
+});
+
+// cluster-notebook #435: every screen reads hides and roles from PersonDetails, so the popup and Roles say what the
+// card says.
+describe('hides and roles from PersonDetails', () => {
+  const d = {
+    hides: [
+      { nucleus: { id: 'n1', name: 'Maple Court' }, hiddenAt: '2026-11-23T10:00:00Z', hiddenBy: null, reason: 'moved away' },
+      { nucleus: { id: 'n2', name: 'Cedar Walk' }, hiddenAt: '2026-11-24T10:00:00Z', hiddenBy: null, reason: null },
+    ],
+    rolesAt: [{ nucleus: { id: 'n1', name: 'Maple Court' }, roles: ['accompanier', 'promoter'], changeable: ['promoter'] }],
+  } as unknown as PersonDetails;
+  test('hideLines: this page\'s hide first and without its name; the others name their nucleus', () => {
+    expect(hideLines(d, 'Cedar Walk')).toEqual(['Hidden on 2026-11-24', 'Hidden from Maple Court on 2026-11-23: moved away']);
+    expect(hideLines(d, null)).toEqual(['Hidden from Maple Court on 2026-11-23: moved away', 'Hidden from Cedar Walk on 2026-11-24']);
+    expect(hideLines({} as PersonDetails, null)).toEqual([]);
+  });
+  test('rolesHeldAt: roles and the ones the user may change; none where they hold none', () => {
+    expect(rolesHeldAt(d, 'Maple Court')).toEqual({ roles: ['accompanier', 'promoter'], changeable: ['promoter'] });
+    expect(rolesHeldAt(d, 'Cedar Walk')).toEqual({ roles: [], changeable: [] });
+    expect(rolesHeldAt(undefined, 'Maple Court')).toEqual({ roles: [], changeable: [] });
+    expect(rolesHeldAt(d, null)).toEqual({ roles: [], changeable: [] });
   });
 });

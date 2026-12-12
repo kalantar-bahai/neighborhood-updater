@@ -288,8 +288,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
   const panel = (e: Editing, r: PersonRow) => (
-    <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null,
-      hide: r.hide, rolesAt: { nucleus: nucleusOf(r.id), roles: r.roles } }}
+    <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
       onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, person) => personChanged(r.id, person)}

@@ -9,9 +9,9 @@ import { individualDisplayName } from '@/lib/personName';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
-import { fetchAddressNucleus, fetchDetails, fetchMoveChoices, rolesAt, saveDetails, writeRole } from './api';
+import { fetchAddressNucleus, fetchDetails, fetchMoveChoices, saveDetails, writeRole } from './api';
 import { NeighborhoodField } from './NeighborhoodField';
-import { askAddressNucleus, neighborhoodChoice, shownSuggestion } from '@/lib/personActions';
+import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
@@ -134,16 +134,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [hoodChoices, setHoodChoices] = useState<string[]>([]);
   // The suggestion with the address it was asked for: shown only while that's what is typed (shownSuggestion).
   const [suggestion, setSuggestion] = useState<{ address: string; nucleus: string | null } | null>(null);
-  const [oldRoles, setOldRoles] = useState<string[]>([]);
+  // The roles they hold where they leave that the user may end (PersonDetails.rolesAt, cluster-notebook #435).
+  const oldRoles = rolesHeldAt(saved, current).changeable;
   const [keepRoles, setKeepRoles] = useState(true);
   const editingHood = canMove && !viewing;
   useEffect(() => {
     if (!editingHood || !cluster) return;
     let live = true;
     fetchMoveChoices(cluster, null).then(c => { if (live) setHoodChoices(c); }, () => {});
-    if (current) void rolesAt(current, details.individual.id).then(r => { if (live) setOldRoles(r); });
     return () => { live = false; };
-  }, [editingHood, cluster, current, details.individual.id]);
+  }, [editingHood, cluster]);
   // What we hold suggests for a new address (or for someone in no nucleus), a moment after typing stops.
   const typed = form.address.trim();
   const ask = editingHood && askAddressNucleus(typed, baseline.address, current);

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { deletePersonConfirm } from '@/lib/admin';
 import type { PersonRow } from '@/lib/people';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { fetchMoveChoices, postHide, rolesAt, writeRole } from './people/api';
+import { fetchMoveChoices, postHide, writeRole } from './people/api';
 import { KeepRoles } from './people/KeepRoles';
 import { DoneNote, useDoneReport } from './DoneNote';
 import { rolesToClear } from '@/lib/people';
@@ -84,22 +84,17 @@ export function DeleteDialog({ name, individualId, cluster, onDone, onClose }: {
 // Move to another nucleus… / Add to a nucleus… (Q191): a Neighborhood in their cluster, and who moves too (the whole
 // household moves together), and, as the People card's move asks, whether they keep their roles where they leave.
 // here: the nucleus whose page this is ("here" in that question).
-export function MoveDialog({ title, name, individualId, cluster, current, here = null, alsoMoves, onDone, onClose }: {
+// oldRoles: the roles they hold where they leave that the user may end (PersonDetails.rolesAt's changeable).
+export function MoveDialog({ title, name, individualId, cluster, current, here = null, alsoMoves, oldRoles, onDone, onClose }: {
   title: string; name: string; individualId: string; cluster: string; current: string | null; here?: string | null; alsoMoves: string[];
+  oldRoles: string[];
   onDone: () => void; onClose: () => void;
 }) {
   const [choices, setChoices] = useState<string[] | null>(null);
-  // The roles they hold where they leave that the user may end (the card's rolesAt), and whether they keep them.
-  const [oldRoles, setOldRoles] = useState<string[]>([]);
+  // Whether they keep their roles where they leave.
   const [keep, setKeep] = useState(true);
   // Moved, but a role change didn't save: the note stays, and the change is reported once it's closed (DoneNote).
   const { note, done } = useDoneReport<void>(onDone, onClose);
-  useEffect(() => {
-    if (!current) return;
-    let live = true;
-    void rolesAt(current, individualId).then(r => { if (live) setOldRoles(r); });
-    return () => { live = false; };
-  }, [current, individualId]);
   const [to, setTo] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');

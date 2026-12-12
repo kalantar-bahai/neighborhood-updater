@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Participation, PersonDetails, PersonHide, PlaceSync } from '@/lib/clusterNotebook';
+import type { Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
-import { hideNote, hideRolesLine, syncNote, type PersonRow } from '@/lib/people';
-import { mergeWithUrl, personMenu, type PersonMenuItem } from '@/lib/personActions';
+import { hideRolesLine, syncNote, type PersonRow } from '@/lib/people';
+import { hideLines, mergeWithUrl, personMenu, rolesHeldAt, type PersonMenuItem } from '@/lib/personActions';
 import { archiveView } from '@/lib/archiveInSrp';
 import Modal from './Modal';
 import { ArchiveDialog } from './people/ArchiveField';
@@ -34,10 +34,6 @@ import { useCanMerge } from './useCanMerge';
 export type PersonBasics = {
   id: string; name: string; inSrp: boolean | null; archived: boolean; placeSync: PlaceSync | null; participation: Participation[] | null;
   nucleus: string | null; // their home nucleus: the Neighborhood row and Open <nucleus>
-  // Where the screen knows them (the People card's row): their hide here (who, when, why), and their roles at a nucleus,
-  // for the Hide confirm. The popup and Roles will have them once cluster-notebook sends them on PersonDetails.
-  hide?: PersonHide | null;
-  rolesAt?: { nucleus: string; roles: string[] } | null;
 };
 
 /** A person's basics from their details; before those arrive, what the screen already knows. */
@@ -101,7 +97,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
       details={state} action={action} onHeaderClick={onHeaderClick}>
       {held?.tone === 'held' && <div style={{ fontSize: 13, color: '#744210' }}>{held.detail}</div>}
       {/* Who hid them, when and why: what tells you whether to unhide (coordinator, #392). */}
-      {person.hide && <div style={{ fontSize: 13, color: '#4a5568' }}>{hideNote(person.hide)}</div>}
+      {/* From PersonDetails (cluster-notebook #435), so the card, the popup and Roles say the same. */}
+      {hideLines(d, here ?? null).map(line => <div key={line} style={{ fontSize: 13, color: '#4a5568' }}>{line}</div>)}
       {(canInspect || menu.length > 0 || canAdd) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {canInspect && (
@@ -126,14 +123,14 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
           style={{ width: '100%', maxWidth: 420 }}>
           {dialog.key === 'hide' && dialog.nucleus && (
             <HideDialog name={person.name} individualId={person.id} nucleus={dialog.nucleus} onDone={p => onChanged('details', p)} onClose={closeDialog}
-              rolesLine={person.rolesAt?.nucleus === dialog.nucleus ? hideRolesLine(person.name, person.rolesAt.roles) : null} />
+              rolesLine={hideRolesLine(person.name, rolesHeldAt(d, dialog.nucleus).roles)} />
           )}
           {(dialog.key === 'archive' || dialog.key === 'unarchive') && (
             <ArchiveDialog details={d} onChanged={() => onChanged('details')} onClose={closeDialog} />
           )}
           {dialog.key === 'move' && cluster && (
             <MoveDialog title={person.nucleus ? `Move ${person.name}` : `Add ${person.name} to a nucleus`} name={person.name} individualId={person.id} cluster={cluster}
-              current={person.nucleus} here={here} alsoMoves={alsoMoves} onDone={() => onChanged('details')} onClose={closeDialog} />
+              current={person.nucleus} here={here} alsoMoves={alsoMoves} oldRoles={rolesHeldAt(d, person.nucleus).changeable} onDone={() => onChanged('details')} onClose={closeDialog} />
           )}
           {dialog.key === 'delete' && cluster && (
             <DeleteDialog name={person.name} individualId={person.id} cluster={cluster} onDone={() => onChanged('gone')} onClose={closeDialog} />

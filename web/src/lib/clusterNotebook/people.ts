@@ -114,6 +114,11 @@ export interface PersonDetails extends PersonValues {
   caution?: Caution | null; canEditCaution?: boolean;
   // The person's nucleus, for a link from Home's search (#220); null when they're in none.
   homeNucleus?: NucleusRef | null;
+  // Confirmed with cluster-notebook 2026-12-12 (their #435): each open hide the caller could see on that nucleus's
+  // People card, and every live nucleus where they hold a role the caller may read (roles never empty; changeable
+  // the ones the caller may assign or end). A nucleus not in rolesAt holds no role of theirs.
+  hides?: (PersonHide & { nucleus: NucleusRef })[];
+  rolesAt?: { nucleus: NucleusRef; roles: string[]; changeable: string[] }[];
   // Confirmed with cluster-notebook 2026-12-02 (their #188): SRP's comment in pieces; definitionId null for text not
   // converted to an item. Null unless the caller is an Administrator or CSO of the cluster (so is srpComments).
   comment?: { segments: { text: string; definitionId: string | null }[] } | null;
@@ -144,6 +149,7 @@ const PERSON_DETAILS_SELECTION = `
         comment { segments { text definitionId } }
         participation { ${PARTICIPATION_SELECTION} }
         canMove hideAt { id name } unhideAt { id name } deleteRefusal
+        hides { nucleus { id name } hiddenAt hiddenBy { ${PERSON_SUMMARY_SELECTION} } reason } rolesAt { nucleus { id name } roles changeable }
         archivedAt archivedIn canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the
