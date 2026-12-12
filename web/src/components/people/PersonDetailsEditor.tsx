@@ -17,7 +17,7 @@ import { CommentSegments } from './CommentSegments';
 import { btn } from './shared';
 import { ContactsField, contactInputId } from './ContactsField';
 import { CautionField } from './CautionField';
-import { ArchiveField, ArchivedBanner } from './ArchiveField';
+import { ArchivedBanner } from './ArchiveField';
 import { archiveOpen } from '@/lib/archiveInSrp';
 import { suggestAddresses } from '@/lib/addressSuggest';
 import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
@@ -431,7 +431,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
 
-        {!viewing && <ArchiveField details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />}
       </div>
 
       {!viewing && <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>

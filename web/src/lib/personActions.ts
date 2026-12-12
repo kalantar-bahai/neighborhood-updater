@@ -2,13 +2,23 @@ import type { AdminPerson, PersonDetails } from './clusterNotebook';
 
 // Q191 (owner: "yes", 2026-12-12): the actions on a person, the same in the shared PersonView on every screen. Words in
 // the "⋯" menu, as few as the pictures. Move, Hide, Archive and Delete join once cluster-notebook says who may.
-export type PersonMenuItem = { key: 'open' | 'merge'; label: string };
+export type PersonMenuKey = 'open' | 'hide' | 'unhide' | 'merge' | 'archive' | 'unarchive' | 'delete';
+export type PersonMenuItem = { key: PersonMenuKey; label: string; nucleus?: string };
 
-// here: the nucleus whose page this is (the People card), which needs no Open.
-export function personMenu(p: { nucleus: string | null; canOpenNucleus: boolean; canMerge: boolean; here?: string | null }): PersonMenuItem[] {
+// here: the nucleus whose page this is (the People card), which needs no Open. hideAt / unhideAt: the nuclei where the
+// user may hide them, or end their hide (cluster-notebook #431). archive: what Archive would do, if the user may.
+export function personMenu(p: {
+  nucleus: string | null; canOpenNucleus: boolean; canMerge: boolean; here?: string | null;
+  hideAt?: string[]; unhideAt?: string[]; archive?: 'archive' | 'unarchive' | null; canDelete?: boolean;
+}): PersonMenuItem[] {
   const items: PersonMenuItem[] = [];
   if (p.nucleus && p.canOpenNucleus && p.nucleus !== p.here) items.push({ key: 'open', label: `Open ${p.nucleus}` });
+  for (const n of p.hideAt ?? []) items.push({ key: 'hide', label: `Hide from ${n}…`, nucleus: n });
+  for (const n of p.unhideAt ?? []) items.push({ key: 'unhide', label: `Unhide from ${n}`, nucleus: n });
   if (p.canMerge) items.push({ key: 'merge', label: 'Merge with…' });
+  if (p.archive === 'archive') items.push({ key: 'archive', label: 'Archive…' });
+  if (p.archive === 'unarchive') items.push({ key: 'unarchive', label: 'Unarchive…' });
+  if (p.canDelete) items.push({ key: 'delete', label: 'Delete…' });
   return items;
 }
 

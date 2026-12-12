@@ -52,3 +52,20 @@ describe('menuPlacement', () => {
     expect(menuPlacement(button(200), 360, 7)).toEqual({ top: 8, maxHeight: 344 });
   });
 });
+
+// Part B (Q191): Hide, Unhide, Archive and Delete, each only when cluster-notebook says the user may (#431).
+describe('personMenu, part B', () => {
+  const base = { nucleus: 'Birchfield', canOpenNucleus: true, canMerge: true };
+  test('in order: Open, Hide/Unhide for each nucleus, then Merge, Archive, Delete', () => {
+    expect(personMenu({ ...base, hideAt: ['Birchfield', 'Cedar Hollow'], unhideAt: ['Maple Court'], archive: 'archive', canDelete: true }).map(i => i.label))
+      .toEqual(['Open Birchfield', 'Hide from Birchfield…', 'Hide from Cedar Hollow…', 'Unhide from Maple Court', 'Merge with…', 'Archive…', 'Delete…']);
+  });
+  test('Unarchive… for someone archived; nothing they may not do', () => {
+    expect(personMenu({ ...base, canMerge: false, archive: 'unarchive' }).map(i => i.label)).toEqual(['Open Birchfield', 'Unarchive…']);
+    expect(personMenu({ ...base, canMerge: false, hideAt: [], unhideAt: [], archive: null, canDelete: false }).map(i => i.label)).toEqual(['Open Birchfield']);
+  });
+  test('each item names what it acts on', () => {
+    expect(personMenu({ ...base, canMerge: false, hideAt: ['Cedar Hollow'], unhideAt: ['Maple Court'] }).slice(1))
+      .toEqual([{ key: 'hide', label: 'Hide from Cedar Hollow…', nucleus: 'Cedar Hollow' }, { key: 'unhide', label: 'Unhide from Maple Court', nucleus: 'Maple Court' }]);
+  });
+});

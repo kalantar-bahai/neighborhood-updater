@@ -23,7 +23,7 @@ const details = {
 const fromRow: PersonBasics = { id: 'p1', name: 'Ada Example', inSrp: true, archived: false, placeSync: details.individual.placeSync, participation: [entry], nucleus: 'Birchfield' };
 const ready = { status: 'ready' as const, details };
 const render = (person: PersonBasics, slots: Partial<React.ComponentProps<typeof PersonView>> = {}) =>
-  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} {...slots} />);
+  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} onChanged={() => {}} {...slots} />);
 
 describe('PersonView (#373)', () => {
   test('the same person gives the same view, whether the screen had a list row or only their details', () => {

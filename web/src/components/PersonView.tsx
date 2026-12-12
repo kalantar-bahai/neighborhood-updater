@@ -1,10 +1,16 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
-import { syncNote } from '@/lib/people';
-import { mergeWithUrl, personMenu } from '@/lib/personActions';
+import { syncNote, type PersonRow } from '@/lib/people';
+import { mergeWithUrl, personMenu, type PersonMenuItem } from '@/lib/personActions';
+import { archiveView } from '@/lib/archiveInSrp';
+import Modal from './Modal';
+import { ArchiveDialog } from './people/ArchiveField';
+import { postHide } from './people/api';
+import { DeleteDialog, HideDialog } from './PersonDialogs';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { ActivitiesSection } from './people/ActivitiesSection';
 import { EyeIcon, ICON, PencilIcon, PersonMenu } from './PersonMenu';
@@ -17,8 +23,8 @@ import { useCanMerge } from './useCanMerge';
 // - age and Registered, checks, contact;
 // - Neighborhood under Address (their home nucleus);
 // - the held-move note;
-// - one row of actions (Q191): Inspect (eye), Edit (pencil, when the server says canEdit), and "⋯" with Open <nucleus>
-//   and Merge with…;
+// - one row of actions (Q191): Inspect (eye), Edit (pencil, when the server says canEdit), and "⋯" with Open <nucleus>,
+//   Hide from / Unhide from, Merge with…, Archive… and Delete…, each only when the server says the user may (#431);
 // - ACTIVITIES.
 // A screen adds only its own: `action` and `nameExtra` in the header, and `children` (its sections) at the end. Where
 // Inspect and Edit open is the screen's (onOpenDetails), and so is opening a nucleus (onOpenNucleus).
@@ -39,10 +45,13 @@ export const personFromDetails = (d: PersonDetails): PersonBasics => ({
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onOpenDetails, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children }: {
+export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children }: {
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
+  // After a menu action: 'details' changed (read them, and the list, again), or 'gone' (deleted: close).
+  // person: after a hide or unhide, the person as they now are there (the People card updates its list at once).
+  onChanged: (what: 'details' | 'gone', person?: PersonRow) => void;
   // Where a nucleus can be opened (not on the Admin page): Open <nucleus> in the menu.
   onOpenNucleus?: (name: string) => void;
   // The nucleus whose page this is (the People card): no Open for it.
@@ -51,17 +60,33 @@ export function PersonView({ person, details, onOpenDetails, editDisabled = fals
 }) {
   const router = useRouter();
   const canMerge = useCanMerge();
+  const [dialog, setDialog] = useState<PersonMenuItem | null>(null);
+  const [failure, setFailure] = useState('');
   const state: DetailsState = !details ? null
     : details.status === 'ready' ? { status: 'ready', view: personDetailsView(details.details) }
     : details;
   const held = syncNote(person.placeSync);
   const canInspect = details?.status === 'ready';
   const canEdit = canInspect && details.details.canEdit;
-  const menu = personMenu({ nucleus: person.nucleus, canOpenNucleus: Boolean(onOpenNucleus), canMerge, here });
-  const pick = (key: string) => {
-    if (key === 'open' && person.nucleus) onOpenNucleus?.(person.nucleus);
-    if (key === 'merge') router.push(mergeWithUrl(person.id));
+  const d = canInspect ? details.details : null;
+  const cluster = d?.individual.place?.cluster ?? null;
+  const menu = personMenu({
+    nucleus: person.nucleus, canOpenNucleus: Boolean(onOpenNucleus), canMerge, here,
+    hideAt: d?.hideAt?.map(n => n.name) ?? [], unhideAt: d?.unhideAt?.map(n => n.name) ?? [],
+    archive: d && archiveView(d) === 'offer' ? (d.archivedAt ? 'unarchive' : 'archive') : null,
+    canDelete: d?.deleteRefusal === null && cluster !== null,
+  });
+  // Hide and Unhide can come once per nucleus, so an item is picked by its place in the menu.
+  const pick = (item: PersonMenuItem) => {
+    setFailure('');
+    if (item.key === 'open' && person.nucleus) onOpenNucleus?.(person.nucleus);
+    else if (item.key === 'merge') router.push(mergeWithUrl(person.id));
+    // Unhide asks nothing, as before.
+    else if (item.key === 'unhide' && item.nucleus) {
+      postHide(item.nucleus, person.id, false).then(p => onChanged('details', p), (e: unknown) => setFailure(e instanceof Error ? e.message : "Couldn't unhide"));
+    } else setDialog(item);
   };
+  const closeDialog = () => setDialog(null);
   return (
     <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} neighborhood={person.nucleus} nameExtra={nameExtra}
       details={state} action={action} onHeaderClick={onHeaderClick}>
@@ -74,8 +99,23 @@ export function PersonView({ person, details, onOpenDetails, editDisabled = fals
           {canEdit && (
             <button type="button" aria-label="Edit" title="Edit" disabled={editDisabled} onClick={() => onOpenDetails(false)} style={ICON}><PencilIcon /></button>
           )}
-          <PersonMenu items={menu} onPick={pick} />
+          <PersonMenu items={menu.map((it, i) => ({ key: String(i), label: it.label }))} onPick={k => pick(menu[Number(k)])} />
         </div>
+      )}
+      {failure && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{failure}</div>}
+      {dialog && d && (
+        <Modal light portal onBackdropClick={closeDialog} onEscape={closeDialog} role="dialog" aria-modal="true" aria-label={dialog.label}
+          style={{ width: '100%', maxWidth: 420 }}>
+          {dialog.key === 'hide' && dialog.nucleus && (
+            <HideDialog name={person.name} individualId={person.id} nucleus={dialog.nucleus} onDone={p => onChanged('details', p)} onClose={closeDialog} />
+          )}
+          {(dialog.key === 'archive' || dialog.key === 'unarchive') && (
+            <ArchiveDialog details={d} onChanged={() => onChanged('details')} onClose={closeDialog} />
+          )}
+          {dialog.key === 'delete' && cluster && (
+            <DeleteDialog name={person.name} individualId={person.id} cluster={cluster} onDone={() => onChanged('gone')} onClose={closeDialog} />
+          )}
+        </Modal>
       )}
       {person.participation && person.inSrp !== null && (
         <ActivitiesSection key={person.id} individualId={person.id} name={person.name} inSrp={person.inSrp} participation={person.participation} />

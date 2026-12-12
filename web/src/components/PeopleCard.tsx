@@ -6,13 +6,12 @@ import { PersonView, detailsLoad } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
-import { HideSection } from './people/HideSection';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
-import { childTag, itemPermissions } from '@/lib/parentScope';
+import { childTag } from '@/lib/parentScope';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
-import { btn, type Details, type Editing, type HideConfirm, type Moves, type PendingMove } from './people/shared';
+import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import {
   AGE_FILTERS, applyHide, editorRoleList, canEditRole, filterPeople, isMoving,
   peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
@@ -28,10 +27,9 @@ import {
 interface Props {
   nucleus: string;
   // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs. A child's
-  // person is read, edited and hidden at that child, with allPermissions' rights there; roles and residence are
-  // changed on the child's page (onOpenNucleus), whose roles, home and moves they depend on.
+  // person's details, hide and the rest come from the server for that person (the person menu, Q191); roles and
+  // residence are changed on the child's page (onOpenNucleus), whose roles, home and moves they depend on.
   includeChildren?: boolean;
-  allPermissions?: Record<string, PermissionSet>;
   onOpenNucleus?: (name: string) => void;
   // Switches the page to "This neighbourhood only", where this nucleus's roles for anyone listed are changed.
   onShowOwn?: () => void;
@@ -48,7 +46,7 @@ interface Props {
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, includeChildren = false, allPermissions, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
@@ -69,8 +67,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   const [reloads, setReloads] = useState(0);
   const [details, setDetails] = useState<Details | null>(null);
   // The open "Hide…" confirm (its reason as typed), and a Hide/Unhide error, for the open person.
-  const [hideConfirm, setHideConfirm] = useState<HideConfirm | null>(null);
-  const [hideError, setHideError] = useState('');
   // The open person's "Edit details" screen is showing.
   // The person whose "Edit details" screen is open, as they were when it opened: the screen stays open even if they
   // drop off the list meanwhile (#173), e.g. someone else hides them.
@@ -114,8 +110,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     setPendingMove(null);
     setSaveError('');
     setCardError('');
-    setHideConfirm(null);
-    setHideError('');
     setDetailsFor(null);
     setAdding(false);
     // Read details on each open; a new person isn't one of this nucleus's people yet, so has none here.
@@ -139,7 +133,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   // The nucleus a person's row belongs to, and the rights there (#189).
   const nucleusOf = (personId: string) => rows?.find(r => r.id === personId)?.nucleus ?? nucleus;
   const fromChild = (personId: string) => nucleusOf(personId) !== nucleus;
-  const permissionsOf = (personId: string) => (fromChild(personId) && allPermissions ? itemPermissions(nucleusOf(personId), allPermissions) : permissions);
 
   const fromRow = (r: PersonRow): Editing => ({
     id: r.id, name: r.name, roles: r.roles, isResident: r.isResident, isNew: false,
@@ -257,26 +250,16 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     }
   }
 
-  // Hide (with an optional reason) or unhide the open person, then close the panel and re-read.
-  async function setHidden(target: Editing, hidden: boolean, reason?: string) {
-    const held = rows?.find(r => r.id === target.id)?.roles ?? [];
-    setSaving(true);
-    setHideError('');
-    try {
-      const person = await postHide(nucleusOf(target.id), target.id, hidden, reason?.trim() || undefined);
-      // The name leaves (or returns to) the list as the panel closes; the re-read below confirms it.
-      setRows(rs => rs && applyHide(rs, person));
-      if (editingId.current === target.id) close();
-      setHideConfirm(null);
-      // Hidden role holders drop out of the page's name lists (and come back on unhide).
-      if (held.length > 0) onRolesChanged(held);
-    } catch (e: unknown) {
-      if (editingId.current === target.id) setHideError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSaving(false);
-      setReloads(n => n + 1);
-      onPeopleChanged();
-    }
+  // After an action from the person menu (Q191: hide, unhide, archive, delete): close the panel and read the list
+  // again. Role holders who were hidden or archived drop out of the page's name lists, so those are read again too.
+  function personChanged(personId: string, person?: PersonRow) {
+    const held = rows?.find(r => r.id === personId)?.roles ?? [];
+    // A hide or unhide answers with the person: the name leaves (or returns to) the list at once (#358).
+    if (person) setRows(rs => rs && applyHide(rs, person));
+    if (editingId.current === personId) close();
+    setReloads(n => n + 1);
+    onPeopleChanged();
+    if (held.length > 0) onRolesChanged(held);
   }
 
   // Only a first load that fails replaces the card. A failed re-read keeps the list, with a note above it.
@@ -300,7 +283,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
 
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
-  // button, then (for editors) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
+  // button, then (via the person menu) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
   // message can't be dropped unseen (#356).
   // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
@@ -308,7 +291,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
-      onOpenNucleus={onOpenNucleus} here={nucleus}
+      onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, person) => personChanged(r.id, person)}
       nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
@@ -331,9 +314,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
         </div>
       )}
-      <HideSection e={e} row={rows?.find(x => x.id === e.id)} canWrite={permissionsOf(e.id).canWrite} nucleus={nucleusOf(e.id)} saving={saving}
-        pendingMove={pendingMove} hideConfirm={hideConfirm} setHideConfirm={setHideConfirm}
-        hideError={hideError} setHideError={setHideError} setHidden={setHidden} />
     </PersonView>
   );
 

@@ -19,6 +19,8 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
   const [loaded, setLoaded] = useState<Details | null>(null);
   // Inspect (readOnly) or Edit details, both the one editor (Q191).
   const [editing, setEditing] = useState<{ readOnly: boolean } | null>(null);
+  // Bumped after a menu action, to read the person again.
+  const [reads, setReads] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -26,7 +28,7 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
     // the person's home nucleus may be one whose details the caller can't see (found through a role elsewhere).
     fetchDetails(null, person.id).then(d => { if (live) setLoaded(d); });
     return () => { live = false; };
-  }, [person.id]);
+  }, [person.id, reads]);
 
   const details: PersonDetails | null = loaded?.status === 'ok' && loaded.details ? loaded.details : null;
   const basics = details ? personFromDetails(details) : personBeforeDetails(person.id, person.name, person.inSrp ?? null, person.nucleus);
@@ -39,6 +41,7 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
       <Modal portal onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label={person.name}
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })} onOpenNucleus={onOpenNucleus}
+          onChanged={what => (what === 'gone' ? onClose() : setReads(n => n + 1))}
           action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>} />
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
