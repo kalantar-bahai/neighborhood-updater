@@ -112,7 +112,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
           )}
           {canAdd && (
             <button type="button" onClick={() => setDialog({ key: 'move', label: 'Add to a nucleus…' })}
-              style={{ minHeight: 44, padding: '8px 14px', borderRadius: 8, border: 'none', background: '#3182ce', color: 'white', fontWeight: 600, fontSize: 15, cursor: 'pointer' }}>
+              // One line at 390px, between the icons and "⋯" (coordinator, #394).
+              style={{ minHeight: 44, padding: '8px 10px', borderRadius: 8, border: 'none', background: '#3182ce', color: 'white', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
               Add to a nucleus…
             </button>
           )}
@@ -131,8 +132,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
             <ArchiveDialog details={d} onChanged={() => onChanged('details')} onClose={closeDialog} />
           )}
           {dialog.key === 'move' && cluster && (
-            <MoveDialog title={person.nucleus ? `Move ${person.name}` : `Add ${person.name} to a nucleus`} individualId={person.id} cluster={cluster}
-              current={person.nucleus} alsoMoves={alsoMoves} onDone={() => onChanged('details')} onClose={closeDialog} />
+            <MoveDialog title={person.nucleus ? `Move ${person.name}` : `Add ${person.name} to a nucleus`} name={person.name} individualId={person.id} cluster={cluster}
+              current={person.nucleus} here={here} alsoMoves={alsoMoves} onDone={() => onChanged('details')} onClose={closeDialog} />
           )}
           {dialog.key === 'delete' && cluster && (
             <DeleteDialog name={person.name} individualId={person.id} cluster={cluster} onDone={() => onChanged('gone')} onClose={closeDialog} />
