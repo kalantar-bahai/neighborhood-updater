@@ -58,7 +58,12 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     if (pickedId.current === p.individual.id) setLoading(false);
   };
 
-  const changePerson = () => { pickedId.current = null; setEditing(null); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
+  // A note typed and not saved (Q194): Change asks first.
+  const notesDirty = useRef(false);
+  const changePerson = () => {
+    if (notesDirty.current && !window.confirm('Discard your changes?')) return;
+    notesDirty.current = false;
+    pickedId.current = null; setEditing(null); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
 
   const endRole = async (h: RoleHolding) => {
     if (!person || !window.confirm(endRoleConfirm(name, h))) return;
@@ -109,7 +114,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     >
       {!person || !basics ? <PersonFinder cluster={cluster} onPick={pick} /> : (
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
-          onChanged={what => (what === 'gone' ? changePerson() : void read(person.individual.id))}
+          onChanged={what => (what === 'gone' ? changePerson() : void read(person.individual.id))} onNotesDirty={d => { notesDirty.current = d; }}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>

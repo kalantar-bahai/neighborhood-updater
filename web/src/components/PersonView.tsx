@@ -13,6 +13,7 @@ import { postHide } from './people/api';
 import { DeleteDialog, HideDialog, MoveDialog } from './PersonDialogs';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { ActivitiesSection } from './people/ActivitiesSection';
+import { NotesSection } from './people/NotesSection';
 import { EyeIcon, ICON, PencilIcon, PersonMenu } from './PersonMenu';
 import { useCanMerge } from './useCanMerge';
 
@@ -45,7 +46,7 @@ export const personFromDetails = (d: PersonDetails): PersonBasics => ({
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children }: {
+export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty }: {
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
@@ -57,6 +58,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   // The nucleus whose page this is (the People card): no Open for it.
   here?: string | null;
   action?: React.ReactNode; nameExtra?: React.ReactNode; onHeaderClick?: () => void; children?: React.ReactNode;
+  // A note typed and not saved (Q194): the screen asks before closing.
+  onNotesDirty?: (dirty: boolean) => void;
 }) {
   const router = useRouter();
   const canMerge = useCanMerge();
@@ -139,6 +142,10 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
       )}
       {person.participation && person.inSrp !== null && (
         <ActivitiesSection key={person.id} individualId={person.id} name={person.name} inSrp={person.inSrp} participation={person.participation} />
+      )}
+      {/* Notes (Q194): under ACTIVITIES, the same on every screen; once the details say how many and who may add. */}
+      {d && (
+        <NotesSection key={person.id} individualId={person.id} nucleus={here ?? null} count={d.noteCount ?? 0} canAdd={d.canAddNote === true} onDirty={onNotesDirty} />
       )}
       {children}
     </PersonPanel>

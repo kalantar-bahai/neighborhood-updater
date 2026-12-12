@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -446,5 +446,32 @@ describe('Add person', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ cluster: 'Test Cluster', address: '22 Sample Court' });
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('suggestNucleusForAddress(cluster: $cluster, address: $address)');
+  });
+});
+
+// Notes on people (Q194; confirmed with cluster-notebook 2026-12-12).
+describe('person notes', () => {
+  test('PersonDetails carries the count and whether a note may be added', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: { canEdit: true } } }));
+    await getPersonDetails('7', null);
+    const q = (JSON.parse(mockFetch.mock.calls[0][1].body as string).query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('noteCount canAddNote');
+  });
+  test('getPersonNotes: newest first, ten at a time, older than the last shown', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personNotes: { notes: [], more: false } } }));
+    expect(await getPersonNotes('7', 'n1', 'note9')).toEqual({ notes: [], more: false });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', nucleusId: 'n1', limit: 10, before: 'note9' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('personNotes(individualId: $individualId, nucleusId: $nucleusId, limit: $limit, before: $before) { notes { id createdAt text byApp kind canDelete author {');
+  });
+  test('addPersonNote and deletePersonNote', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { addPersonNote: { id: 'x' } } }));
+    expect(await addPersonNote('7', 'Met at the devotional.')).toEqual({ id: 'x' });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ individualId: '7', text: 'Met at the devotional.' });
+    mockFetch.mockResolvedValue(jsonResponse({ data: { deletePersonNote: true } }));
+    await deletePersonNote('x');
+    const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(body.variables).toEqual({ noteId: 'x' });
+    expect(body.query).toContain('deletePersonNote(noteId: $noteId)');
   });
 });

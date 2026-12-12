@@ -134,6 +134,8 @@ export interface PersonDetails extends PersonValues {
   // Confirmed with cluster-notebook 2026-12-12 (their #431, Q191): whether the user may move them somewhere; the nuclei
   // where the user may hide them, or end their hide; and why they may not be deleted now (null: they may).
   canMove?: boolean; hideAt?: NucleusRef[]; unhideAt?: NucleusRef[]; deleteRefusal?: string | null;
+  // Notes (Q194; confirmed with cluster-notebook 2026-12-12): how many this caller may see, and whether they may add one.
+  noteCount?: number; canAddNote?: boolean;
   // Confirmed with cluster-notebook 2026-12-12 (#367): their saved activities, built by the same code as
   // NucleusPerson.participation (same entries, order and read dates), so the popup shows what the People card shows.
   participation?: Participation[];
@@ -150,7 +152,7 @@ const PERSON_DETAILS_SELECTION = `
         homeNucleus { id name }
         comment { segments { text definitionId } }
         participation { ${PARTICIPATION_SELECTION} }
-        canMove hideAt { id name } unhideAt { id name } deleteRefusal
+        canMove hideAt { id name } unhideAt { id name } deleteRefusal noteCount canAddNote
         hides { nucleus { id name } hiddenAt hiddenBy { ${PERSON_SUMMARY_SELECTION} } reason } rolesAt { nucleus { id name } roles changeable }
         archivedAt archivedIn canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
@@ -431,4 +433,41 @@ export async function createPerson(cluster: string, patch: PersonDetailsPatch, m
     }
   `;
   return (await request<{ createPerson: PersonDetails }>(mutation, { cluster, patch, ...(moveTo ? { moveTo } : {}) })).createPerson;
+}
+
+// Notes on people (Q194; confirmed with cluster-notebook 2026-12-12). Newest first; before: the id of the oldest shown.
+// Only the notes the caller may see. byApp: written by the app (kind says which change); author: who wrote it, or whose
+// change it notes. Text is plain, trimmed, line breaks kept, at most 2000 characters.
+export type PersonNoteKind = 'CREATED' | 'MOVED' | 'ROLE_GIVEN' | 'ROLE_ENDED' | 'HIDDEN' | 'UNHIDDEN' | 'ARCHIVED' | 'UNARCHIVED' | 'MERGED';
+export interface PersonNote { id: string; createdAt: string; text: string; byApp: boolean; kind: PersonNoteKind | null; canDelete: boolean; author: PersonSummary | null }
+const PERSON_NOTE_SELECTION = `id createdAt text byApp kind canDelete author { ${PERSON_SUMMARY_SELECTION} }`;
+export const NOTES_PAGE = 10;
+
+export async function getPersonNotes(individualId: string, nucleusId: string | null, before: string | null): Promise<{ notes: PersonNote[]; more: boolean } | null> {
+  const query = `
+    query PersonNotes($individualId: String!, $nucleusId: String, $limit: Int, $before: String) {
+      personNotes(individualId: $individualId, nucleusId: $nucleusId, limit: $limit, before: $before) { notes { ${PERSON_NOTE_SELECTION} } more }
+    }
+  `;
+  return (await request<{ personNotes: { notes: PersonNote[]; more: boolean } | null }>(query, { individualId, nucleusId, limit: NOTES_PAGE, before })).personNotes;
+}
+
+// NOTE_EMPTY, NOTE_TOO_LONG (over 2000), FORBIDDEN unless canAddNote, NOT_FOUND.
+export async function addPersonNote(individualId: string, text: string): Promise<PersonNote> {
+  const mutation = `
+    mutation AddPersonNote($individualId: String!, $text: String!) {
+      addPersonNote(individualId: $individualId, text: $text) { ${PERSON_NOTE_SELECTION} }
+    }
+  `;
+  return (await request<{ addPersonNote: PersonNote }>(mutation, { individualId, text })).addPersonNote;
+}
+
+// For good. FORBIDDEN unless the note's canDelete; NOT_FOUND.
+export async function deletePersonNote(noteId: string): Promise<boolean> {
+  const mutation = `
+    mutation DeletePersonNote($noteId: String!) {
+      deletePersonNote(noteId: $noteId)
+    }
+  `;
+  return (await request<{ deletePersonNote: boolean }>(mutation, { noteId })).deletePersonNote;
 }
