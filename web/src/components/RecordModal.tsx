@@ -81,15 +81,14 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
   }
 
   // A stray tap outside the form closes it only while nothing has been typed; Cancel and × always close.
-  function backdropClose() {
-    if (!recordFormChanged(initial, { date, countText, personIds: pickedIds, note })) onClose();
-  }
 
   return (
     <Modal
       portal
-      onBackdropClick={backdropClose}
+      onBackdropClick={onClose}
       onEscape={onClose}
+      // Escape or a backdrop click with changes asks first (shared Modal behaviour).
+      dirty={recordFormChanged(initial, { date, countText, personIds: pickedIds, note })}
       role="dialog" aria-modal="true" aria-label={`${space.name}${record ? ' · edit' : ''}`}
       style={{ background: 'white', borderRadius: 12, padding: '20px 24px', maxWidth: 440, width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
     >
