@@ -3,44 +3,29 @@ import PersonChoice, { type ChoiceFields } from './PersonChoice';
 
 import { useState } from 'react';
 import type { Household } from '@/lib/clusterNotebook';
-import { createIndividual } from '@/lib/apiClient';
+import { AddPersonButton } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 
 type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
 
-// Search everyone in the cluster (name and place path), or create a new person: at once, or (with onCreate) by
-// handing the typed name to the caller, which asks for more first (an activity, #261). allowCreate false hides it.
+// Search everyone in the cluster (name and place path); someone not found is added with "Add “name”…" (Q195): the one
+// Add person form, with the typed name and this nucleus, after which they are picked. allowCreate false hides it;
+// require 'srp' (classes, groups, study circles) asks for what SRP needs.
 // With onCancel, Esc and a Cancel button close it (owner, 2026-12-01, #205); closing unmounts it, so what was typed
 // is gone.
-export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true, onCreate }: {
+export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true, require }: {
   nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean;
-  onCreate?: (name: string) => void;
+  require?: 'srp';
 }) {
   const [input, setInput] = useState('');
   const [results, setResults] = useState<Found[]>([]);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
   useDebouncedSearch<Found>(input, nucleus, {
     found: (people, more) => { setResults(people); setMore(more); setError(''); },
     failed: setError,
   });
-
-  async function create(name: string) {
-    setBusy(true);
-    try {
-      const data = await createIndividual(nucleus, name);
-      setInput('');
-      setResults([]);
-      // Just made here: createIndividual never creates anyone in SRP.
-      onPick({ id: data.id, name: data.name, place: '', homeNucleus: null, inSrp: false });
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const query = input.trim();
   return (
@@ -73,10 +58,9 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
           ))}
           {more && <div style={{ fontSize: 12, color: '#718096', padding: '2px' }}>Keep typing to narrow the list.</div>}
           {allowCreate && (
-            <button type="button" disabled={busy} onClick={() => (onCreate ? onCreate(query) : create(query))}
-              style={{ textAlign: 'left', background: 'none', border: 'none', padding: '4px 2px', cursor: 'pointer', fontSize: 13, color: '#3182ce' }}>
-              Create “{query}”
-            </button>
+            <AddPersonButton name={query} nucleus={nucleus} require={require}
+              // Their name stays in the box, so they're found: if the next step fails, a retry picks them, never a second add.
+              onPicked={p => { setInput(p.name); setResults([]); onPick({ id: p.id, name: p.name, place: p.nucleus ?? '', homeNucleus: p.nucleus, inSrp: p.inSrp }); }} />
           )}
         </div>
       )}

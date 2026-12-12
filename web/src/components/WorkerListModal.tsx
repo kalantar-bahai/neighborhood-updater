@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { workersWriteBody } from '@/lib/savePayloads';
-import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
+import { readJsonStrict, sendJson } from '@/lib/apiClient';
+import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import Modal from './Modal';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
@@ -94,8 +95,8 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     }
   }
 
-  // Caller must hold the gate; it is released here when the save settles.
-  async function saveWorkers(personIds: string[]) {
+  // Caller must hold the gate; it is released here when the save settles. True when it saved.
+  async function saveWorkers(personIds: string[]): Promise<boolean> {
     setSaving(true);
     setError('');
     try {
@@ -106,8 +107,10 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
       const data = await readJsonStrict(res, 'Save failed');
       setList(data.workers);
       onChange(data.workers);
+      return true;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -120,19 +123,20 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     void saveWorkers(single ? [worker.id] : [...list.map(w => w.id), worker.id]);
   }
 
-  async function createAndAdd(name: string) {
+  // Someone not found (Q195): the one Add person form, with what was typed and this nucleus; then into the list. If
+  // that save fails they stay picked (their name in the box, them the one suggestion), so a retry adds them, never twice.
+  const addCluster = useAddCluster({ nucleus });
+  const [adding, setAdding] = useState<string | null>(null);
+  async function addPicked(p: Picked) {
+    setAdding(null);
     if (!gate.tryAcquire()) return;
-    setSaving(true);
-    setError('');
-    try {
-      const data = await createIndividual(nucleus, name);
-      setInput('');
-      setSuggestions([]);
-      // Keep the gate held straight through the role save (no gap for a click).
-      await saveWorkers(single ? [data.id] : [...list.map(w => w.id), data.id]);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e));
-      setSaving(false);
+    setInput('');
+    setSuggestions([]);
+    const worker = { id: p.id, name: p.name, inSrp: p.inSrp } as Worker;
+    if (!(await saveWorkers(single ? [p.id] : [...list.map(w => w.id), p.id]))) {
+      setInput(p.name);
+      setSuggestions([worker]);
+      setHighlighted(0);
     }
   }
 
@@ -144,8 +148,9 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
       if (saving || isSearchPending(input, settledQuery)) return;
       if (suggestions.length > 0) {
         addWorker(suggestions[highlighted]);
-      } else if (input.trim()) {
-        void createAndAdd(input.trim());
+      } else if (input.trim() && addCluster) {
+        // Enter never creates anyone: on a name nobody matches it opens the form.
+        setAdding(input.trim());
       }
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -260,6 +265,15 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
         )}
       </div>
 
+      {addCluster && input.trim() && !saving && !isSearchPending(input, settledQuery) && suggestions.every(s => s.name.toLowerCase() !== input.trim().toLowerCase()) && (
+        <button type="button" onClick={() => setAdding(input.trim())}
+          style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: '6px 2px', cursor: 'pointer', fontSize: 14, color: '#3182ce', minHeight: 44, marginBottom: 8 }}>
+          Add “{input.trim()}”…
+        </button>
+      )}
+      {adding !== null && addCluster && (
+        <AddPersonDialog cluster={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
+      )}
       {saving && <div style={{ color: '#718096', fontSize: 12, marginBottom: 8 }}>Saving...</div>}
       {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{error}</div>}
     </Modal>

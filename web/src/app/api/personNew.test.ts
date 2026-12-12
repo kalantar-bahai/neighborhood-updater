@@ -15,6 +15,24 @@ beforeEach(() => {
   vi.mocked(cn.getMoveContext).mockResolvedValue({ location: place } as never);
   vi.mocked(cn.createPerson).mockResolvedValue({ canEdit: true } as never);
   vi.mocked(cn.newPersonTemplate).mockResolvedValue({ canEdit: true } as never);
+  vi.mocked(cn.getClusters).mockResolvedValue([
+    { name: 'Test Cluster', myPermissions: { createableEntityTypes: ['individual', 'nucleus'] } },
+    { name: 'Other Cluster', myPermissions: { createableEntityTypes: ['nucleus'] } },
+  ] as never);
+  vi.mocked(cn.getNucleusFields).mockResolvedValue({ cluster: { name: 'Test Cluster' } } as never);
+});
+
+// Q195: "Add “name”…" is offered only where the user may create a person in that cluster (createableEntityTypes).
+describe('person-new ?can', () => {
+  it('by cluster', async () => {
+    expect(await (await GET(get('person-new', '?can=1&cluster=Test%20Cluster'))).json()).toEqual({ cluster: 'Test Cluster' });
+    expect(await (await GET(get('person-new', '?can=1&cluster=Other%20Cluster'))).json()).toEqual({ cluster: null });
+  });
+  it("by a nucleus: its cluster's", async () => {
+    expect(await (await GET(get('person-new', '?can=1&nucleus=Maple%20Court'))).json()).toEqual({ cluster: 'Test Cluster' });
+    expect(cn.getNucleusFields).toHaveBeenCalledWith('Maple Court');
+    expect(cn.newPersonTemplate).not.toHaveBeenCalled();
+  });
 });
 
 // Add person (coordinator 2026-12-12): one form, one Save, all or nothing (cluster-notebook createPerson).
@@ -47,5 +65,20 @@ describe('person-new', () => {
     expect((await GET(get('person-new', '?cluster=x'))).status).toBe(401);
     expect(cn.createPerson).not.toHaveBeenCalled();
     expect(cn.newPersonTemplate).not.toHaveBeenCalled();
+  });
+});
+
+// Q195 (coordinator 2026-12-12): for a class, group or study circle, a locality may be chosen too (as NewPersonForm
+// allowed when the nucleus has no place of its own); createPerson's moveTo takes its Location.id.
+describe('person-new localities', () => {
+  it("GET ?localities: the cluster's", async () => {
+    vi.mocked(cn.getLocationOptions).mockResolvedValue([{ id: 'l1', name: 'Chapel Hill', extra: 1 }] as never);
+    expect(await (await GET(get('person-new', '?localities=1&cluster=Test%20Cluster'))).json()).toEqual({ localities: [{ id: 'l1', name: 'Chapel Hill' }] });
+    expect(cn.getLocationOptions).toHaveBeenCalledWith('Test Cluster');
+  });
+  it('POST with a locality: its id is the moveTo', async () => {
+    await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana' }, moveToLocation: 'l1' }));
+    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, 'l1');
+    expect(cn.getMoveContext).not.toHaveBeenCalled();
   });
 });

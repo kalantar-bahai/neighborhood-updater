@@ -252,22 +252,6 @@ export async function getMoveContext(nucleusName: string): Promise<MoveContext |
   return data.nucleus;
 }
 
-// Intentionally dumb on cluster-notebook's side: `name` becomes the entire
-// firstName, nothing else populated or split. Reconciling with a real SRP record
-// is a separate, not-yet-built step.
-export async function createIndividual(name: string, nucleusName: string): Promise<Individual> {
-  const mutation = `
-    mutation CreateIndividual($name: String!, $nucleusName: String!) {
-      createIndividual(name: $name, nucleusName: $nucleusName) { ${INDIVIDUAL_SELECTION} }
-    }
-  `;
-  const data = await request<{ createIndividual: Individual | null }>(mutation, { name, nucleusName });
-  if (data.createIndividual === null) {
-    throw new Error(`cluster-notebook has no nucleus named "${nucleusName}" — individual not created`);
-  }
-  return data.createIndividual;
-}
-
 // `role` is a fully open string on cluster-notebook's side (no fixed enum) --
 // "accompanier"/"protagonist"/"abm-assistant" today, anything else works the same way.
 export async function getNucleusWorkers(nucleusName: string, role: string, includeHidden = false): Promise<Individual[]> {
@@ -423,7 +407,7 @@ export async function newPersonTemplate(cluster: string): Promise<PersonDetails>
 }
 
 // createPerson: makes the person with every field of the patch, all or nothing; moveTo (a Location.id in the cluster)
-// places them, else they're at the cluster as createIndividual places them. Kept here only: nothing goes to SRP.
+// places them, else they're placed at the cluster. Kept here only: nothing goes to SRP.
 // FIRST_NAME_REQUIRED, FORBIDDEN, NOT_FOUND, OTHER_CLUSTER, LOCATION_NOT_FOUND, NOT_A_PLACE and the patch's own codes.
 export async function createPerson(cluster: string, patch: PersonDetailsPatch, moveTo: string | null): Promise<PersonDetails> {
   const mutation = `

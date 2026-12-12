@@ -39,3 +39,22 @@ describe('NeighborhoodField', () => {
     expect(html({ current: null as unknown as string, value: 'Birch Row' })).not.toContain('Keep roles');
   });
 });
+
+// Q195: for a class, group or study circle, the cluster's localities too, grouped under the neighborhoods.
+describe('NeighborhoodField with localities', () => {
+  test('two groups; a locality by its id', () => {
+    const h = renderToStaticMarkup(<NeighborhoodField value="" current={null} name="Ana" choices={['Cedar Walk']} suggestion={null} alsoMoves={[]} oldRoles={[]}
+      keep disabled={false} onChoose={() => {}} onKeep={() => {}} localities={[{ id: 'l1', name: 'Chapel Hill' }]} />);
+    expect(h).toContain('<optgroup label="Neighborhoods"><option value="Cedar Walk">Cedar Walk</option></optgroup>');
+    expect(h).toContain('<optgroup label="Localities"><option value="locality:l1">Chapel Hill</option></optgroup>');
+  });
+});
+
+// Review of #412: the starting neighborhood shows as chosen even before the choices arrive.
+describe('NeighborhoodField, a choice not yet listed', () => {
+  test('shown and selected', () => {
+    const h = renderToStaticMarkup(<NeighborhoodField value="Cedar Walk" current={null} name="Ana" choices={[]} suggestion={null} alsoMoves={[]} oldRoles={[]}
+      keep disabled={false} onChoose={() => {}} onKeep={() => {}} />);
+    expect(h).toMatch(/<option value="Cedar Walk" selected="">Cedar Walk<\/option>/);
+  });
+});

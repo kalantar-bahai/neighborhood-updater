@@ -190,7 +190,7 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
       keepBody
       ref={rootRef}
     >
-      {form ? formView(form) : <PersonFinder cluster={cluster} onPick={pick} />}
+      {form ? formView(form) : <PersonFinder cluster={cluster} allowAdd onPick={pick} />}
       {sent && <div style={{ color: '#276749', fontSize: 13, marginTop: 8 }}>{sent}</div>}
 
       <div style={{ fontSize: 14, fontWeight: 600, color: '#2d3748', marginTop: 16 }}>Invitations</div>

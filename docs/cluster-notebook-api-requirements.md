@@ -1301,3 +1301,10 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   typed notes, and an Administrator any note. Only Administrators may delete the app's notes.
 - Plain text, never HTML.
 - Part 2 (the app's own notes, and createPerson's `note`) follows.
+
+## Add person everywhere (Q195)
+
+- Q195 (2026-12-12): the app no longer calls `createIndividual`. Everyone is made with `createPerson`, through the one
+  Add person form (Home, PersonSearch, the role lists, Manage access, classes/groups/study circles, Admin Roles and
+  Invite). For a class, group or study circle, `moveTo` may be a locality's Location.id (offered under the
+  neighborhoods, as the old form allowed).

@@ -14,7 +14,7 @@ vi.mock('@/lib/clusterNotebook', async () => {
   return {
     ...actual,
     getNucleusFields: vi.fn(), getNucleusWorkers: vi.fn(), updateNucleusWorkers: vi.fn(),
-    searchIndividuals: vi.fn(), createIndividual: vi.fn(), getAssignableRoleDetails: vi.fn(),
+    searchIndividuals: vi.fn(), getAssignableRoleDetails: vi.fn(),
   };
 });
 
@@ -37,7 +37,6 @@ const cases: [string, () => Promise<Response>][] = [
   ['workers GET', () => workers.GET(new NextRequest(url('workers', '?nucleus=Alpha&type=promoter')))],
   ['workers POST', () => workers.POST(json('workers', 'POST', { nucleus: 'Alpha', type: 'promoter', personIds: [] }))],
   ['individuals GET', () => individuals.GET(new NextRequest(url('individuals', '?nucleus=Alpha')))],
-  ['individuals POST', () => individuals.POST(json('individuals', 'POST', { nucleus: 'Alpha', name: 'Test Person' }))],
   ['roles GET', () => roles.GET(new NextRequest(url('roles', '?nucleus=Alpha')))],
 ];
 
