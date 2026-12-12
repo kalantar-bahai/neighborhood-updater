@@ -353,8 +353,11 @@ type ActivityLine = { key: string; icon: string; title: string; detail: string }
 // The one-line Activities summary shown before the list is opened: "3 current · 2 past" (owner, #367: symmetric, in place
 // of "Facilitating 1 · Participating 2 · 2 past"). The counts are unchanged, entries as before: current adds facilitating
 // and participating (the chips still show which). A part that is 0 is left out.
+export const NO_ACTIVITIES_TEXT = 'None in the activity lists read here';
+
 export function activitySummary(participation: Participation[]): string {
-  if (participation.length === 0) return 'None in the activity lists read here';
+  // The closed line reads "ACTIVITIES (none)" (owner, 2026-12-12); NO_ACTIVITIES_TEXT is said inside when opened.
+  if (participation.length === 0) return 'none';
   const current = participation.filter(p => p.current);
   const past = participation.length - current.length;
   return [current.length ? `${current.length} current` : null, past ? `${past} past` : null].filter(Boolean).join(' · ');

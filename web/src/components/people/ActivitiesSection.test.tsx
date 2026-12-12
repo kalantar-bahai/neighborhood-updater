@@ -14,8 +14,17 @@ const entry: Participation = {
 const html = renderToStaticMarkup(<ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[entry]} />);
 
 describe('ActivitiesSection', () => {
-  test('is titled Activities, in the section label shown in capitals', () => {
-    expect(html).toContain('<div class="pd-section-label">Activities</div>');
+  // Owner (2026-12-12): one line, the whole line the twisty: "▶ ACTIVITIES (1 current)"; the read dates go inside.
+  test('closed, it is one line: the twisty with the title and the summary, nothing else', () => {
+    const button = html.match(/<button[^>]*class="pd-section-label"[^>]*>(.*?)<\/button>/);
+    expect(button?.[0]).toContain('aria-expanded="false"');
+    expect(button?.[1]).toMatch(/^<span aria-hidden="true">▶<\/span>Activities<span style="[^"]*text-transform:none[^"]*">\(1 current\)<\/span>$/);
+    expect(html).not.toContain('as of');
+  });
+  test('with no activities: "Activities (none)", and the longer wording only inside', () => {
+    const none = renderToStaticMarkup(<ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[]} />);
+    expect(none).toContain('(none)</span>');
+    expect(none).not.toContain('None in the activity lists read here');
   });
   test('starts closed: a twisty with aria-expanded false, and no chips, Full list or SRP yet', () => {
     expect(html).toContain('aria-expanded="false"');
