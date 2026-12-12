@@ -1,6 +1,7 @@
 // A person's activities as SRP lists them (#323), under the activities from the lists we read. SRP gives no activity
 // name or facilitators, so each item reads "Grade 1, children's class, Westbrook (not read here), completed 2023-01"
 // (coordinator, 2026-12-06). Entries already shown from our own lists are left out.
+import { NO_START_DATE } from './activityDates';
 import type { PersonSrpActivities, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from './clusterNotebook';
 import { agoText, sinceText } from './srpReads';
 
@@ -38,7 +39,7 @@ const month = (date: string) => date.slice(0, 7);
 // SRP has lately returned some items with no start date (owner, 2026-12-12: unclear if a bug or a feature; SRP also leaves
 // it out for an item not started yet). Whenever it is missing, the line says so rather than leaving it out silently, and a
 // completed one most of all (coordinator, 2026-12-12).
-const NO_DATE = 'no start date in SRP';
+const NO_DATE = NO_START_DATE;
 
 function itemLine(e: SrpActivityEntry, where: string, i: SrpActivityItem): string {
   const when = i.completed ? (i.completedDate ? `completed ${month(i.completedDate)}` : 'completed')
