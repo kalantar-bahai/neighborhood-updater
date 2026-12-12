@@ -225,6 +225,9 @@ export function mergeStatusText(m: PersonMerge): string {
 export const mergeOpen = (m: PersonMerge) => m.status === 'PENDING' || m.status === 'RUNNING' || m.status === 'WAITING';
 
 const STEPS: Record<string, string> = {
+  // Confirmed with cluster-notebook 2026-12-11 (their #408): first, when the person removed is archived in SRP (only once
+  // archiving in SRP is on, their #404); planned by the worker after startMerge, so it never shows in the preview.
+  UNARCHIVE: 'Unarchive the person removed, in SRP and here',
   KEEPER_DETAILS: 'Update the details of the person kept',
   ROSTER_MOVE: 'Move an activity entry',
   HOUSEHOLD: 'Take the person removed out of their household',
