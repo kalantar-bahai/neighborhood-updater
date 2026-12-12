@@ -59,7 +59,21 @@ describe('srpActivityEntries', () => {
       { title: 'Book 2', role: 'CO_FACILITATOR' as const, completed: false, startDate: null, completedDate: null },
     ];
     expect(srpActivityEntries([entry({ type: 'sc', notReadHere: false, activityId: 'a2', items })], new Set(), now)[0].lines)
-      .toEqual(['Book 1, study circle, Westbrook, facilitator, started 2026-10', 'Book 2, study circle, Westbrook, co-facilitator']);
+      .toEqual(['Book 1, study circle, Westbrook, facilitator, started 2026-10', 'Book 2, study circle, Westbrook, co-facilitator, no start date in SRP']);
+  });
+  // The owner (2026-12-12): SRP has lately returned some activities with no start date. Say so plainly rather than leave
+  // the date out silently.
+  it('says plainly when SRP gives an item neither a start nor a completed date', () => {
+    const items = [
+      { title: 'Grade 1', role: 'PARTICIPANT' as const, completed: false, startDate: null, completedDate: null },
+      { title: 'Grade 2', role: 'PARTICIPANT' as const, completed: true, startDate: null, completedDate: null },
+      { title: 'Grade 3', role: 'PARTICIPANT' as const, completed: true, startDate: null, completedDate: '2024-06-01' },
+    ];
+    expect(srpActivityEntries([entry({ notReadHere: false, items })], new Set(), now)[0].lines).toEqual([
+      "Grade 1, children's class, Westbrook, no start date in SRP",
+      "Grade 2, children's class, Westbrook, completed, no start date in SRP",
+      "Grade 3, children's class, Westbrook, completed 2024-06",
+    ]);
   });
   it('notes an activity whose list here lacks them', () => {
     const e = entry({ activityId: 'a3', notReadHere: false, notOnOurRoster: true, rostersReadAt: '2026-12-03T19:00:00Z' });
