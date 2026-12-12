@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Modal from '../Modal';
+import { btn } from './shared';
 import type { PersonDetails, PersonMatch } from '@/lib/clusterNotebook';
 import { personHit } from '@/lib/personSearch';
 import { createSearchSchedule } from '@/lib/searchSchedule';
@@ -54,6 +56,10 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, onMad
   onMade: (d: PersonDetails) => void; onExisting: (m: Match) => void; onClose: () => void;
 }) {
   const [cluster, setCluster] = useState(clusters[0] ?? '');
+  // What has been typed (the editor tells us): another cluster or "Already here?" asks before dropping it.
+  const entered = useRef({ any: false, beyondName: false });
+  const onEntered = useCallback((e: { any: boolean; beyondName: boolean }) => { entered.current = e; }, []);
+  const discardOk = (what: 'any' | 'beyondName') => !entered.current[what] || window.confirm('Discard your changes?');
   const [form, setForm] = useState<{ cluster: string; details: PersonDetails | null; error: string }>({ cluster: '', details: null, error: '' });
   useEffect(() => {
     if (!cluster) return;
@@ -68,13 +74,23 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, onMad
   const top = clusters.length > 1 && (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label htmlFor="add-person-cluster" style={{ fontSize: 13, fontWeight: 600, color: '#2d3748' }}>Cluster</label>
-      <select id="add-person-cluster" value={cluster} onChange={e => setCluster(e.target.value)}
+      {/* Another cluster has its own items and neighborhoods, so the form starts again: ask first. */}
+      <select id="add-person-cluster" value={cluster} onChange={e => { if (discardOk('any')) setCluster(e.target.value); }}
         style={{ fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0', width: '100%' }}>
         {clusters.map(c => <option key={c} value={c}>{c}</option>)}
       </select>
     </div>
   );
-  if (form.error && form.cluster === cluster) return <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{form.error}</div>;
+  // The form couldn't be opened: say so in a dialog that closes, so "+ Add" works again.
+  if (form.error && form.cluster === cluster) {
+    return (
+      <Modal portal onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label="Add person"
+        style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 420, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div role="alert" style={{ fontSize: 14, color: '#c53030' }}>{form.error}</div>
+        <button type="button" autoFocus onClick={onClose} style={{ ...btn('white', '#4a5568', '#cbd5e0'), alignSelf: 'flex-end' }}>Close</button>
+      </Modal>
+    );
+  }
   if (!form.details || form.cluster !== cluster) return null;
   return (
     // Keyed by cluster: another cluster has its own items, so the form starts again.
@@ -82,8 +98,9 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, onMad
       onSaved={() => {}} onClose={onClose}
       create={{
         cluster, start: startName ? { firstName: startName, familyName: '' } : undefined, startNucleus, top: top || undefined,
-        belowName: name => <Matches name={name} onPick={m => { onClose(); onExisting(m); }} />,
-        onMade,
+        // recheck: asked again after a create whose answer was lost. Opening someone drops what was typed beyond the name: ask.
+        belowName: (name, recheck) => <Matches key={recheck} name={name} onPick={m => { if (!discardOk('beyondName')) return; onClose(); onExisting(m); }} />,
+        onMade, onEntered,
       }} />
   );
 }

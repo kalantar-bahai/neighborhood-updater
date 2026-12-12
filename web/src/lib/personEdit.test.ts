@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, goAheadWithCreate, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource, type PersonItem,
 } from './personEdit';
 
@@ -176,6 +176,24 @@ describe('fieldSyncNote', () => {
   });
   it('never shows a raw refusal code', () => {
     expect(fieldSyncNote(sync('REFUSED', 'SOME_NEW_CODE'), null)).toEqual({ tone: 'error', text: 'SRP refused this change' });
+  });
+});
+
+// Add person (coordinator's review of #406): an answer lost after a create may have made them; a second Save would make
+// a second person, so it isn't "harmless", and the next Save asks first.
+describe('create: an unconfirmed save', () => {
+  it('never says saving again is harmless', () => {
+    const m = saveFailureMessage(new SaveError('unconfirmed'), { create: true });
+    expect(m).toBe("Couldn't confirm the save. They may already be added: check the list under the name.");
+    expect(m).not.toContain('harmless');
+  });
+  it('the next Save asks; otherwise it just goes', () => {
+    const asked: string[] = [];
+    const ask = (q: string) => { asked.push(q); return false; };
+    expect(goAheadWithCreate(true, ask)).toBe(false);
+    expect(asked).toEqual(['Add them again?']);
+    expect(goAheadWithCreate(false, ask)).toBe(true);
+    expect(asked.length).toBe(1);
   });
 });
 

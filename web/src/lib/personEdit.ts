@@ -323,10 +323,13 @@ export class SaveError extends Error {
   }
 }
 
-export function saveFailureMessage(e: SaveError): string {
+// create: Add person, where a lost answer may already have made them (coordinator's review of #406).
+export function saveFailureMessage(e: SaveError, { create = false }: { create?: boolean } = {}): string {
   switch (e.kind) {
     case 'offline': return 'No connection. Nothing was saved.';
-    case 'unconfirmed': return "Couldn't confirm the save. Try again; saving the same change twice is harmless.";
+    case 'unconfirmed': return create
+      ? "Couldn't confirm the save. They may already be added: check the list under the name."
+      : "Couldn't confirm the save. Try again; saving the same change twice is harmless.";
     case 'refused': return e.message || "Couldn't save.";
   }
 }
@@ -396,4 +399,9 @@ export function ageText(f: PersonForm, today: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today) return null;
   const birthdayPassed = today.slice(5) >= d.slice(5);
   return `Age ${thisYear - Number(d.slice(0, 4)) - (birthdayPassed ? 0 : 1)}`;
+}
+
+// Add person: after a create whose answer was lost, the next Save asks first, since it may make them twice.
+export function goAheadWithCreate(unconfirmed: boolean, ask: (q: string) => boolean = q => window.confirm(q)): boolean {
+  return !unconfirmed || ask('Add them again?');
 }

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Links, Shown, telHref } from './Shown';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
+  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -67,7 +67,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // the fields (the Cluster). belowName: under the name, given the name as typed (people it may already be).
   create?: {
     cluster: string; start?: { firstName: string; familyName: string }; startNucleus?: string | null; top?: React.ReactNode;
-    belowName?: (name: { firstName: string; familyName: string }) => React.ReactNode; onMade: (d: PersonDetails) => void;
+    // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
+    belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode; onMade: (d: PersonDetails) => void;
+    // What has been entered: anything, and anything beyond the name (so the caller asks before dropping it).
+    onEntered?: (entered: { any: boolean; beyondName: boolean }) => void;
   };
 }) {
   const [saved, setSaved] = useState(details);
@@ -92,6 +95,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [justSaved, setJustSaved] = useState(false);
   // The last save couldn't be confirmed: closing re-reads the person first (#173).
   const unconfirmed = useRef(false);
+  // Add person: a create whose answer was lost may have made them; the next Save asks first (goAheadWithCreate).
+  const createUnconfirmed = useRef(false);
+  const [recheck, setRecheck] = useState(0);
   // Guards against a second tap before React re-renders with saving set.
   const sending = useRef(false);
   // Suggestions show while the address is being typed in; tapping one keeps the spelling the same (stage 4a).
@@ -164,6 +170,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     return () => { live = false; clearTimeout(t); };
   }, [ask, typed, details.individual.id, askCluster]);
   const dirty = hasChanges(baseline, form, localToday()) || moving;
+  // Add person: tell the caller what has been entered (a Cluster change or "Already here?" asks before dropping it).
+  const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving);
+  const onEntered = create?.onEntered;
+  useEffect(() => { onEntered?.({ any: dirty, beyondName }); }, [onEntered, dirty, beyondName]);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
@@ -240,6 +250,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
   async function save() {
     if (sending.current || !dirty) return;
+    if (create && !goAheadWithCreate(createUnconfirmed.current)) return;
     const found = validateForm(form, baseline, { inSrp, today: localToday() });
     const badContacts = validateContacts(form.contacts);
     const firstBadContact = Object.keys(badContacts).map(Number).sort((a, b) => a - b)[0];
@@ -286,15 +297,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       setJustSaved(true);
     } catch (e: unknown) {
       const err = e instanceof SaveError ? e : new SaveError('refused', e instanceof Error ? e.message : '');
-      if (err.kind === 'unconfirmed') unconfirmed.current = true;
+      if (err.kind === 'unconfirmed' && create) { createUnconfirmed.current = true; setRecheck(n => n + 1); }
+      else if (err.kind === 'unconfirmed') unconfirmed.current = true;
       const field = err.kind === 'refused' && err.code ? CODE_FIELD[err.code] : undefined;
       if (field) {
         const shown = field === 'birthdate' ? AGE_FIELD[form.ageMode] : field;
-        setErrors(x => ({ ...x, [shown]: saveFailureMessage(err) }));
+        setErrors(x => ({ ...x, [shown]: saveFailureMessage(err, { create: Boolean(create) }) }));
         // Bring it into view: on a phone the field may be scrolled away from the Save bar.
         setTimeout(() => document.getElementById(inputId(shown))?.focus(), 0);
       } else {
-        setFailure(saveFailureMessage(err));
+        setFailure(saveFailureMessage(err, { create: Boolean(create) }));
       }
     } finally {
       sending.current = false;
@@ -363,7 +375,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <Note id={noteId('familyName')} error={errorFor('familyName')} note={noteFor('familyName')} />
         </div>
         )}
-        {create?.belowName?.({ firstName: form.firstName, familyName: form.familyName })}
+        {create?.belowName?.({ firstName: form.firstName, familyName: form.familyName }, recheck)}
 
         {viewing ? <Shown label="Sex">{form.sex === 'FEMALE' ? 'Female' : form.sex === 'MALE' ? 'Male' : null}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
