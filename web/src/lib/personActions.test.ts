@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { hideLines, rolesHeldAt, askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
+import { addMenu, hideLines, rolesHeldAt, askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -142,5 +142,17 @@ describe('hides and roles from PersonDetails', () => {
     expect(rolesHeldAt(d, 'Cedar Walk')).toEqual({ roles: [], changeable: [] });
     expect(rolesHeldAt(undefined, 'Maple Court')).toEqual({ roles: [], changeable: [] });
     expect(rolesHeldAt(d, null)).toEqual({ roles: [], changeable: [] });
+  });
+});
+
+// Home's "+ Add" (coordinator 2026-12-12): Person… first, Neighborhood… second, fixed; only one: straight to it.
+describe('addMenu', () => {
+  test('both, Person first', () => {
+    expect(addMenu(true, true)).toEqual([{ key: 'person', label: 'Person…' }, { key: 'nucleus', label: 'Neighborhood…' }]);
+  });
+  test('one or none', () => {
+    expect(addMenu(true, false)).toEqual([{ key: 'person', label: 'Person…' }]);
+    expect(addMenu(false, true)).toEqual([{ key: 'nucleus', label: 'Neighborhood…' }]);
+    expect(addMenu(false, false)).toEqual([]);
   });
 });

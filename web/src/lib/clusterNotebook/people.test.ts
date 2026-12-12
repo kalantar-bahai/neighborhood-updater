@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -411,9 +411,40 @@ describe('suggestNucleusForAddress (Q191 part C, cluster-notebook #433)', () => 
   test('asks for the person and the address typed, and returns the suggestion with where it came from', async () => {
     const hit = { nucleus: { id: 'n2', name: 'Cedar Hollow' }, source: 'STREET', building: null, street: 'Sample Court' };
     mockFetch.mockResolvedValue(jsonResponse({ data: { suggestNucleusForAddress: hit } }));
-    expect(await suggestNucleusForAddress('7', '22 Sample Court')).toEqual(hit);
+    expect(await suggestNucleusForAddress({ individualId: '7' }, '22 Sample Court')).toEqual(hit);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ individualId: '7', address: '22 Sample Court' });
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('suggestNucleusForAddress(individualId: $individualId, address: $address) { nucleus { id name } source building street }');
+  });
+});
+
+// Add person (coordinator 2026-12-12; confirmed with cluster-notebook the same day).
+describe('Add person', () => {
+  test('newPersonTemplate: a blank PersonDetails for the cluster, read like any person', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { newPersonTemplate: { canEdit: true } } }));
+    expect(await newPersonTemplate('Test Cluster')).toEqual({ canEdit: true });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'Test Cluster' });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('newPersonTemplate(cluster: $cluster) {');
+    expect(q).toContain('canMove hideAt { id name }');
+  });
+  test('createPerson: the cluster, the patch and a place in one mutation; moveTo left out when none', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { createPerson: { canEdit: true } } }));
+    await createPerson('Test Cluster', { firstName: 'Ana' }, 'loc2');
+    let body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'Test Cluster', patch: { firstName: 'Ana' }, moveTo: 'loc2' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('createPerson(cluster: $cluster, patch: $patch, moveTo: $moveTo) {');
+    await createPerson('Test Cluster', { firstName: 'Ana' }, null);
+    body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'Test Cluster', patch: { firstName: 'Ana' } });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('createPerson(cluster: $cluster, patch: $patch) {');
+  });
+  test('suggestNucleusForAddress for someone not made yet asks by cluster', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { suggestNucleusForAddress: null } }));
+    await suggestNucleusForAddress({ cluster: 'Test Cluster' }, '22 Sample Court');
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ cluster: 'Test Cluster', address: '22 Sample Court' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('suggestNucleusForAddress(cluster: $cluster, address: $address)');
   });
 });

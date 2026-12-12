@@ -94,3 +94,11 @@ export function rolesHeldAt(d: PersonDetails | null | undefined, nucleus: string
   const at = nucleus ? d?.rolesAt?.find(r => r.nucleus.name === nucleus) : undefined;
   return { roles: at?.roles ?? [], changeable: at?.changeable ?? [] };
 }
+
+// Home's "+ Add" (coordinator 2026-12-12): Person… first, then Neighborhood…, in that order; with one, straight to it.
+export function addMenu(canPerson: boolean, canNucleus: boolean): { key: 'person' | 'nucleus'; label: string }[] {
+  return [
+    ...(canPerson ? [{ key: 'person' as const, label: 'Person…' }] : []),
+    ...(canNucleus ? [{ key: 'nucleus' as const, label: 'Neighborhood…' }] : []),
+  ];
+}

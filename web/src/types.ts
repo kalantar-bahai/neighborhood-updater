@@ -140,6 +140,8 @@ export interface InitialData {
   // doubles as the "+Add nucleus" button's own gate: non-empty means yes. See
   // AppClient.tsx.
   clusterNames: string[];
+  // Clusters where the user may add a person (Add person; createableEntityTypes has "individual").
+  personClusterNames: string[];
   // True when the user may open /admin (adminClusters is non-empty).
   isAdmin: boolean;
 }

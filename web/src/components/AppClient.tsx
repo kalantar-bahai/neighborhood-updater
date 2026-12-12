@@ -362,6 +362,7 @@ export default function AppClient() {
         onSelect={(name) => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
         openState={{ open: openByView[''] ?? {}, onOpenChange: (key, open) => setOpen('', key, open) }}
         onAdd={canCreateNucleus ? () => setCreating({}) : undefined}
+        personClusters={initialData.personClusterNames ?? []}
         canCreateIn={cluster => initialData.clusterNames.includes(cluster)}
         onAddIn={preset => setCreating({ preset })}
         addChild={addChild}

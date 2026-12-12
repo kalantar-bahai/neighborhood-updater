@@ -396,11 +396,39 @@ export async function getSrpActivities(individualId: string): Promise<PersonSrpA
 // nothing to suggest or it's unsure. FORBIDDEN unless the user may edit the person.
 export type AddressSuggestionSource = 'LOCATION' | 'BUILDING' | 'STREET';
 export interface AddressNucleusSuggestion { nucleus: NucleusRef; source: AddressSuggestionSource; building: string | null; street: string | null }
-export async function suggestNucleusForAddress(individualId: string, address: string): Promise<AddressNucleusSuggestion | null> {
+export async function suggestNucleusForAddress(who: { individualId: string } | { cluster: string }, address: string): Promise<AddressNucleusSuggestion | null> {
+  // For someone not made yet, by cluster (Add person; confirmed with cluster-notebook 2026-12-12).
+  const [arg, decl] = 'cluster' in who ? ['cluster', '$cluster: String!'] : ['individualId', '$individualId: String!'];
   const query = `
-    query SuggestNucleusForAddress($individualId: String!, $address: String!) {
-      suggestNucleusForAddress(individualId: $individualId, address: $address) { nucleus { id name } source building street }
+    query SuggestNucleusForAddress(${decl}, $address: String!) {
+      suggestNucleusForAddress(${arg}: $${arg}, address: $address) { nucleus { id name } source building street }
     }
   `;
-  return (await request<{ suggestNucleusForAddress: AddressNucleusSuggestion | null }>(query, { individualId, address })).suggestNucleusForAddress;
+  return (await request<{ suggestNucleusForAddress: AddressNucleusSuggestion | null }>(query, { ...who, address })).suggestNucleusForAddress;
+}
+
+// Add person (coordinator 2026-12-12; confirmed with cluster-notebook the same day). newPersonTemplate: a PersonDetails
+// for someone not made yet (id "", values empty), with the items the caller may set in that cluster and canMove when
+// they may place the person. FORBIDDEN unless they may create an individual there; NOT_FOUND for an unknown cluster.
+export async function newPersonTemplate(cluster: string): Promise<PersonDetails> {
+  const query = `
+    query NewPersonTemplate($cluster: String!) {
+      newPersonTemplate(cluster: $cluster) {${PERSON_DETAILS_SELECTION}
+      }
+    }
+  `;
+  return (await request<{ newPersonTemplate: PersonDetails }>(query, { cluster })).newPersonTemplate;
+}
+
+// createPerson: makes the person with every field of the patch, all or nothing; moveTo (a Location.id in the cluster)
+// places them, else they're at the cluster as createIndividual places them. Kept here only: nothing goes to SRP.
+// FIRST_NAME_REQUIRED, FORBIDDEN, NOT_FOUND, OTHER_CLUSTER, LOCATION_NOT_FOUND, NOT_A_PLACE and the patch's own codes.
+export async function createPerson(cluster: string, patch: PersonDetailsPatch, moveTo: string | null): Promise<PersonDetails> {
+  const mutation = `
+    mutation CreatePerson($cluster: String!, $patch: PersonDetailsPatch!${moveTo ? ', $moveTo: String' : ''}) {
+      createPerson(cluster: $cluster, patch: $patch${moveTo ? ', moveTo: $moveTo' : ''}) {${PERSON_DETAILS_SELECTION}
+      }
+    }
+  `;
+  return (await request<{ createPerson: PersonDetails }>(mutation, { cluster, patch, ...(moveTo ? { moveTo } : {}) })).createPerson;
 }

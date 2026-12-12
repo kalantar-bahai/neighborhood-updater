@@ -39,6 +39,12 @@ export async function GET() {
       .filter(c => c.myPermissions.createableEntityTypes.includes('nucleus'))
       .map(c => c.name);
 
+    // Where Home's "+ Add" → Person… may add someone (confirmed with cluster-notebook 2026-12-12: the same can_create
+    // check createPerson enforces).
+    const personClusterNames = clusters
+      .filter(c => c.myPermissions.createableEntityTypes.includes('individual'))
+      .map(c => c.name);
+
     if (readableNuclei.length === 0 && createableClusterNames.length === 0) {
       return NextResponse.json(
         { error: `Access denied. Your account${email ? ` (${email})` : ''} is not authorized.` },
@@ -71,6 +77,7 @@ export async function GET() {
       rows: authorizedRows,
       email,
       clusterNames: createableClusterNames,
+      personClusterNames,
       // Drives the home page's "Admin" link: Administrator or CSO of some cluster.
       isAdmin,
     });

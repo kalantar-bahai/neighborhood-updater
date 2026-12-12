@@ -12,10 +12,12 @@ export async function POST(req: NextRequest) {
   if (signedOut) return signedOut;
   const body = await req.json().catch(() => null);
   const individualId = typeof body?.individualId === 'string' ? body.individualId : '';
+  // Add person: someone not made yet is asked about by cluster.
+  const cluster = typeof body?.cluster === 'string' ? body.cluster : '';
   const address = typeof body?.address === 'string' ? body.address.trim() : '';
-  if (!individualId || !address) return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
+  if ((!individualId && !cluster) || !address) return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
   try {
-    return NextResponse.json({ suggestion: await suggestNucleusForAddress(individualId, address) });
+    return NextResponse.json({ suggestion: await suggestNucleusForAddress(individualId ? { individualId } : { cluster }, address) });
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e, { forbidden: "You can't edit this person." });
   }

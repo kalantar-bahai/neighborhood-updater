@@ -7,7 +7,11 @@ import { menuPlacement } from '@/lib/personActions';
 
 // The "⋯" on a person (Q191): words, one per row. A portal, since cards clip overflow. Keyboard: it opens on the first
 // item; arrows move, Enter picks, Tab or Escape closes. Escape closes only the menu (Modal's stack), not the dialog under it.
-export function PersonMenu({ items, onPick }: { items: { key: string; label: string }[]; onPick: (key: string) => void }) {
+// trigger: another button for the same menu (Home's "+ Add", coordinator 2026-12-12); the "⋯" by default.
+export function PersonMenu({ items, onPick, trigger }: {
+  items: { key: string; label: string }[]; onPick: (key: string) => void;
+  trigger?: { content: React.ReactNode; label: string; style: React.CSSProperties };
+}) {
   const [at, setAt] = useState<({ right: number } & ({ top: number; maxHeight?: number } | { bottom: number })) | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -42,10 +46,15 @@ export function PersonMenu({ items, onPick }: { items: { key: string; label: str
   if (items.length === 0) return null;
   return (
     <>
-      <button ref={button} type="button" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={open}
-        onClick={() => (open ? hide() : show())} style={{ ...ICON, marginLeft: 'auto', background: open ? '#ebf8ff' : 'white' }}>
-        <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>⋯</span>
-      </button>
+      {trigger ? (
+        <button ref={button} type="button" aria-label={trigger.label} aria-haspopup="menu" aria-expanded={open}
+          onClick={() => (open ? hide() : show())} style={trigger.style}>{trigger.content}</button>
+      ) : (
+        <button ref={button} type="button" aria-label="More" title="More" aria-haspopup="menu" aria-expanded={open}
+          onClick={() => (open ? hide() : show())} style={{ ...ICON, marginLeft: 'auto', background: open ? '#ebf8ff' : 'white' }}>
+          <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>⋯</span>
+        </button>
+      )}
       {open && createPortal(
         <>
           <div onClick={() => hide()} style={{ position: 'fixed', inset: 0, zIndex: 1100 }} />
