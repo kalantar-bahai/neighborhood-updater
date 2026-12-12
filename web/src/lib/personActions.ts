@@ -60,3 +60,22 @@ export function moveChoices(rows: { nucleus: string; nucleusType: string; cluste
   return rows.filter(r => r.cluster === cluster && r.nucleusType === 'Neighborhood' && r.nucleus !== current)
     .map(r => r.nucleus).sort((a, b) => a.localeCompare(b));
 }
+
+// Edit details' Neighborhood (Q191 part C). chosen is what the user picked, null until they pick; the drop-down shows
+// where they are otherwise, so a re-read that moves them changes what is shown, never what is saved. moveTo is set
+// only for a pick other than where they are (coordinator's review of #396).
+export function neighborhoodChoice(chosen: string | null, current: string | null): { value: string; moveTo: string | null } {
+  const value = chosen || current || '';
+  return { value, moveTo: chosen && chosen !== current ? chosen : null };
+}
+
+// Ask what we hold about an address only when it's new, or when they're in no nucleus yet: opening Edit asks nothing.
+export function askAddressNucleus(typed: string, saved: string, current: string | null): boolean {
+  const t = typed.trim();
+  return t !== '' && (t !== saved.trim() || current === null);
+}
+
+// A suggestion belongs to the address it was asked for: shown only while that's what is typed.
+export function shownSuggestion(s: { address: string; nucleus: string | null } | null, typed: string): string | null {
+  return s && s.address === typed.trim() ? s.nucleus : null;
+}

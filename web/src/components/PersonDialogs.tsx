@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { deletePersonConfirm } from '@/lib/admin';
-import { moveChoices } from '@/lib/personActions';
 import type { PersonRow } from '@/lib/people';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { postHide, rolesAt, writeRole } from './people/api';
+import { fetchMoveChoices, postHide, rolesAt, writeRole } from './people/api';
 import { KeepRoles } from './people/KeepRoles';
+import { DoneNote, useDoneReport } from './DoneNote';
 import { rolesToClear } from '@/lib/people';
 import { btn } from './people/shared';
 
@@ -92,6 +92,8 @@ export function MoveDialog({ title, name, individualId, cluster, current, here =
   // The roles they hold where they leave that the user may end (the card's rolesAt), and whether they keep them.
   const [oldRoles, setOldRoles] = useState<string[]>([]);
   const [keep, setKeep] = useState(true);
+  // Moved, but a role change didn't save: the note stays, and the change is reported once it's closed (DoneNote).
+  const { note, done } = useDoneReport<void>(onDone, onClose);
   useEffect(() => {
     if (!current) return;
     let live = true;
@@ -103,8 +105,8 @@ export function MoveDialog({ title, name, individualId, cluster, current, here =
   const [failure, setFailure] = useState('');
   useEffect(() => {
     let live = true;
-    fetch('/api/initial-data').then(r => r.json()).then(
-      d => { if (live) setChoices(moveChoices(d.rows ?? [], cluster, current)); },
+    fetchMoveChoices(cluster, current).then(
+      c => { if (live) setChoices(c); },
       () => { if (live) { setChoices([]); setFailure("Couldn't load the neighborhoods."); } },
     );
     return () => { live = false; };
@@ -117,15 +119,16 @@ export function MoveDialog({ title, name, individualId, cluster, current, here =
       moved = true;
       // As the card's move does: unticked, the roles where they left end.
       if (current) for (const role of rolesToClear(oldRoles, () => true, keep)) await writeRole(current, role, individualId, false);
-      onClose(); onDone();
+      done();
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Couldn't move them";
-      setFailure(moved ? `${name} was moved, but a role change didn't save: ${message}` : message);
-      if (moved) onDone();
+      if (moved) done(undefined, `${name} was moved, but a role change didn't save: ${message}`);
+      else setFailure(message);
     } finally {
       setBusy(false);
     }
   }
+  if (note) return <DoneNote text={note} onClose={onClose} />;
   return (
     <div style={{ ...BOX, border: '1px solid #bee3f8', background: '#ebf8ff' }}>
       <div style={{ fontWeight: 600 }}>{title}</div>

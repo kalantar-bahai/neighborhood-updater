@@ -1243,3 +1243,16 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   SRP is on (the same rule that lifts PERSON_ARCHIVED). The preview then says they'll be unarchived in SRP first.
 - `mergePreview` and `startMerge` refuse an archived person (`PERSON_ARCHIVED`) or one with an open archive
   (`ARCHIVE_OPEN`).
+
+## Person actions, confirmed with cluster-notebook 2026-12-12 (their #431 and #433; our issues #391, #393, owner's Q191)
+
+- `PersonDetails.canMove: Boolean`: the caller may move this person somewhere; each destination is still checked.
+- `PersonDetails.hideAt` / `unhideAt: [NucleusRef!]!`: the nuclei where the caller may hide or unhide them.
+- `PersonDetails.deleteRefusal: String`: null when Delete is allowed now.
+- `updatePersonDetails(individualId, nucleusId?, patch, moveTo: String)`: `moveTo` is a `Location.id`. The details
+  and the move (the whole household) save together, all or nothing. Refusals: `LOCATION_NOT_FOUND`, `NOT_A_PLACE`,
+  `OTHER_CLUSTER`, `FORBIDDEN`, plus the save's own. The app sends the chosen nucleus's own place.
+- `suggestNucleusForAddress(individualId, address): { nucleus { id name } source building street }`: from what
+  cluster-notebook holds only, no outside geocoding. It tries a recorded location, then people at the same building,
+  then the same street, and answers only when they are all at one nucleus. Only people whose addresses the caller may
+  edit count. Null when it can't tell; `FORBIDDEN` unless the caller may edit the person.

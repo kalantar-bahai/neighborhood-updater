@@ -174,21 +174,19 @@ export async function getPersonDetails(individualId: string, nucleusName: string
 // Confirmed with cluster-notebook 2026-12-02 (#220): nucleusId may be left out (a person opened from Home's search);
 // the rule is the same, canEdit. With a nucleus we send the original `String!` mutation unchanged, so saving works
 // whether or not that change is deployed; only the no-nucleus case needs it.
-export async function updatePersonDetails(individualId: string, nucleusId: string | null, patch: PersonDetailsPatch): Promise<PersonDetails> {
-  const mutation = nucleusId === null
-    ? `
-    mutation UpdatePersonDetails($individualId: String!, $patch: PersonDetailsPatch!) {
-      updatePersonDetails(individualId: $individualId, patch: $patch) {${PERSON_DETAILS_SELECTION}
-      }
-    }
-  `
-    : `
-    mutation UpdatePersonDetails($individualId: String!, $nucleusId: String!, $patch: PersonDetailsPatch!) {
-      updatePersonDetails(individualId: $individualId, nucleusId: $nucleusId, patch: $patch) {${PERSON_DETAILS_SELECTION}
+// moveTo (Q191 part C; confirmed with cluster-notebook 2026-12-12, their #433): a Location.id to move them to in the same
+// save, the whole household, all or nothing (a refused move leaves the details unsaved too). Refusals: LOCATION_NOT_FOUND,
+// NOT_A_PLACE, OTHER_CLUSTER, FORBIDDEN, and the save's own.
+export async function updatePersonDetails(individualId: string, nucleusId: string | null, patch: PersonDetailsPatch, moveTo: string | null = null): Promise<PersonDetails> {
+  const decl = ['$individualId: String!', ...(nucleusId === null ? [] : ['$nucleusId: String!']), '$patch: PersonDetailsPatch!', ...(moveTo ? ['$moveTo: String'] : [])];
+  const args = ['individualId: $individualId', ...(nucleusId === null ? [] : ['nucleusId: $nucleusId']), 'patch: $patch', ...(moveTo ? ['moveTo: $moveTo'] : [])];
+  const mutation = `
+    mutation UpdatePersonDetails(${decl.join(', ')}) {
+      updatePersonDetails(${args.join(', ')}) {${PERSON_DETAILS_SELECTION}
       }
     }
   `;
-  const variables = nucleusId === null ? { individualId, patch } : { individualId, nucleusId, patch };
+  const variables = { individualId, ...(nucleusId === null ? {} : { nucleusId }), patch, ...(moveTo ? { moveTo } : {}) };
   const data = await request<{ updatePersonDetails: PersonDetails }>(mutation, variables);
   return data.updatePersonDetails;
 }
@@ -382,4 +380,19 @@ export async function getSrpActivities(individualId: string): Promise<PersonSrpA
     }
   `;
   return (await request<{ personSrpActivities: PersonSrpActivities | null }>(query, { individualId })).personSrpActivities;
+}
+
+// Q191 part C (confirmed with cluster-notebook 2026-12-12, their #433): which nucleus an address typed for this person
+// belongs to, from what we hold only (no outside service): a recorded location, else people at the same building, else
+// the same street, when all are at one nucleus. Only people whose addresses the user may edit count. Null when there's
+// nothing to suggest or it's unsure. FORBIDDEN unless the user may edit the person.
+export type AddressSuggestionSource = 'LOCATION' | 'BUILDING' | 'STREET';
+export interface AddressNucleusSuggestion { nucleus: NucleusRef; source: AddressSuggestionSource; building: string | null; street: string | null }
+export async function suggestNucleusForAddress(individualId: string, address: string): Promise<AddressNucleusSuggestion | null> {
+  const query = `
+    query SuggestNucleusForAddress($individualId: String!, $address: String!) {
+      suggestNucleusForAddress(individualId: $individualId, address: $address) { nucleus { id name } source building street }
+    }
+  `;
+  return (await request<{ suggestNucleusForAddress: AddressNucleusSuggestion | null }>(query, { individualId, address })).suggestNucleusForAddress;
 }

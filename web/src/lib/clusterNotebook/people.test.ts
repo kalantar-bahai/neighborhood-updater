@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, getSrpActivities, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -189,6 +189,14 @@ describe('getPersonDetails', () => {
 });
 
 describe('updatePersonDetails', () => {
+  // Q191 part C (cluster-notebook #433): one save of the details and a move, all or nothing.
+  test('with moveTo: the details and the move in one mutation', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { updatePersonDetails: { canEdit: true } } }));
+    await updatePersonDetails('7', null, { address: '22 Sample Court' }, 'loc9');
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', patch: { address: '22 Sample Court' }, moveTo: 'loc9' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('updatePersonDetails(individualId: $individualId, patch: $patch, moveTo: $moveTo)');
+  });
   test('with no nucleus, sends a mutation that has no nucleusId at all (#220)', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { updatePersonDetails: { canEdit: true } } }));
     await updatePersonDetails('7', null, { firstName: 'Ada' });
@@ -396,5 +404,16 @@ describe('getSrpActivities (#368)', () => {
     expect(body.query).toMatch(/^\s*query /);
     expect(body.query).toContain('personSrpActivities(individualId: $individualId)');
     expect(body.query).not.toContain('checkSrpActivities');
+  });
+});
+
+describe('suggestNucleusForAddress (Q191 part C, cluster-notebook #433)', () => {
+  test('asks for the person and the address typed, and returns the suggestion with where it came from', async () => {
+    const hit = { nucleus: { id: 'n2', name: 'Cedar Hollow' }, source: 'STREET', building: null, street: 'Sample Court' };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { suggestNucleusForAddress: hit } }));
+    expect(await suggestNucleusForAddress('7', '22 Sample Court')).toEqual(hit);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', address: '22 Sample Court' });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('suggestNucleusForAddress(individualId: $individualId, address: $address) { nucleus { id name } source building street }');
   });
 });

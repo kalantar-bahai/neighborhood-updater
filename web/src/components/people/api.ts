@@ -6,6 +6,7 @@ import type { Caution, PersonArchive, PersonDetails } from '@/lib/clusterNoteboo
 import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
 import type { EntryChoice } from '@/lib/itemEntries';
+import { moveChoices } from '@/lib/personActions';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
 
@@ -83,11 +84,12 @@ export async function rolesAt(nucleus: string, personId: string): Promise<string
 
 // Save one person's changed details in one call (Edit details). Throws SaveError: 'offline' when nothing was
 // sent, 'unconfirmed' when no answer came back, 'refused' with the server's words and code otherwise.
-export async function saveDetails(nucleus: string | null, individualId: string, patch: PersonDetailsPatch): Promise<PersonDetails> {
+// moveToNucleus: a new neighborhood chosen in Edit details, saved in the same call (all or nothing, Q191 part C).
+export async function saveDetails(nucleus: string | null, individualId: string, patch: PersonDetailsPatch, moveToNucleus: string | null = null): Promise<PersonDetails> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
   let res: Response;
   try {
-    res = await sendJson('/api/person-details', 'PATCH', { ...(nucleus === null ? {} : { nucleus }), individualId, patch });
+    res = await sendJson('/api/person-details', 'PATCH', { ...(nucleus === null ? {} : { nucleus }), individualId, patch, ...(moveToNucleus ? { moveToNucleus } : {}) });
   } catch {
     throw new SaveError('unconfirmed');
   }
@@ -130,3 +132,23 @@ export const fetchEntryYears = (definitionId: string) =>
   entryQuickFill<number[]>(`definitionId=${encodeURIComponent(definitionId)}`, 'years');
 export const fetchEntryChoices = (definitionId: string, year: number) =>
   entryQuickFill<EntryChoice[]>(`definitionId=${encodeURIComponent(definitionId)}&year=${year}`, 'choices');
+
+// The Neighborhoods someone can be moved to in their cluster (moveChoices), for Move and Edit details' Neighborhood.
+export async function fetchMoveChoices(cluster: string, current: string | null): Promise<string[]> {
+  const res = await fetch('/api/initial-data');
+  const data = await readJson(res, "Couldn't load the neighborhoods.") as { rows?: { nucleus: string; nucleusType: string; cluster: string }[] };
+  return moveChoices(data.rows ?? [], cluster, current);
+}
+
+// The nucleus an address typed for this person belongs to, from what we hold (Q191 part C); null when it can't tell
+// or the question fails: it only offers a "Use …" button.
+export async function fetchAddressNucleus(individualId: string, address: string): Promise<string | null> {
+  try {
+    const res = await sendJson('/api/address-nucleus', 'POST', { individualId, address });
+    if (!res.ok) return null;
+    const data = await res.json() as { suggestion: { nucleus: { name: string } } | null };
+    return data.suggestion?.nucleus.name ?? null;
+  } catch {
+    return null;
+  }
+}

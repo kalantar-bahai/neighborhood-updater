@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, personMenu } from './personActions';
+import { askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -87,5 +87,37 @@ describe('moveChoices', () => {
     expect(moveChoices([row('Maple Court', 'Neighborhood'), row('Birchfield', 'Neighborhood'), row('Example Network', 'Network'),
       row('Cedar Walk', 'Neighborhood', 'Other Cluster'), row('Cedar Hollow', 'Neighborhood')], 'Test Cluster', 'Birchfield'))
       .toEqual(['Cedar Hollow', 'Maple Court']);
+  });
+});
+
+// Edit details' Neighborhood (coordinator's review of #396): nothing moves unless the user picked.
+describe('neighborhoodChoice', () => {
+  test('nothing chosen: shows where they are, no move, even after a re-read moves them elsewhere', () => {
+    expect(neighborhoodChoice(null, 'Maple Court')).toEqual({ value: 'Maple Court', moveTo: null });
+    expect(neighborhoodChoice(null, 'Cedar Walk')).toEqual({ value: 'Cedar Walk', moveTo: null });
+    expect(neighborhoodChoice(null, null)).toEqual({ value: '', moveTo: null });
+  });
+  test('a different one chosen: moves there; the same one or none: no move', () => {
+    expect(neighborhoodChoice('Cedar Walk', 'Maple Court')).toEqual({ value: 'Cedar Walk', moveTo: 'Cedar Walk' });
+    expect(neighborhoodChoice('Cedar Walk', 'Cedar Walk')).toEqual({ value: 'Cedar Walk', moveTo: null });
+    expect(neighborhoodChoice('', 'Maple Court')).toEqual({ value: 'Maple Court', moveTo: null });
+    expect(neighborhoodChoice('Birch Row', null)).toEqual({ value: 'Birch Row', moveTo: 'Birch Row' });
+  });
+});
+
+describe('address suggestion', () => {
+  test('asked only for an address that differs from the saved one, or for someone in no nucleus', () => {
+    expect(askAddressNucleus('10 Example Lane', '10 Example Lane', 'Maple Court')).toBe(false);
+    expect(askAddressNucleus('12 Example Lane', '10 Example Lane', 'Maple Court')).toBe(true);
+    expect(askAddressNucleus('10 Example Lane', '10 Example Lane', null)).toBe(true);
+    expect(askAddressNucleus('  ', '10 Example Lane', null)).toBe(false);
+  });
+  test('shown only while its address is what is typed', () => {
+    const s = { address: '12 Example Lane', nucleus: 'Cedar Walk' };
+    expect(shownSuggestion(s, '12 Example Lane')).toBe('Cedar Walk');
+    expect(shownSuggestion(s, ' 12 Example Lane ')).toBe('Cedar Walk');
+    expect(shownSuggestion(s, '12 Example La')).toBeNull();
+    expect(shownSuggestion(s, '')).toBeNull();
+    expect(shownSuggestion(null, '12 Example Lane')).toBeNull();
   });
 });
