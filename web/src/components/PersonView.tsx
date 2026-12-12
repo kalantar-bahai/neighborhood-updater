@@ -141,11 +141,11 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
         </Modal>
       )}
       {person.participation && person.inSrp !== null && (
-        <ActivitiesSection key={person.id} individualId={person.id} name={person.name} inSrp={person.inSrp} participation={person.participation} />
+        <ActivitiesSection key={`activities:${person.id}`} individualId={person.id} name={person.name} inSrp={person.inSrp} participation={person.participation} />
       )}
       {/* Notes (Q194): under ACTIVITIES, the same on every screen; once the details say how many and who may add. */}
       {d && (
-        <NotesSection key={person.id} individualId={person.id} nucleus={here ?? null} count={d.noteCount ?? 0} canAdd={d.canAddNote === true} onDirty={onNotesDirty} />
+        <NotesSection key={`notes:${person.id}`} individualId={person.id} nucleus={here ?? null} count={d.noteCount ?? 0} canAdd={d.canAddNote === true} onDirty={onNotesDirty} />
       )}
       {children}
     </PersonPanel>

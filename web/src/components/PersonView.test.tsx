@@ -75,3 +75,27 @@ describe('PersonView, hidden', () => {
     expect(render(fromRow)).not.toContain('Hidden on');
   });
 });
+
+// Live bug from #408 (owner): ACTIVITIES repeated above NOTES while typing a note. ActivitiesSection and NotesSection
+// were siblings with the same key (the person's id); React leaves extra copies behind on each re-render.
+describe('PersonView, sections', () => {
+  test('one ACTIVITIES and one NOTES, and no two siblings share a key', () => {
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errors.push(a.map(String).join(' ')); });
+    const withNotes = { ...details, noteCount: 3, canAddNote: true } as PersonDetails;
+    let html = '';
+    for (let i = 0; i < 3; i++) html = render(fromRow, { details: { status: 'ready', details: withNotes } });
+    spy.mockRestore();
+    expect(html.match(/>Activities</g)?.length).toBe(1);
+    expect(html.match(/>Notes</g)?.length).toBe(1);
+    expect(errors.filter(e => /same key/i.test(e))).toEqual([]);
+  });
+  // Server rendering doesn't warn about duplicate keys (only a client re-render shows the bug), so check the keys:
+  // the sections PersonView draws side by side never share one.
+  test("the sections' keys differ", () => {
+    const src = readFileSync(new URL('./PersonView.tsx', import.meta.url), 'utf8');
+    const keys = [...src.matchAll(/<(ActivitiesSection|NotesSection)\s+key=\{([^}]+)\}/g)].map(m => m[2]);
+    expect(keys.length).toBe(2);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
