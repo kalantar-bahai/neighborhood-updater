@@ -35,10 +35,16 @@ export function srpStatusText(s: PersonSrpActivities | null, now: Date): string 
 
 const month = (date: string) => date.slice(0, 7);
 
+// SRP has lately returned some items with no start date (owner, 2026-12-12: unclear if a bug or a feature; SRP also leaves
+// it out for an item not started yet). Whenever it is missing, the line says so rather than leaving it out silently, and a
+// completed one most of all (coordinator, 2026-12-12).
+const NO_DATE = 'no start date in SRP';
+
 function itemLine(e: SrpActivityEntry, where: string, i: SrpActivityItem): string {
   const when = i.completed ? (i.completedDate ? `completed ${month(i.completedDate)}` : 'completed')
     : i.startDate ? `started ${month(i.startDate)}` : null;
-  return [i.title, TYPES[e.type] ?? e.type, where, ROLES[i.role], when].filter(Boolean).join(', ');
+  const undated = !i.startDate ? NO_DATE : null;
+  return [i.title, TYPES[e.type] ?? e.type, where, ROLES[i.role], when, undated].filter(Boolean).join(', ');
 }
 
 export type SrpEntryView = { key: string; lines: string[]; note: string | null };
