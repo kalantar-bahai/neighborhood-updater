@@ -6,11 +6,11 @@ import { archivedName } from './archive';
 
 // Names repeat, so a result shows age and the whole place path to tell two people apart.
 export function adminPersonLine(p: AdminPerson): string {
-  return [
-    individualDisplayName(p.individual),
-    p.ageCategory ? AGE_LABELS[p.ageCategory] : '',
-    p.placePath.join(' › '),
-  ].filter(Boolean).join(' · ');
+  return [individualDisplayName(p.individual), adminPersonDetail(p)].filter(Boolean).join(' · ');
+}
+// The same without the name, for rows that draw the name with PersonName and its SRP dot (#371).
+export function adminPersonDetail(p: AdminPerson): string {
+  return [p.ageCategory ? AGE_LABELS[p.ageCategory] : '', p.placePath.join(' › ')].filter(Boolean).join(' · ');
 }
 
 // The role alone; the Roles card shows its place (entity) on a line of its own.
@@ -99,8 +99,11 @@ export function invitationLine(i: Invitation): string {
 }
 
 export function accountLine(a: AccountInfo): string {
+  return [individualDisplayName(a.individual), accountDetail(a)].filter(Boolean).join(' · ');
+}
+// The same without the name, for the Accounts rows, which draw the name with PersonName (#371).
+export function accountDetail(a: AccountInfo): string {
   return [
-    individualDisplayName(a.individual),
     a.email,
     a.createdAt ? `since ${day(a.createdAt)}` : '',
     a.lastSeenAt ? `last seen ${day(a.lastSeenAt)}` : 'never seen',

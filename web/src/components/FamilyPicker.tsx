@@ -53,7 +53,7 @@ export default function FamilyPicker({ title, note, candidates, onPick, onClose 
                 onClick={() => onPick(c)}
                 style={{ display: 'block', width: '100%', minHeight: 44, padding: '6px 4px', background: 'none', border: 'none', borderBottom: '1px solid #e2e8f0', textAlign: 'left', font: 'inherit', cursor: 'pointer' }}
               >
-                <PersonChoice name={c.name} ageCategory={c.ageCategory} address={null} place={null} second={second} />
+                <PersonChoice name={c.name} inSrp={c.inSrp} ageCategory={c.ageCategory} address={null} place={null} second={second} />
               </button>
             );
           })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonName } from '../PersonName';
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPlace, HiddenPerson } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
@@ -139,7 +140,7 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
         const view = archiveView(h);
         return (
           <div key={key} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
-            <div style={{ fontSize: 15, fontWeight: 600 }}>{individualDisplayName(h.individual)}</div>
+            <div style={{ fontSize: 15, fontWeight: 600 }}><PersonName name={individualDisplayName(h.individual)} inSrp={h.individual.inSrp} /></div>
             <div style={{ fontSize: 13, color: '#4a5568' }}>from {h.nucleusName}</div>
             <div style={{ fontSize: 12, color: '#718096' }}>{hideNote(h.hide)}</div>
             <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>

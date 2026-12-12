@@ -252,7 +252,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
                 onMouseEnter={() => setHighlighted(i)}
                 style={{ padding: '8px 10px', fontSize: 14, cursor: 'pointer', background: i === highlighted ? '#ebf8ff' : 'white', minWidth: 0 }}
               >
-                <PersonChoice name={s.name} ageCategory={s.ageCategory ?? null} address={s.address ?? null} place={s.place ?? null} />
+                <PersonChoice name={s.name} inSrp={s.inSrp} ageCategory={s.ageCategory ?? null} address={s.address ?? null} place={s.place ?? null} />
               </div>
             ))}
             {more && <div style={{ padding: '6px 10px', fontSize: 12, color: '#718096' }}>Keep typing to narrow the list.</div>}

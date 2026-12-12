@@ -58,6 +58,8 @@ export function toFoundIndividual(ind: PersonSummary & { household?: Household |
     household: ind.household ?? null,
     // The pickers' two lines (#201): "Name (age)", then the address (null unless the caller may edit them).
     ageCategory: ind.ageCategory ?? null, address: ind.address ?? null,
+    // For the SRP dot after the name in the pickers (#371).
+    inSrp: ind.inSrp,
   };
 }
 

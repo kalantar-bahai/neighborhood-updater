@@ -1,8 +1,10 @@
 'use client';
 
+import { individualDisplayName } from '@/lib/personName';
+import { PersonName } from '../PersonName';
 import { useState } from 'react';
 import type { AdminPerson } from '@/lib/clusterNotebook';
-import { adminPersonLine, adminPersonTags, findPeople, roleHoldingLine } from '@/lib/admin';
+import { adminPersonDetail, adminPersonTags, findPeople, roleHoldingLine } from '@/lib/admin';
 import CollapsibleCard from '../CollapsibleCard';
 import { useClusterList } from './useClusterList';
 import { INPUT, TAG, TALL_BTN as BTN } from './styles';
@@ -42,7 +44,7 @@ export default function NoAccountCard({ cluster, version, onInvite }: { cluster:
       {found && found.shown.map(p => (
         <div key={p.individual.id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
           <div style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-            <span>{adminPersonLine(p)}</span>
+            <span><PersonName name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} />{adminPersonDetail(p) && ` · ${adminPersonDetail(p)}`}</span>
             {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
           </div>
           {p.roles && p.roles.length > 0 && (

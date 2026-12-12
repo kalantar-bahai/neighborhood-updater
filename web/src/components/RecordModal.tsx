@@ -1,5 +1,6 @@
 'use client';
 
+import { PersonName } from './PersonName';
 import { useState } from 'react';
 import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
@@ -7,7 +8,6 @@ import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, par
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import PersonSearch from './PersonSearch';
 import Modal from './Modal';
-import { archivedName } from '@/lib/archive';
 
 interface Props {
   nucleus: string;
@@ -18,7 +18,8 @@ interface Props {
   onSaved: () => void;
 }
 
-type Picked = { id: string; name: string };
+// inSrp and archived: drawn with PersonName on the chips (#371).
+type Picked = { id: string; name: string; inSrp: boolean; archived?: boolean };
 
 const INPUT: React.CSSProperties = { width: '100%', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' };
 const CHIP: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRadius: 22, fontSize: 13, cursor: 'pointer', border: '1px solid #bee3f8', background: '#ebf8ff', color: '#2a4365' };
@@ -33,7 +34,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
   }));
   const [date, setDate] = useState(initial.date);
   const [countText, setCountText] = useState(initial.countText);
-  const [picked, setPicked] = useState<Picked[]>(() => (record?.people ?? []).map(p => ({ id: p.id, name: archivedName(individualDisplayName(p), p.archivedAt) })));
+  const [picked, setPicked] = useState<Picked[]>(() => (record?.people ?? []).map(p => ({ id: p.id, name: individualDisplayName(p), inSrp: p.inSrp, archived: Boolean(p.archivedAt) })));
   const [note, setNote] = useState(initial.note);
   const [searching, setSearching] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -114,7 +115,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
             {picked.map(p => (
               <button key={p.id} onClick={() => setPicked(picked.filter(x => x.id !== p.id))} aria-label={`Remove ${p.name}`} style={{ ...CHIP, background: '#2b6cb0', borderColor: '#2b6cb0', color: 'white' }}>
-                {p.name} ×
+                <PersonName name={p.name} inSrp={p.inSrp} archived={p.archived} /> ×
               </button>
             ))}
           </div>
@@ -124,7 +125,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
             <div style={{ fontSize: 12, color: '#718096', marginBottom: 4 }}>Came last time</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               {choices.map(p => (
-                <button key={p.id} onClick={() => pick({ id: p.id, name: individualDisplayName(p) })} style={CHIP}>+ {individualDisplayName(p)}</button>
+                <button key={p.id} onClick={() => pick({ id: p.id, name: individualDisplayName(p), inSrp: p.inSrp })} style={CHIP}>+ <PersonName name={individualDisplayName(p)} inSrp={p.inSrp} /></button>
               ))}
             </div>
           </>
@@ -134,7 +135,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
             nucleus={nucleus}
             hiddenIds={[]}
             placeholder="Find or add a person…"
-            onPick={p => { pick({ id: p.id, name: p.name }); setSearching(false); }}
+            onPick={p => { pick({ id: p.id, name: p.name, inSrp: p.inSrp }); setSearching(false); }}
           />
         ) : (
           <button onClick={() => setSearching(true)} style={{ ...CHIP, background: 'white', borderColor: '#cbd5e0', color: '#2a4365' }}>+ Someone else</button>

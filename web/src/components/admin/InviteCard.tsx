@@ -1,9 +1,11 @@
 'use client';
 
+import { individualDisplayName } from '@/lib/personName';
+import { PersonName } from '../PersonName';
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { AdminPerson, Invitation, RoleHolding } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { adminPersonLine, adminPersonTags, currentRolesLine, canResendOrCancel, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
+import { adminPersonDetail, adminPersonTags, currentRolesLine, canResendOrCancel, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import CollapsibleCard from '../CollapsibleCard';
@@ -126,7 +128,7 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <strong>{adminPersonLine(f.person)}</strong>
+            <strong><PersonName name={individualDisplayName(f.person.individual)} inSrp={f.person.individual.inSrp} />{adminPersonDetail(f.person) && ` · ${adminPersonDetail(f.person)}`}</strong>
             {adminPersonTags(f.person).map(t => <span key={t} style={TAG}>{t}</span>)}
           </span>
           <button type="button" disabled={sending} onClick={changePerson} style={BTN}>Change person</button>
