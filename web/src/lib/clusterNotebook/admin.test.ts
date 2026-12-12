@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -304,5 +304,29 @@ describe('SRP read requests (#311, cluster-notebook #289)', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ cluster: 'North', limit: 10 });
     expect(body.query.replace(/\s+/g, ' ')).toContain(`srpReadRequests(limit: $limit, cluster: $cluster) { ${REQ} }`);
+  });
+});
+
+// Admin → Roles list (owner 2026-12-12; confirmed with cluster-notebook the same day, their #447).
+describe('adminPeopleList', () => {
+  test('the filters and the page, only those given', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    expect(await adminPeopleList('Testville', { search: 'ana', role: 'contact', placeId: 'L1', after: 'c2' })).toEqual({ people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ clusterName: 'Testville', search: 'ana', role: 'contact', placeId: 'L1', after: 'c2', limit: 25 });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after) {');
+    expect(q).toContain('people { individual {');
+    expect(q).toContain('placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys');
+  });
+  test('No role', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    await adminPeopleList('Testville', { noRole: true });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', noRole: true, limit: 25 });
+  });
+  test('as many as were loaded, to read again', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    await adminPeopleList('Testville', { limit: 60 });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', limit: 60 });
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
+import { PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from './people/PeopleList';
 import { useEffect, useRef, useState } from 'react';
-import { PersonName } from './PersonName';
 import { PersonView, detailsLoad } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
@@ -332,22 +332,16 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
           <button type="button" onClick={() => setReloads(n => n + 1)} style={btn('white', '#4a5568', '#cbd5e0')}>Try again</button>
         </div>
       )}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-        <select value={activeFilter} onChange={e => setFilter(e.target.value)} aria-label="Filter people" style={{ width: 'auto' }}>
-          {filters.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-        </select>
-        <select value={age} onChange={e => setAge(e.target.value as 'all' | AgeCategory)} aria-label="Filter by age" style={{ width: 'auto' }}>
-          {AGE_FILTERS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-        </select>
-        <select value={sortBy} onChange={e => setSortBy(e.target.value as 'name' | 'address')} aria-label="Sort people" style={{ width: 'auto' }}>
-          <option value="name">By name</option>
-          <option value="address">By address</option>
-        </select>
-        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search names…" aria-label="Search names" style={{ flex: 1, minWidth: 120 }} />
-        {canAdd && (
+      {/* The list's parts are shared with Admin → Roles (PeopleList). */}
+      <PeopleListBar search={search} onSearch={setSearch}
+        filters={[
+          { label: 'Filter people', value: activeFilter, options: filters, onChange: setFilter },
+          { label: 'Filter by age', value: age, options: AGE_FILTERS, onChange: v => setAge(v as 'all' | AgeCategory) },
+          { label: 'Sort people', value: sortBy, options: [{ key: 'name', label: 'By name' }, { key: 'address', label: 'By address' }], onChange: v => setSortBy(v as 'name' | 'address') },
+        ]}
+        action={canAdd && (
           <button type="button" disabled={saving} onClick={() => { setAdding(a => !a); close(); }} style={btn('#3182ce', 'white')}>+ Add</button>
-        )}
-      </div>
+        )} />
 
       {cardError && <div style={{ fontSize: 12, color: '#c53030', marginBottom: 6 }}>{cardError}</div>}
       {adding && (
@@ -377,7 +371,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       {rows.length === 0 ? (
         <div style={{ fontSize: 13, color: '#718096' }}>No one is connected to this nucleus yet.</div>
       ) : (
-        <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+        <PeopleListScroll>
           {(sortBy === 'address' ? groupByAddress(shown, book) : [{ key: 'all', title: '', rows: shown }] as AddressGroup<PersonRow>[]).map(g => (
             <div key={g.key}>
               {g.title && <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', background: '#f7fafc', padding: '4px 6px', marginTop: 4 }}>{g.title}</div>}
@@ -387,11 +381,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
                 return (
                   <div key={r.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
                     {!open && (
-                      <div onClick={!saving ? () => startEdit(fromRow(r)) : undefined}
-                        style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}>
-                        <span style={{ fontSize: 14 }}><PersonName name={r.name} inSrp={r.inSrp} /><ChildTag page={nucleus} row={r} /></span>
-                        <RoleMarks row={r} isHome={isHome} />
-                      </div>
+                      <PeopleListRow name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={nucleus} row={r} />} marks={<RoleMarks row={r} isHome={isHome} />}
+                        onPick={!saving ? () => startEdit(fromRow(r)) : undefined} />
                     )}
                     {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
                     {note?.tone === 'held' && !open && <div style={{ fontSize: 12, color: '#744210' }}>{note.text}</div>}
@@ -402,13 +393,13 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
             </div>
           ))}
           {shown.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}
-        </div>
+        </PeopleListScroll>
       )}
       {/* Outside the scrolling list, so it stays put (owner, 2026-11-21). */}
       {rows.length > 0 && (
-        <div style={{ fontSize: 12, color: '#718096', borderTop: '1px solid #e2e8f0', paddingTop: 4, marginTop: 2 }}>
+        <PeopleListCount>
           {peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')}
-        </div>
+        </PeopleListCount>
       )}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (

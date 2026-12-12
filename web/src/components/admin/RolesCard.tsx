@@ -1,11 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { AdminPerson, PersonDetails, RoleHolding } from '@/lib/clusterNotebook';
+import type { PersonDetails, PersonSummary, RoleHolding } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { endRoleConfirm, holdingLabel } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
-import PersonFinder from './PersonFinder';
+import RolesList from './RolesList';
+import { relist } from '@/lib/adminRolesList';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonView, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from '../PersonView';
 import { PersonDetailsEditor } from '../people/PersonDetailsEditor';
@@ -22,7 +23,9 @@ const NEW_FORM: Form = { value: null, saving: false };
 // AdminClient, so switching cluster remounts it and clears the pick and any open form.
 export default function RolesCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(true);
-  const [person, setPerson] = useState<AdminPerson | null>(null);
+  // The list is read only once the card has been opened (its body may be kept while closed).
+  const [opened, setOpened] = useState(open);
+  const [person, setPerson] = useState<{ individual: PersonSummary } | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -50,7 +53,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     return true;
   };
 
-  const pick = async (p: AdminPerson) => {
+  const pick = async (p: { individual: PersonSummary }) => {
     pickedId.current = p.individual.id;
     setEditing(null);
     setPerson(p); setEnding(null); setLoaded(null); setError(''); setForm(null); setLoading(true);
@@ -60,9 +63,15 @@ export default function RolesCard({ cluster }: { cluster: string }) {
 
   // A note typed and not saved (Q194): Change asks first.
   const notesDirty = useRef(false);
+  // Something changed while they were open (a role, an edit, a move, a hide, a delete, or they were just added): the list
+  // is read again on the way back (relist), keeping its filters, search and place; otherwise it isn't.
+  const changed = useRef(false);
+  const [listVersion, setListVersion] = useState(0);
   const changePerson = () => {
     if (notesDirty.current && !window.confirm('Discard your changes?')) return;
     notesDirty.current = false;
+    if (relist(changed.current, 0).reread) setListVersion(v => v + 1);
+    changed.current = false;
     pickedId.current = null; setEditing(null); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
 
   const endRole = async (h: RoleHolding) => {
@@ -73,6 +82,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     const { error } = await adminWrite('/api/admin/roles', 'DELETE', { roleId: h.id }, "Couldn't end the role");
     if (pickedId.current !== id) return;
     if (error) { setError(error); setEnding(null); return; }
+    changed.current = true;
     await read(id);
     if (pickedId.current === id) setEnding(null);
   };
@@ -89,6 +99,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     if (pickedId.current !== id) return;
     if (error) { setError(error); setForm(f => f && { ...f, saving: false }); return; }
     setForm(null);
+    changed.current = true;
     await read(id);
   };
 
@@ -109,12 +120,15 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     <CollapsibleCard
       title="Roles"
       open={open}
-      onToggle={() => setOpen(o => !o)}
+      onToggle={() => { setOpen(o => !o); setOpened(true); }}
       keepBody
     >
-      {!person || !basics ? <PersonFinder cluster={cluster} allowAdd onPick={pick} /> : (
+      {/* Kept while someone is open, so going back finds the same filters, search and place in the list. */}
+      <RolesList cluster={cluster} hidden={Boolean(person && basics)} active={opened} version={listVersion}
+        onPick={(p, isNew) => { changed.current = isNew; void pick(p); }} />
+      {!person || !basics ? null : (
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
-          onChanged={what => (what === 'gone' ? changePerson() : void read(person.individual.id))} onNotesDirty={d => { notesDirty.current = d; }}
+          onChanged={what => { changed.current = true; if (what === 'gone') changePerson(); else void read(person.individual.id); }} onNotesDirty={d => { notesDirty.current = d; }}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>
@@ -152,7 +166,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
         <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp} readOnly={editing.readOnly}
           householdSize={loaded.details.individual.household?.members.length ?? 0}
           // Read them again, so the name, details and anything the save changed show at once.
-          onSaved={() => { void read(person.individual.id); }} onClose={() => setEditing(null)} />
+          onSaved={() => { changed.current = true; void read(person.individual.id); }} onClose={() => setEditing(null)} />
       )}
     </CollapsibleCard>
   );
