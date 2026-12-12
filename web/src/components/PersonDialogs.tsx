@@ -12,8 +12,9 @@ import { btn } from './people/shared';
 const BOX: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, padding: 12, borderRadius: 8, fontSize: 14 };
 const ERROR: React.CSSProperties = { fontSize: 13, color: '#c53030' };
 
-export function HideDialog({ name, individualId, nucleus, onDone, onClose }: {
-  name: string; individualId: string; nucleus: string; onDone: (person: PersonRow) => void; onClose: () => void;
+// rolesLine: "Ana is Contact here; hiding keeps the role." where their roles at that nucleus are known.
+export function HideDialog({ name, individualId, nucleus, rolesLine = null, onDone, onClose }: {
+  name: string; individualId: string; nucleus: string; rolesLine?: string | null; onDone: (person: PersonRow) => void; onClose: () => void;
 }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,7 @@ export function HideDialog({ name, individualId, nucleus, onDone, onClose }: {
     <div style={{ ...BOX, border: '1px solid #e2e8f0', background: '#f7fafc' }}>
       <div style={{ fontWeight: 600 }}>Hide {name} from {nucleus}?</div>
       <div>Stays in SRP; a CSO can review and archive.</div>
+      {rolesLine && <div>{rolesLine}</div>}
       <label style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         Reason (optional)
         <input type="text" value={reason} disabled={busy} placeholder="e.g. moved away" onChange={ev => setReason(ev.target.value)}

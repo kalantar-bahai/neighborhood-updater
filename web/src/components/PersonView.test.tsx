@@ -62,3 +62,14 @@ describe('PersonView (#373)', () => {
     }
   });
 });
+
+// Coordinator 2026-12-12 (#392): a hidden person's who/when/why shows on the person, where known (the People card).
+describe('PersonView, hidden', () => {
+  test('one small line with who hid them, when and why', () => {
+    const html = render({ ...fromRow, hide: { hiddenAt: '2026-11-23T10:00:00Z', hiddenBy: null, reason: 'moved away' } });
+    expect(html).toContain('Hidden on 2026-11-23: moved away');
+  });
+  test('nothing when not hidden', () => {
+    expect(render(fromRow)).not.toContain('Hidden on');
+  });
+});
