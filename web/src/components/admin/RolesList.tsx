@@ -63,6 +63,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
   // How many are loaded, and the version last read, so a re-read after a change asks for as many (relist).
   const loaded = useRef(0);
   const readVersion = useRef(version);
+  const restoreOnData = useRef(false);
   useEffect(() => {
     if (!active) return;
     let live = true;
@@ -73,6 +74,8 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
       if (!live) return;
       if (error) { setError(error); return; }
       setError('');
+      // A re-read on the way back from a person: its rows put the scroll back once more when they arrive.
+      restoreOnData.current = again;
       setList({ key, page: data });
       setRoleKeys(data.roleKeys ?? []);
     });
@@ -98,11 +101,23 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
 
   const page = list?.key === key ? list.page : null;
   useEffect(() => { loaded.current = page?.people.length ?? 0; });
-  // Back from a person: the same place in the list, and again once a re-read has arrived.
+  // The scroll is put back only on the way back from a person: once when the list shows again, and once more when the
+  // re-read after a change arrives. See more leaves it alone; a new filter or search starts at the top (review of #416).
   useLayoutEffect(() => {
-    if (hidden) return;
+    if (!hidden && scroll.current) scroll.current.scrollTop = scrollTop.current;
+  }, [hidden]);
+  useLayoutEffect(() => {
+    if (!restoreOnData.current) return;
+    restoreOnData.current = false;
     if (scroll.current) scroll.current.scrollTop = scrollTop.current;
-  }, [hidden, list]);
+  }, [list]);
+  const shownKey = useRef(key);
+  useLayoutEffect(() => {
+    if (shownKey.current === key) return;
+    shownKey.current = key;
+    scrollTop.current = 0;
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [key]);
   const pick = (p: Picked, isNew = false) => {
     scrollTop.current = scroll.current?.scrollTop ?? 0;
     onPick(p, isNew);
