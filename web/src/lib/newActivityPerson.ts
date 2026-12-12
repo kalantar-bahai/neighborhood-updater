@@ -1,6 +1,7 @@
 // Someone SRP doesn't have yet, added from an activity (#261, cluster-notebook #235). Coordinator 2026-12-03: ask up
 // front for what SRP needs, so PERSON_DETAILS_MISSING is a rare fallback. Confirmed with cluster-notebook 2026-12-03:
-// first and family name, sex, a birthdate or an estimated birth year, and a place with a locality.
+// first and family name, sex, a birthdate or an estimated birth year (the form asks for an estimated age and sends the
+// year it works out to), and a place with a locality.
 import type { PlaceSummary } from './clusterNotebook/types';
 import type { Sex } from './personEdit';
 
@@ -31,8 +32,8 @@ export function parseNewPerson(body: unknown): { ok: true; value: NewPerson } | 
   const date = typeof b.birthdate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.birthdate) ? b.birthdate : null;
   const year = Number.isInteger(b.estimatedBirthYear) && (b.estimatedBirthYear as number) >= 1900 && (b.estimatedBirthYear as number) <= 2100
     ? (b.estimatedBirthYear as number) : null;
-  if (date && b.estimatedBirthYear !== undefined) return fail('Give a birth date or a birth year, not both.');
-  if (!date && year === null) return fail('Enter a birth date or a birth year.');
+  if (date && b.estimatedBirthYear !== undefined) return fail('Give a birthdate or an estimated age, not both.');
+  if (!date && year === null) return fail('Enter a birthdate or an estimated age.');
   const localityId = text(b.localityId) || null;
   return { ok: true, value: { nucleus, firstName, familyName, sex: b.sex, birth: date ? { birthdate: date } : { estimatedBirthYear: year! }, localityId } };
 }

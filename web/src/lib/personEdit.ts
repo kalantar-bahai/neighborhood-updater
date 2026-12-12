@@ -8,9 +8,10 @@ import { localToday } from './activityEdit';
 
 export type Sex = 'FEMALE' | 'MALE';
 export type DevotionalHost = 'HOST' | 'CO_HOST' | null;
-// How the age is entered: a full birthdate, an estimated birth year, or an estimated age (SRP keeps an estimated
-// year, not an age, so an age is sent as the year it works out to: #288).
-export type AgeMode = 'birthdate' | 'year' | 'age';
+// How the age is entered: an exact birthdate or an estimated age (owner, 2026-12-12: "People can easily estimate ages.
+// Not birth years."). SRP keeps an estimated year, not an age, so an age is sent as this year minus the age (#288), and
+// an estimated year on record opens as the age it works out to.
+export type AgeMode = 'birthdate' | 'age';
 // Confirmed with cluster-notebook 2026-12-02 (stage 3): a person's contacts (usually a child's parents), kept in our
 // app only, never sent to SRP. One phone and one email each; a name, phone or email is needed.
 export type Relationship = 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER';
@@ -61,7 +62,7 @@ export type ItemValueInput = {
 
 export interface PersonForm {
   firstName: string; familyName: string; sex: Sex | '';
-  ageMode: AgeMode; birthdate: string; birthYear: string; estAge: string;
+  ageMode: AgeMode; birthdate: string; estAge: string;
   address: string; phones: string[]; emails: string[]; devotionalHost: DevotionalHost;
   // Editable items only, keyed by definitionId: a read-only item is shown, never sent.
   items: Record<string, ItemEntry>;
@@ -80,14 +81,14 @@ export type PersonDetailsPatch = Partial<{
 
 export type FormErrors = Partial<Record<Exclude<keyof PersonForm, 'items'>, string>>;
 
-export function toForm(d: PersonFormSource): PersonForm {
+export function toForm(d: PersonFormSource, today: string = localToday(new Date())): PersonForm {
   const estimated = d.birthdate !== null && d.birthdateIsEstimated === true;
   return {
     firstName: d.firstName ?? '', familyName: d.familyName ?? '', sex: d.sex ?? '',
-    ageMode: d.birthdate === null || estimated ? 'year' : 'birthdate',
+    ageMode: d.birthdate === null || estimated ? 'age' : 'birthdate',
     birthdate: d.birthdate && !estimated ? d.birthdate : '',
-    birthYear: d.birthdate && estimated ? d.birthdate.slice(0, 4) : '',
-    estAge: '',
+    // This year minus the estimated year: the same year comes back from it, so it is never resent or shifted.
+    estAge: d.birthdate && estimated ? String(Number(today.slice(0, 4)) - Number(d.birthdate.slice(0, 4))) : '',
     address: d.address ?? '', phones: [...d.phones], emails: [...d.emails], devotionalHost: d.devotionalHost,
     items: Object.fromEntries((d.items ?? []).filter(i => i.canEdit).map(i => [i.definitionId, {
       kind: i.kind, value: i.value ?? '', values: [...(i.values ?? [])], ...(i.kind === 'ENTRIES' ? { entries: sortEntries(i.entries ?? []) } : {}),
@@ -131,15 +132,12 @@ function cleanContacts(rows: ContactRow[]): ContactInput[] {
 // { badAge } so validateForm can word it and diffForm never sends it.
 function age(f: PersonForm, today: string): { birthdate: string } | { year: string } | { badAge: string } | null {
   if (f.ageMode === 'birthdate') return f.birthdate.trim() ? { birthdate: f.birthdate.trim() } : null;
-  if (f.ageMode === 'age') {
-    const year = yearFromAge(f.estAge, today);
-    if (year === null) return null;
-    return year === 'invalid' ? { badAge: f.estAge.trim() } : { year: String(year) };
-  }
-  return f.birthYear.trim() ? { year: f.birthYear.trim() } : null;
+  const year = yearFromAge(f.estAge, today);
+  if (year === null) return null;
+  return year === 'invalid' ? { badAge: f.estAge.trim() } : { year: String(year) };
 }
 
-const ERROR_FIELD = { birthdate: 'birthdate', year: 'birthYear', age: 'estAge' } as const;
+const ERROR_FIELD = { birthdate: 'birthdate', age: 'estAge' } as const;
 
 export function diffForm(before: PersonForm, after: PersonForm, today: string = localToday(new Date())): PersonDetailsPatch {
   const patch: PersonDetailsPatch = {};
@@ -204,7 +202,7 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
   // other changes (#173).
   const ageUnchanged = a !== null && JSON.stringify(a) === JSON.stringify(age(before, opts.today));
   if (!a) {
-    if (opts.inSrp || age(before, opts.today)) errors[ageField] = 'Enter a birthdate or an estimated birth year';
+    if (opts.inSrp || age(before, opts.today)) errors[ageField] = 'Enter a birthdate or an estimated age.';
   } else if (ageUnchanged) {
     // nothing to check
   } else if ('badAge' in a) {
@@ -215,9 +213,6 @@ export function validateForm(f: PersonForm, before: PersonForm, opts: { inSrp: b
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthdate)) errors.birthdate = 'Check the birthdate';
     else if (a.birthdate > opts.today) errors.birthdate = "Birthdate can't be in the future";
     else if (Number(a.birthdate.slice(0, 4)) < thisYear - MAX_AGE_YEARS) errors.birthdate = 'Check the year';
-  } else {
-    const year = Number(a.year);
-    if (!/^\d{4}$/.test(a.year) || year > thisYear || year < thisYear - MAX_AGE_YEARS) errors.birthYear = 'Enter a year like 1990';
   }
 
   // SRP won't take clearing an address (srp-client review, 2026-11-29); someone it has none for may stay without.
@@ -390,17 +385,12 @@ export function hostChoice(yes: boolean, before: DevotionalHost): DevotionalHost
 }
 
 // The age shown (grey, never sent) by the Age field, from what is typed; today is YYYY-MM-DD. A birthdate gives
-// "Age 34"; an estimated birth year "about 34"; an estimated age the year it is sent as, "→ born about 1996". Nothing while the date or year is incomplete or in the future.
+// "Age 34"; an estimated age the year it is sent as, "→ born about 1996". Nothing while the date is incomplete or in the future.
 export function ageText(f: PersonForm, today: string): string | null {
   const thisYear = Number(today.slice(0, 4));
   if (f.ageMode === 'age') {
     const year = yearFromAge(f.estAge, today);
     return typeof year === 'number' ? bornAboutText(year) : null;
-  }
-  if (f.ageMode === 'year') {
-    const y = f.birthYear.trim();
-    if (!/^\d{4}$/.test(y) || Number(y) > thisYear) return null;
-    return `about ${thisYear - Number(y)}`;
   }
   const d = f.birthdate.trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > today) return null;

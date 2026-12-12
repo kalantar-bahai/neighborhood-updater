@@ -9,20 +9,22 @@ const source = (over: Partial<PersonFormSource> = {}): PersonFormSource => ({
   firstName: 'Ada', familyName: 'Example', sex: 'FEMALE', birthdate: '1990-04-02', birthdateIsEstimated: false,
   address: '4 Elm St', phones: ['919-555-0100'], emails: ['ada@example.com'], devotionalHost: null, ...over,
 });
-const form = (over: Partial<PersonForm> = {}): PersonForm => ({ ...toForm(source()), ...over });
 const TODAY = '2026-11-29';
+const form = (over: Partial<PersonForm> = {}): PersonForm => ({ ...toForm(source(), TODAY), ...over });
 
 describe('toForm', () => {
   it('turns missing values into empty inputs', () => {
-    const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }));
+    const f = toForm(source({ firstName: null, familyName: null, sex: null, birthdate: null, birthdateIsEstimated: null, address: null, phones: [], emails: [] }), TODAY);
     expect(f).toEqual({
-      firstName: '', familyName: '', sex: '', ageMode: 'year', birthdate: '', birthYear: '', estAge: '',
+      firstName: '', familyName: '', sex: '', ageMode: 'age', birthdate: '', estAge: '',
       address: '', phones: [], emails: [], devotionalHost: null, items: {}, contacts: [],
     });
   });
-  it('shows an estimated birthdate as its year', () => {
-    const f = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }));
-    expect(f).toMatchObject({ ageMode: 'year', birthYear: '1990', birthdate: '' });
+  // Owner (2026-12-12): exact birthdate or estimated age only; no estimated birth year anywhere.
+  it('shows an estimated birthdate as the estimated age it works out to', () => {
+    const f = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }), TODAY);
+    expect(f).toMatchObject({ ageMode: 'age', estAge: '36', birthdate: '' });
+    expect(f).not.toHaveProperty('birthYear');
   });
   it('shows 1 January as a full date when it is not known to be estimated', () => {
     expect(toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: false }))).toMatchObject({ ageMode: 'birthdate', birthdate: '1990-01-01' });
@@ -49,19 +51,17 @@ describe('diffForm', () => {
   it('sends an empty list when the only email is removed', () => {
     expect(diffForm(form(), form({ emails: [] }))).toEqual({ emails: [] });
   });
-  it('sends an estimated year only when it changes', () => {
-    const before = form({ ageMode: 'year', birthdate: '', birthYear: '1990' });
-    expect(diffForm(before, { ...before })).toEqual({});
-    expect(diffForm(form(), form({ ageMode: 'year', birthYear: '1992' }))).toEqual({ estimatedBirthYear: 1992 });
-    expect(diffForm(before, { ...before, ageMode: 'birthdate', birthdate: '1990-04-02' })).toEqual({ birthdate: '1990-04-02' });
+  it('never resends or shifts an estimated year on record when other fields are saved', () => {
+    const before = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }), TODAY);
+    expect(diffForm(before, { ...before, address: '5 Elm St' }, TODAY)).toEqual({ address: '5 Elm St' });
+    expect(diffForm(before, { ...before }, TODAY)).toEqual({});
   });
-  it('sends an estimated age as the estimated birth year it works out to (#288)', () => {
-    const before = form({ ageMode: 'year', birthdate: '', birthYear: '1990' });
-    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '30' }, '2026-12-04')).toEqual({ estimatedBirthYear: 1996 });
-    // The same year as on record: nothing to send.
-    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '36' }, '2026-12-04')).toEqual({});
+  it('sends a changed estimated age as this year minus the age (#288)', () => {
+    const before = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }), TODAY);
+    expect(diffForm(before, { ...before, estAge: '30' }, TODAY)).toEqual({ estimatedBirthYear: 1996 });
+    expect(diffForm(before, { ...before, ageMode: 'birthdate', birthdate: '1990-04-02' }, TODAY)).toEqual({ birthdate: '1990-04-02' });
     // A bad age is never sent (validateForm stops the save).
-    expect(diffForm(before, { ...before, ageMode: 'age', estAge: '130' }, '2026-12-04')).toEqual({});
+    expect(diffForm(before, { ...before, estAge: '130' }, TODAY)).toEqual({});
   });
   it('clears the address and the devotional host', () => {
     expect(diffForm(form(), form({ address: '' }))).toEqual({ address: null });
@@ -77,12 +77,13 @@ describe('validateForm', () => {
     expect(v({})).toEqual({});
   });
   // #173: an old value already on record that the checks reject must not block saving other changes.
-  it('lets an unchanged birthdate or birth year on record through, but still checks one that was changed', () => {
-    const old = { ageMode: 'birthdate' as const, birthdate: '1890-05-01', birthYear: '' };
+  it('lets an unchanged birthdate or estimated age on record through, but still checks one that was changed', () => {
+    const old = { ageMode: 'birthdate' as const, birthdate: '1890-05-01' };
     expect(v({ ...old, address: '12 Example Lane' }, true, old)).toEqual({});
     expect(v({ ...old, birthdate: '1891-05-01' }, true, old)).toEqual({ birthdate: 'Check the year' });
-    const oldYear = { ageMode: 'year' as const, birthdate: '', birthYear: '1880' };
-    expect(v({ ...oldYear, address: '12 Example Lane' }, true, oldYear)).toEqual({});
+    // An estimated year 146 years back opens as age 146, past the 120 limit; left alone, it doesn't block the save.
+    const oldAge = { ageMode: 'age' as const, birthdate: '', estAge: '146' };
+    expect(v({ ...oldAge, address: '12 Example Lane' }, true, oldAge)).toEqual({});
   });
   it('needs a first name', () => {
     expect(v({ firstName: ' ' })).toEqual({ firstName: 'Enter a first name' });
@@ -93,20 +94,14 @@ describe('validateForm', () => {
     expect(v({ sex: '' }, false)).toEqual({ sex: 'Choose one' });
   });
   it('needs an age for someone in SRP, or once it was set', () => {
-    const none = { ageMode: 'birthdate' as const, birthdate: '', birthYear: '' };
-    expect(v(none)).toEqual({ birthdate: 'Enter a birthdate or an estimated birth year' });
+    const none = { ageMode: 'birthdate' as const, birthdate: '' };
+    expect(v(none)).toEqual({ birthdate: 'Enter a birthdate or an estimated age.' });
     expect(v(none, false, none)).toEqual({});
-    expect(v({ ageMode: 'year', birthdate: '', birthYear: '' }, false)).toEqual({ birthYear: 'Enter a birthdate or an estimated birth year' });
+    expect(v({ ageMode: 'age', birthdate: '', estAge: '' }, false)).toEqual({ estAge: 'Enter a birthdate or an estimated age.' });
   });
   it('checks the birthdate', () => {
     expect(v({ birthdate: '2027-01-01' })).toEqual({ birthdate: "Birthdate can't be in the future" });
     expect(v({ birthdate: '1900-01-01' })).toEqual({ birthdate: 'Check the year' });
-  });
-  it('checks the estimated year', () => {
-    for (const birthYear of ['90', '2027', '1900', '19x0']) {
-      expect(v({ ageMode: 'year', birthYear })).toEqual({ birthYear: 'Enter a year like 1990' });
-    }
-    expect(v({ ageMode: 'year', birthYear: '2026' })).toEqual({});
   });
   it('checks the estimated age (#288)', () => {
     for (const estAge of ['-1', '121', '7.5', 'ten']) {
@@ -114,7 +109,7 @@ describe('validateForm', () => {
     }
     expect(v({ ageMode: 'age', estAge: '0' })).toEqual({});
     expect(v({ ageMode: 'age', estAge: '120' })).toEqual({});
-    expect(v({ ageMode: 'age', estAge: '' })).toEqual({ estAge: 'Enter a birthdate or an estimated birth year' });
+    expect(v({ ageMode: 'age', estAge: '' })).toEqual({ estAge: 'Enter a birthdate or an estimated age.' });
   });
   it('keeps the address of someone in SRP', () => {
     expect(v({ address: '  ' })).toEqual({ address: 'Enter an address' });
@@ -227,7 +222,7 @@ describe('hasChanges', () => {
   it('counts emptying sex or the age, so Save can explain why it is needed', () => {
     expect(hasChanges(form(), form({ sex: '' }))).toBe(true);
     expect(hasChanges(form(), form({ birthdate: '' }))).toBe(true);
-    expect(hasChanges(form(), form({ ageMode: 'year', birthYear: '' }))).toBe(true);
+    expect(hasChanges(form(), form({ ageMode: 'age', estAge: '' }))).toBe(true);
     // A bad estimated age sends nothing, but Save is offered so the range message can show (#288).
     expect(hasChanges(form(), form({ ageMode: 'age', estAge: '130' }), '2026-12-04')).toBe(true);
     expect(hasChanges(form({ sex: '' }), form({ sex: '' }))).toBe(false);
@@ -275,9 +270,6 @@ describe('ageText (shown, never sent)', () => {
     expect(at({ ageMode: 'birthdate', birthdate: '1990-11-29' })).toBe('Age 36');
     expect(at({ ageMode: 'birthdate', birthdate: '2026-01-15' })).toBe('Age 0');
   });
-  it('an estimated birth year gives an approximate age', () => {
-    expect(at({ ageMode: 'year', birthYear: '1990' })).toBe('about 36');
-  });
   it('an estimated age shows the year it works out to (#288)', () => {
     expect(at({ ageMode: 'age', estAge: '30' })).toBe('→ born about 1996');
     expect(at({ ageMode: 'age', estAge: '' })).toBeNull();
@@ -287,9 +279,6 @@ describe('ageText (shown, never sent)', () => {
     expect(at({ ageMode: 'birthdate', birthdate: '' })).toBeNull();
     expect(at({ ageMode: 'birthdate', birthdate: '2027-01-01' })).toBeNull();
     expect(at({ ageMode: 'birthdate', birthdate: '1990-02-30x' })).toBeNull();
-    expect(at({ ageMode: 'year', birthYear: '' })).toBeNull();
-    expect(at({ ageMode: 'year', birthYear: '19' })).toBeNull();
-    expect(at({ ageMode: 'year', birthYear: '2027' })).toBeNull();
   });
 });
 

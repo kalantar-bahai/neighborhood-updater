@@ -29,9 +29,10 @@ describe('mergeValueText', () => {
     expect(mergeValueText('devotionalHost', 'HOST')).toBe('Host');
     expect(mergeValueText('devotionalHost', 'CO_HOST')).toBe('Co-host');
   });
-  it('a birthdate, or an estimated one as its year', () => {
-    expect(mergeValueText('birthdate', { date: '1990-04-02', estimated: false })).toBe('1990-04-02');
-    expect(mergeValueText('birthdate', { date: '1990-01-01', estimated: true })).toBe('about 1990 (estimated)');
+  // Owner (2026-12-12): no estimated birth year anywhere; an estimated birthdate is shown as the age it works out to.
+  it('a birthdate, or an estimated one as its age', () => {
+    expect(mergeValueText('birthdate', { date: '1990-04-02', estimated: false }, '2026-12-06')).toBe('1990-04-02');
+    expect(mergeValueText('birthdate', { date: '1990-01-01', estimated: true }, '2026-12-06')).toBe('about 36 (estimated age)');
   });
   it('lists one per line', () => {
     expect(mergeValueText('phones', ['555-0100', '555-0101'])).toBe('555-0100\n555-0101');
@@ -151,9 +152,9 @@ describe('choosing the kept details (step 2)', () => {
     expect(keeperPatch(fields, choices, {})).toEqual({ firstName: 'Ben', familyName: null, sex: 'MALE', address: '1 Elm St', devotionalHost: null, phones: [] });
   });
 
-  it('a birthdate, or an estimated one as its year', () => {
-    expect(keeperPatch([f('birthdate', null, { date: '1970-03-12', estimated: false })], { birthdate: 'REMOVE' }, {})).toEqual({ birthdate: '1970-03-12' });
-    expect(keeperPatch([f('birthdate', null, { date: '1970-01-01', estimated: true })], { birthdate: 'REMOVE' }, {})).toEqual({ estimatedBirthYear: 1970 });
+  it('a birthdate, or an estimated one as the year on record, never shifted', () => {
+    expect(keeperPatch([f('birthdate', null, { date: '1970-03-12', estimated: false })], { birthdate: 'REMOVE' }, {}, '2026-12-06')).toEqual({ birthdate: '1970-03-12' });
+    expect(keeperPatch([f('birthdate', null, { date: '1970-01-01', estimated: true })], { birthdate: 'REMOVE' }, {}, '2026-12-06')).toEqual({ estimatedBirthYear: 1970 });
   });
 
   it('both: the kept list first, then the other (cluster-notebook drops repeats)', () => {
@@ -172,7 +173,7 @@ describe('typing a new value (owner: "the user should be able to edit the final 
   it('starts the typed value from the side chosen so far', () => {
     expect(editStart(f('address', '1 Elm St', '2 Oak St'), 'REMOVE')).toBe('2 Oak St');
     expect(editStart(f('phones', ['555-0100'], ['555-0101']), 'BOTH')).toBe('555-0100\n555-0101');
-    expect(editStart(f('birthdate', { date: '1990-01-01', estimated: true }, null), 'KEEP')).toBe('1990');
+    expect(editStart(f('birthdate', { date: '1990-01-01', estimated: true }, null), 'KEEP', today)).toBe('36');
     expect(editStart(f('birthdate', { date: '1990-04-02', estimated: false }, null), 'KEEP')).toBe('1990-04-02');
     expect(editStart(f('devotionalHost', 'HOST', null), 'KEEP')).toBe('HOST');
     expect(editStart(f('sex', 'FEMALE', 'MALE'), 'REMOVE')).toBe('MALE');
@@ -186,10 +187,12 @@ describe('typing a new value (owner: "the user should be able to edit the final 
       .toEqual({ address: '3 Pine Rd', familyName: null, phones: ['555-0102', '555-0103'] });
   });
 
-  it('a birthdate or a year', () => {
+  it('a birthdate, or an estimated age sent as this year minus the age', () => {
     const fields = [f('birthdate', { date: '1990-01-01', estimated: true }, { date: '1991-01-01', estimated: true })];
-    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '1985' })).toEqual({ estimatedBirthYear: 1985 });
-    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '1985-06-30' })).toEqual({ birthdate: '1985-06-30' });
+    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '41' }, today)).toEqual({ estimatedBirthYear: 1985 });
+    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '1985-06-30' }, today)).toEqual({ birthdate: '1985-06-30' });
+    // The kept age typed back unchanged sends nothing.
+    expect(keeperPatch(fields, { birthdate: 'EDIT' }, { birthdate: '36' }, today)).toBeNull();
   });
 
   it('devotional host chosen from the three', () => {
@@ -207,11 +210,11 @@ describe('typing a new value (owner: "the user should be able to edit the final 
   it("checks the typed values as the person edit form does, for the fields shown", () => {
     const fields = [f('firstName', 'Ada', 'Ben'), f('birthdate', { date: '1990-01-01', estimated: true }, null), f('address', '1 Elm St', '2 Oak St')];
     const choices = { firstName: 'EDIT', birthdate: 'EDIT', address: 'EDIT' } as const;
-    expect(mergeErrors(fields, choices, { firstName: ' ', birthdate: '2099', address: '' }, { inSrp: true, today }))
-      .toEqual({ firstName: 'Enter a first name', birthdate: 'Enter a year like 1990', address: 'Enter an address' });
+    expect(mergeErrors(fields, choices, { firstName: ' ', birthdate: '130', address: '' }, { inSrp: true, today }))
+      .toEqual({ firstName: 'Enter a first name', birthdate: 'Enter an age from 0 to 120.', address: 'Enter an address' });
     expect(mergeErrors(fields, choices, { firstName: 'Ada', birthdate: '2030-01-01', address: '3 Pine Rd' }, { inSrp: true, today }))
       .toEqual({ birthdate: "Birthdate can't be in the future" });
-    expect(mergeErrors(fields, choices, { firstName: 'Ada', birthdate: '1985', address: '' }, { inSrp: false, today })).toEqual({});
+    expect(mergeErrors(fields, choices, { firstName: 'Ada', birthdate: '41', address: '' }, { inSrp: false, today })).toEqual({});
   });
 
   it("doesn't flag details that aren't shown (they don't differ, so the page doesn't know them)", () => {

@@ -32,7 +32,7 @@ describe('parsePatch', () => {
     }
   });
   it('refuses a birthdate and an estimated year together', () => {
-    expect(parsePatch({ birthdate: '1990-04-02', estimatedBirthYear: 1990 })).toEqual({ error: 'Give a birthdate or an estimated birth year, not both' });
+    expect(parsePatch({ birthdate: '1990-04-02', estimatedBirthYear: 1990 })).toEqual({ error: 'Give a birthdate or an estimated age, not both' });
   });
   it('checks a contacts list', () => {
     const contacts = [{ id: 'c1', relationship: 'MOTHER', name: 'Ada Example', phone: null, email: null }, { id: null, relationship: 'OTHER', name: null, phone: '919-555-0100', email: null }];

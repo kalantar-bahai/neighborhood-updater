@@ -21,7 +21,7 @@ const ENUM_TEXT: Record<string, Record<string, string>> = {
 };
 
 // A value as personDetails holds it. Not recorded (null, '' or an empty list) is a dash: never a made-up value.
-export function mergeValueText(field: string, value: unknown): string {
+export function mergeValueText(field: string, value: unknown, today: string = localToday(new Date())): string {
   if (field === 'registration') {
     const r = value as MergeRegistration | null;
     return !r?.registered ? 'Not registered' : r.date ? `Registered ${r.date}` : 'Registered, no date';
@@ -31,7 +31,8 @@ export function mergeValueText(field: string, value: unknown): string {
   if (field === 'birthdate' && typeof value === 'object') {
     const { date, estimated } = value as { date?: string | null; estimated?: boolean | null };
     if (!date) return '—';
-    return estimated ? `about ${date.slice(0, 4)} (estimated)` : date;
+    // An estimated birthdate is shown as the age it works out to (owner, 2026-12-12: ages, not birth years).
+    return estimated ? `about ${Number(today.slice(0, 4)) - Number(date.slice(0, 4))} (estimated age)` : date;
   }
   const s = String(value);
   return ENUM_TEXT[field]?.[s] ?? s;
@@ -90,8 +91,8 @@ export function localDataLines(d: MergeLocalData): string[] {
 // KEEP: their own value; REMOVE: the other person's; BOTH: phones or emails from both; EDIT: typed here (owner,
 // 2026-12-06: "the user should be able to edit the final fields"), e.g. a third address when both are wrong.
 export type MergeChoice = 'KEEP' | 'REMOVE' | 'BOTH' | 'EDIT';
-// A typed value per field, as text: phones and emails one per line; a birthdate as YYYY-MM-DD or an estimated year
-// as YYYY; devotionalHost '', HOST or CO_HOST; sex FEMALE or MALE.
+// A typed value per field, as text: phones and emails one per line; a birthdate as YYYY-MM-DD or an estimated age
+// (up to three digits); devotionalHost '', HOST or CO_HOST; sex FEMALE or MALE.
 export type MergeEdits = Record<string, string>;
 const notRecorded = (v: unknown) => v == null || v === '' || (Array.isArray(v) && v.length === 0);
 // cluster-notebook can't clear these, so a missing value can't be taken.
@@ -120,7 +121,10 @@ export function defaultChoices(fields: MergeField[]): Record<string, MergeChoice
 }
 
 type Birth = { date: string; estimated: boolean } | null;
-const birthText = (b: Birth) => (b?.date ? (b.estimated ? b.date.slice(0, 4) : b.date) : '');
+// As typed in the box: a birthdate as YYYY-MM-DD, an estimated one as the age it works out to (this year minus its year,
+// so the same year comes back and is never shifted).
+const birthText = (b: Birth, today: string) =>
+  (b?.date ? (b.estimated ? String(Number(today.slice(0, 4)) - Number(b.date.slice(0, 4))) : b.date) : '');
 const listOf = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
 // The value a choice gives, as personDetails holds it.
@@ -131,16 +135,16 @@ function chosenValue(f: MergeField, choice: MergeChoice): unknown {
 }
 
 // What the typed box starts with when Edit is picked: the value chosen so far.
-export function editStart(f: MergeField, choice: MergeChoice): string {
+export function editStart(f: MergeField, choice: MergeChoice, today: string = localToday(new Date())): string {
   const v = chosenValue(f, choice);
   if (LISTS.has(f.field)) return listOf(v).join('\n');
-  if (f.field === 'birthdate') return birthText(v as Birth);
+  if (f.field === 'birthdate') return birthText(v as Birth, today);
   return v == null ? '' : String(v);
 }
 
 // The person kept's details as the person edit form holds them (only the fields shown are known; the rest stay empty
 // on both sides, so they are never sent).
-function formFrom(fields: MergeField[], value: (f: MergeField) => unknown): PersonForm {
+function formFrom(fields: MergeField[], value: (f: MergeField) => unknown, today: string): PersonForm {
   const get = (name: string) => { const f = fields.find(x => x.field === name); return f ? value(f) : null; };
   const birth = get('birthdate');
   const form = toForm({
@@ -148,31 +152,32 @@ function formFrom(fields: MergeField[], value: (f: MergeField) => unknown): Pers
     sex: (get('sex') as Sex | null) ?? null, birthdate: null, birthdateIsEstimated: null,
     address: (get('address') as string | null) ?? null, phones: listOf(get('phones')), emails: listOf(get('emails')),
     devotionalHost: (get('devotionalHost') as DevotionalHost) ?? null,
-  });
-  // A birthdate typed or chosen: YYYY is an estimated year, anything else a birthdate (checked by validateForm).
-  const text = typeof birth === 'string' ? birth.trim() : birthText(birth as Birth);
-  if (/^\d{4}$/.test(text)) { form.ageMode = 'year'; form.birthYear = text; }
+  }, today);
+  // A birthdate typed or chosen: up to three digits is an estimated age, anything else a birthdate (checked by
+  // validateForm). No estimated birth year (owner, 2026-12-12).
+  const text = typeof birth === 'string' ? birth.trim() : birthText(birth as Birth, today);
+  if (/^\d{1,3}$/.test(text)) { form.ageMode = 'age'; form.estAge = text; }
   else if (text) { form.ageMode = 'birthdate'; form.birthdate = text; }
   return form;
 }
 
-function forms(fields: MergeField[], choices: Record<string, MergeChoice>, edits: MergeEdits) {
-  const before = formFrom(fields, f => f.keepValue);
+function forms(fields: MergeField[], choices: Record<string, MergeChoice>, edits: MergeEdits, today: string) {
+  const before = formFrom(fields, f => f.keepValue, today);
   const after = formFrom(fields, f => {
     const choice = choices[f.field] ?? 'KEEP';
     if (!choicesFor(f).includes(choice)) return f.keepValue;
     if (choice !== 'EDIT') return chosenValue(f, choice);
-    const typed = edits[f.field] ?? editStart(f, 'KEEP');
+    const typed = edits[f.field] ?? editStart(f, 'KEEP', today);
     if (LISTS.has(f.field)) return typed.split('\n');
     if (f.field === 'devotionalHost' || f.field === 'sex') return typed || null;
     return typed;
-  });
+  }, today);
   return { before, after };
 }
 
 // The keeper patch for startMerge, worked out as the person edit form works out a save; null when nothing changes.
 export function keeperPatch(fields: MergeField[], choices: Record<string, MergeChoice>, edits: MergeEdits, today = localToday(new Date())): PersonDetailsPatch | null {
-  const { before, after } = forms(fields, choices, edits);
+  const { before, after } = forms(fields, choices, edits, today);
   const patch = diffForm(before, after, today);
   return Object.keys(patch).length ? patch : null;
 }
@@ -190,11 +195,11 @@ export function keeperRecords(records: MergeField[], choices: Record<string, Mer
 }
 
 const ERROR_TO_FIELD: Partial<Record<keyof FormErrors, string>> = {
-  firstName: 'firstName', sex: 'sex', birthdate: 'birthdate', birthYear: 'birthdate', estAge: 'birthdate', address: 'address',
+  firstName: 'firstName', sex: 'sex', birthdate: 'birthdate', estAge: 'birthdate', address: 'address',
 };
 // The person edit form's checks on the result, by merge field, for the fields shown only. inSrp: the person kept's.
 export function mergeErrors(fields: MergeField[], choices: Record<string, MergeChoice>, edits: MergeEdits, opts: { inSrp: boolean; today: string }): Record<string, string> {
-  const { before, after } = forms(fields, choices, edits);
+  const { before, after } = forms(fields, choices, edits, opts.today);
   const shown = new Set(fields.map(f => f.field));
   const out: Record<string, string> = {};
   for (const [key, message] of Object.entries(validateForm(after, before, opts))) {

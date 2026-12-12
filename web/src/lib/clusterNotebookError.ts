@@ -160,9 +160,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // NOT_FOUND and FORBIDDEN are reworded by the person-details route.
   FIRST_NAME_REQUIRED: { status: 400, message: 'Enter a first name.' },
   SEX_REQUIRED: { status: 400, message: 'Choose their sex.' },
-  BIRTHDATE_REQUIRED: { status: 400, message: 'Enter a birthdate or an estimated birth year.' },
+  BIRTHDATE_REQUIRED: { status: 400, message: 'Enter a birthdate or an estimated age.' },
   BIRTHDATE_IMPLAUSIBLE: { status: 400, message: 'Check the birthdate.' },
-  BIRTH_TWO_WAYS: { status: 400, message: 'Give a birthdate or an estimated birth year, not both.' },
+  BIRTH_TWO_WAYS: { status: 400, message: 'Give a birthdate or an estimated age, not both.' },
   ADDRESS_REQUIRED: { status: 400, message: 'Enter an address.' },
   HOUSEHOLD_CHANGE_PENDING: { status: 409, message: "This household's last change hasn't reached SRP yet. Try the address again later." },
   // Confirmed with cluster-notebook 2026-12-02 (their #183): address merges and locations.
