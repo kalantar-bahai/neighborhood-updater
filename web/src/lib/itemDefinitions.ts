@@ -144,7 +144,7 @@ export function moveDefinition(list: ItemDefinition[], id: string, dir: -1 | 1):
 // Roles an item's "who can see / edit" may name (confirmed with cluster-notebook 2026-12-02: the exact strings the
 // permission rules accept; Administrator and CSO of the cluster always may, so they aren't offered). A role already on
 // a definition but not listed here (e.g. the other spelling ABM-Assistant) is offered after them, so it isn't lost.
-const ITEM_ROLES: { role: string; label: string }[] = [
+export const ITEM_ROLES: { role: string; label: string }[] = [
   { role: 'accompanier', label: 'Accompanying' },
   { role: 'contact', label: 'Contact' },
   { role: 'ATC', label: 'ATC' },

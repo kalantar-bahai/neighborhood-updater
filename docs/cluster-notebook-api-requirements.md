@@ -1313,3 +1313,20 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   create, move, role given or ended, hide or unhide, archive or unarchive, and merge. Roles are named by the app's
   labels (Member, Promoting, Helping Others, Accompanying, Contact, ATC, ATC collaborator, CIC, CIC collaborator, LSA,
   ABM assistant); any other role keeps its key.
+
+## Admin → Roles list, confirmed with cluster-notebook 2026-12-12 (their #447)
+
+- `adminPeopleList(clusterName, search = "", role, noRole = false, placeId, limit = 50 (1–200), after)`: returns
+  `{ people: [AdminListPerson], total, next, hiddenByFilters, roleKeys }`.
+  - Sorted by family name, then first name. Archived people are left out. Same rights as searchPeople.
+  - `role` and `noRole` together give BAD_INPUT.
+  - With a role, it matches people holding that role at `placeId` or below. Without one, people living there or
+    below, or holding any role there.
+  - `placeId` is any adminPlaces id (cluster, locality, setting, nucleus; a nucleus covers its own setting and nested
+    nuclei). A place outside the cluster is NOT_FOUND.
+  - `total`: all that match. `next`: the cursor for the next page. `hiddenByFilters`: people who match the name but
+    whom the filters leave out.
+  - `roleKeys`: the roles held in the cluster that the caller may see, sorted.
+  - NOT_FOUND for an unknown `after` (the app then reads the first page again), or an unknown cluster.
+- `AdminListPerson { individual, placePath, roles: [RoleHolding] }`. A role's `entity` is null only for Administrator.
+  The rows don't carry AdminPerson's other fields, so the list stays a fixed number of queries.

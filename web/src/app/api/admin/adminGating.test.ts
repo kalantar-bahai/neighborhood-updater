@@ -21,6 +21,7 @@ import * as activities from './activities/route';
 import * as noAccount from './no-account/route';
 import * as notInSrp from './not-in-srp/route';
 import * as people from './people/route';
+import * as peopleList from './people-list/route';
 import * as person from './person/route';
 import * as places from './places/route';
 import * as roles from './roles/route';
@@ -34,7 +35,7 @@ const signedOut = () => vi.mocked(auth).mockResolvedValue({ userId: null } as Aw
 const behind = () => [
   cn.getAccounts, cn.removeAccess, cn.getMe, cn.canMergePeople, cn.getMergePreview, cn.startMerge, cn.getPersonMerge, cn.getPersonMerges, cn.abandonMerge, cn.retryMerge, cn.recheckMerge, cn.getHiddenPeople, cn.unhideIndividual,
   cn.getInvitations, cn.inviteIndividual, cn.resendInvitation, cn.revokeInvitation, cn.getChangeLog,
-  cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.deletePerson, cn.searchPeople,
+  cn.moveIndividuals, cn.getRoleHoldersWithoutAccess, cn.getPeopleNotInSrp, cn.deletePerson, cn.searchPeople, cn.adminPeopleList,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
   cn.getLastReads, cn.getSrpReadRequests, cn.requestSrpRead, cn.resumeSrpRead, cn.abandonSrpRead, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
@@ -72,6 +73,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'not-in-srp GET', clusterScoped: true, call: () => notInSrp.GET(get('admin/not-in-srp', `?cluster=${cluster}`)) },
   { name: 'not-in-srp DELETE', clusterScoped: true, call: () => notInSrp.DELETE(send('admin/not-in-srp', 'DELETE', { cluster, individualId: 'i1' })) },
   { name: 'people GET', clusterScoped: true, call: () => people.GET(get('admin/people', `?cluster=${cluster}&q=Test`)) },
+  { name: 'people-list GET', clusterScoped: true, call: () => peopleList.GET(get('admin/people-list', `?cluster=${cluster}`)) },
   { name: 'person GET', clusterScoped: false, call: () => person.GET(get('admin/person', '?id=i1')) },
   { name: 'places GET (cluster)', clusterScoped: true, call: () => places.GET(get('admin/places', `?cluster=${cluster}`)) },
   { name: 'places GET (entityId)', clusterScoped: false, call: () => places.GET(get('admin/places', '?entityId=e1')) },

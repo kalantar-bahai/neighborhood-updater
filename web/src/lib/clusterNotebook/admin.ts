@@ -417,3 +417,24 @@ export async function resolveSrpPersonMissing(individualId: string, outcome: Srp
   }`;
   return (await request<{ resolveSrpPersonMissing: { individualId: string; outcome: SrpMissingOutcome } }>(query, { individualId, outcome })).resolveSrpPersonMissing;
 }
+
+// Admin → Roles list (owner 2026-12-12; confirmed with cluster-notebook the same day, their #447). Sorted by family then
+// first name; archived people left out. role: holds it at placeId or below (anywhere without one); noRole: holds none
+// (not with role). placeId: any adminPlaces id; without a role, people living there or below or holding a role there.
+// total: all that match; next: the cursor for "See more"; hiddenByFilters: name matches the filters leave out;
+// roleKeys: the roles held in the cluster that the caller may see. Same rights as searchPeople.
+export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[] }
+export interface AdminPeopleListPage { people: AdminListPerson[]; total: number; next: string | null; hiddenByFilters: number; roleKeys: string[] }
+export type AdminPeopleListFilters = { search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string };
+export const ADMIN_LIST_PAGE = 25;
+export async function adminPeopleList(clusterName: string, f: AdminPeopleListFilters): Promise<AdminPeopleListPage> {
+  const query = `
+    query AdminPeopleList($clusterName: String!, $search: String, $role: String, $noRole: Boolean, $placeId: String, $limit: Int, $after: String) {
+      adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after) {
+        people { individual { ${PERSON_SUMMARY_SELECTION} } placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys
+      }
+    }
+  `;
+  const given = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== false));
+  return (await request<{ adminPeopleList: AdminPeopleListPage }>(query, { clusterName, ...given, limit: ADMIN_LIST_PAGE })).adminPeopleList;
+}
