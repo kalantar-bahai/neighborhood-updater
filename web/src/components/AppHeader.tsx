@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react';
 // The one header of every page (owner via coordinator, 2026-12-12): the nucleus's blue bar, as wide as the page's
 // content column on a laptop and the full width on a phone; ← Back where there is one, the title with its lines, then
 // the buttons in one order: Home, Admin, My account, Sign out. The page's own button is left out. Admin shows for
-// exactly those who see it on Home (Administrators and CSOs: lookupIsAdmin), passed down by AdminProvider.
+// exactly those who see it on Home (Administrators and CSOs: lookupIsAdmin), passed down by HeaderProvider.
 export type HeaderPage = 'home' | 'admin' | 'account' | 'other';
 type Button = 'Home' | 'Admin' | 'My account' | 'Sign out';
 
