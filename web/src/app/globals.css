@@ -292,7 +292,7 @@
 .pd-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 12px; border: 1px solid; }
 .pd-pill.ok { background: #f0fff4; color: #22543d; border-color: #9ae6b4; }
 .pd-pill.danger { background: #fff5f5; color: #9b2c2c; border-color: #feb2b2; }
-.pd-contact { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px 10px; font-size: 14px; align-items: baseline; color: #1a202c; }
+.pd-contact { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 10px; font-size: 14px; align-items: baseline; color: #1a202c; }
 .pd-contact dt { font-size: 12px; color: #4a5568; }
 .pd-contact dd { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 .pd-contact a { color: #2b6cb0; text-decoration: none; }
@@ -328,3 +328,12 @@
 /* TEMPORARY (#303): the A/B switch, for Administrators only. */
 .map-test { margin-top: 8px; }
 .map-test-switch { background: none; border: none; color: #2b6cb0; font-size: 13px; text-decoration: underline; padding: 0; cursor: pointer; }
+
+/* Inspect (Q191): Edit details read-only. Fields read as plain text; the form's own buttons are left out. */
+.pd-readonly input, .pd-readonly textarea, .pd-readonly select { border-color: transparent !important; background: transparent !important; color: #2d3748 !important; padding-left: 0 !important; opacity: 1; -webkit-text-fill-color: #2d3748; resize: none; }
+.pd-readonly select { appearance: none; }
+.pd-readonly button { display: none !important; }
+.pd-readonly [aria-pressed="true"] { display: inline-flex !important; background: none !important; color: #2d3748 !important; border: none !important; padding: 0 !important; }
+.pd-readonly label:has(input[type="radio"]:not(:checked)) { display: none !important; }
+.pd-readonly label:has(input[type="radio"]:checked) { border: none !important; padding: 0 !important; }
+.pd-readonly input[type="radio"] { display: none; }

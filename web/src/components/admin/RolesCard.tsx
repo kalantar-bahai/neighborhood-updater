@@ -29,7 +29,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
   const [form, setForm] = useState<Form | null>(null);
   const [ending, setEnding] = useState<string | null>(null); // role id whose end request is in flight
   // Edit details (#373): the same editor as everywhere, without a nucleus, as from Home search.
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<{ readOnly: boolean } | null>(null);
 
   // Id of the person now picked. A reply for anyone else is dropped, so a late answer for A never lands under B.
   const pickedId = useRef<string | null>(null);
@@ -52,13 +52,13 @@ export default function RolesCard({ cluster }: { cluster: string }) {
 
   const pick = async (p: AdminPerson) => {
     pickedId.current = p.individual.id;
-    setEditing(false);
+    setEditing(null);
     setPerson(p); setEnding(null); setLoaded(null); setError(''); setForm(null); setLoading(true);
     await read(p.individual.id);
     if (pickedId.current === p.individual.id) setLoading(false);
   };
 
-  const changePerson = () => { pickedId.current = null; setEditing(false); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
+  const changePerson = () => { pickedId.current = null; setEditing(null); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
 
   const endRole = async (h: RoleHolding) => {
     if (!person || !window.confirm(endRoleConfirm(name, h))) return;
@@ -108,7 +108,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
       keepBody
     >
       {!person || !basics ? <PersonFinder cluster={cluster} onPick={pick} /> : (
-        <PersonView person={basics} details={load} onEditDetails={() => setEditing(true)}
+        <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>
@@ -143,10 +143,10 @@ export default function RolesCard({ cluster }: { cluster: string }) {
         </PersonView>
       )}
       {editing && person && loaded?.details && (
-        <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp}
+        <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp} readOnly={editing.readOnly}
           householdSize={loaded.details.individual.household?.members.length ?? 0}
           // Read them again, so the name, details and anything the save changed show at once.
-          onSaved={() => { void read(person.individual.id); }} onClose={() => setEditing(false)} />
+          onSaved={() => { void read(person.individual.id); }} onClose={() => setEditing(null)} />
       )}
     </CollapsibleCard>
   );

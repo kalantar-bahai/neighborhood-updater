@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
+// Merge with… navigates; rendering to HTML has no app router.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Participation, PersonDetails } from '@/lib/clusterNotebook';
 import { PersonView, personFromDetails, type PersonBasics } from './PersonView';
@@ -15,35 +17,42 @@ const details = {
   individual: { id: 'p1', firstName: 'Ada', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null,
     placeSync: { status: 'pending', code: 'HOUSEHOLD_DIFFERS_IN_SRP' } },
   estimatedAge: 34, isRegistered: true, checks: null, phones: ['555-0100'], emails: [], address: '10 Example Lane',
-  canEdit: true, archivedAt: null, participation: [entry],
+  canEdit: true, archivedAt: null, participation: [entry], homeNucleus: { id: 'n1', name: 'Birchfield' },
 } as unknown as PersonDetails;
 // The People card has the person from its list row; the popup and Roles from their details. Same person, same data.
-const fromRow: PersonBasics = { id: 'p1', name: 'Ada Example', inSrp: true, archived: false, placeSync: details.individual.placeSync, participation: [entry] };
+const fromRow: PersonBasics = { id: 'p1', name: 'Ada Example', inSrp: true, archived: false, placeSync: details.individual.placeSync, participation: [entry], nucleus: 'Birchfield' };
 const ready = { status: 'ready' as const, details };
 const render = (person: PersonBasics, slots: Partial<React.ComponentProps<typeof PersonView>> = {}) =>
-  renderToStaticMarkup(<PersonView person={person} details={ready} onEditDetails={() => {}} {...slots} />);
+  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} {...slots} />);
 
 describe('PersonView (#373)', () => {
   test('the same person gives the same view, whether the screen had a list row or only their details', () => {
     expect(render(personFromDetails(details))).toBe(render(fromRow));
   });
-  test('the common part: name with SRP dot, age and Registered, contact, held-move note, Edit details, ACTIVITIES', () => {
+  test('the common part: name with SRP dot, age and Registered, contact, Neighborhood, held-move note, the action row, ACTIVITIES', () => {
     const html = render(fromRow);
     expect(html).toContain('aria-label="In SRP"');
     expect(html).toContain('Age 34 · Registered');
     expect(html).toContain('555-0100');
     expect(html).toContain('SRP has a different household for them');
-    expect(html).toContain('>Edit details</button>');
+    expect(html).toContain('<dt>Neighborhood</dt><dd>Birchfield</dd>');
+    expect(html).toContain('aria-label="Inspect" title="Inspect"');
+    expect(html).toContain('aria-label="Edit" title="Edit"');
     expect(html).toContain('(1 current)</span>');
   });
   test("a screen's own parts are added, never in place of the common ones", () => {
-    const html = render(fromRow, { action: <button>Close</button>, buttons: <button>Open Maple Court</button>, children: <div>Roles here</div> });
-    for (const own of ['>Close<', '>Open Maple Court<', 'Roles here']) expect(html).toContain(own);
-    expect(html).toContain('>Edit details</button>');
+    const html = render(fromRow, { action: <button>Close</button>, children: <div>Roles here</div> });
+    for (const own of ['>Close<', 'Roles here']) expect(html).toContain(own);
+    expect(html).toContain('aria-label="Edit"');
     expect(html).toContain('(1 current)</span>');
   });
-  test('Edit details only when the server says canEdit', () => {
-    expect(render(fromRow, { details: { status: 'ready', details: { ...details, canEdit: false } } })).not.toContain('Edit details');
+  test('Inspect whenever their details can be read; Edit only when the server says canEdit', () => {
+    const html = render(fromRow, { details: { status: 'ready', details: { ...details, canEdit: false } } });
+    expect(html).toContain('aria-label="Inspect"');
+    expect(html).not.toContain('aria-label="Edit"');
+  });
+  test('no Neighborhood row for someone with no nucleus', () => {
+    expect(render({ ...fromRow, nucleus: null }, { details: { status: 'ready', details: { ...details, homeNucleus: null } } })).not.toContain('Neighborhood');
   });
   test('the People card, the popup and the Roles card all use it, and none draws a person panel of its own', () => {
     for (const file of ['./PeopleCard.tsx', './PersonPopup.tsx', './admin/RolesCard.tsx']) {

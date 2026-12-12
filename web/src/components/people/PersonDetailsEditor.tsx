@@ -46,16 +46,20 @@ const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-describedby': noteId(f), 'aria-invalid': Boolean(error) });
 
 
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, onSaved, onClose }: {
+// readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
   addressBook?: AddressBook;
   // Members in the person's household (0 when none): from 2 up, the address is the household's.
   householdSize: number;
+  readOnly?: boolean;
   onSaved: (d: PersonDetails) => void; onClose: () => void;
 }) {
   const [saved, setSaved] = useState(details);
+  // Inspect until Edit is tapped (Q191: one component, so Inspect and Edit can't drift).
+  const [viewing, setViewing] = useState(readOnly);
   // Keep Save in reach while typing on a phone (owner, 2026-12-01): the dialog fits above the keyboard, and the field
   // being typed in stays in view as the keyboard opens.
   const area = useVisibleArea();
@@ -248,10 +252,15 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <div id="person-edit-title" tabIndex={-1} ref={el => { if (el && !opened.current) { opened.current = true; el.focus({ preventScroll: true }); } }}
             style={{ fontWeight: 700, fontSize: 17, outline: 'none' }}>{individualDisplayName(saved.individual)}</div>
         </div>
+        {viewing && saved.canEdit && (
+          <button type="button" onClick={() => setViewing(false)} style={{ ...btn('#3182ce', 'white'), fontWeight: 600 }}>Edit</button>
+        )}
         <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
       </div>
 
-      <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Inspect: the same fields, disabled and drawn as plain text, with no buttons in them (globals.css .pd-readonly). */}
+      <fieldset disabled={viewing} className={viewing ? 'pd-readonly' : undefined}
+        style={{ border: 0, margin: 0, minWidth: 0, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <ArchivedBanner details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
         <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
           disabled={saving} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
@@ -319,7 +328,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('address')} style={LABEL}>Address</label>
-          {householdSize >= 2 && (
+          {householdSize >= 2 && !viewing && (
             <div style={{ fontSize: 13, color: '#4a5568' }}>Household address: changes it for all {householdSize} people in this household.</div>
           )}
           <input id={inputId('address')} {...describe('address', errorFor('address'))} value={form.address} disabled={saving} autoComplete="off" style={INPUT}
@@ -397,9 +406,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
 
         <ArchiveField details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
-      </div>
+      </fieldset>
 
-      <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {!viewing && <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {failure && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{failure}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
           <span role="status" style={{ fontSize: 13, color: '#2f855a', marginRight: 'auto' }}>{justSaved ? 'Saved.' : ''}</span>
@@ -409,7 +418,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
-      </div>
+      </div>}
     </Modal>
   );
 }

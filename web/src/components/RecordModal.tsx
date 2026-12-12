@@ -80,7 +80,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
     void send('PATCH', { id: record.id, ...patch });
   }
 
-  // A stray tap outside the form closes it only while nothing has been typed; Cancel and × always close.
+  // With changes, Escape or a tap outside asks first (Modal's dirty); Cancel and × always close.
 
   return (
     <Modal

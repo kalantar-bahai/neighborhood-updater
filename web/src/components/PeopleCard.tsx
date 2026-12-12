@@ -74,7 +74,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   // The open person's "Edit details" screen is showing.
   // The person whose "Edit details" screen is open, as they were when it opened: the screen stays open even if they
   // drop off the list meanwhile (#173), e.g. someone else hides them.
-  const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string; inSrp: boolean; householdSize: number } | null>(null);
+  // readOnly: opened with Inspect (Q191), the same screen as Edit details.
+  const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string; inSrp: boolean; householdSize: number; readOnly: boolean } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -304,19 +305,19 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
   // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
   const panel = (e: Editing, r: PersonRow) => (
-    <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation }}
+    <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
-      onEditDetails={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })}
+      onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
+      onOpenNucleus={onOpenNucleus} here={nucleus}
       nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>
           <div style={{ fontSize: 13, color: '#4a5568' }}>
-            To change their roles or residence here, choose &ldquo;This neighbourhood only&rdquo;. For {nucleusOf(e.id)}, open its page.
+            To change their roles or residence here, choose &ldquo;This neighbourhood only&rdquo;.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {onShowOwn && <button type="button" onClick={onShowOwn} style={btn('white', '#3182ce', '#bee3f8')}>This neighbourhood only</button>}
-            {onOpenNucleus && <button type="button" onClick={() => onOpenNucleus(nucleusOf(e.id))} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleusOf(e.id)}</button>}
             <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
           </div>
         </div>
@@ -425,6 +426,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
         <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
+          readOnly={detailsFor.readOnly}
           onClose={() => setDetailsFor(null)}
           onSaved={next => {
             // Show the saved values at once, and re-read the list for a changed name.

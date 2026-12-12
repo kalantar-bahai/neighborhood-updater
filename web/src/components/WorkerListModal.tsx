@@ -153,9 +153,8 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (suggestions.length > 0) setHighlighted(h => (h - 1 + suggestions.length) % suggestions.length);
-    } else if (e.key === 'Escape') {
-      onClose();
     }
+    // Escape is Modal's: it closes only the top dialog (#385).
   }
 
   function remove(id: string) {
