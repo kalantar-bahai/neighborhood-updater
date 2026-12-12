@@ -12,12 +12,17 @@ import { AddPerson, type Match } from './AddPerson';
 // here?" is picked the same way.
 export type Picked = { id: string; name: string; inSrp: boolean; nucleus: string | null };
 
-// Where adding is allowed: the cluster, asked once per nucleus or cluster and kept for the page's life.
+// Where adding is allowed: the cluster, asked once per nucleus or cluster and kept for the page's life (answers only).
 const asked = new Map<string, Promise<string | null>>();
 function addCluster(where: { nucleus?: string | null; cluster?: string | null }): Promise<string | null> {
   const q = where.cluster ? `cluster=${encodeURIComponent(where.cluster)}` : `nucleus=${encodeURIComponent(where.nucleus ?? '')}`;
   if (!asked.has(q)) {
-    asked.set(q, fetch(`/api/person-new?can=1&${q}`).then(r => (r.ok ? r.json() : { cluster: null })).then(d => d.cluster ?? null, () => null));
+    // Only a real answer is kept: a failed check is forgotten, so the next search asks again (review of #412).
+    const answer = fetch(`/api/person-new?can=1&${q}`).then(async r => {
+      if (!r.ok) throw new Error(String(r.status));
+      return ((await r.json()) as { cluster: string | null }).cluster ?? null;
+    });
+    asked.set(q, answer.catch(() => { asked.delete(q); return null; }));
   }
   return asked.get(q)!;
 }

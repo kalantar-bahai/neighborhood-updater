@@ -27,3 +27,11 @@ export function placeOf(value: string | null): { moveToNucleus?: string; moveToL
   if (!value) return {};
   return value.startsWith(LOCALITY) ? { moveToLocation: value.slice(LOCALITY.length) } : { moveToNucleus: value };
 }
+
+// The starting neighborhood (the page's nucleus) stays chosen from the start. It is dropped only when the loaded
+// choices really lack it (a page that isn't a neighborhood); while they load, or if they failed, it stays and the
+// server decides (coordinator's review of #412). Any other pick is the user's own and is kept.
+export function keepStart(chosen: string | null, start: string | null, choices: string[] | null | 'failed'): string | null {
+  if (!chosen || chosen !== start || !Array.isArray(choices)) return chosen;
+  return choices.includes(chosen) ? chosen : null;
+}

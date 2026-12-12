@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
+import { keepStart, localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
 
 // Q195 (owner: yes, 2026-12-12).
 describe('splitStartName', () => {
@@ -30,5 +30,23 @@ describe('placeOf', () => {
     expect(placeOf(localityValue('l1'))).toEqual({ moveToLocation: 'l1' });
     expect(placeOf('Cedar Walk')).toEqual({ moveToNucleus: 'Cedar Walk' });
     expect(placeOf(null)).toEqual({});
+  });
+});
+
+// Coordinator's review of #412: a quick Save must not lose the starting neighborhood.
+describe('keepStart', () => {
+  test('kept while the choices are on their way, so a Save before they arrive still sends it', () => {
+    expect(keepStart('Cedar Walk', 'Cedar Walk', null)).toBe('Cedar Walk');
+  });
+  test('kept when the choices failed to load: the server decides', () => {
+    expect(keepStart('Cedar Walk', 'Cedar Walk', 'failed')).toBe('Cedar Walk');
+  });
+  test('dropped only when the loaded list really lacks it', () => {
+    expect(keepStart('Example Network', 'Example Network', ['Cedar Walk'])).toBeNull();
+    expect(keepStart('Cedar Walk', 'Cedar Walk', ['Cedar Walk'])).toBe('Cedar Walk');
+  });
+  test('a pick of the user\'s own is never touched', () => {
+    expect(keepStart('Birch Row', 'Example Network', ['Cedar Walk'])).toBe('Birch Row');
+    expect(keepStart(null, 'Cedar Walk', null)).toBeNull();
   });
 });

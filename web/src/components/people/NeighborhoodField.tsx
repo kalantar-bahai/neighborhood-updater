@@ -18,7 +18,9 @@ export function NeighborhoodField({ name, value, current, here = null, choices, 
   localities?: { id: string; name: string }[];
 }) {
   const moving = value !== '' && value !== (current ?? '');
-  const options = current && !choices.includes(current) ? [current, ...choices] : choices;
+  const listed = current && !choices.includes(current) ? [current, ...choices] : choices;
+  // The chosen one is always shown, even before (or without) the list: the starting neighborhood while the choices load.
+  const options = value && !value.startsWith('locality:') && !listed.includes(value) ? [value, ...listed] : listed;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <label htmlFor="person-neighborhood" style={LABEL}>Neighborhood{required && ' *'}</label>

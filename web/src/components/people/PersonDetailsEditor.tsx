@@ -13,7 +13,7 @@ import { createPersonDetails, fetchAddressNucleus, fetchLocalities, fetchDetails
 import { NeighborhoodField } from './NeighborhoodField';
 import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
-import { srpMissing } from '@/lib/addPerson';
+import { keepStart, srpMissing } from '@/lib/addPerson';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
@@ -155,9 +155,12 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const canMove = Boolean(saved.canMove) && cluster !== null;
   const current = saved.homeNucleus?.name ?? null;
   const [chosen, setChosen] = useState<string | null>(create?.startNucleus ?? null);
-  const [hoodChoices, setHoodChoices] = useState<string[]>([]);
+  // null while loading; 'failed' when they couldn't be read.
+  const [hoodChoices, setHoodChoices] = useState<string[] | null | 'failed'>(null);
   // A starting nucleus that isn't a neighborhood they can be placed in (Add person from a page that isn't one) is no pick.
-  const hood = neighborhoodChoice(chosen && (!create?.startNucleus || chosen !== create.startNucleus || hoodChoices.includes(chosen)) ? chosen : null, current);
+  const hood = neighborhoodChoice(keepStart(chosen, create?.startNucleus ?? null, hoodChoices), current);
+  // Add person with a starting neighborhood: Save waits for the choices (or their failure), so a quick Save can't lose it.
+  const waitingChoices = Boolean(create?.startNucleus) && hoodChoices === null;
   const moving = canMove && hood.moveTo !== null;
   // A move saved from here: the screen hears of it once the editor closes (the People card closes the panel and
   // re-reads the people and the name lists, as after Move).
@@ -171,7 +174,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   useEffect(() => {
     if (!editingHood || !cluster) return;
     let live = true;
-    fetchMoveChoices(cluster, null).then(c => { if (live) setHoodChoices(c); }, () => {});
+    fetchMoveChoices(cluster, null).then(c => { if (live) setHoodChoices(c); }, () => { if (live) setHoodChoices('failed'); });
     return () => { live = false; };
   }, [editingHood, cluster]);
   // What we hold suggests for a new address (or for someone in no nucleus), a moment after typing stops.
@@ -266,7 +269,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const canLocate = saved.canEdit && canRecordLocation(saved.addressParts) && form.address.trim() === baseline.address.trim();
 
   async function save() {
-    if (sending.current || !dirty) return;
+    if (sending.current || !dirty || waitingChoices) return;
     if (create && !goAheadWithCreate(createUnconfirmed.current)) return;
     const found = validateForm(form, baseline, { inSrp, today: localToday() });
     if (needSrp) {
@@ -486,7 +489,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         )}
         {!viewing && !canMove && <Shown label="Neighborhood">{current}</Shown>}
         {editingHood && (
-          <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={hoodChoices} suggestion={shownSuggestion(suggestion, form.address)}
+          <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={Array.isArray(hoodChoices) ? hoodChoices : []} suggestion={shownSuggestion(suggestion, form.address)}
             alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
             oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setChosen(n); setHoodError(''); setJustSaved(false); }} onKeep={setKeepRoles}
             required={needSrp} error={hoodError} localities={localities} />
@@ -559,8 +562,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
           <span role="status" style={{ fontSize: 13, color: '#2f855a', marginRight: 'auto' }}>{justSaved ? 'Saved.' : ''}</span>
           <button type="button" disabled={saving} onClick={close} style={{ ...btn('white', '#4a5568', '#cbd5e0'), fontSize: 15, padding: '8px 14px' }}>Cancel</button>
-          <button type="button" disabled={saving || !dirty} onClick={save}
-            style={{ ...btn('#3182ce', 'white'), fontSize: 15, padding: '8px 18px', fontWeight: 600, opacity: saving || !dirty ? 0.6 : 1 }}>
+          <button type="button" disabled={saving || !dirty || waitingChoices} onClick={save}
+            style={{ ...btn('#3182ce', 'white'), fontSize: 15, padding: '8px 18px', fontWeight: 600, opacity: saving || !dirty || waitingChoices ? 0.6 : 1 }}>
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>

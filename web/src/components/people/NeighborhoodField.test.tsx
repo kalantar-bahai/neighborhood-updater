@@ -49,3 +49,12 @@ describe('NeighborhoodField with localities', () => {
     expect(h).toContain('<optgroup label="Localities"><option value="locality:l1">Chapel Hill</option></optgroup>');
   });
 });
+
+// Review of #412: the starting neighborhood shows as chosen even before the choices arrive.
+describe('NeighborhoodField, a choice not yet listed', () => {
+  test('shown and selected', () => {
+    const h = renderToStaticMarkup(<NeighborhoodField value="Cedar Walk" current={null} name="Ana" choices={[]} suggestion={null} alsoMoves={[]} oldRoles={[]}
+      keep disabled={false} onChoose={() => {}} onKeep={() => {}} />);
+    expect(h).toMatch(/<option value="Cedar Walk" selected="">Cedar Walk<\/option>/);
+  });
+});
