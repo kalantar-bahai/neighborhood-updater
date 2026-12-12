@@ -35,3 +35,8 @@ export function keepStart(chosen: string | null, start: string | null, choices: 
   if (!chosen || chosen !== start || !Array.isArray(choices)) return chosen;
   return choices.includes(chosen) ? chosen : null;
 }
+
+// Save waits for the Neighborhood choices only while they are being read (editingHood) for a starting neighborhood.
+export function holdSave(editingHood: boolean, start: string | null, choices: string[] | null | 'failed'): boolean {
+  return editingHood && Boolean(start) && choices === null;
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { PersonNote } from '@/lib/clusterNotebook';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { noteHeading } from '@/lib/personNotes';
@@ -25,8 +25,13 @@ export function NotesList({ notes, more, today, busy, onMore, onDelete }: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#718096' }}>
             <span>{noteHeading(n, today)}</span>
             {n.canDelete && (
-              <button type="button" disabled={busy} onClick={() => onDelete(n)}
-                style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#c53030', fontSize: 12, cursor: 'pointer', minHeight: 32, padding: '0 4px' }}>Delete</button>
+              // Quiet (coordinator after #408): a small grey icon, the same confirmation.
+              <button type="button" disabled={busy} onClick={() => onDelete(n)} aria-label="Delete note" title="Delete note"
+                style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#a0aec0', cursor: 'pointer', minWidth: 32, minHeight: 32, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
+                </svg>
+              </button>
             )}
           </div>
           <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{n.text}</div>
@@ -52,12 +57,33 @@ export function NotesSection({ individualId, nucleus, count, canAdd, onDirty }: 
   const [error, setError] = useState('');
   const [draft, setDraft] = useState<string | null>(null);
   const typing = (text: string | null) => { setDraft(text); onDirty?.(Boolean(text?.trim())); };
+  const fetchPage = async (before: string | null) => {
+    const q = new URLSearchParams({ individualId, ...(nucleus ? { nucleus } : {}), ...(before ? { before } : {}) });
+    return await readJson(await fetch(`/api/person-notes?${q}`), "Couldn't read the notes.") as { notes: PersonNote[]; more: boolean };
+  };
+
+  // The count follows the details when they're read again (a move, a hide or a role change may add the app's own
+  // note): an open list is read again, a closed one on its next opening. A draft being typed stays (review of #408).
+  const [seen, setSeen] = useState(count);
+  const [reread, setReread] = useState(0);
+  if (count !== seen) {
+    setSeen(count);
+    setShown(count);
+    if (open) setReread(n => n + 1); else setPage(null);
+  }
+  useEffect(() => {
+    if (reread === 0) return;
+    let live = true;
+    fetchPage(null).then(p => { if (live) setPage(p); }, () => {});
+    return () => { live = false; };
+    // fetchPage reads only the person and the page's nucleus, which key this section.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reread]);
 
   async function load(before: string | null) {
     setBusy(true); setError('');
     try {
-      const q = new URLSearchParams({ individualId, ...(nucleus ? { nucleus } : {}), ...(before ? { before } : {}) });
-      const next = await readJson(await fetch(`/api/person-notes?${q}`), "Couldn't read the notes.") as { notes: PersonNote[]; more: boolean };
+      const next = await fetchPage(before);
       setPage(p => (before && p ? { notes: [...p.notes, ...next.notes], more: next.more } : next));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Couldn't read the notes.");
@@ -80,8 +106,15 @@ export function NotesSection({ individualId, nucleus, count, canAdd, onDirty }: 
       const { note } = await readJson(await sendJson('/api/person-notes', 'POST', { individualId, text: draft }), "Couldn't save the note.") as { note: PersonNote };
       typing(null);
       setShown(n => n + 1);
-      setPage(p => (p ? { ...p, notes: [note, ...p.notes] } : { notes: [note], more: shown > 0 }));
       setOpen(true);
+      if (page) {
+        setPage({ ...page, notes: [note, ...page.notes] });
+      } else {
+        // Added to a list not read yet: read the newest 10 (the new one first), not the new one alone (review of #408).
+        setBusy(false);
+        await load(null);
+        return;
+      }
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Couldn't save the note.");
     } finally {

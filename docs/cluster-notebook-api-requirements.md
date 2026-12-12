@@ -1308,3 +1308,8 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   Add person form (Home, PersonSearch, the role lists, Manage access, classes/groups/study circles, Admin Roles and
   Invite). For a class, group or study circle, `moveTo` may be a locality's Location.id (offered under the
   neighborhoods, as the old form allowed).
+- Part 2 (their #445, live as d6fd093): `createPerson(…, note: String)` saves their first note in the same call (blank
+  means none; NOTE_TOO_LONG over 2000), followed by the app's "Added.". The app writes its own notes (byApp, kind) on
+  create, move, role given or ended, hide or unhide, archive or unarchive, and merge. Roles are named by the app's
+  labels (Member, Promoting, Helping Others, Accompanying, Contact, ATC, ATC collaborator, CIC, CIC collaborator, LSA,
+  ABM assistant); any other role keeps its key.
