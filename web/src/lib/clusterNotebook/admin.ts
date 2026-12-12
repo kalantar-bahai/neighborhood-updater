@@ -8,6 +8,7 @@ import type { AgeCategory, PersonHide } from './people';
 import { PERMISSION_SET_SELECTION } from './permissions';
 import type { RoleGrant } from './permissions';
 import { LOG_PAGE } from '../admin';
+import { ARCHIVE_EFFECTS_SELECTION, ARCHIVE_SELECTION, type ArchiveEffects, type PersonArchive } from './archive';
 
 // ---- Admin page (Phase 1) ----
 
@@ -193,7 +194,11 @@ export async function endRole(roleId: string): Promise<boolean> {
   return data.endRole;
 }
 
-export interface HiddenPerson { individual: PersonSummary & { household?: Household | null }; nucleusName: string; roles: string[]; isResident: boolean; hide: PersonHide }
+export interface HiddenPerson {
+  individual: PersonSummary & { household?: Household | null }; nucleusName: string; roles: string[]; isResident: boolean; hide: PersonHide;
+  // Confirmed with cluster-notebook 2026-12-11 (their #406, our #362): the same rules as on PersonDetails.
+  canArchive?: boolean; archive?: PersonArchive | null; archiveEffects?: ArchiveEffects | null;
+}
 
 // Confirmed with cluster-notebook 2026-11-24: an Administrator or a CSO of the cluster can read, unhide and
 // move anyone hidden in it (they inherit WRITE down from the cluster).
@@ -202,6 +207,7 @@ export async function getHiddenPeople(clusterName: string): Promise<HiddenPerson
     query GetHiddenPeople($clusterName: String!) {
       hiddenPeople(clusterName: $clusterName) {
         individual { ${HOUSEHOLD_PERSON_SELECTION} } nucleusName roles isResident hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }
+        canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }
       }
     }
   `;

@@ -162,6 +162,8 @@ describe('getPersonDetails', () => {
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
     expect(q).toContain('caution { warning reason setAt canEdit } canEditCaution');
     expect(q).toContain('archivedAt archivedIn canArchive');
+    expect(q).toContain('archive { id individualId action status code message');
+    expect(q).toContain('archiveEffects { household roles login openActivities }');
     expect(q).toContain('ageCategory household { id contact { id } members { id firstName familyName middleNames nickname } } } estimatedAge');
   });
 

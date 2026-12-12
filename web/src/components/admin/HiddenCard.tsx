@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AdminPlace, HiddenPerson } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { moveTargets } from '@/lib/admin';
@@ -11,11 +11,15 @@ import { HouseholdMoveNote } from '../HouseholdMoveNote';
 import CollapsibleCard from '../CollapsibleCard';
 import PlaceTree from './PlaceTree';
 import ArchiveConfirm from './ArchiveConfirm';
+import ArchiveRequestBox from '../ArchiveRequestBox';
+import { archiveOpen, archiveView } from '@/lib/archiveInSrp';
 import { useClusterList } from './useClusterList';
 import { BLUE, BTN, SMALL_BTN } from './styles';
 
 // The inline "Move…" form for one row: pick a locality or setting, then Move.
 type MoveForm = { key: string; places: AdminPlace[] | null; filter: string; place: AdminPlace | null };
+
+const ARCHIVE_POLL_MS = 10_000;
 
 // A person can be hidden in more than one nucleus, so a row is person + nucleus.
 const rowKey = (h: HiddenPerson) => `${h.individual.id}|${h.nucleusName}`;
@@ -34,6 +38,14 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
   // The row whose Archive… confirm is open (owner's Q172), and a note left after an archive (a login Clerk kept).
   const [archiving, setArchiving] = useState<string | null>(null);
   const [archivedNote, setArchivedNote] = useState('');
+
+  // While someone in SRP is being archived (#362), re-read every 10 s so their row follows it.
+  const anyOpen = !!hidden?.some(h => archiveOpen(h.archive));
+  useEffect(() => {
+    if (!anyOpen) return;
+    const timer = setInterval(() => { void reload(); }, ARCHIVE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [anyOpen, reload]);
 
   // Row whose Move form is open. A places reply for any other row (or after the form was closed) is dropped.
   const moveKey = useRef<string | null>(null);
@@ -122,6 +134,9 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
       {hidden && hidden.map(h => {
         const key = rowKey(h);
         const rowBusy = !!busy[key];
+        // Archive… only when cluster-notebook allows it (canArchive: false for someone in SRP until archiving in SRP is
+        // switched on), and not while a request of theirs is under way or stopped; those show the request instead.
+        const view = archiveView(h);
         return (
           <div key={key} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
             <div style={{ fontSize: 15, fontWeight: 600 }}>{individualDisplayName(h.individual)}</div>
@@ -130,11 +145,25 @@ export default function HiddenCard({ cluster }: { cluster: string }) {
             <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
               <button type="button" disabled={rowBusy} onClick={() => unhide(h)} style={BTN}>{busy[key] === 'unhide' ? 'Unhiding…' : 'Unhide'}</button>
               <button type="button" disabled={rowBusy || move?.key === key} onClick={() => openMove(h)} style={BTN}>Move…</button>
-              <button type="button" disabled={rowBusy || archiving === key} onClick={() => { closeMove(); setArchivedNote(''); setArchiving(key); }} style={BTN}>Archive…</button>
+              {view === 'offer' && (
+                <button type="button" disabled={rowBusy || archiving === key} onClick={() => { closeMove(); setArchivedNote(''); setArchiving(key); }} style={BTN}>Archive…</button>
+              )}
             </div>
-            {archiving === key && (
+            {view === 'offer' && archiving === key && (
               <ArchiveConfirm individualId={h.individual.id} name={individualDisplayName(h.individual)} household={h.individual.household} onCancel={() => setArchiving(null)}
-                onDone={note => { setArchiving(null); setArchivedNote(note ?? ''); void reload(); }} />
+                inSrp={h.individual.inSrp} effects={h.archiveEffects ?? null}
+                onDone={note => { setArchiving(null); setArchivedNote(note ?? ''); void reload(); }}
+                onStarted={() => { setArchiving(null); void reload(); }} />
+            )}
+            {h.archive && (view === 'progress' || view === 'stopped') && (
+              <div style={{ marginTop: 6 }}>
+                <ArchiveRequestBox archive={h.archive} stopped={view === 'stopped'} disabled={rowBusy} onRetry={async () => {
+                  const { error } = await adminWrite('/api/person-archive', 'POST', { individualId: h.individual.id, name: individualDisplayName(h.individual) },
+                    "Couldn't archive this person");
+                  if (!error) await reload();
+                  return error ?? null;
+                }} />
+              </div>
             )}
             {move?.key === key && moveView(h, move, busy[key] === 'move')}
             {rowErrors[key] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{rowErrors[key]}</div>}

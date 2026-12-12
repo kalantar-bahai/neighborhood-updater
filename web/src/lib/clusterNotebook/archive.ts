@@ -19,16 +19,25 @@ export interface PersonArchive {
   id: string; individualId: string; action: ArchiveAction; status: ArchiveStatus; code: string | null; message: string | null;
   requestedAt: string; finishedAt: string | null; requestedBy: PersonSummary | null;
   steps: { kind: string; done: boolean; error: string | null }[];
+  // Confirmed with cluster-notebook 2026-12-11 (#362): for an archive of someone in SRP, what it did here when filed
+  // (measured before anything changed; also step HERE); null for unarchive and for someone not in SRP.
+  effects?: ArchiveEffects | null;
 }
 
-const ARCHIVE = `id individualId action status code message requestedAt finishedAt requestedBy { ${PERSON_SUMMARY_SELECTION} } steps { kind done error }`;
+// What archiving someone would change (PersonDetails.archiveEffects; cluster-notebook 2026-12-11, for canArchive callers,
+// null once archived): in a household of more than one; roles held anywhere; an enabled account or pending invitation;
+// open activities they'd be marked not current on (a current entry, or any facilitator entry).
+export interface ArchiveEffects { household: boolean; roles: number; login: boolean; openActivities: number }
+export const ARCHIVE_EFFECTS_SELECTION = 'household roles login openActivities';
+
+export const ARCHIVE_SELECTION = `id individualId action status code message requestedAt finishedAt requestedBy { ${PERSON_SUMMARY_SELECTION} } steps { kind done error } effects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
 export async function archivePerson(individualId: string): Promise<PersonArchive> {
-  const query = `mutation ArchivePerson($individualId: String!) { archivePerson(individualId: $individualId) { ${ARCHIVE} } }`;
+  const query = `mutation ArchivePerson($individualId: String!) { archivePerson(individualId: $individualId) { ${ARCHIVE_SELECTION} } }`;
   return (await request<{ archivePerson: PersonArchive }>(query, { individualId })).archivePerson;
 }
 
 export async function unarchivePerson(individualId: string): Promise<PersonArchive> {
-  const query = `mutation UnarchivePerson($individualId: String!) { unarchivePerson(individualId: $individualId) { ${ARCHIVE} } }`;
+  const query = `mutation UnarchivePerson($individualId: String!) { unarchivePerson(individualId: $individualId) { ${ARCHIVE_SELECTION} } }`;
   return (await request<{ unarchivePerson: PersonArchive }>(query, { individualId })).unarchivePerson;
 }
