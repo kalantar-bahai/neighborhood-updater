@@ -335,8 +335,8 @@ describe("registration and Bahá'í ID (#379)", () => {
 
 describe('stepText', () => {
   it('names each step', () => {
-    expect(['KEEPER_DETAILS', 'ROSTER_MOVE', 'HOUSEHOLD', 'BY_HAND', 'SRP_DELETE', 'LOCAL_MOVE', 'KEEPER_RECORDS', 'OTHER'].map(stepText)).toEqual([
-      'Update the details of the person kept', 'Move an activity entry', 'Take the person removed out of their household',
+    expect(['UNARCHIVE', 'KEEPER_DETAILS', 'ROSTER_MOVE', 'HOUSEHOLD', 'BY_HAND', 'SRP_DELETE', 'LOCAL_MOVE', 'KEEPER_RECORDS', 'OTHER'].map(stepText)).toEqual([
+      'Unarchive the person removed, in SRP and here', 'Update the details of the person kept', 'Move an activity entry', 'Take the person removed out of their household',
       'Wait for the things to do by hand in SRP', 'Delete the person removed in SRP', 'Move the rest here and delete the person removed',
       "Set the registration and Bahá'í ID of the person kept in SRP", 'OTHER',
     ]);
