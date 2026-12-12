@@ -1,15 +1,17 @@
-import { activityLines, type PersonRow } from '@/lib/people';
+import { activityLines } from '@/lib/people';
+import type { Participation } from '@/lib/clusterNotebook';
 import Modal from '../Modal';
 
 // Every activity, one line each, in a dialog over the page (portal: cards clip with overflow hidden).
-export function FullListDialog({ row, close }: { row: PersonRow; close: () => void }) {
-  const lines = activityLines(row.participation);
+// Used on the People card and in the person popup (#367).
+export function FullListDialog({ name, participation, close }: { name: string; participation: Participation[]; close: () => void }) {
+  const lines = activityLines(participation);
   return (
     <Modal light portal onBackdropClick={close} onEscape={close}
-      role="dialog" aria-modal="true" aria-label={`${row.name}: activities`}
+      role="dialog" aria-modal="true" aria-label={`${name}: activities`}
       style={{ background: 'white', borderRadius: 8, width: '100%', maxWidth: 480, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
-        <div style={{ fontSize: 14, fontWeight: 600 }}>{row.name}: activities</div>
+        <div style={{ fontSize: 14, fontWeight: 600 }}>{name}: activities</div>
         <button type="button" autoFocus onClick={close}
           style={{ background: 'none', border: 'none', fontSize: 13, color: '#2b6cb0', cursor: 'pointer' }}>Close</button>
       </div>

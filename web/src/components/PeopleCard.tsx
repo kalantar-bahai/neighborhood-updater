@@ -450,7 +450,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
           {peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')}
         </div>
       )}
-      {fullListRow && <FullListDialog row={fullListRow} close={() => setFullListFor(null)} />}
+      {fullListRow && <FullListDialog name={fullListRow.name} participation={fullListRow.participation} close={() => setFullListFor(null)} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
         <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
