@@ -366,16 +366,24 @@ export function activitySummary(participation: Participation[]): string {
 
 // "(completed)" after the dates: a participant's own completion (personCompleted), or for a facilitator the
 // item's. "(did not complete)" only once the item itself is completed: while it goes on, they still may (coordinator,
-// 2026-12-12). Nothing when unknown or not finished.
+// 2026-12-12). Nothing when unknown or not finished, and nothing without a study item: there's nothing to complete
+// (owner's example, coordinator 2026-12-12).
 function completionNote(p: Participation): string | null {
+  if (!p.studyItem) return null;
   if (p.role === 'FACILITATOR') return p.completed ? '(completed)' : null;
   return p.personCompleted === true ? '(completed)' : p.personCompleted === false && p.completed ? '(did not complete)' : null;
 }
 // The dates of an entry, one wording for the Full list and the course chips: "2026-09-08 → now", "2025-09-07 →
-// 2026-06-30"; with no start date, "no start date in SRP" (as under Also in SRP), and when it ended. Null with none.
+// 2026-06-30"; with no start date for the item but one for the activity, "class started 2026-07-13" (group, study
+// circle by type; owner's example, coordinator 2026-12-12); with neither, "no start date in SRP" (as under Also in
+// SRP); and when it ended. Null with none.
+const ACTIVITY_NOUNS: Record<string, string> = { cc: 'class', jyg: 'group', sc: 'study circle' };
 function datesText(p: Participation): string | null {
   if (!p.startDate && !p.endDate && !p.current) return null;
-  if (!p.startDate) return p.current || !p.endDate ? NO_START_DATE : `${NO_START_DATE}, ended ${p.endDate}`;
+  if (!p.startDate) {
+    const started = p.activityStartDate ? `${ACTIVITY_NOUNS[p.activityType] ?? 'activity'} started ${p.activityStartDate}` : NO_START_DATE;
+    return p.current || !p.endDate ? started : `${started}, ended ${p.endDate}`;
+  }
   return `${p.startDate} → ${p.current ? 'now' : p.endDate ?? '?'}`;
 }
 const withCompletion = (p: Participation) => { const dates = datesText(p); return dates && [dates, completionNote(p)].filter(Boolean).join(' '); };
