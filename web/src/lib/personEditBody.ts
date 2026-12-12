@@ -56,7 +56,7 @@ export function parsePatch(body: unknown): PersonDetailsPatch | { error: string 
     if (!FIELDS[key as keyof PersonDetailsPatch](value)) return { error: `Wrong value for ${key}` };
   }
   if ('birthdate' in body && 'estimatedBirthYear' in body) {
-    return { error: 'Give a birthdate or an estimated birth year, not both' };
+    return { error: 'Give a birthdate or an estimated age, not both' };
   }
   return body as PersonDetailsPatch;
 }

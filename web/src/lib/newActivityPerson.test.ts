@@ -29,9 +29,9 @@ describe('parseNewPerson', () => {
   test('says what is missing, in plain words', () => {
     expect(parseNewPerson({ ...body, familyName: ' ' })).toEqual({ ok: false, error: 'Enter a family name.' });
     expect(parseNewPerson({ ...body, sex: 'X' })).toEqual({ ok: false, error: 'Choose female or male.' });
-    expect(parseNewPerson({ ...body, estimatedBirthYear: undefined })).toEqual({ ok: false, error: 'Enter a birth date or a birth year.' });
-    expect(parseNewPerson({ ...body, estimatedBirthYear: 1800 })).toEqual({ ok: false, error: 'Enter a birth date or a birth year.' });
-    expect(parseNewPerson({ ...body, birthdate: '2017-05-01' })).toEqual({ ok: false, error: 'Give a birth date or a birth year, not both.' });
+    expect(parseNewPerson({ ...body, estimatedBirthYear: undefined })).toEqual({ ok: false, error: 'Enter a birthdate or an estimated age.' });
+    expect(parseNewPerson({ ...body, estimatedBirthYear: 1800 })).toEqual({ ok: false, error: 'Enter a birthdate or an estimated age.' });
+    expect(parseNewPerson({ ...body, birthdate: '2017-05-01' })).toEqual({ ok: false, error: 'Give a birthdate or an estimated age, not both.' });
     expect(parseNewPerson({ ...body, firstName: '' })).toEqual({ ok: false, error: 'Enter a first name.' });
   });
 });

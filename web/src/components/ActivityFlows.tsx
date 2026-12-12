@@ -399,7 +399,7 @@ export function ActivityPersonSearch({ nucleus, allowNew, onPick, onCancel, plac
 }
 
 // Someone SRP doesn't have yet (#261). Coordinator 2026-12-03: ask up front for what SRP needs (first and family name,
-// female or male, a birth date or year, and a locality when the nucleus has none of its own), so SRP doesn't refuse
+// female or male, a birthdate or an estimated age (no birth year: owner, 2026-12-12), and a locality when the nucleus has none of its own), so SRP doesn't refuse
 // them later. The app creates them here; SRP gets them with the activity change.
 function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
   nucleus: string; typed: string; onMade: (p: { id: string; name: string }) => void; onCancel: () => void;
@@ -409,17 +409,15 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
   const [familyName, setFamilyName] = useState(words.slice(1).join(' '));
   const [sex, setSex] = useState<'' | 'FEMALE' | 'MALE'>('');
   const [birthdate, setBirthdate] = useState('');
-  const [birthYear, setBirthYear] = useState('');
   // An estimated age, sent as the estimated birth year it works out to (#288).
   const [estAge, setEstAge] = useState('');
   const today = localToday(new Date());
   const ageYear = yearFromAge(estAge, today);
   const preview = agePreview(estAge, today);
-  // Filling one of the three clears the other two.
-  const pickAge = (which: 'date' | 'year' | 'age', v: string) => {
+  // Filling one clears the other.
+  const pickAge = (which: 'date' | 'age', v: string) => {
     if (error === AGE_RANGE_ERROR) setError('');
     if (which === 'date') setBirthdate(v); else if (v) setBirthdate('');
-    if (which === 'year') setBirthYear(v); else if (v) setBirthYear('');
     if (which === 'age') setEstAge(v); else if (v) setEstAge('');
   };
   const [place, setPlace] = useState<{ ask: boolean; localities: { id: string; name: string }[] } | null>(null);
@@ -437,7 +435,7 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
     if (ageYear === 'invalid') { setError(AGE_RANGE_ERROR); return; }
     setSaving(true);
     setError('');
-    const year = birthYear.trim() ? Number(birthYear) : ageYear ?? undefined;
+    const year = ageYear ?? undefined;
     const res = await sendJson('/api/activities/new-person', 'POST', {
       nucleus, firstName, familyName, sex, ...(birthdate ? { birthdate } : {}), ...(year !== undefined ? { estimatedBirthYear: year } : {}),
       ...(place?.ask ? { localityId } : {}),
@@ -462,9 +460,6 @@ function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
       <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <label style={{ ...FIELD, flex: 1, minWidth: 150 }}>Birth date
           <input type="date" value={birthdate} onChange={e => pickAge('date', e.target.value)} style={INPUT} />
-        </label>
-        <label style={{ ...FIELD, width: 110 }}>or year
-          <input inputMode="numeric" value={birthYear} placeholder="e.g. 2017" onChange={e => pickAge('year', e.target.value)} style={INPUT} />
         </label>
         <label style={{ ...FIELD, width: 110 }}>or est. age
           <input inputMode="numeric" value={estAge} placeholder="e.g. 8" maxLength={3} onChange={e => pickAge('age', e.target.value)} style={INPUT} />

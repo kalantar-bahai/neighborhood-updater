@@ -31,15 +31,15 @@ const CHOICE: React.CSSProperties = { display: 'flex', alignItems: 'center', gap
 
 // Each form field and the PersonField its sending state is kept under.
 const SYNC_FIELD: Partial<Record<keyof FormErrors, PersonField>> = {
-  firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', birthYear: 'BIRTHDATE', estAge: 'BIRTHDATE',
+  firstName: 'FIRST_NAME', familyName: 'FAMILY_NAME', sex: 'SEX', birthdate: 'BIRTHDATE', estAge: 'BIRTHDATE',
   address: 'ADDRESS', phones: 'PHONES', emails: 'EMAILS', devotionalHost: 'DEVOTIONAL_HOST',
 };
 // The order fields appear in, for focusing the first one with an error.
-const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'birthYear', 'estAge', 'address', 'phones', 'emails', 'contacts', 'devotionalHost'];
+const ORDER: (keyof FormErrors)[] = ['firstName', 'familyName', 'sex', 'birthdate', 'estAge', 'address', 'phones', 'emails', 'contacts', 'devotionalHost'];
 // How often to re-read while a change is on its way to SRP (the same as moves).
 const POLL_MS = 10_000;
 // The input an age error shows under, by how the age is entered.
-const AGE_FIELD = { birthdate: 'birthdate', year: 'birthYear', age: 'estAge' } as const;
+const AGE_FIELD = { birthdate: 'birthdate', age: 'estAge' } as const;
 const inputId = (f: keyof FormErrors) => `person-edit-${f}`;
 const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 // Ties an input to its note, so a screen reader reads the error when the input gets focus.
@@ -292,9 +292,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age</legend>
           <div role="group" aria-label="Enter age as" style={{ display: 'flex' }}>
-            {([['birthdate', 'Birthdate'], ['year', 'Estimated birth year'], ['age', 'Estimated age']] as const).map(([mode, text], i, all) => (
+            {/* Exact birthdate or estimated age only (owner, 2026-12-12): no estimated birth year. */}
+            {([['birthdate', 'Birthdate'], ['age', 'Estimated age']] as const).map(([mode, text], i, all) => (
               <button key={mode} type="button" disabled={saving} aria-pressed={form.ageMode === mode}
-                onClick={() => { set('ageMode', mode); setErrors(e => ({ ...e, birthdate: undefined, birthYear: undefined, estAge: undefined })); }}
+                onClick={() => { set('ageMode', mode); setErrors(e => ({ ...e, birthdate: undefined, estAge: undefined })); }}
                 style={{
                   ...btn(form.ageMode === mode ? '#3182ce' : 'white', form.ageMode === mode ? 'white' : '#4a5568', '#3182ce'),
                   fontSize: 14, padding: '6px 10px', flex: '1 1 auto', lineHeight: 1.2,
@@ -307,12 +308,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             {form.ageMode === 'age' ? (
               <input id={inputId('estAge')} {...describe('estAge', errorFor('estAge'))} inputMode="numeric" aria-label="Estimated age" placeholder="e.g. 30" maxLength={3}
                 value={form.estAge} disabled={saving} autoComplete="off" style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('estAge', ev.target.value)} />
-            ) : form.ageMode === 'birthdate' ? (
+            ) : (
               <input id={inputId('birthdate')} {...describe('birthdate', errorFor('birthdate'))} type="date" aria-label="Birthdate" value={form.birthdate} max={localToday()} disabled={saving}
                 style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('birthdate', ev.target.value)} />
-            ) : (
-              <input id={inputId('birthYear')} {...describe('birthYear', errorFor('birthYear'))} inputMode="numeric" aria-label="Estimated birth year" placeholder="e.g. 1990" maxLength={4}
-                value={form.birthYear} disabled={saving} autoComplete="off" style={{ ...INPUT, flex: 1, minWidth: 0 }} onChange={ev => set('birthYear', ev.target.value)} />
             )}
             {age && <span style={{ fontSize: 14, color: '#718096', whiteSpace: 'nowrap' }}>{age}</span>}
           </div>

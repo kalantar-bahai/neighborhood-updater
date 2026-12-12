@@ -88,7 +88,7 @@ function EditBox({ field, value, onChange }: { field: string; value: string; onC
   }
   return (
     <input type="text" aria-label={label} value={value} onChange={e => onChange(e.target.value)} style={INPUT}
-      placeholder={field === 'birthdate' ? 'A birthdate like 1990-04-02, or a year like 1990' : undefined}
+      placeholder={field === 'birthdate' ? 'A birthdate like 1990-04-02, or an age like 36' : undefined}
       inputMode={field === 'birthdate' ? 'numeric' : undefined} />
   );
 }
