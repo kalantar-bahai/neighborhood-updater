@@ -15,6 +15,8 @@ interface Props {
   primary?: { label: string; onClick: () => void; disabled?: boolean; danger?: boolean };
   secondary?: { label: string; onClick: () => void; disabled?: boolean };
   error?: string;
+  // Something has been entered or chosen: leaving by the header's buttons asks first (as Modal's dirty).
+  dirty?: boolean;
 }
 
 const BTN: React.CSSProperties = {
@@ -23,11 +25,16 @@ const BTN: React.CSSProperties = {
 
 // One screen of a guided change (#259): a full page, not a popup, so the phone keyboard never hides the form. The
 // header matches the other pages (← Back, title, a step count), and the primary action sits under the content.
-export default function FlowScreen({ title, step, onBack, backLabel = 'Back', children, primary, secondary, error }: Props) {
+// The header's stay: true to stay. Asks only when something has been entered (coordinator, after #402).
+export function leaveGuard(dirty: boolean, ask: (q: string) => boolean = q => window.confirm(q)) {
+  return () => dirty && !ask('Discard your changes?');
+}
+
+export default function FlowScreen({ title, step, onBack, backLabel = 'Back', children, primary, secondary, error, dirty = false }: Props) {
   return (
     <>
-      {/* Leaving a change part way through asks first, as a form with changes does. */}
-      <AppHeader title={title} onBack={onBack} backLabel={backLabel} stay={() => !window.confirm('Discard your changes?')}>
+      {/* Leaving a change part way through asks first, once something has been entered. */}
+      <AppHeader title={title} onBack={onBack} backLabel={backLabel} stay={leaveGuard(dirty)}>
         {step && <div className="meta">Step {step.at} of {step.of}</div>}
       </AppHeader>
       <div className="container">

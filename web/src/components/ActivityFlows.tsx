@@ -130,6 +130,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
   const [continuing, setContinuing] = useState<Record<string, boolean>>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const dirty = step > 1 || completedOn !== today || Object.keys(ticks).length > 0 || added.length > 0;
 
   useEffect(() => {
     if (isCircle) return;
@@ -177,7 +178,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
 
   if (step === 1) {
     return (
-      <FlowScreen title={title} step={{ at: 1, of: steps }} onBack={back} error={error}
+      <FlowScreen title={title} step={{ at: 1, of: steps }} onBack={back} error={error} dirty={dirty}
         primary={{ label: 'Next: who completed it', onClick: () => {
           const problem = validateCompletion({ completedOn, today });
           if (problem) setError(problem); else { setError(''); setStep(2); }
@@ -188,7 +189,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
   }
   if (step === 2) {
     return (
-      <FlowScreen title={title} step={{ at: 2, of: steps }} onBack={back} error={error}
+      <FlowScreen title={title} step={{ at: 2, of: steps }} onBack={back} error={error} dirty={dirty}
         primary={isCircle
           ? { label: saving ? 'Saving…' : `Save: ${itemName} completed, the circle ends`, onClick: () => void save(false), disabled: saving }
           : { label: 'Next: what happens now', onClick: () => { setError(''); setStep(3); } }}>
@@ -199,7 +200,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
     );
   }
   return (
-    <FlowScreen title={title} step={{ at: 3, of: steps }} onBack={back} error={error}
+    <FlowScreen title={title} step={{ at: 3, of: steps }} onBack={back} error={error} dirty={dirty}
       primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void save(true), disabled: saving || !studyItems }}
       secondary={{ label: `The ${noun(activity)} ends instead`, onClick: () => void save(false), disabled: saving }}>
       <label style={FIELD}>
@@ -242,7 +243,7 @@ export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: str
     if (refused) setError(refused); else onClose();
   }
   return (
-    <FlowScreen title={`Suspend ${what}`} onBack={onClose} error={error}
+    <FlowScreen title={`Suspend ${what}`} onBack={onClose} error={error} dirty={date !== today}
       primary={{ label: saving ? 'Saving…' : `Suspend ${what}`, onClick: () => void save(), disabled: saving, danger: true }}>
       <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
         <strong>Suspending this {what} will:</strong>
@@ -286,7 +287,7 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
     onClose();
   }
   return (
-    <FlowScreen title={`Correct ${itemName}`} onBack={onClose} error={error}
+    <FlowScreen title={`Correct ${itemName}`} onBack={onClose} error={error} dirty={Object.keys(ticks).length > 0 || added.length > 0}
       primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving }}>
       <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
@@ -323,6 +324,7 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
   const [studyItem, setStudyItem] = useState('');
   const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
   const [participants, setParticipants] = useState<{ id: string; name: string }[]>([]);
+  const [startedOn] = useState(start);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -354,7 +356,8 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
     ? { label: labels[step - 1], onClick: nextStep }
     : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
   return (
-    <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}>
+    <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}
+      dirty={step > 1 || start !== startedOn || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
       {step === 1 && (
         <>
           <div style={{ fontSize: 15, color: '#2d3748' }}>{singular} at <strong>{nucleus}</strong></div>
