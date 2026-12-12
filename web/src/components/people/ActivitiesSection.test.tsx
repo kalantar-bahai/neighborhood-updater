@@ -24,11 +24,12 @@ describe('ActivitiesSection', () => {
     expect(html).not.toContain('Also in SRP');
     expect(html).not.toContain('aria-pressed');
   });
-  test('both places render this one section, keyed by the person, with no open state of their own', () => {
-    for (const file of ['../PeopleCard.tsx', '../PersonPopup.tsx']) {
+  test('rendered once, by the shared PersonView (#373), keyed by the person; no screen holds its open state', () => {
+    const view = readFileSync(new URL('../PersonView.tsx', import.meta.url), 'utf8');
+    expect(view).toMatch(/<ActivitiesSection key=\{/);
+    for (const file of ['../PeopleCard.tsx', '../PersonPopup.tsx', '../admin/RolesCard.tsx']) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-      expect(src, file).toMatch(/<ActivitiesSection key=\{/);
-      expect(src, file).not.toMatch(/activitiesOpen|setCourseOpen/);
+      expect(src, file).not.toMatch(/<ActivitiesSection|activitiesOpen|setCourseOpen/);
     }
   });
 });
