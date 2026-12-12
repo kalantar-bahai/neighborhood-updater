@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
 import { SrpActivities } from './SrpActivities';
-import { activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
+import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
 // (layout A), and "Full list" under them opens every activity in a dialog (owner, 2026-11-23).
@@ -31,14 +31,17 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
   const open = groups.flatMap(g => g.chips.map(c => ({ ...c, id: `${g.type}:${c.key}` }))).find(c => c.id === courseOpen);
   return (
     <div className="pd-section">
-      <div className="pd-section-label">Activities</div>
-      {/* Always openable: opening it also asks SRP for activities beyond the lists we read (#323). */}
-      <button type="button" onClick={() => setActivitiesOpen(o => !o)} aria-expanded={activitiesOpen}
-        style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, fontSize: 13, color: '#2d3748', cursor: 'pointer', textAlign: 'left' }}>
-        <span style={{ fontSize: 11, color: '#718096' }}>{activitiesOpen ? '▼' : '▶'}</span>{summary}
+      {/* One line, the whole of it the twisty (owner, 2026-12-12): "▶ ACTIVITIES (2 current · 2 past)". Always openable:
+          opening it also asks SRP for activities beyond the lists we read (#323). */}
+      <button type="button" className="pd-section-label" onClick={() => setActivitiesOpen(o => !o)} aria-expanded={activitiesOpen}
+        style={{ display: 'flex', gap: 6, alignItems: 'center', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', minHeight: 32 }}>
+        <span aria-hidden>{activitiesOpen ? '▼' : '▶'}</span>Activities
+        {/* The label style capitalises; the summary keeps its own case: "ACTIVITIES (2 current · 2 past)". */}
+        <span style={{ textTransform: 'none', fontWeight: 400, letterSpacing: 0 }}>{`(${summary})`}</span>
       </button>
-      {/* How old each locality's lists are (#321): a stale list otherwise looks current. */}
-      {participation.length > 0 && personActivitiesAsOf(participation, new Date()).map(line => (
+      {/* Inside: how old each locality's lists are (#321), as a stale list otherwise looks current; or that there are none. */}
+      {activitiesOpen && participation.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>{NO_ACTIVITIES_TEXT}</div>}
+      {activitiesOpen && participation.length > 0 && personActivitiesAsOf(participation, new Date()).map(line => (
         <div key={line} style={{ fontSize: 11, color: '#718096' }}>{line}</div>
       ))}
       {activitiesOpen && groups.map(g => (

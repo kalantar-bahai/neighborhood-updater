@@ -34,13 +34,13 @@ describe('PersonView (#373)', () => {
     expect(html).toContain('555-0100');
     expect(html).toContain('SRP has a different household for them');
     expect(html).toContain('>Edit details</button>');
-    expect(html).toContain('<div class="pd-section-label">Activities</div>');
+    expect(html).toContain('(1 current)</span>');
   });
   test("a screen's own parts are added, never in place of the common ones", () => {
     const html = render(fromRow, { action: <button>Close</button>, buttons: <button>Open Maple Court</button>, children: <div>Roles here</div> });
     for (const own of ['>Close<', '>Open Maple Court<', 'Roles here']) expect(html).toContain(own);
     expect(html).toContain('>Edit details</button>');
-    expect(html).toContain('pd-section-label">Activities');
+    expect(html).toContain('(1 current)</span>');
   });
   test('Edit details only when the server says canEdit', () => {
     expect(render(fromRow, { details: { status: 'ready', details: { ...details, canEdit: false } } })).not.toContain('Edit details');

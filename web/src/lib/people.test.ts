@@ -547,7 +547,8 @@ describe('activitySummary', () => {
     expect(activitySummary([act({ role: 'FACILITATOR' })])).toBe('1 current');
   });
   test('none', () => {
-    expect(activitySummary([])).toBe('None in the activity lists read here');
+    // Owner (2026-12-12): the closed line reads "ACTIVITIES (none)"; the longer wording is inside when opened.
+    expect(activitySummary([])).toBe('none');
   });
 });
 
