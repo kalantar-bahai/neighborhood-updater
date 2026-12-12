@@ -306,8 +306,6 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
     return { status: 'ready', view: personDetailsView(details.details) };
   };
 
-  // The row whose full activity list is open.
-
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
   // button, then (for editors) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
   // message can't be dropped unseen (#356).
