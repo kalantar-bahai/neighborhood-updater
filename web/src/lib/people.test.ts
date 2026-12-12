@@ -531,15 +531,20 @@ describe('hidden people', () => {
 });
 
 describe('activitySummary', () => {
-  test('current facilitating and participating, then past', () => {
+  // Owner (#367): "1 current · 1 past" rather than "Participating 1 · 1 past". Only the words change: current is
+  // today's facilitating + participating count of current entries; past is counted as before.
+  test('current activities, then past', () => {
     expect(activitySummary([
-      act({ role: 'FACILITATOR' }), act({}), act({}),
-      act({ current: false }), act({ role: 'FACILITATOR', current: false }),
-    ])).toBe('🎓 Facilitating 1 · 📖 Participating 2 · 2 past');
+      act({ activityId: 'a1', role: 'FACILITATOR' }), act({ activityId: 'a2' }), act({ activityId: 'a3' }),
+      act({ activityId: 'a4', current: false }), act({ activityId: 'a5', role: 'FACILITATOR', current: false }),
+    ])).toBe('3 current · 2 past');
+  });
+  test('counts current entries as before: two current entries of one activity read 2 current', () => {
+    expect(activitySummary([act({ activityId: 'a1', studyItem: 'Book 1' }), act({ activityId: 'a1', role: 'FACILITATOR', studyItem: 'Book 2' })])).toBe('2 current');
   });
   test('only the parts that are there', () => {
     expect(activitySummary([act({ current: false })])).toBe('1 past');
-    expect(activitySummary([act({ role: 'FACILITATOR' })])).toBe('🎓 Facilitating 1');
+    expect(activitySummary([act({ role: 'FACILITATOR' })])).toBe('1 current');
   });
   test('none', () => {
     expect(activitySummary([])).toBe('None in the activity lists read here');

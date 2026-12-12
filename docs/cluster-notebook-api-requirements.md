@@ -1217,6 +1217,17 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   are no-ops the second time, and asking SRP again is safe. The app offers Try again and no Stop.
 - LOGIN_NOT_DELETED is kept on the DONE request for someone in SRP.
 
+### A person's saved activities on PersonDetails, confirmed with cluster-notebook 2026-12-12 (our issue #367)
+
+- `PersonDetails.participation: [Participation!]!` is built by the same code as `NucleusPerson.participation`: the
+  same entries, order and `rostersReadAt`. It is every saved roster entry of the person, the same with or without
+  `nucleusId`, and `[]` when they have none, never null.
+- Who sees it is decided by `personDetails` itself, which is stricter than nucleus people. With a nucleus, the caller
+  must be allowed People-card details there. Without one (Home search), the caller must be an Administrator or CSO of a
+  cluster the person is in, or allowed People-card details at one of the person's nuclei. Otherwise `personDetails` is
+  null. So the popup never shows an activity the caller couldn't already see on a People card.
+- The person popup (Home search, Admin > Items > Tags to fix) uses the People card's ActivitiesSection with it.
+
 ### Merging away someone archived in SRP, confirmed with cluster-notebook 2026-12-11 (their #408 and #412; our issue #364)
 
 - Once archiving in SRP is on (their #404), the person removed may be archived in SRP. The merge's first step is then

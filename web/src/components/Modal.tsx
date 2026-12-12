@@ -20,13 +20,23 @@ type Props = Omit<HTMLAttributes<HTMLElement>, 'onClick'> & {
   area?: VisibleArea;
 };
 
+// Escape closes only the top dialog: React events bubble through portals, so without stopping it a dialog opened
+// inside another (Full list inside the person popup, #367) would close the outer one too.
+export function escapeKeyDown(onEscape: () => void) {
+  return (e: { key: string; stopPropagation: () => void }) => {
+    if (e.key !== 'Escape') return;
+    e.stopPropagation();
+    onEscape();
+  };
+}
+
 // A popup: a full-screen backdrop and a centred panel. A click on the panel never reaches the backdrop.
 export default function Modal({ as: Panel = 'div', light, portal, onBackdropClick, onEscape, area, ...panel }: Props) {
   const base = light ? LIGHT_BACKDROP : BACKDROP;
   const popup = (
     <div
       onClick={onBackdropClick}
-      onKeyDown={onEscape && (e => { if (e.key === 'Escape') onEscape(); })}
+      onKeyDown={onEscape && escapeKeyDown(onEscape)}
       style={area ? { ...base, inset: 'auto', left: 0, right: 0, top: area.top, height: area.height } : base}
     >
       <Panel {...panel} onClick={e => e.stopPropagation()} />

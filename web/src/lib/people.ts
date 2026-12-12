@@ -348,19 +348,14 @@ export function detailsView(d: PersonDetails, today: string): DetailsView {
 // One line pair per entry in the Activities section. Current entries first, then the rest, each in the server's
 // newest-first order. title: "Facilitator · Junior youth group, Clover Farm"; detail: study item, its title and dates.
 type ActivityLine = { key: string; icon: string; title: string; detail: string };
-// The one-line Activities summary shown before the list is opened (owner, 2026-11-23), counting entries:
-// "🎓 Facilitating 1 · 📖 Participating 2 · 5 past". Current facilitating and participating come first.
+// The one-line Activities summary shown before the list is opened: "3 current · 2 past" (owner, #367: symmetric, in place
+// of "Facilitating 1 · Participating 2 · 2 past"). The counts are unchanged, entries as before: current adds facilitating
+// and participating (the chips still show which). A part that is 0 is left out.
 export function activitySummary(participation: Participation[]): string {
   if (participation.length === 0) return 'None in the activity lists read here';
   const current = participation.filter(p => p.current);
-  const facilitating = current.filter(p => p.role === 'FACILITATOR').length;
-  const participating = current.length - facilitating;
   const past = participation.length - current.length;
-  return [
-    facilitating ? `${FACILITATES.icon} Facilitating ${facilitating}` : null,
-    participating ? `${PARTICIPATES.icon} Participating ${participating}` : null,
-    past ? `${past} past` : null,
-  ].filter(Boolean).join(' · ');
+  return [current.length ? `${current.length} current` : null, past ? `${past} past` : null].filter(Boolean).join(' · ');
 }
 
 // "(completed)" after the dates: a participant's own completion (personCompleted), or for a facilitator the

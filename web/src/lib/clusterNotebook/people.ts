@@ -124,6 +124,9 @@ export interface PersonDetails extends PersonValues {
   // Confirmed with cluster-notebook 2026-12-11 (#362): the open archive request, else the latest; and what archiving
   // them would change. Both only for canArchive callers (else null).
   archive?: PersonArchive | null; archiveEffects?: ArchiveEffects | null;
+  // Confirmed with cluster-notebook 2026-12-12 (#367): their saved activities, built by the same code as
+  // NucleusPerson.participation (same entries, order and read dates), so the popup shows what the People card shows.
+  participation?: Participation[];
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
@@ -136,6 +139,7 @@ const PERSON_DETAILS_SELECTION = `
         caution { ${CAUTION_SELECTION} } canEditCaution
         homeNucleus { id name }
         comment { segments { text definitionId } }
+        participation { ${PARTICIPATION_SELECTION} }
         archivedAt archivedIn canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
 // Confirmed with cluster-notebook 2026-11-20 (PR #46): null means not permitted, unknown nucleus, or the

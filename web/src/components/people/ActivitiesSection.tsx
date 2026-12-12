@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
+import { FullListDialog } from './FullListDialog';
 import { SrpActivities } from './SrpActivities';
 import { activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
@@ -15,13 +17,15 @@ const CHIP_STYLE: Record<ChipState, { background: string; color: string; border:
   notCompleted: { background: '#edf2f7', color: '#718096', border: '#e2e8f0', mark: '', strike: true },
 };
 
-export function ActivitiesSection({ individualId, inSrp, participation, activitiesOpen, setActivitiesOpen, courseOpen, setCourseOpen, openFullList }: {
-  individualId: string; inSrp: boolean;
+// The one Activities section, on the People card and in the person popup (#367, owner: "SAME code"). It owns its state,
+// so it is closed whenever a person is opened in either place; callers key it by the person.
+export function ActivitiesSection({ individualId, name, inSrp, participation }: {
+  individualId: string; name: string; inSrp: boolean;
   participation: PersonRow['participation'];
-  activitiesOpen: boolean; setActivitiesOpen: (update: (open: boolean) => boolean) => void;
-  courseOpen: string | null; setCourseOpen: (update: (id: string | null) => string | null) => void;
-  openFullList: () => void;
 }) {
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  const [courseOpen, setCourseOpen] = useState<string | null>(null);
+  const [fullList, setFullList] = useState(false);
   const summary = activitySummary(participation);
   const groups = courseGroups(participation);
   const open = groups.flatMap(g => g.chips.map(c => ({ ...c, id: `${g.type}:${c.key}` }))).find(c => c.id === courseOpen);
@@ -65,7 +69,7 @@ export function ActivitiesSection({ individualId, inSrp, participation, activiti
       {activitiesOpen && participation.length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11, color: '#718096' }}>
           <span>green: facilitating now · ◐ taking part now · grey: not completed · 🎓 facilitated</span>
-          <button type="button" onClick={openFullList}
+          <button type="button" onClick={() => setFullList(true)}
             style={{ background: 'none', border: 'none', padding: 0, fontSize: 12, color: '#2b6cb0', cursor: 'pointer', whiteSpace: 'nowrap' }}>
             Full list
           </button>
@@ -77,6 +81,7 @@ export function ActivitiesSection({ individualId, inSrp, participation, activiti
           <SrpActivities key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />
         </div>
       )}
+      {fullList && <FullListDialog name={name} participation={participation} close={() => setFullList(false)} />}
     </div>
   );
 }
