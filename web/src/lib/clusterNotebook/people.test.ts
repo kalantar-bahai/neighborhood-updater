@@ -162,6 +162,8 @@ describe('getPersonDetails', () => {
     expect(q).toContain('contacts { id relationship name phone email } canEditContacts');
     expect(q).toContain('caution { warning reason setAt canEdit } canEditCaution');
     expect(q).toContain('archivedAt archivedIn canArchive');
+    // Q191 part B (cluster-notebook #431).
+    expect(q).toContain('canMove hideAt { id name } unhideAt { id name } deleteRefusal');
     expect(q).toContain('participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt }');
     expect(q).toContain('archive { id individualId action status code message');
     expect(q).toContain('archiveEffects { household roles login openActivities }');

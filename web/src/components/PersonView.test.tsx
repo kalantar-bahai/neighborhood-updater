@@ -23,7 +23,7 @@ const details = {
 const fromRow: PersonBasics = { id: 'p1', name: 'Ada Example', inSrp: true, archived: false, placeSync: details.individual.placeSync, participation: [entry], nucleus: 'Birchfield' };
 const ready = { status: 'ready' as const, details };
 const render = (person: PersonBasics, slots: Partial<React.ComponentProps<typeof PersonView>> = {}) =>
-  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} {...slots} />);
+  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} onChanged={() => {}} {...slots} />);
 
 describe('PersonView (#373)', () => {
   test('the same person gives the same view, whether the screen had a list row or only their details', () => {
@@ -60,5 +60,16 @@ describe('PersonView (#373)', () => {
       expect(src, file).toContain('<PersonView');
       expect(src, file).not.toMatch(/<PersonPanel|<ActivitiesSection|PersonSrpDot|>Edit details</);
     }
+  });
+});
+
+// Coordinator 2026-12-12 (#392): a hidden person's who/when/why shows on the person, where known (the People card).
+describe('PersonView, hidden', () => {
+  test('one small line with who hid them, when and why', () => {
+    const html = render({ ...fromRow, hide: { hiddenAt: '2026-11-23T10:00:00Z', hiddenBy: null, reason: 'moved away' } });
+    expect(html).toContain('Hidden on 2026-11-23: moved away');
+  });
+  test('nothing when not hidden', () => {
+    expect(render(fromRow)).not.toContain('Hidden on');
   });
 });

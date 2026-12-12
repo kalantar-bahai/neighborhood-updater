@@ -109,6 +109,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
     >
       {!person || !basics ? <PersonFinder cluster={cluster} onPick={pick} /> : (
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
+          onChanged={what => (what === 'gone' ? changePerson() : void read(person.individual.id))}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>
