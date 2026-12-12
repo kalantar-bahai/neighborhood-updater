@@ -11,7 +11,8 @@ import type { Details } from './people/shared';
 // A person found by Home's search (#220): the same details and Edit details as on the People card, and a link to their
 // nucleus when they have one. No moves from here (owner, 2026-12-02): those stay on the nucleus's People card.
 export function PersonPopup({ person, onOpenNucleus, onClose }: {
-  person: { id: string; name: string; nucleus: string | null; householdSize: number };
+  // inSrp: from the search result, for the dot before the details arrive (Tags to fix has none: the dot waits).
+  person: { id: string; name: string; nucleus: string | null; householdSize: number; inSrp?: boolean };
   // Left out where a nucleus can't be opened from (the Admin page): no "Open <nucleus>" button.
   onOpenNucleus?: (name: string) => void;
   onClose: () => void;
@@ -38,7 +39,7 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
     <>
       <Modal portal onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label={person.name}
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
-        <PersonPanel name={person.name} details={state}
+        <PersonPanel name={person.name} inSrp={details?.individual.inSrp ?? person.inSrp ?? null} archived={Boolean(details?.archivedAt)} details={state}
           action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>}>
           {(details?.canEdit || (nucleus && onOpenNucleus)) && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
