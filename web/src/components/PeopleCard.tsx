@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PersonName } from './PersonName';
-import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
+import { PersonView, detailsLoad } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
-import { ActivitiesSection } from './people/ActivitiesSection';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
 import { HideSection } from './people/HideSection';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
@@ -298,33 +297,17 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       saving={saving} saveError={saveError} close={close} save={save} finish={finish} />
   );
 
-  // Nothing until details arrive; a 404 stays silent.
-  const detailsState = (personId: string): DetailsState => {
-    if (!details || details.personId !== personId || details.status === 'none') return null;
-    if (details.status === 'loading') return { status: 'loading' };
-    if (details.status === 'error' || !details.details) return { status: 'error', error: details.error || "Couldn't load details" };
-    return { status: 'ready', view: personDetailsView(details.details) };
-  };
 
   // The panel under an existing person's row: details when permitted, activities, the editor or a Close
   // button, then (for editors) Hide or Unhide. Close is off while a save, hide or unhide is in flight, so a refusal's
   // message can't be dropped unseen (#356).
-  // The open person: the shared PersonPanel (same look as the admin Roles card). Its header replaces the
+  // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
-  const heldDetail = (r: PersonRow) => {
-    const note = syncNote(r.placeSync);
-    return note?.tone === 'held' ? <div style={{ fontSize: 13, color: '#744210' }}>{note.detail}</div> : null;
-  };
   const panel = (e: Editing, r: PersonRow) => (
-    <PersonPanel name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={nucleus} row={r} />} details={detailsState(e.id)}
-      action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
-      {heldDetail(r)}
-      {details?.personId === e.id && details.status === 'ok' && details.details?.canEdit && (
-        <div style={{ alignSelf: 'flex-start' }}>
-          <button type="button" disabled={saving} onClick={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
-        </div>
-      )}
-      <ActivitiesSection key={e.id} individualId={e.id} name={r.name} inSrp={r.inSrp} participation={rows?.find(x => x.id === e.id)?.participation ?? []} />
+    <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation }}
+      details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
+      onEditDetails={() => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0 })}
+      nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? close : undefined}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>
@@ -350,7 +333,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, allPermis
       <HideSection e={e} row={rows?.find(x => x.id === e.id)} canWrite={permissionsOf(e.id).canWrite} nucleus={nucleusOf(e.id)} saving={saving}
         pendingMove={pendingMove} hideConfirm={hideConfirm} setHideConfirm={setHideConfirm}
         hideError={hideError} setHideError={setHideError} setHidden={setHidden} />
-    </PersonPanel>
+    </PersonView>
   );
 
   return (

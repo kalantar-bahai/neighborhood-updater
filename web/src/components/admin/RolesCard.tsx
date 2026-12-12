@@ -7,7 +7,8 @@ import { endRoleConfirm, holdingLabel } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
 import PersonFinder from './PersonFinder';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
-import { PersonPanel, personDetailsView } from '../PersonPanel';
+import { PersonView, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from '../PersonView';
+import { PersonDetailsEditor } from '../people/PersonDetailsEditor';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, BTN } from './styles';
 
@@ -27,15 +28,18 @@ export default function RolesCard({ cluster }: { cluster: string }) {
   const [error, setError] = useState('');
   const [form, setForm] = useState<Form | null>(null);
   const [ending, setEnding] = useState<string | null>(null); // role id whose end request is in flight
+  // Edit details (#373): the same editor as everywhere, without a nucleus, as from Home search.
+  const [editing, setEditing] = useState(false);
 
   // Id of the person now picked. A reply for anyone else is dropped, so a late answer for A never lands under B.
   const pickedId = useRef<string | null>(null);
 
-  const name = person ? individualDisplayName(person.individual) : '';
+  // After details arrive their name is used, so a name changed in Edit details shows here at once.
+  const name = loaded?.details ? individualDisplayName(loaded.details.individual) : person ? individualDisplayName(person.individual) : '';
   // No details from cluster-notebook (the caller may not read them) shows no details block.
-  const detailsState = loading ? { status: 'loading' as const }
-    : loaded?.details ? { status: 'ready' as const, view: personDetailsView(loaded.details) }
-    : null;
+  const load: PersonDetailsLoad = loading ? { status: 'loading' } : loaded?.details ? { status: 'ready', details: loaded.details } : null;
+  const basics = loaded?.details ? personFromDetails(loaded.details)
+    : person ? personBeforeDetails(person.individual.id, name, person.individual.inSrp) : null;
 
   // Reads by id, never by name. Returns whether it worked.
   const read = async (id: string): Promise<boolean> => {
@@ -48,12 +52,13 @@ export default function RolesCard({ cluster }: { cluster: string }) {
 
   const pick = async (p: AdminPerson) => {
     pickedId.current = p.individual.id;
+    setEditing(false);
     setPerson(p); setEnding(null); setLoaded(null); setError(''); setForm(null); setLoading(true);
     await read(p.individual.id);
     if (pickedId.current === p.individual.id) setLoading(false);
   };
 
-  const changePerson = () => { pickedId.current = null; setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
+  const changePerson = () => { pickedId.current = null; setEditing(false); setEnding(null); setPerson(null); setLoaded(null); setError(''); setForm(null); };
 
   const endRole = async (h: RoleHolding) => {
     if (!person || !window.confirm(endRoleConfirm(name, h))) return;
@@ -102,8 +107,8 @@ export default function RolesCard({ cluster }: { cluster: string }) {
       onToggle={() => setOpen(o => !o)}
       keepBody
     >
-      {!person ? <PersonFinder cluster={cluster} onPick={pick} /> : (
-        <PersonPanel name={name} inSrp={person.individual.inSrp} details={detailsState}
+      {!person || !basics ? <PersonFinder cluster={cluster} onPick={pick} /> : (
+        <PersonView person={basics} details={load} onEditDetails={() => setEditing(true)}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>
           {loaded && (
             <div className="pd-section" style={{ gap: 8 }}>
@@ -135,7 +140,13 @@ export default function RolesCard({ cluster }: { cluster: string }) {
             </div>
           )}
           {error && <div style={{ color: '#c53030', fontSize: 13 }}>{error}</div>}
-        </PersonPanel>
+        </PersonView>
+      )}
+      {editing && person && loaded?.details && (
+        <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp}
+          householdSize={loaded.details.individual.household?.members.length ?? 0}
+          // Read them again, so the name, details and anything the save changed show at once.
+          onSaved={() => { void read(person.individual.id); }} onClose={() => setEditing(false)} />
       )}
     </CollapsibleCard>
   );

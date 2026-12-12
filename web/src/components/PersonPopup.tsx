@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import Modal from './Modal';
-import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
+import { PersonView, detailsLoad, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from './PersonView';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
-import { ActivitiesSection } from './people/ActivitiesSection';
 import { fetchDetails } from './people/api';
 import { btn } from './people/shared';
 import type { Details } from './people/shared';
@@ -30,33 +29,20 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 
   const details: PersonDetails | null = loaded?.status === 'ok' && loaded.details ? loaded.details : null;
   const nucleus = details?.homeNucleus?.name ?? person.nucleus;
-  const state: DetailsState = !loaded ? { status: 'loading' }
-    : loaded.status === 'error' ? { status: 'error', error: loaded.error || "Couldn't load details" }
-    : details ? { status: 'ready', view: personDetailsView(details) }
-    : { status: 'error', error: "Couldn't load details" };
+  const basics = details ? personFromDetails(details) : personBeforeDetails(person.id, person.name, person.inSrp ?? null);
+  // A popup always asks, so a 404 is a failure here, not silence as on the People card.
+  const load: PersonDetailsLoad = !loaded ? { status: 'loading' }
+    : loaded.status === 'none' ? { status: 'error', error: "Couldn't load details" } : detailsLoad(loaded);
 
   return (
     <>
       <Modal portal onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label={person.name}
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
-        <PersonPanel name={person.name} inSrp={details?.individual.inSrp ?? person.inSrp ?? null} archived={Boolean(details?.archivedAt)} details={state}
-          action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>}>
-          {(details?.canEdit || (nucleus && onOpenNucleus)) && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {details?.canEdit && (
-                <button type="button" onClick={() => setEditing(true)} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>
-              )}
-              {nucleus && onOpenNucleus && (
-                <button type="button" onClick={() => onOpenNucleus(nucleus)} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleus}</button>
-              )}
-            </div>
-          )}
-          {details && (
-            // The same section as on the People card (#367): our saved activities at once; SRP asked only when opened.
-            <ActivitiesSection key={person.id} individualId={person.id} name={person.name} inSrp={details.individual.inSrp}
-              participation={details.participation ?? []} />
-          )}
-        </PersonPanel>
+        <PersonView person={basics} details={load} onEditDetails={() => setEditing(true)}
+          action={<button type="button" autoFocus onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>}
+          buttons={nucleus && onOpenNucleus && (
+            <button type="button" onClick={() => onOpenNucleus(nucleus)} style={btn('white', '#3182ce', '#bee3f8')}>Open {nucleus}</button>
+          )} />
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
       {editing && details && (
