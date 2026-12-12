@@ -8,7 +8,7 @@ import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
 import { childTree, homeTop, type ChildNode } from '@/lib/children';
-import PageHeader, { HeaderButton } from './PageHeader';
+import AppHeader from './AppHeader';
 import { searchNuclei } from '@/lib/nucleusSearch';
 import { addressHitLine } from '@/lib/addressSearch';
 import { useAddressSearch } from './useAddressSearch';
@@ -155,15 +155,19 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const isSingleCluster = new Set(rows.map(r => (r.cluster || '').trim())).size <= 1;
 
   return (
+    <>
+    <AppHeader title="My Nuclei" page="home">
+      {email && <div className="meta">{email}</div>}
+    </AppHeader>
     <div className="picker-container">
-      <PageHeader title="My Nuclei" sub={email}>
-        {onAdd && <HeaderButton onClick={onAdd}>+ Add</HeaderButton>}
-        {onAdmin && <HeaderButton onClick={onAdmin}>Admin</HeaderButton>}
-      </PageHeader>
-
-      <div style={{ padding: '8px 0' }}>
+      {/* "+ Add" is an action, not a place to go: beside the search, out of the header's buttons (coordinator, 2026-12-12). */}
+      <div style={{ padding: '8px 0', display: 'flex', gap: 8 }}>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search…" aria-label="Search nuclei"
-          style={{ width: '100%', boxSizing: 'border-box', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
+          style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
+        {onAdd && (
+          <button type="button" onClick={onAdd}
+            style={{ minHeight: 44, padding: '0 14px', borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Add</button>
+        )}
       </div>
 
       {searching && (
@@ -269,5 +273,6 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
         );
       })}
     </div>
+    </>
   );
 }

@@ -47,6 +47,16 @@
 .signin-btn:hover { background: #2a4a7f; }
 
 /* ── Page header ──────────────────────────────────────────────────────────── */
+/* One content width for every page (coordinator, 2026-12-12): Home and Admin were 800px, a nucleus 900px, My account
+   880px. The header (AppHeader) is the same width, lined up with the content's edges on a laptop; full width on a
+   phone. */
+:root { --page-width: 900px; }
+.app-header { position: sticky; top: 0; z-index: 10; max-width: var(--page-width); margin: 0 auto; padding: 0 12px; box-sizing: border-box; }
+.app-header .page-header { position: static; border-radius: 0 0 10px 10px; }
+@media (max-width: 640px) {
+  .app-header { padding: 0; }
+  .app-header .page-header { border-radius: 0; }
+}
 .page-header {
   background: #2c5282;
   color: white;
@@ -74,7 +84,7 @@
 }
 
 /* ── Layout ───────────────────────────────────────────────────────────────── */
-.container { max-width: 900px; margin: 16px auto; padding: 0 12px 40px; display: flex; flex-direction: column; gap: 12px; }
+.container { max-width: var(--page-width); box-sizing: border-box; margin: 16px auto; padding: 0 12px 40px; display: flex; flex-direction: column; gap: 12px; }
 
 /* ── Cards ────────────────────────────────────────────────────────────────── */
 .card { background: white; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden; }
@@ -182,9 +192,7 @@
 .detail-item textarea { width: 100%; border: 1px solid #cbd5e0; border-radius: 6px; padding: 7px 9px; font-size: 12px; font-family: inherit; resize: vertical; min-height: 52px; }
 
 /* ── Picker ───────────────────────────────────────────────────────────────── */
-.picker-container { max-width: 800px; margin: 24px auto; padding: 0 16px; }
-.picker-title { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
-.picker-sub { font-size: 13px; color: #718096; margin-bottom: 16px; }
+.picker-container { max-width: var(--page-width); box-sizing: border-box; margin: 16px auto; padding: 0 12px; }
 .grouping-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #a0aec0; padding: 14px 4px 4px; }
 .cluster-header {
   display: flex;

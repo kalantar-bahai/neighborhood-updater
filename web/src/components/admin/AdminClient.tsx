@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import PageHeader, { HeaderButton } from '../PageHeader';
+import AppHeader from '../AppHeader';
 import RolesCard from './RolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
@@ -24,18 +24,11 @@ type State =
   | { kind: 'ready'; clusters: AdminCluster[]; me: { id: string } | null; canMerge: boolean };
 
 const TITLE = 'My Nuclei – Admin';
-const goHome = () => { window.location.href = '/'; };
 
-// The title row, as on the home page, with Home in place of + Add and Admin.
-// Merge people shows for Administrators only (#329).
+// The app's one header. Merge people (Administrators only, #329) is this page's own, under the bar.
 const goMerge = () => { window.location.href = '/admin/merge'; };
-function Header({ sub, canMerge }: { sub?: string; canMerge?: boolean }) {
-  return (
-    <PageHeader title={TITLE} sub={sub}>
-      {canMerge && <HeaderButton onClick={goMerge}>Merge people</HeaderButton>}
-      <HeaderButton onClick={goHome}>Home</HeaderButton>
-    </PageHeader>
-  );
+function Header({ sub }: { sub?: string }) {
+  return <AppHeader title={TITLE} page="admin">{sub && <div className="meta">{sub}</div>}</AppHeader>;
 }
 
 export default function AdminClient() {
@@ -71,26 +64,31 @@ export default function AdminClient() {
 
   if (state.kind === 'denied') {
     return (
-      <div className="picker-container">
+      <>
         <Header />
-        <p style={{ marginTop: 16 }}>Access denied</p>
-      </div>
+        <div className="picker-container"><p>Access denied</p></div>
+      </>
     );
   }
 
   if (state.kind === 'error') {
     return (
-      <div className="picker-container">
+      <>
         <Header />
-        <p style={{ color: '#c53030', marginTop: 16 }}>{state.message}</p>
-      </div>
+        <div className="picker-container"><p style={{ color: '#c53030' }}>{state.message}</p></div>
+      </>
     );
   }
 
   const single = state.clusters.length === 1;
   return (
+    <>
+    <Header sub="Invitations, accounts, roles, items and hidden people" />
     <div className="picker-container" style={{ paddingBottom: 40 }}>
-      <Header sub="Invitations, accounts, roles, items and hidden people" canMerge={state.canMerge} />
+      {state.canMerge && (
+        <button type="button" onClick={goMerge}
+          style={{ minHeight: 44, padding: '0 14px', marginBottom: 12, borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>Merge people</button>
+      )}
       {state.clusters.map(c => {
         const isOpen = single || openClusters.has(c.name);
         return (
@@ -125,5 +123,6 @@ export default function AdminClient() {
         );
       })}
     </div>
+    </>
   );
 }

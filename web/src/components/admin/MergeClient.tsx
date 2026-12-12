@@ -7,7 +7,7 @@ import { individualDisplayName } from '@/lib/personName';
 import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, unarchiveFirstNote, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import { mergeKeepPerson } from '@/lib/personActions';
-import PageHeader, { HeaderButton } from '../PageHeader';
+import AppHeader from '../AppHeader';
 import PersonChoice from '../PersonChoice';
 import PersonFinder from './PersonFinder';
 import { BLUE, BTN, INPUT, TAG, TALL_BTN } from './styles';
@@ -28,16 +28,11 @@ type Preview =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; preview: MergePreview };
 
-const goAdmin = () => { window.location.href = '/admin'; };
 const SECTION = { fontSize: 13, fontWeight: 600, color: '#2d3748', margin: '14px 0 6px' } as const;
 const MUTED = { fontSize: 13, color: '#718096' } as const;
 
 function Header() {
-  return (
-    <PageHeader title="Merge people" sub="One person entered twice: keep one, remove the other">
-      <HeaderButton onClick={goAdmin}>Admin</HeaderButton>
-    </PageHeader>
-  );
+  return <AppHeader title="Merge people"><div className="meta">One person entered twice: keep one, remove the other</div></AppHeader>;
 }
 
 // One of the two people: a finder until chosen, then the person with Change.
@@ -476,10 +471,10 @@ export default function MergeClient({ keepId = null }: { keepId?: string | null 
   if (state.kind === 'loading') return <div className="loading-state">Loading...</div>;
   if (state.kind !== 'ready') {
     return (
-      <div className="picker-container">
+      <>
         <Header />
-        <p style={{ marginTop: 16, color: state.kind === 'error' ? '#c53030' : undefined }}>{state.message}</p>
-      </div>
+        <div className="picker-container"><p style={{ color: state.kind === 'error' ? '#c53030' : undefined }}>{state.message}</p></div>
+      </>
     );
   }
 
@@ -499,9 +494,10 @@ export default function MergeClient({ keepId = null }: { keepId?: string | null 
     setConfirming(false);
   };
   return (
+    <>
+    <Header />
     <div className="picker-container" style={{ paddingBottom: 40 }}>
-      <Header />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {merge ? <MergeView merge={merge} onChange={setMerge} onBack={another} /> : (
           <>
             <MergesList onOpen={setMerge} />
@@ -554,5 +550,6 @@ export default function MergeClient({ keepId = null }: { keepId?: string | null 
         )}
       </div>
     </div>
+    </>
   );
 }

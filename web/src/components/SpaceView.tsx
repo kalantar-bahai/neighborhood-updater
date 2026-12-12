@@ -8,6 +8,7 @@ import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
 import { PersonName } from './PersonName';
+import AppHeader from './AppHeader';
 
 interface Props {
   nucleus: string;
@@ -103,15 +104,9 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
   }
 
   const header = (
-    <div className="page-header">
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-        <button className="back-btn" onClick={onBack} style={{ minHeight: 44 }}>← Back</button>
-        <div style={{ minWidth: 0 }}>
-          <h1>{space?.name ?? 'Gathering'}</h1>
-          <div className="meta">{nucleus}</div>
-        </div>
-      </div>
-    </div>
+    <AppHeader title={space?.name ?? 'Gathering'} onBack={onBack}>
+      <div className="meta">{nucleus}</div>
+    </AppHeader>
   );
 
   if (notFound) {

@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import AppHeader from './AppHeader';
 
 interface Props {
   title: string;
@@ -25,15 +26,10 @@ const BTN: React.CSSProperties = {
 export default function FlowScreen({ title, step, onBack, backLabel = 'Back', children, primary, secondary, error }: Props) {
   return (
     <>
-      <div className="page-header">
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-          <button className="back-btn" onClick={onBack} style={{ minHeight: 44 }}>← {backLabel}</button>
-          <div style={{ minWidth: 0 }}>
-            <h1>{title}</h1>
-            {step && <div className="meta">Step {step.at} of {step.of}</div>}
-          </div>
-        </div>
-      </div>
+      {/* Leaving a change part way through asks first, as a form with changes does. */}
+      <AppHeader title={title} onBack={onBack} backLabel={backLabel} stay={() => !window.confirm('Discard your changes?')}>
+        {step && <div className="meta">Step {step.at} of {step.of}</div>}
+      </AppHeader>
       <div className="container">
         <div className="card"><div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {children}
