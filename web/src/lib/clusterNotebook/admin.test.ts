@@ -324,4 +324,9 @@ describe('adminPeopleList', () => {
     await adminPeopleList('Testville', { noRole: true });
     expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', noRole: true, limit: 25 });
   });
+  test('as many as were loaded, to read again', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    await adminPeopleList('Testville', { limit: 60 });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', limit: 60 });
+  });
 });

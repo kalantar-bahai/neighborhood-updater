@@ -425,7 +425,8 @@ export async function resolveSrpPersonMissing(individualId: string, outcome: Srp
 // roleKeys: the roles held in the cluster that the caller may see. Same rights as searchPeople.
 export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[] }
 export interface AdminPeopleListPage { people: AdminListPerson[]; total: number; next: string | null; hiddenByFilters: number; roleKeys: string[] }
-export type AdminPeopleListFilters = { search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string };
+// limit: a page (25) by default; more to read again as many as were loaded (1–200).
+export type AdminPeopleListFilters = { search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string; limit?: number };
 export const ADMIN_LIST_PAGE = 25;
 export async function adminPeopleList(clusterName: string, f: AdminPeopleListFilters): Promise<AdminPeopleListPage> {
   const query = `
@@ -436,5 +437,5 @@ export async function adminPeopleList(clusterName: string, f: AdminPeopleListFil
     }
   `;
   const given = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== false));
-  return (await request<{ adminPeopleList: AdminPeopleListPage }>(query, { clusterName, ...given, limit: ADMIN_LIST_PAGE })).adminPeopleList;
+  return (await request<{ adminPeopleList: AdminPeopleListPage }>(query, { clusterName, limit: ADMIN_LIST_PAGE, ...given })).adminPeopleList;
 }

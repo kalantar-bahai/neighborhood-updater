@@ -18,6 +18,8 @@ export async function GET(req: NextRequest) {
     if (q.get('noRole') === '1') f.noRole = true;
     if (q.get('placeId')) f.placeId = q.get('placeId')!;
     if (q.get('after')) f.after = q.get('after')!;
+    const limit = Number(q.get('limit'));
+    if (Number.isInteger(limit) && limit >= 1) f.limit = Math.min(limit, 200);
     return NextResponse.json(await adminPeopleList(cluster, f));
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);

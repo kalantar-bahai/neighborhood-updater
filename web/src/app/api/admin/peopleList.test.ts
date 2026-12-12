@@ -23,6 +23,12 @@ describe('admin people-list GET', () => {
     expect(await res.json()).toEqual(page);
     expect(cn.adminPeopleList).toHaveBeenCalledWith('Testville', { search: 'ana', role: 'contact', placeId: 'L1', after: 'c2' });
   });
+  it('a limit, at most 200', async () => {
+    await GET(get('admin/people-list', '?cluster=Testville&limit=60'));
+    expect(cn.adminPeopleList).toHaveBeenCalledWith('Testville', { limit: 60 });
+    await GET(get('admin/people-list', '?cluster=Testville&limit=999'));
+    expect(cn.adminPeopleList).toHaveBeenLastCalledWith('Testville', { limit: 200 });
+  });
   it('No role', async () => {
     await GET(get('admin/people-list', '?cluster=Testville&noRole=1'));
     expect(cn.adminPeopleList).toHaveBeenCalledWith('Testville', { noRole: true });
