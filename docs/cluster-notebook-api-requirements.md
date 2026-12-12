@@ -1265,3 +1265,19 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   It stays separate from `startDate`, which is the study item's own date (null when SRP gives none). Null only when
   the activity has no start date. The Full list and the course chips show it as "class started …" (group, study circle
   by type) when the item has no date. `SrpActivityEntry.activityStartDate` is the same, and is null when `activityId` is null.
+
+## Add person, confirmed with cluster-notebook 2026-12-12 (the coordinator's brief; our issue below)
+
+- `newPersonTemplate(cluster: String!): PersonDetails!`: the form for someone not made yet. `individual.id` is "",
+  every value is empty, `inSrp` is false, `homeNucleus` and `srp` are null, and `fieldSync` and participation are empty.
+  `canEdit` and `canEditContacts` are true. `items` are the definitions the caller may set in that cluster.
+  `canEditCaution` follows that cluster's rule. `canMove` says whether they may place the person in the cluster.
+  FORBIDDEN unless the caller may create an individual there; NOT_FOUND for an unknown cluster.
+- `createPerson(cluster: String!, patch: PersonDetailsPatch!, moveTo: String): PersonDetails!`: all or nothing. Without
+  `moveTo` they're placed at the cluster; with it, the place gets the same check as moveIndividuals. Refusals:
+  FIRST_NAME_REQUIRED, FORBIDDEN, NOT_FOUND, OTHER_CLUSTER, LOCATION_NOT_FOUND, NOT_A_PLACE, plus the patch's own codes.
+  Kept here only: nothing is created in, sent to or queued for SRP.
+- `suggestNucleusForAddress(individualId: String, cluster: String, address: String!)`: exactly one of the two (else
+  BAD_INPUT). With `cluster`, FORBIDDEN unless the caller may create a person there.
+- `Cluster.myPermissions.createableEntityTypes` containing "individual" is the same can_create check createPerson
+  enforces. It decides whether Home's "+ Add" offers Person….

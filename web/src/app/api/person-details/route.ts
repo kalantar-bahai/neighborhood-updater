@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getMoveContext, getNucleusId, getPersonDetails, updatePersonDetails } from '@/lib/clusterNotebook';
-import { placeFor } from '@/lib/newActivityPerson';
+import { getNucleusId, getPersonDetails, updatePersonDetails } from '@/lib/clusterNotebook';
+import { nucleusPlace } from '@/lib/nucleusPlace';
 import { parsePatch } from '@/lib/personEditBody';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
@@ -59,13 +59,9 @@ export async function PATCH(req: NextRequest) {
   if ('error' in patch) return NextResponse.json({ error: patch.error }, { status: 400 });
   let moveTo: string | null = null;
   if (moveToNucleus) {
-    try {
-      const place = placeFor((await getMoveContext(moveToNucleus))?.location ?? null);
-      if (place.kind !== 'here') return NextResponse.json({ error: `${moveToNucleus} has no place of its own to move people to.` }, { status: 400 });
-      moveTo = place.locationId;
-    } catch (e: unknown) {
-      return clusterNotebookErrorResponse(e);
-    }
+    const place = await nucleusPlace(moveToNucleus);
+    if ('response' in place) return place.response;
+    moveTo = place.locationId;
   }
 
   // Without a nucleus (a person opened from Home's search, #220): cluster-notebook checks canEdit on the person.

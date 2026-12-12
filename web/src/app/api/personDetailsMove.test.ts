@@ -48,7 +48,12 @@ describe('address-nucleus POST (the address in the body, never the URL)', () => 
     vi.mocked(cn.suggestNucleusForAddress).mockResolvedValue({ nucleus: { id: 'n2', name: 'Cedar Hollow' }, source: 'STREET', building: null, street: 'Sample Court' } as never);
     const res = await SUGGEST(send('address-nucleus', 'POST', { individualId: 'p1', address: '22 Sample Court' }));
     expect((await res.json()).suggestion.nucleus.name).toBe('Cedar Hollow');
-    expect(cn.suggestNucleusForAddress).toHaveBeenCalledWith('p1', '22 Sample Court');
+    expect(cn.suggestNucleusForAddress).toHaveBeenCalledWith({ individualId: 'p1' }, '22 Sample Court');
+  });
+  it('for someone not made yet, by cluster', async () => {
+    vi.mocked(cn.suggestNucleusForAddress).mockResolvedValue(null);
+    await SUGGEST(send('address-nucleus', 'POST', { cluster: 'Test Cluster', address: '22 Sample Court' }));
+    expect(cn.suggestNucleusForAddress).toHaveBeenCalledWith({ cluster: 'Test Cluster' }, '22 Sample Court');
   });
   it('nothing to ask without both, or signed out', async () => {
     expect((await SUGGEST(send('address-nucleus', 'POST', { individualId: 'p1' }))).status).toBe(400);

@@ -9,7 +9,7 @@ import { individualDisplayName } from '@/lib/personName';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
-import { fetchAddressNucleus, fetchDetails, fetchMoveChoices, saveDetails, writeRole } from './api';
+import { createPersonDetails, fetchAddressNucleus, fetchDetails, fetchMoveChoices, saveDetails, writeRole } from './api';
 import { NeighborhoodField } from './NeighborhoodField';
 import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
@@ -51,7 +51,7 @@ const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-de
 
 
 // readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved }: {
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
@@ -62,6 +62,13 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   onSaved: (d: PersonDetails) => void; onClose: () => void;
   // After it closes, when a move was saved here (Q191 part C).
   onMoved?: () => void;
+  // Add person (coordinator 2026-12-12): the same form for someone not made yet. details is cluster-notebook's
+  // newPersonTemplate; Save makes them (createPerson), then onMade. start: the name already typed elsewhere. top: above
+  // the fields (the Cluster). belowName: under the name, given the name as typed (people it may already be).
+  create?: {
+    cluster: string; start?: { firstName: string; familyName: string }; startNucleus?: string | null; top?: React.ReactNode;
+    belowName?: (name: { firstName: string; familyName: string }) => React.ReactNode; onMade: (d: PersonDetails) => void;
+  };
 }) {
   const [saved, setSaved] = useState(details);
   // Inspect until Edit is tapped (Q191: one component, so Inspect and Edit can't drift).
@@ -75,7 +82,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     if (el instanceof HTMLElement && el.closest('[aria-labelledby="person-edit-title"]')) el.scrollIntoView({ block: 'nearest' });
   }, [areaHeight]);
   const [baseline, setBaseline] = useState(() => toForm(details));
-  const [form, setForm] = useState(baseline);
+  const [form, setForm] = useState(() => (create?.start ? { ...baseline, ...create.start } : baseline));
   const [errors, setErrors] = useState<FormErrors>({});
   // Each contact row's problem, by index (validateContacts).
   const [contactErrors, setContactErrors] = useState<Record<number, string>>({});
@@ -122,10 +129,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. chosen is the user's pick, null until
   // they pick; what's shown otherwise follows where they are (saved), so a re-read never makes a move by itself
   // (neighborhoodChoice). A pick other than where they are is saved with the rest (moveTo), the household too.
-  const cluster = saved.individual.place?.cluster ?? null;
+  const cluster = create?.cluster ?? saved.individual.place?.cluster ?? null;
   const canMove = Boolean(saved.canMove) && cluster !== null;
   const current = saved.homeNucleus?.name ?? null;
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(create?.startNucleus ?? null);
   const hood = neighborhoodChoice(chosen, current);
   const moving = canMove && hood.moveTo !== null;
   // A move saved from here: the screen hears of it once the editor closes (the People card closes the panel and
@@ -147,14 +154,15 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // What we hold suggests for a new address (or for someone in no nucleus), a moment after typing stops.
   const typed = form.address.trim();
   const ask = editingHood && askAddressNucleus(typed, baseline.address, current);
+  const askCluster = create?.cluster ?? null;
   useEffect(() => {
     if (!ask) return;
     let live = true;
     const t = setTimeout(() => {
-      void fetchAddressNucleus(details.individual.id, typed).then(n => { if (live) setSuggestion({ address: typed, nucleus: n }); });
+      void fetchAddressNucleus(askCluster ? { cluster: askCluster } : { individualId: details.individual.id }, typed).then(n => { if (live) setSuggestion({ address: typed, nucleus: n }); });
     }, 400);
     return () => { live = false; clearTimeout(t); };
-  }, [ask, typed, details.individual.id]);
+  }, [ask, typed, details.individual.id, askCluster]);
   const dirty = hasChanges(baseline, form, localToday()) || moving;
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -249,6 +257,13 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     setJustSaved(false);
     try {
       const moveTo = moving ? hood.moveTo : null;
+      if (create) {
+        // One Save makes them, all or nothing; then the caller shows them.
+        const made = await createPersonDetails(create.cluster, patch, moveTo);
+        onClose();
+        create.onMade(made);
+        return;
+      }
       const next = await saveDetails(nucleus, details.individual.id, patch, moveTo);
       setSaved(next);
       setChosen(null);
@@ -310,7 +325,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', borderBottom: '1px solid #e2e8f0' }}>
         <div style={{ flexGrow: 1, minWidth: 0 }}>
           <div id="person-edit-title" tabIndex={-1} ref={el => { if (el && !opened.current) { opened.current = true; el.focus({ preventScroll: true }); } }}
-            style={{ fontWeight: 700, fontSize: 17, outline: 'none' }}>{individualDisplayName(saved.individual)}</div>
+            style={{ fontWeight: 700, fontSize: 17, outline: 'none' }}>{create ? 'Add person' : individualDisplayName(saved.individual)}</div>
         </div>
         {viewing && saved.canEdit && (
           <button type="button" onClick={() => setViewing(false)} style={{ ...btn('#3182ce', 'white'), fontWeight: 600 }}>Edit</button>
@@ -320,9 +335,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
       {/* Inspect (viewing): each field below shows its value as text (Shown), in the same place; empty ones aren't shown. */}
       <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <ArchivedBanner details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
-        <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
-          disabled={saving} readOnly={viewing} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
+        {create?.top}
+        {/* An archive and a caution belong to someone who exists: not while adding. */}
+        {!create && <ArchivedBanner details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />}
+        {!create && <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
+          disabled={saving} readOnly={viewing} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />}
         {viewing ? <Shown label="First name">{form.firstName.trim()}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('firstName')} style={LABEL}>First name</label>
@@ -346,6 +363,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <Note id={noteId('familyName')} error={errorFor('familyName')} note={noteFor('familyName')} />
         </div>
         )}
+        {create?.belowName?.({ firstName: form.firstName, familyName: form.familyName })}
 
         {viewing ? <Shown label="Sex">{form.sex === 'FEMALE' ? 'Female' : form.sex === 'MALE' ? 'Male' : null}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -15,6 +15,12 @@ import { useAddressSearch } from './useAddressSearch';
 import { usePeopleSearch } from './usePeopleSearch';
 import { PersonPopup } from './PersonPopup';
 import { PEOPLE_FIRST, PEOPLE_MORE, personHit } from '@/lib/personSearch';
+import { PersonMenu } from './PersonMenu';
+import { individualDisplayName } from '@/lib/personName';
+import { AddPerson } from './people/AddPerson';
+import { addMenu } from '@/lib/personActions';
+
+const ADD: React.CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' };
 
 interface Props {
   rows: NucleusSummary[];
@@ -29,13 +35,15 @@ interface Props {
   onAddIn: (preset: CreatePreset) => void;
   addChild: AddChild;
   onAdmin?: () => void;
+  // Clusters where the user may add a person: "+ Add" offers Person… (coordinator, 2026-12-12).
+  personClusters?: string[];
 }
 
 function nucleusCountLabel(n: number): string {
   return `${n} nucle${n !== 1 ? 'i' : 'us'}`;
 }
 
-export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin }: Props) {
+export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin, personClusters = [] }: Props) {
   // Search by part of a name (owner, 2026-11-28). While it has text, a flat list of matches replaces the groups.
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
@@ -54,6 +62,9 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const includeArchived = Boolean(onAdmin) && withArchived;
   const peopleResult = usePeopleSearch(query, peopleLimit, includeArchived);
   const peopleShown = peopleResult.forQuery === addressQuery && peopleResult.archived === includeArchived ? peopleResult : null;
+  const [addingPerson, setAddingPerson] = useState(false);
+  const adds = addMenu(personClusters.length > 0, Boolean(onAdd));
+  const pickAdd = (key: 'person' | 'nucleus') => { if (key === 'person') setAddingPerson(true); else onAdd?.(); };
   const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number; inSrp?: boolean } | null>(null);
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
@@ -164,9 +175,12 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       <div style={{ padding: '8px 0', display: 'flex', gap: 8 }}>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search…" aria-label="Search nuclei"
           style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
-        {onAdd && (
-          <button type="button" onClick={onAdd}
-            style={{ minHeight: 44, padding: '0 14px', borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ Add</button>
+        {/* Person… first, then Neighborhood… (owner); with only one, straight to it. */}
+        {adds.length === 1 && (
+          <button type="button" onClick={() => pickAdd(adds[0].key)} style={ADD}>+ Add</button>
+        )}
+        {adds.length > 1 && (
+          <PersonMenu items={adds} onPick={k => pickAdd(k as 'person' | 'nucleus')} trigger={{ content: '+ Add', label: '+ Add', style: ADD }} />
         )}
       </div>
 
@@ -232,6 +246,12 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
         </div>
       )}
 
+      {addingPerson && (
+        <AddPerson clusters={personClusters} onClose={() => setAddingPerson(false)}
+          // Made, or already here: show them in the person popup.
+          onMade={d => setOpenPerson({ id: d.individual.id, name: individualDisplayName(d.individual), nucleus: d.homeNucleus?.name ?? null, householdSize: 0, inSrp: d.individual.inSrp })}
+          onExisting={m => setOpenPerson({ id: m.id, name: m.name, nucleus: m.nucleus ?? null, householdSize: 0, inSrp: m.inSrp })} />
+      )}
       {openPerson && (
         <PersonPopup person={openPerson} onClose={() => setOpenPerson(null)} onOpenNucleus={name => { setOpenPerson(null); onSelect(name); }} />
       )}

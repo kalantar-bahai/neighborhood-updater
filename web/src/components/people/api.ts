@@ -142,13 +142,36 @@ export async function fetchMoveChoices(cluster: string, current: string | null):
 
 // The nucleus an address typed for this person belongs to, from what we hold (Q191 part C); null when it can't tell
 // or the question fails: it only offers a "Use …" button.
-export async function fetchAddressNucleus(individualId: string, address: string): Promise<string | null> {
+// who: the person, or for someone not made yet (Add person) their cluster.
+export async function fetchAddressNucleus(who: { individualId: string } | { cluster: string }, address: string): Promise<string | null> {
   try {
-    const res = await sendJson('/api/address-nucleus', 'POST', { individualId, address });
+    const res = await sendJson('/api/address-nucleus', 'POST', { ...who, address });
     if (!res.ok) return null;
     const data = await res.json() as { suggestion: { nucleus: { name: string } } | null };
     return data.suggestion?.nucleus.name ?? null;
   } catch {
     return null;
   }
+}
+
+// Add person: the form for someone not made yet in a cluster (Add person, coordinator 2026-12-12).
+export async function fetchNewPerson(cluster: string): Promise<PersonDetails> {
+  const res = await fetch(`/api/person-new?cluster=${encodeURIComponent(cluster)}`);
+  return (await readJson(res, "Couldn't open the form.") as { details: PersonDetails }).details;
+}
+
+// Add person's one Save: the person with every field and their Neighborhood, all or nothing. Throws SaveError, as
+// saveDetails does, so the form shows a refusal by its field.
+export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, moveToNucleus: string | null): Promise<PersonDetails> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
+  let res: Response;
+  try {
+    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...(moveToNucleus ? { moveToNucleus } : {}) });
+  } catch {
+    throw new SaveError('unconfirmed');
+  }
+  const data = await res.json().catch(() => null);
+  const failed = saveAnswerError(res.status, data);
+  if (failed) throw failed;
+  return data.details;
 }
