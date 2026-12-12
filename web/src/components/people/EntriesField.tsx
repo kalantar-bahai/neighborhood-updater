@@ -31,13 +31,14 @@ type Typing = { year: boolean; name: boolean; session: boolean };
 type Adding = { years: number[] | null | 'none'; choices: EntryChoice[] | null | 'none'; draft: EntryDraft; typing: Typing; error: string };
 const OTHER = '__other__';
 
-export function EntriesField({ item, entry, disabled, note, ownAge, thisYear, onChange }: {
-  item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; note: FieldNote | null;
+// readOnly (Inspect, Q191): the entries already shown, under the item's name, with nothing to add or remove.
+export function EntriesField({ item, entry, disabled, note, ownAge, thisYear, readOnly = false, onChange }: {
+  item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; note: FieldNote | null; readOnly?: boolean;
   // The person's own age category, filled in when adding; null when not known.
   ownAge: AgeCategory | null; thisYear: number;
   onChange: (next: ItemEntry) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(readOnly);
   const [adding, setAdding] = useState<Adding | null>(null);
   const list = entry ? entry.entries ?? [] : sortEntries(item.entries ?? []);
   // A read-only item with nothing in it isn't shown at all.
@@ -105,11 +106,13 @@ export function EntriesField({ item, entry, disabled, note, ownAge, thisYear, on
 
   return (
     <div style={COLUMN}>
-      <button type="button" aria-expanded={open} aria-controls={`${id}-list`} aria-describedby={noteId} onClick={() => setOpen(o => !o)}
+      {readOnly ? (
+        <div style={LABEL}>{item.name} <span style={{ fontWeight: 400, color: '#718096' }}>· {list.length}</span></div>
+      ) : <button type="button" aria-expanded={open} aria-controls={`${id}-list`} aria-describedby={noteId} onClick={() => setOpen(o => !o)}
         style={{ ...LABEL, background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 6 }}>
         <span aria-hidden style={{ fontSize: 11 }}>{open ? '▼' : '▶'}</span>{item.name}
         <span style={{ fontWeight: 400, color: '#718096' }}>· {list.length}</span>
-      </button>
+      </button>}
       <Note id={noteId} note={note} />
       {open && (
         <div id={`${id}-list`} style={{ ...COLUMN, paddingLeft: 18 }}>
@@ -118,7 +121,7 @@ export function EntriesField({ item, entry, disabled, note, ownAge, thisYear, on
             const text = entryText(e, programs);
             return (
               <div key={`${text}-${i}`} style={ROW}>
-                <span style={{ flexGrow: 1, fontSize: 15, color: '#2d3748' }}>{text}</span>
+                <span style={{ flexGrow: 1, fontSize: 15, color: '#2d3748', overflowWrap: 'anywhere' }}>{text}</span>
                 {entry && (
                   <button type="button" disabled={disabled} aria-label={`Remove ${text}`} onClick={() => setList(list.filter((_, j) => j !== i))}
                     style={{ ...btn('white', '#4a5568', '#cbd5e0'), minWidth: 40 }}>✕</button>

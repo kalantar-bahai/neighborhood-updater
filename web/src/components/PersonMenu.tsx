@@ -3,18 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { pushEscape } from './Modal';
+import { menuPlacement } from '@/lib/personActions';
 
 // The "⋯" on a person (Q191): words, one per row. A portal, since cards clip overflow. Keyboard: it opens on the first
 // item; arrows move, Enter picks, Tab or Escape closes. Escape closes only the menu (Modal's stack), not the dialog under it.
 export function PersonMenu({ items, onPick }: { items: { key: string; label: string }[]; onPick: (key: string) => void }) {
-  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  const [at, setAt] = useState<({ right: number } & ({ top: number; maxHeight?: number } | { bottom: number })) | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
   const open = at !== null;
 
   function show() {
     const r = button.current?.getBoundingClientRect();
-    if (r) setAt({ top: r.bottom + 4, right: Math.max(8, window.innerWidth - r.right) });
+    // Below, or above when there's no room below, or scrolling when there's room for neither (menuPlacement).
+    if (r) setAt({ ...menuPlacement(r, window.innerHeight, items.length), right: Math.max(8, window.innerWidth - r.right) });
   }
   function hide(refocus = true) {
     setAt(null);
@@ -48,7 +50,7 @@ export function PersonMenu({ items, onPick }: { items: { key: string; label: str
         <>
           <div onClick={() => hide()} style={{ position: 'fixed', inset: 0, zIndex: 1100 }} />
           <div ref={list} role="menu" onKeyDown={onKeyDown}
-            style={{ position: 'fixed', top: at.top, right: at.right, zIndex: 1101, minWidth: 220, background: 'white', border: '1px solid #e2e8f0', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,.15)', padding: '4px 0' }}>
+            style={{ position: 'fixed', ...at, overflowY: 'auto', zIndex: 1101, minWidth: 220, background: 'white', border: '1px solid #e2e8f0', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,.15)', padding: '4px 0' }}>
             {items.map(it => (
               <button key={it.key} type="button" role="menuitem" onClick={() => { hide(false); onPick(it.key); }}
                 style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', padding: '12px 14px', fontSize: 15, color: '#2d3748', cursor: 'pointer', minHeight: 44 }}>

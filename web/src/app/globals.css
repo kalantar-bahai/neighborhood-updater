@@ -328,12 +328,3 @@
 /* TEMPORARY (#303): the A/B switch, for Administrators only. */
 .map-test { margin-top: 8px; }
 .map-test-switch { background: none; border: none; color: #2b6cb0; font-size: 13px; text-decoration: underline; padding: 0; cursor: pointer; }
-
-/* Inspect (Q191): Edit details read-only. Fields read as plain text; the form's own buttons are left out. */
-.pd-readonly input, .pd-readonly textarea, .pd-readonly select { border-color: transparent !important; background: transparent !important; color: #2d3748 !important; padding-left: 0 !important; opacity: 1; -webkit-text-fill-color: #2d3748; resize: none; }
-.pd-readonly select { appearance: none; }
-.pd-readonly button { display: none !important; }
-.pd-readonly [aria-pressed="true"] { display: inline-flex !important; background: none !important; color: #2d3748 !important; border: none !important; padding: 0 !important; }
-.pd-readonly label:has(input[type="radio"]:not(:checked)) { display: none !important; }
-.pd-readonly label:has(input[type="radio"]:checked) { border: none !important; padding: 0 !important; }
-.pd-readonly input[type="radio"] { display: none; }

@@ -28,3 +28,14 @@ export function mergeKeepPerson(d: PersonDetails): { cluster: string; person: Ad
     } as AdminPerson,
   };
 }
+
+// Where the "⋯" menu opens (fixed position): below the button when its rows fit, else above, else from the top of the
+// screen with a scroll. Rows are 44px tall, plus 8px of padding; 4px from the button and 8px from the screen's edge.
+export const MENU_ROW = 44;
+export function menuPlacement(button: { top: number; bottom: number }, viewport: number, rows: number):
+  { top: number; maxHeight?: number } | { bottom: number } {
+  const height = rows * MENU_ROW + 8;
+  if (button.bottom + 4 + height <= viewport - 8) return { top: button.bottom + 4 };
+  if (button.top - 4 - height >= 8) return { bottom: viewport - button.top + 4 };
+  return { top: 8, maxHeight: viewport - 16 };
+}

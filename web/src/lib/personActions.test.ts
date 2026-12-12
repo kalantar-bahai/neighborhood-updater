@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { mergeKeepPerson, mergeWithUrl, personMenu } from './personActions';
+import { menuPlacement, mergeKeepPerson, mergeWithUrl, personMenu } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -36,5 +36,19 @@ describe('Merge with…', () => {
   });
   test('no cluster known: nothing to fill in', () => {
     expect(mergeKeepPerson({ individual: { id: 'p1', place: null } } as unknown as PersonDetails)).toBeNull();
+  });
+});
+
+// Coordinator 2026-12-12: low on the screen the menu ran off the bottom; part B gives it up to seven rows.
+describe('menuPlacement', () => {
+  const button = (top: number) => ({ top, bottom: top + 44 });
+  test('below the button when its rows fit there', () => {
+    expect(menuPlacement(button(100), 844, 2)).toEqual({ top: 148 });
+  });
+  test('above the button when they don\'t fit below but do above', () => {
+    expect(menuPlacement(button(700), 844, 7)).toEqual({ bottom: 148 });
+  });
+  test('neither: from the top of the screen, scrolling within it', () => {
+    expect(menuPlacement(button(200), 360, 7)).toEqual({ top: 8, maxHeight: 344 });
   });
 });
