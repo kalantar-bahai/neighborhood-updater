@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { menuPlacement, mergeKeepPerson, mergeWithUrl, personMenu } from './personActions';
+import { menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, personMenu } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -67,5 +67,25 @@ describe('personMenu, part B', () => {
   test('each item names what it acts on', () => {
     expect(personMenu({ ...base, canMerge: false, hideAt: ['Cedar Hollow'], unhideAt: ['Maple Court'] }).slice(1))
       .toEqual([{ key: 'hide', label: 'Hide from Cedar Hollow…', nucleus: 'Cedar Hollow' }, { key: 'unhide', label: 'Unhide from Maple Court', nucleus: 'Maple Court' }]);
+  });
+});
+
+// Part B2 (Q191): Move, and "Add to a nucleus…" for someone with none (canMove, cluster-notebook #431).
+describe('personMenu, Move', () => {
+  test('Move to another nucleus… right after Open, when the server says they may be moved', () => {
+    expect(personMenu({ nucleus: 'Birchfield', canOpenNucleus: true, canMerge: false, canMove: true, hideAt: ['Birchfield'] }).map(i => i.label))
+      .toEqual(['Open Birchfield', 'Move to another nucleus…', 'Hide from Birchfield…']);
+  });
+  test('not in the menu without a nucleus: "Add to a nucleus…" is a button of its own', () => {
+    expect(personMenu({ nucleus: null, canOpenNucleus: true, canMerge: false, canMove: true })).toEqual([]);
+  });
+});
+
+describe('moveChoices', () => {
+  const row = (nucleus: string, nucleusType: string, cluster = 'Test Cluster') => ({ nucleus, nucleusType, cluster });
+  test('the Neighborhoods in their cluster, by name, leaving out where they are', () => {
+    expect(moveChoices([row('Maple Court', 'Neighborhood'), row('Birchfield', 'Neighborhood'), row('Example Network', 'Network'),
+      row('Cedar Walk', 'Neighborhood', 'Other Cluster'), row('Cedar Hollow', 'Neighborhood')], 'Test Cluster', 'Birchfield'))
+      .toEqual(['Cedar Hollow', 'Maple Court']);
   });
 });

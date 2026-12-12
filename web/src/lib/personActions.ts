@@ -2,7 +2,7 @@ import type { AdminPerson, PersonDetails } from './clusterNotebook';
 
 // Q191 (owner: "yes", 2026-12-12): the actions on a person, the same in the shared PersonView on every screen. Words in
 // the "⋯" menu, as few as the pictures. Move, Hide, Archive and Delete join once cluster-notebook says who may.
-export type PersonMenuKey = 'open' | 'hide' | 'unhide' | 'merge' | 'archive' | 'unarchive' | 'delete';
+export type PersonMenuKey = 'open' | 'move' | 'hide' | 'unhide' | 'merge' | 'archive' | 'unarchive' | 'delete';
 export type PersonMenuItem = { key: PersonMenuKey; label: string; nucleus?: string };
 
 // here: the nucleus whose page this is (the People card), which needs no Open. hideAt / unhideAt: the nuclei where the
@@ -10,9 +10,13 @@ export type PersonMenuItem = { key: PersonMenuKey; label: string; nucleus?: stri
 export function personMenu(p: {
   nucleus: string | null; canOpenNucleus: boolean; canMerge: boolean; here?: string | null;
   hideAt?: string[]; unhideAt?: string[]; archive?: 'archive' | 'unarchive' | null; canDelete?: boolean;
+  // canMove (cluster-notebook #431): the server would move them somewhere. Without a nucleus, "Add to a nucleus…" is a
+  // button of its own (Q191), not a menu item.
+  canMove?: boolean;
 }): PersonMenuItem[] {
   const items: PersonMenuItem[] = [];
   if (p.nucleus && p.canOpenNucleus && p.nucleus !== p.here) items.push({ key: 'open', label: `Open ${p.nucleus}` });
+  if (p.nucleus && p.canMove) items.push({ key: 'move', label: 'Move to another nucleus…' });
   for (const n of p.hideAt ?? []) items.push({ key: 'hide', label: `Hide from ${n}…`, nucleus: n });
   for (const n of p.unhideAt ?? []) items.push({ key: 'unhide', label: `Unhide from ${n}`, nucleus: n });
   if (p.canMerge) items.push({ key: 'merge', label: 'Merge with…' });
@@ -48,4 +52,11 @@ export function menuPlacement(button: { top: number; bottom: number }, viewport:
   if (button.bottom + 4 + height <= viewport - 8) return { top: button.bottom + 4 };
   if (button.top - 4 - height >= 8) return { bottom: viewport - button.top + 4 };
   return { top: 8, maxHeight: viewport - 16 };
+}
+
+// Where Move / Add to a nucleus offers to take them (Q191): the Neighborhoods (each has a place of its own) in their
+// cluster, by name, without the one they are at. The server decides each move (canMove is only "somewhere").
+export function moveChoices(rows: { nucleus: string; nucleusType: string; cluster: string }[], cluster: string, current: string | null): string[] {
+  return rows.filter(r => r.cluster === cluster && r.nucleusType === 'Neighborhood' && r.nucleus !== current)
+    .map(r => r.nucleus).sort((a, b) => a.localeCompare(b));
 }
