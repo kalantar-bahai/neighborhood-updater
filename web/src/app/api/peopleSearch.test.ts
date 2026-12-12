@@ -76,7 +76,7 @@ describe('saving without a nucleus (#220)', () => {
     vi.mocked(cn.updatePersonDetails).mockResolvedValue({ canEdit: true } as never);
     const res = await patchDetails(send('person-details', 'PATCH', { individualId: 'p1', patch: { firstName: 'Ada' } }));
     expect(res.status).toBe(200);
-    expect(cn.updatePersonDetails).toHaveBeenCalledWith('p1', null, { firstName: 'Ada' });
+    expect(cn.updatePersonDetails).toHaveBeenCalledWith('p1', null, { firstName: 'Ada' }, null);
     expect(cn.getNucleusId).not.toHaveBeenCalled();
   });
   it('words a refusal and still checks the patch', async () => {

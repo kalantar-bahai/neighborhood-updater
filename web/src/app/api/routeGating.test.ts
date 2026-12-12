@@ -321,7 +321,7 @@ describe('person-details PATCH', () => {
     const res = await patch(valid);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ details: { canEdit: true } });
-    expect(cn.updatePersonDetails).toHaveBeenCalledWith('i1', 'n1', { firstName: 'Ada', familyName: null });
+    expect(cn.updatePersonDetails).toHaveBeenCalledWith('i1', 'n1', { firstName: 'Ada', familyName: null }, null);
   });
 
   it('refuses a missing person or a bad patch without calling the backend', async () => {

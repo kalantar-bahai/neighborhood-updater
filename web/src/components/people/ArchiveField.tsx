@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { DoneNote, useDoneReport } from '../DoneNote';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { archiveConfirm, archiveDoneNote, archivedNote, newContactChoices, unarchiveConfirm } from '@/lib/archive';
 import { archiveInSrpConfirm, archiveView, throughSrp, unarchiveInSrpConfirm } from '@/lib/archiveInSrp';
@@ -48,15 +49,9 @@ export function ArchiveDialog({ details, onChanged, onClose }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  // A note worth reading, with the change it follows: the screen hears of the change only once the note is closed,
-  // since the People card closes its panel (and this dialog with it) on a change (#392 review).
-  const [note, setNote] = useState<{ text: string; next: PersonDetails } | null>(null);
   const [newContact, setNewContact] = useState<string | null>(null);
-  // However the note is closed (its Close, Escape or a tap outside), the change is reported as the dialog goes.
-  const pending = useRef<PersonDetails | null>(null);
-  const report = useRef(onChanged);
-  useEffect(() => { report.current = onChanged; });
-  useEffect(() => () => { if (pending.current) report.current(pending.current); }, []);
+  // A note worth reading (a login the sign-in service kept) holds the change until it is closed (DoneNote).
+  const { note, done } = useDoneReport(onChanged, onClose);
 
   const name = individualDisplayName(details.individual);
   const archived = Boolean(details.archivedAt);
@@ -76,14 +71,11 @@ export function ArchiveDialog({ details, onChanged, onClose }: {
     try {
       const r = await sendArchive(details.individual.id, name, !archived,
         choices && household && newContact ? { householdId: household.id, individualId: newContact } : null);
-      const done = archiveDoneNote(r.status === 'DONE' ? r.code : null);
       const next: PersonDetails = r.status === 'DONE'
         ? { ...details, archivedAt: archived ? null : (r.finishedAt ?? new Date().toISOString()), archivedIn: archived ? null : 'HERE' }
         // Someone in SRP: the request runs in steps, shown in Edit details and Inspect from now on.
         : { ...details, archive: r };
-      // A note worth reading (a login the sign-in service kept) stays up until closed; otherwise the dialog closes.
-      if (done) { pending.current = next; setNote({ text: done, next }); }
-      else { onClose(); onChanged(next); }
+      done(next, archiveDoneNote(r.status === 'DONE' ? r.code : null));
     } catch (e: unknown) {
       setFailure(e instanceof Error ? e.message : archived ? "Couldn't unarchive this person" : "Couldn't archive this person");
     } finally {
@@ -91,14 +83,7 @@ export function ArchiveDialog({ details, onChanged, onClose }: {
     }
   }
 
-  if (note) {
-    return (
-      <div style={{ ...BOX, background: 'white' }}>
-        <div style={{ fontSize: 14, color: '#2d3748' }}>{note.text}</div>
-        <button type="button" onClick={onClose} style={{ ...btn('white', '#4a5568', '#cbd5e0'), alignSelf: 'flex-end' }}>Close</button>
-      </div>
-    );
-  }
+  if (note) return <DoneNote text={note} onClose={onClose} />;
   return (
     <div style={{ ...BOX, border: `1px solid ${archived ? '#bee3f8' : '#feb2b2'}`, background: archived ? '#ebf8ff' : '#fff5f5' }}>
       <div style={{ fontWeight: 600 }}>{question}</div>

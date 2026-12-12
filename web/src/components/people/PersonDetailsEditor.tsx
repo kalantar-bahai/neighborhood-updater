@@ -9,7 +9,9 @@ import { individualDisplayName } from '@/lib/personName';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
-import { fetchDetails, saveDetails } from './api';
+import { fetchAddressNucleus, fetchDetails, fetchMoveChoices, rolesAt, saveDetails, writeRole } from './api';
+import { NeighborhoodField } from './NeighborhoodField';
+import { rolesToClear } from '@/lib/people';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
@@ -114,7 +116,34 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
   const patch = diffForm(baseline, form, localToday());
   const age = ageText(form, localToday());
-  const dirty = hasChanges(baseline, form, localToday());
+  // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. hood is the one chosen; a different
+  // one from where they are is saved with the rest (moveTo), the household too.
+  const cluster = saved.individual.place?.cluster ?? null;
+  const canMove = Boolean(saved.canMove) && cluster !== null;
+  const current = saved.homeNucleus?.name ?? null;
+  const [hood, setHood] = useState(current ?? '');
+  const moving = canMove && hood !== '' && hood !== (current ?? '');
+  const [hoodChoices, setHoodChoices] = useState<string[]>([]);
+  const [suggested, setSuggested] = useState<string | null>(null);
+  const [oldRoles, setOldRoles] = useState<string[]>([]);
+  const [keepRoles, setKeepRoles] = useState(true);
+  const editingHood = canMove && !viewing;
+  useEffect(() => {
+    if (!editingHood || !cluster) return;
+    let live = true;
+    fetchMoveChoices(cluster, null).then(c => { if (live) setHoodChoices(c); }, () => {});
+    if (current) void rolesAt(current, details.individual.id).then(r => { if (live) setOldRoles(r); });
+    return () => { live = false; };
+  }, [editingHood, cluster, current, details.individual.id]);
+  // What we hold suggests for the address as typed, a moment after typing stops.
+  const typed = form.address.trim();
+  useEffect(() => {
+    if (!editingHood || !typed) return;
+    let live = true;
+    const t = setTimeout(() => { void fetchAddressNucleus(details.individual.id, typed).then(n => { if (live) setSuggested(n); }); }, 400);
+    return () => { live = false; clearTimeout(t); };
+  }, [editingHood, typed, details.individual.id]);
+  const dirty = hasChanges(baseline, form, localToday()) || moving;
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
@@ -154,7 +183,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         sending.current = false;
       }
     }
-    if (askToDiscard(baseline, form, confirmed) && !window.confirm('Discard your changes?')) return;
+    if ((askToDiscard(baseline, form, confirmed) || moving) && !window.confirm('Discard your changes?')) return;
     onClose();
   }
 
@@ -202,8 +231,17 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     setFailure('');
     setJustSaved(false);
     try {
-      const next = await saveDetails(nucleus, details.individual.id, patch);
+      const next = await saveDetails(nucleus, details.individual.id, patch, moving ? hood : null);
       setSaved(next);
+      setHood(next.homeNucleus?.name ?? '');
+      // Moved: unticked, their roles where they left end, as every move does (KeepRoles).
+      if (moving && current) {
+        try {
+          for (const role of rolesToClear(oldRoles, () => true, keepRoles)) await writeRole(current, role, details.individual.id, false);
+        } catch (e: unknown) {
+          setFailure(`${saved.individual.firstName ?? 'They'} moved, but a role change didn't save: ${e instanceof Error ? e.message : ''}`);
+        }
+      }
       const nextForm = toForm(next);
       setBaseline(nextForm);
       setForm(nextForm);
@@ -369,6 +407,12 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           )}
           {locationError && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{locationError}</div>}
         </div>
+        )}
+        {!viewing && !canMove && <Shown label="Neighborhood">{current}</Shown>}
+        {editingHood && (
+          <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood} current={current} here={nucleus} choices={hoodChoices} suggestion={suggested}
+            alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
+            oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setHood(n); setJustSaved(false); }} onKeep={setKeepRoles} />
         )}
 
         {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (
