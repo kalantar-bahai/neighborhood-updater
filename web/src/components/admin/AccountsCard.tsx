@@ -1,9 +1,10 @@
 'use client';
 
+import { PersonName } from '../PersonName';
 import { useState } from 'react';
 import type { AccountInfo, AdminPerson } from '@/lib/clusterNotebook';
 import { adminWrite } from '@/lib/apiClient';
-import { accountInvitePerson, accountLine, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
+import { accountDetail, accountInvitePerson, accountRemovedNote, activeAccountCount, findAccounts, removeAccessConfirm } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
 import { revealOnOpen } from '@/lib/reveal';
 import CollapsibleCard from '../CollapsibleCard';
@@ -110,7 +111,8 @@ export default function AccountsCard({ cluster, me, onInvite }: { cluster: strin
         return (
           <div key={id} style={{ padding: '8px 0', borderTop: '1px solid #edf2f7' }}>
             <div style={{ fontSize: 14, color: removed ? '#a0aec0' : undefined }}>
-              {accountLine(a)}
+              <PersonName name={individualDisplayName(a.individual)} inSrp={a.individual.inSrp} />
+              {accountDetail(a) && ` · ${accountDetail(a)}`}
               {removed && <span style={{ fontSize: 13, fontStyle: 'italic' }}> · {removed}</span>}
             </div>
             {removed ? (

@@ -162,13 +162,15 @@ describe('candidates', () => {
     expect(out.map((c) => c.id)).toEqual(['e', 'a', 'b', 'd']);
     expect(out.find((c) => c.id === 'a')).toMatchObject({ familyTitle: 'Okoro household', fromHouseholdId: 'h1' });
     expect(out.find((c) => c.id === 'd')).toMatchObject({ familyTitle: null, fromHouseholdId: null });
+    // Carried for the SRP dot after the name in the picker (#371).
+    expect(out.every((c) => typeof c.inSrp === 'boolean')).toBe(true);
   });
   it('startCandidates covers only solo people and excludes self', () => {
     expect(startCandidates(entries, 'person:d').map((c) => c.id)).toEqual(['e']);
   });
   it('sortCandidates by name and by address with null last', () => {
     const c = (id: string, fam: string, first: string, address: string | null): Candidate =>
-      ({ id, name: `${first} ${fam}`, familyTitle: null, fromHouseholdId: null, familyName: fam, firstName: first, address, ageCategory: null });
+      ({ id, name: `${first} ${fam}`, familyTitle: null, fromHouseholdId: null, familyName: fam, firstName: first, address, ageCategory: null, inSrp: true });
     const list = [c('1', 'Zed', 'A', '5 Oak St'), c('2', 'Abe', 'B', null), c('3', 'Mid', 'C', '12 Elm St'), c('4', 'Abe', 'A', '2 Oak St')];
     expect(sortCandidates(list, 'name').map((x) => x.id)).toEqual(['4', '2', '3', '1']);
     expect(sortCandidates(list, 'address').map((x) => x.id)).toEqual(['3', '4', '1', '2']);
@@ -223,7 +225,7 @@ describe('edge cases', () => {
 });
 
 describe('matchesCandidate', () => {
-  const c: Candidate = { id: '1', name: 'Sam Test', familyTitle: null, fromHouseholdId: null, familyName: 'Test', firstName: 'Sam', address: '9 Elm St', ageCategory: null };
+  const c: Candidate = { id: '1', name: 'Sam Test', familyTitle: null, fromHouseholdId: null, familyName: 'Test', firstName: 'Sam', address: '9 Elm St', ageCategory: null, inSrp: true };
   it('matches name, address, and blank', () => {
     expect(matchesCandidate(c, ' SAM ')).toBe(true);
     expect(matchesCandidate(c, 'elm')).toBe(true);

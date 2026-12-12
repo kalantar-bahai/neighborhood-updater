@@ -50,7 +50,7 @@ function Side({ label, cluster, person, offerArchived = false, onPick }: {
       {person ? (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <PersonChoice name={individualDisplayName(person.individual)} ageCategory={person.ageCategory} address={person.address ?? null} place={person.placePath.join(' › ')} />
+            <PersonChoice name={individualDisplayName(person.individual)} inSrp={person.individual.inSrp} ageCategory={person.ageCategory} address={person.address ?? null} place={person.placePath.join(' › ')} />
           </span>
           <button type="button" style={BTN} onClick={() => onPick(null)}>Change</button>
         </div>

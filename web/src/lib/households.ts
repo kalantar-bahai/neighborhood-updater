@@ -203,6 +203,7 @@ export function canRemoveMember(entry: FamilyEntry, memberId: string): boolean {
 export type Candidate = {
   id: string; name: string; familyTitle: string | null; fromHouseholdId: string | null;
   familyName: string; firstName: string; address: string | null; ageCategory: AgeCategory | null;
+  inSrp: boolean; // the SRP dot after the name in the picker (#371)
 };
 
 const byCandidateName = (a: Candidate, b: Candidate) =>
@@ -223,7 +224,7 @@ function candidatesFrom(entries: FamilyEntry[]): Candidate[] {
     id: m.id, name: m.name,
     familyTitle: e.householdId ? e.title : null,
     fromHouseholdId: e.householdId,
-    familyName: m.familyName, firstName: m.firstName, address: e.address, ageCategory: m.ageCategory ?? null,
+    familyName: m.familyName, firstName: m.firstName, address: e.address, ageCategory: m.ageCategory ?? null, inSrp: m.inSrp,
   }))), 'name');
 }
 

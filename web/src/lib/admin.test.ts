@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { adminPersonLine, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
+import { adminPersonLine, adminPersonDetail, accountDetail, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
   invitationStatusWord, invitationLine, accountLine, accountRemovedNote, accountInvitePerson, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
   inviteRequestBody, cancelInvitationConfirm, splitInvitations, canResendOrCancel, findAccounts, findPeople, hidesToLift,
   deleteRefusalText, deletePersonConfirm, DELETE_PERSON_MESSAGES, srpStatusLabel,
@@ -468,5 +468,15 @@ describe('deleting a person not in SRP (#290)', () => {
       "Delete Zed Newexample? This can't be undone.",
       'Their roles, contacts, items and notes here are deleted too.',
     ]);
+  });
+});
+
+describe('the name split from the rest, so the name is drawn with its SRP dot (#371)', () => {
+  test('adminPersonDetail: age and place, without the name', () => {
+    expect(adminPersonDetail(person('ADULT', ['NC-215 Triangle', 'Chapel Hill']))).toBe('Adult · NC-215 Triangle › Chapel Hill');
+    expect(adminPersonDetail(person(null, []))).toBe('');
+  });
+  test('accountDetail: email and dates, without the name', () => {
+    expect(accountDetail(account())).toBe('ana@example.org · since 2026-11-24 · last seen 2026-11-25');
   });
 });

@@ -33,7 +33,8 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
       const data = await createIndividual(nucleus, name);
       setInput('');
       setResults([]);
-      onPick({ id: data.id, name: data.name, place: '', homeNucleus: null });
+      // Just made here: createIndividual never creates anyone in SRP.
+      onPick({ id: data.id, name: data.name, place: '', homeNucleus: null, inSrp: false });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -66,7 +67,7 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
           {results.map(p => (
             <button key={p.id} type="button" onClick={() => { setInput(''); setResults([]); onPick(p); }}
               style={{ textAlign: 'left', background: 'none', border: 'none', padding: '6px 2px', cursor: 'pointer', minWidth: 0 }}>
-              <PersonChoice name={p.name} ageCategory={p.ageCategory ?? null} address={p.address ?? null} place={p.place}
+              <PersonChoice name={p.name} ageCategory={p.ageCategory ?? null} address={p.address ?? null} place={p.place} inSrp={p.inSrp}
                 note={hiddenIds.includes(p.id) ? '(hidden here)' : undefined} />
             </button>
           ))}
