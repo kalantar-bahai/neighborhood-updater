@@ -3,7 +3,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { archivePerson, unarchivePerson } from './archive';
+import { archivePerson, archivingInSrpOn, unarchivePerson } from './archive';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -41,5 +41,13 @@ describe('archive client', () => {
   test('a refusal comes back as a coded error', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: null, errors: [{ message: 'no', extensions: { code: 'CONTACT_MUST_STAY' } }] }));
     await expect(archivePerson('I1')).rejects.toMatchObject({ code: 'CONTACT_MUST_STAY' });
+  });
+});
+
+describe('archivingInSrpOn', () => {
+  test('asks whether archiving in SRP is switched on (cluster-notebook #412)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { archivingInSrpOn: true } }));
+    expect(await archivingInSrpOn()).toBe(true);
+    expect(norm(0).q).toContain('archivingInSrpOn');
   });
 });

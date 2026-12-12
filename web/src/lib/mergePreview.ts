@@ -1,4 +1,4 @@
-import type { MergeKeeperRecords, MergeRegistration, MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
+import type { AdminPerson, MergeKeeperRecords, MergeRegistration, MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
 import { localToday } from './activityEdit';
 import { agoText } from './srpReads';
@@ -296,3 +296,12 @@ export const bookLines = (books: MergeBook[]): (BookView & { outcome: string; by
   outcome: b.copied ? 'Copied to the person kept' : b.byHandReason?.trim() ? `By hand in SRP: ${b.byHandReason.trim()}` : 'By hand in SRP',
   byHand: !b.copied,
 }));
+
+// The Remove side's search with archived people included (#364, cluster-notebook #412): only someone archived in SRP can
+// be merged away (UNARCHIVE first); someone archived only here is refused PERSON_ARCHIVED, so they aren't offered.
+export const removeCandidates = (people: AdminPerson[]) =>
+  people.filter(p => !p.individual.archivedAt || p.individual.archivedIn === 'SRP');
+
+/** The preview's line when the merge would unarchive the person removed in SRP first. */
+export const unarchiveFirstNote = (p: MergePreview): string | null =>
+  p.unarchivesFirst ? "They'll be unarchived in SRP first, then merged." : null;

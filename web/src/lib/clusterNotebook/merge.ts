@@ -81,6 +81,9 @@ export interface MergeKeeperRecords { registration?: MergeRegistration | null; b
 export interface MergePreview {
   keepId: string; removeId: string; fields: MergeField[]; activities: MergeActivityEntry[]; household: MergeHousehold;
   localData: MergeLocalData; byHand: MergeByHandItem[]; blockers: MergeBlocker[];
+  // Confirmed with cluster-notebook 2026-12-11 (their #412): the person removed is archived in SRP, so the merge unarchives
+  // them there first (step UNARCHIVE). Only while archiving in SRP is on; the same rule lifts the PERSON_ARCHIVED blocker.
+  unarchivesFirst?: boolean;
   // The removed person's check of their activities in SRP (checkSrpActivities); null when they aren't in SRP, and before
 // the first check. Until it
   // has a result the SRP_ACTIVITIES_NOT_CHECKED blocker is there; ACTIVITIES_OUT_OF_REACH while outOfReach isn't empty.
@@ -100,6 +103,7 @@ const PREVIEW = `keepId removeId
   localData { roles cautions contacts linkedContacts items itemsBothHave spaceRecords login }
   byHand { kind ${ACTIVITY} studyItemTitle message }
   blockers { code message }
+  unarchivesFirst
   srpActivities { status requestedAt startedAt checkedAt error }
   books { activityType studyItem title role completedDate copied byHandReason }
   records { field keepValue removeValue suggested sentToSrp differs }

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { ClusterNotebookCodedError, abandonMerge, canMergePeople, recheckMerge, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
+import { ClusterNotebookCodedError, abandonMerge, canMergePeople, recheckMerge, archivingInSrpOn, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
 import { parsePatch } from '@/lib/personEditBody';
 import type { MergeKeeperRecords } from '@/lib/clusterNotebook';
 
@@ -82,7 +82,11 @@ export async function GET(req: NextRequest) {
       const merge = await getPersonMerge(id);
       return merge ? NextResponse.json({ merge }) : NextResponse.json({ error: 'That merge was not found.' }, { status: 404 });
     }
-    if (!keep && !remove) return NextResponse.json({ clusters: await getAdminClusters() });
+    // archivingInSrpOn (#364): the Remove side offers archived people only while it is on.
+    if (!keep && !remove) {
+      const [clusters, archiving] = await Promise.all([getAdminClusters(), archivingInSrpOn()]);
+      return NextResponse.json({ clusters, archivingInSrpOn: archiving });
+    }
     if (!keep || !remove) return NextResponse.json({ error: 'Choose both people.' }, { status: 400 });
     return NextResponse.json({ preview: await getMergePreview(keep, remove) });
   } catch (e: unknown) {

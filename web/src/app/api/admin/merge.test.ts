@@ -18,6 +18,7 @@ beforeEach(() => {
   signedIn();
   vi.mocked(cn.canMergePeople).mockResolvedValue(true);
   vi.mocked(cn.getAdminClusters).mockResolvedValue([{ id: 'c1', name: 'North' }, { id: 'c2', name: 'South' }]);
+  vi.mocked(cn.archivingInSrpOn).mockResolvedValue(false);
 });
 
 describe('admin merge (Q134)', () => {
@@ -38,7 +39,7 @@ describe('admin merge (Q134)', () => {
 
   it('with no people named, gives the clusters to search in', async () => {
     const res = await merge.GET(get('admin/merge'));
-    expect(await res.json()).toEqual({ clusters: [{ id: 'c1', name: 'North' }, { id: 'c2', name: 'South' }] });
+    expect(await res.json()).toEqual({ clusters: [{ id: 'c1', name: 'North' }, { id: 'c2', name: 'South' }], archivingInSrpOn: false });
     expect(cn.getMergePreview).not.toHaveBeenCalled();
   });
 
