@@ -409,6 +409,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
         <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
           readOnly={detailsFor.readOnly}
           onClose={() => setDetailsFor(null)}
+          // A move saved in Edit details: as after Move (the panel closes, the people and the name lists re-read).
+          onMoved={() => personChanged(detailsFor.id)}
           onSaved={next => {
             // Show the saved values at once, and re-read the list for a changed name.
             const id = detailsFor.id;

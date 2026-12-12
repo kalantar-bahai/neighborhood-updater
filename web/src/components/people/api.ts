@@ -144,7 +144,7 @@ export async function fetchMoveChoices(cluster: string, current: string | null):
 // or the question fails: it only offers a "Use …" button.
 export async function fetchAddressNucleus(individualId: string, address: string): Promise<string | null> {
   try {
-    const res = await fetch(`/api/address-nucleus?individualId=${encodeURIComponent(individualId)}&address=${encodeURIComponent(address)}`);
+    const res = await sendJson('/api/address-nucleus', 'POST', { individualId, address });
     if (!res.ok) return null;
     const data = await res.json() as { suggestion: { nucleus: { name: string } } | null };
     return data.suggestion?.nucleus.name ?? null;

@@ -6,9 +6,9 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')
 
 import * as cn from '@/lib/clusterNotebook';
 import { ClusterNotebookCodedError } from '@/lib/clusterNotebook';
-import { get, send } from './routeTestSupport';
+import { send } from './routeTestSupport';
 import { PATCH } from './person-details/route';
-import { GET as SUGGEST } from './address-nucleus/route';
+import { POST as SUGGEST } from './address-nucleus/route';
 
 const place = { id: 'loc2', name: 'Cedar Hollow', type: 'SETTING', locality: 'Testville', cluster: 'Test Cluster', localityId: 'l1', homeNucleus: 'Cedar Hollow' };
 beforeEach(() => {
@@ -43,17 +43,17 @@ describe('person-details PATCH with a neighborhood', () => {
   });
 });
 
-describe('address-nucleus GET', () => {
+describe('address-nucleus POST (the address in the body, never the URL)', () => {
   it('returns the suggestion for the person and the address', async () => {
     vi.mocked(cn.suggestNucleusForAddress).mockResolvedValue({ nucleus: { id: 'n2', name: 'Cedar Hollow' }, source: 'STREET', building: null, street: 'Sample Court' } as never);
-    const res = await SUGGEST(get('address-nucleus', '?individualId=p1&address=22%20Sample%20Court'));
+    const res = await SUGGEST(send('address-nucleus', 'POST', { individualId: 'p1', address: '22 Sample Court' }));
     expect((await res.json()).suggestion.nucleus.name).toBe('Cedar Hollow');
     expect(cn.suggestNucleusForAddress).toHaveBeenCalledWith('p1', '22 Sample Court');
   });
   it('nothing to ask without both, or signed out', async () => {
-    expect((await SUGGEST(get('address-nucleus', '?individualId=p1'))).status).toBe(400);
+    expect((await SUGGEST(send('address-nucleus', 'POST', { individualId: 'p1' }))).status).toBe(400);
     vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
-    expect((await SUGGEST(get('address-nucleus', '?individualId=p1&address=x'))).status).toBe(401);
+    expect((await SUGGEST(send('address-nucleus', 'POST', { individualId: 'p1', address: 'x' }))).status).toBe(401);
     expect(cn.suggestNucleusForAddress).not.toHaveBeenCalled();
   });
 });

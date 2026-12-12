@@ -11,6 +11,7 @@ import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { fetchAddressNucleus, fetchDetails, fetchMoveChoices, rolesAt, saveDetails, writeRole } from './api';
 import { NeighborhoodField } from './NeighborhoodField';
+import { askAddressNucleus, neighborhoodChoice, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
@@ -50,7 +51,7 @@ const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-de
 
 
 // readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose }: {
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
@@ -59,6 +60,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   householdSize: number;
   readOnly?: boolean;
   onSaved: (d: PersonDetails) => void; onClose: () => void;
+  // After it closes, when a move was saved here (Q191 part C).
+  onMoved?: () => void;
 }) {
   const [saved, setSaved] = useState(details);
   // Inspect until Edit is tapped (Q191: one component, so Inspect and Edit can't drift).
@@ -116,15 +119,21 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
   const patch = diffForm(baseline, form, localToday());
   const age = ageText(form, localToday());
-  // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. hood is the one chosen; a different
-  // one from where they are is saved with the rest (moveTo), the household too.
+  // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. chosen is the user's pick, null until
+  // they pick; what's shown otherwise follows where they are (saved), so a re-read never makes a move by itself
+  // (neighborhoodChoice). A pick other than where they are is saved with the rest (moveTo), the household too.
   const cluster = saved.individual.place?.cluster ?? null;
   const canMove = Boolean(saved.canMove) && cluster !== null;
   const current = saved.homeNucleus?.name ?? null;
-  const [hood, setHood] = useState(current ?? '');
-  const moving = canMove && hood !== '' && hood !== (current ?? '');
+  const [chosen, setChosen] = useState<string | null>(null);
+  const hood = neighborhoodChoice(chosen, current);
+  const moving = canMove && hood.moveTo !== null;
+  // A move saved from here: the screen hears of it once the editor closes (the People card closes the panel and
+  // re-reads the people and the name lists, as after Move).
+  const movedHere = useRef(false);
   const [hoodChoices, setHoodChoices] = useState<string[]>([]);
-  const [suggested, setSuggested] = useState<string | null>(null);
+  // The suggestion with the address it was asked for: shown only while that's what is typed (shownSuggestion).
+  const [suggestion, setSuggestion] = useState<{ address: string; nucleus: string | null } | null>(null);
   const [oldRoles, setOldRoles] = useState<string[]>([]);
   const [keepRoles, setKeepRoles] = useState(true);
   const editingHood = canMove && !viewing;
@@ -135,14 +144,17 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     if (current) void rolesAt(current, details.individual.id).then(r => { if (live) setOldRoles(r); });
     return () => { live = false; };
   }, [editingHood, cluster, current, details.individual.id]);
-  // What we hold suggests for the address as typed, a moment after typing stops.
+  // What we hold suggests for a new address (or for someone in no nucleus), a moment after typing stops.
   const typed = form.address.trim();
+  const ask = editingHood && askAddressNucleus(typed, baseline.address, current);
   useEffect(() => {
-    if (!editingHood || !typed) return;
+    if (!ask) return;
     let live = true;
-    const t = setTimeout(() => { void fetchAddressNucleus(details.individual.id, typed).then(n => { if (live) setSuggested(n); }); }, 400);
+    const t = setTimeout(() => {
+      void fetchAddressNucleus(details.individual.id, typed).then(n => { if (live) setSuggestion({ address: typed, nucleus: n }); });
+    }, 400);
     return () => { live = false; clearTimeout(t); };
-  }, [editingHood, typed, details.individual.id]);
+  }, [ask, typed, details.individual.id]);
   const dirty = hasChanges(baseline, form, localToday()) || moving;
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
@@ -163,6 +175,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   async function close() {
     if (saving || sending.current) return;
     let confirmed: PersonForm | null = null;
+    let confirmedHome: string | null = null;
     if (unconfirmed.current) {
       // The ref alone blocks a second close or a save meanwhile; disabling the buttons would drop focus out of
       // the dialog, and Esc with it.
@@ -173,6 +186,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           unconfirmed.current = false;
           setSaved(d.details);
           confirmed = toForm(d.details);
+          confirmedHome = d.details.homeNucleus?.name ?? null;
           onSaved(d.details);
         }
       } catch {
@@ -183,8 +197,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         sending.current = false;
       }
     }
-    if ((askToDiscard(baseline, form, confirmed) || moving) && !window.confirm('Discard your changes?')) return;
+    // After an unconfirmed save, the re-read says whether the move went through.
+    const stillMoving = confirmed ? canMove && neighborhoodChoice(chosen, confirmedHome).moveTo !== null : moving;
+    if ((askToDiscard(baseline, form, confirmed) || stillMoving) && !window.confirm('Discard your changes?')) return;
     onClose();
+    if (movedHere.current || (confirmed && chosen !== null && chosen === confirmedHome)) onMoved?.();
   }
 
   // The phone's position, with the person's permission, for the address as saved (shared by its building, or its
@@ -231,15 +248,19 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     setFailure('');
     setJustSaved(false);
     try {
-      const next = await saveDetails(nucleus, details.individual.id, patch, moving ? hood : null);
+      const moveTo = moving ? hood.moveTo : null;
+      const next = await saveDetails(nucleus, details.individual.id, patch, moveTo);
       setSaved(next);
-      setHood(next.homeNucleus?.name ?? '');
-      // Moved: unticked, their roles where they left end, as every move does (KeepRoles).
-      if (moving && current) {
-        try {
-          for (const role of rolesToClear(oldRoles, () => true, keepRoles)) await writeRole(current, role, details.individual.id, false);
-        } catch (e: unknown) {
-          setFailure(`${saved.individual.firstName ?? 'They'} moved, but a role change didn't save: ${e instanceof Error ? e.message : ''}`);
+      setChosen(null);
+      if (moveTo) {
+        movedHere.current = true;
+        // Unticked, their roles where they left end, as every move does (KeepRoles).
+        if (current) {
+          try {
+            for (const role of rolesToClear(oldRoles, () => true, keepRoles)) await writeRole(current, role, details.individual.id, false);
+          } catch (e: unknown) {
+            setFailure(`${individualDisplayName(saved.individual)} was moved, but a role change didn't save: ${e instanceof Error ? e.message : ''}`);
+          }
         }
       }
       const nextForm = toForm(next);
@@ -410,9 +431,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         )}
         {!viewing && !canMove && <Shown label="Neighborhood">{current}</Shown>}
         {editingHood && (
-          <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood} current={current} here={nucleus} choices={hoodChoices} suggestion={suggested}
+          <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={hoodChoices} suggestion={shownSuggestion(suggestion, form.address)}
             alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
-            oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setHood(n); setJustSaved(false); }} onKeep={setKeepRoles} />
+            oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setChosen(n); setJustSaved(false); }} onKeep={setKeepRoles} />
         )}
 
         {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (
