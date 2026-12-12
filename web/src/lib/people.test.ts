@@ -469,9 +469,25 @@ describe('activityLines', () => {
   });
   test('a participant\'s completion is their own; a facilitator\'s is the item\'s', () => {
     const detail = (over: Partial<Participation>) => activityLines([act({ startDate: '2024-01-10', endDate: '2024-06-02', current: false, ...over })])[0].detail;
-    expect(detail({ completed: true, personCompleted: false })).toBe('2024-01-10 → 2024-06-02 (did not complete)');
-    expect(detail({ completed: true, personCompleted: null })).toBe('2024-01-10 → 2024-06-02');
-    expect(detail({ role: 'FACILITATOR', completed: true })).toBe('2024-01-10 → 2024-06-02 (completed)');
+    expect(detail({ studyItem: 'Book 1', completed: true, personCompleted: false })).toBe('Book 1 · 2024-01-10 → 2024-06-02 (did not complete)');
+    expect(detail({ studyItem: 'Book 1', completed: true, personCompleted: null })).toBe('Book 1 · 2024-01-10 → 2024-06-02');
+    expect(detail({ studyItem: 'Book 1', role: 'FACILITATOR', completed: true })).toBe('Book 1 · 2024-01-10 → 2024-06-02 (completed)');
+  });
+  // Owner's example (coordinator, 2026-12-12): a finished class with no grade has nothing to complete.
+  test('no study item: no completion note', () => {
+    const detail = (over: Partial<Participation>) => activityLines([act({ startDate: '2024-02-20', endDate: '2025-10-01', current: false, completed: true, ...over })])[0].detail;
+    expect(detail({ personCompleted: false })).toBe('2024-02-20 → 2025-10-01');
+    expect(detail({ personCompleted: true })).toBe('2024-02-20 → 2025-10-01');
+    expect(detail({ role: 'FACILITATOR' })).toBe('2024-02-20 → 2025-10-01');
+  });
+  // Owner's example (coordinator, 2026-12-12): a current class started 2026-07-13, Grade 1 in progress with no date.
+  test("no date for the item, but the activity's: the activity's start, by type", () => {
+    const one = (over: Partial<Participation>) => activityLines([act({ studyItem: 'Grade 1', studyItemTitle: 'Grade 1', startDate: null, current: true, activityStartDate: '2026-07-13', ...over })])[0].detail;
+    expect(one({ activityType: 'cc' })).toBe('Grade 1 · class started 2026-07-13');
+    expect(one({ activityType: 'jyg', studyItem: 'Breezes', studyItemTitle: 'Breezes' })).toBe('Breezes · group started 2026-07-13');
+    expect(one({ activityType: 'sc', studyItem: 'Book 1', studyItemTitle: 'Book 1' })).toBe('Book 1 · study circle started 2026-07-13');
+    expect(one({ activityType: 'cc', current: false, endDate: '2026-11-30' })).toBe('Grade 1 · class started 2026-07-13, ended 2026-11-30');
+    expect(one({ activityType: 'cc', activityStartDate: null })).toBe('Grade 1 · no start date in SRP');
   });
   test('children\'s class label, unknown type code as given, missing place and dates', () => {
     expect(activityLines([act({ activityType: 'cc', heldAt: null })])[0].title).toBe('Participant · Children\'s class');

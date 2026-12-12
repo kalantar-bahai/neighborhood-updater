@@ -1261,3 +1261,7 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
 - `PersonDetails.rolesAt: [NucleusRoles!]!` (their #435): `{ nucleus { id name } roles changeable }`, one for each live
   nucleus where they hold a current role the caller may read, ordered by name. `roles` is never empty. `changeable`
   lists the ones the caller may assign or end. A nucleus that isn't listed holds no role of theirs.
+- `Participation.activityStartDate: Date` (their #437): when the activity itself started, whatever the study item.
+  It stays separate from `startDate`, which is the study item's own date (null when SRP gives none). Null only when
+  the activity has no start date. The Full list and the course chips show it as "class started …" (group, study circle
+  by type) when the item has no date. `SrpActivityEntry.activityStartDate` is the same, and is null when `activityId` is null.
