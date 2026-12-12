@@ -7,6 +7,13 @@ import { agoText, sinceText } from './srpReads';
 const TYPES: Record<string, string> = { cc: "children's class", jyg: 'junior youth group', sc: 'study circle' };
 const ROLES: Record<SrpActivityItem['role'], string | null> = { PARTICIPANT: null, FACILITATOR: 'facilitator', CO_FACILITATOR: 'co-facilitator' };
 
+// After polling stopped at its time limit (#368), while the check still waits or runs.
+export const srpGaveUpText = "SRP hasn't answered yet. Close this and open it again later to see the answer.";
+
+// Try again after a failed check (#368): only once cluster-notebook's cooldown (retryAfter) has passed, so the tap asks.
+export const canRetrySrpCheck = (s: PersonSrpActivities | null, now: Date) =>
+  s?.status === 'FAILED' && s.error !== 'NOT_IN_SRP' && (!s.retryAfter || Date.parse(s.retryAfter) <= now.getTime());
+
 export const srpCheckPending = (s: PersonSrpActivities | null) => s?.status === 'PENDING' || s?.status === 'RUNNING';
 
 export function srpStatusText(s: PersonSrpActivities | null, now: Date): string {
@@ -19,7 +26,10 @@ export function srpStatusText(s: PersonSrpActivities | null, now: Date): string 
   }
   if (s.status === 'PENDING' || s.status === 'RUNNING') return 'Checking SRP…';
   if (s.status === 'NOT_FOUND') return "SRP doesn't have this person.";
-  if (s.status === 'FAILED') return "Couldn't check SRP. Open this again to try again.";
+  if (s.status === 'FAILED') {
+    const wait = s.retryAfter ? Math.ceil((Date.parse(s.retryAfter) - now.getTime()) / 60_000) : 0;
+    return wait > 0 ? `Couldn't check SRP. You can try again in ${wait} min.` : "Couldn't check SRP.";
+  }
   return s.checkedAt ? `Checked in SRP ${agoText(s.checkedAt, now)}` : 'Checked in SRP';
 }
 

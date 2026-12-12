@@ -350,8 +350,11 @@ export interface SrpBookRecord {
 export interface PersonSrpActivities {
   status: SrpActivitiesStatus; requestedAt: string; startedAt: string | null; checkedAt: string | null;
   error: string | null; entries: SrpActivityEntry[]; books: SrpBookRecord[];
+  // Confirmed with cluster-notebook 2026-12-12 (#368): a FAILED check isn't asked again for 10 minutes from checkedAt;
+  // retryAfter is set while that lasts, null once it may be asked again (and on every other status).
+  retryAfter?: string | null;
 }
-const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked }';
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
   const query = `
@@ -360,4 +363,15 @@ export async function checkSrpActivities(individualId: string): Promise<PersonSr
     }
   `;
   return (await request<{ checkSrpActivities: PersonSrpActivities }>(query, { individualId })).checkSrpActivities;
+}
+
+// The latest check, read only: never starts one (#368). The app asks once (checkSrpActivities) and then polls with this,
+// so a check that fails between polls is shown instead of queued again. Same permission as asking; null if none asked.
+export async function getSrpActivities(individualId: string): Promise<PersonSrpActivities | null> {
+  const query = `
+    query PersonSrpActivities($individualId: String!) {
+      personSrpActivities(individualId: $individualId) { ${SRP_ACTIVITIES_SELECTION} }
+    }
+  `;
+  return (await request<{ personSrpActivities: PersonSrpActivities | null }>(query, { individualId })).personSrpActivities;
 }
