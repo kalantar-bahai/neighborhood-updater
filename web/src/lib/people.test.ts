@@ -477,7 +477,21 @@ describe('activityLines', () => {
     expect(activityLines([act({ activityType: 'cc', heldAt: null })])[0].title).toBe('Participant · Children\'s class');
     expect(activityLines([act({ activityType: 'xx' })])[0].title).toBe('Participant · xx, Clover Farm');
     expect(activityLines([act({ startDate: null, endDate: null, current: false })])[0].detail).toBe('');
-    expect(activityLines([act({ startDate: null, endDate: '2024-06-02', current: false })])[0].detail).toBe('? → 2024-06-02');
+    expect(activityLines([act({ startDate: null, endDate: '2024-06-02', current: false })])[0].detail).toBe('no start date in SRP, ended 2024-06-02');
+  });
+  // Owner saw "Grade 1 · Grade 1 · ? → now (did not complete)" (coordinator, 2026-12-12).
+  test('current and undated: the item once, and "no start date in SRP" as under Also in SRP', () => {
+    const one = (over: Partial<Participation>) => activityLines([act({ activityType: 'cc', studyItem: 'Grade 1', studyItemTitle: 'Grade 1', ...over })])[0].detail;
+    expect(one({ startDate: null, current: true })).toBe('Grade 1 · no start date in SRP');
+    expect(one({ startDate: '2026-09-08', current: true })).toBe('Grade 1 · 2026-09-08 → now');
+  });
+  test('current with personCompleted false: not "did not complete", the grade is still going', () => {
+    const [l] = activityLines([act({ studyItem: 'Grade 1', startDate: '2026-09-08', current: true, completed: false, personCompleted: false })]);
+    expect(l.detail).toBe('Grade 1 · 2026-09-08 → now');
+  });
+  test('completed item with personCompleted false: "(did not complete)"', () => {
+    const [l] = activityLines([act({ studyItem: 'Grade 1', startDate: '2025-09-07', endDate: '2026-06-30', current: false, completed: true, personCompleted: false })]);
+    expect(l.detail).toBe('Grade 1 · 2025-09-07 → 2026-06-30 (did not complete)');
   });
   test('current first, otherwise the server order', () => {
     const lines = activityLines([act({ activityId: 'P1', current: false }), act({ activityId: 'C1' }), act({ activityId: 'P2', current: false })]);

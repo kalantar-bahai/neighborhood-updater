@@ -1,5 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
+import { NO_START_DATE } from './activityDates';
 import type { AddressParts } from './addressGroups';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync } from './clusterNotebook';
 import { individualDisplayName } from './personName';
@@ -364,26 +365,32 @@ export function activitySummary(participation: Participation[]): string {
 }
 
 // "(completed)" after the dates: a participant's own completion (personCompleted), or for a facilitator the
-// item's. Nothing when unknown or not finished.
+// item's. "(did not complete)" only once the item itself is completed: while it goes on, they still may (coordinator,
+// 2026-12-12). Nothing when unknown or not finished.
 function completionNote(p: Participation): string | null {
   if (p.role === 'FACILITATOR') return p.completed ? '(completed)' : null;
-  return p.personCompleted === true ? '(completed)' : p.personCompleted === false ? '(did not complete)' : null;
+  return p.personCompleted === true ? '(completed)' : p.personCompleted === false && p.completed ? '(did not complete)' : null;
 }
-const withCompletion = (dates: string | null, p: Participation) => dates && [dates, completionNote(p)].filter(Boolean).join(' ');
+// The dates of an entry, one wording for the Full list and the course chips: "2026-09-08 → now", "2025-09-07 →
+// 2026-06-30"; with no start date, "no start date in SRP" (as under Also in SRP), and when it ended. Null with none.
+function datesText(p: Participation): string | null {
+  if (!p.startDate && !p.endDate && !p.current) return null;
+  if (!p.startDate) return p.current || !p.endDate ? NO_START_DATE : `${NO_START_DATE}, ended ${p.endDate}`;
+  return `${p.startDate} → ${p.current ? 'now' : p.endDate ?? '?'}`;
+}
+const withCompletion = (p: Participation) => { const dates = datesText(p); return dates && [dates, completionNote(p)].filter(Boolean).join(' '); };
 
 export function activityLines(participation: Participation[]): ActivityLine[] {
   const ordered = [...participation.filter(p => p.current), ...participation.filter(p => !p.current)];
   return ordered.map((p, i) => {
     const facilitator = p.role === 'FACILITATOR';
     const what = [ACTIVITY_TYPES[p.activityType] ?? p.activityType, p.heldAt].filter(Boolean).join(', ');
-    const dates = p.startDate || p.endDate || p.current
-      ? `${p.startDate ?? '?'} → ${p.current ? 'now' : p.endDate ?? '?'}`
-      : null;
     return {
       key: `${p.activityId}:${p.role}:${p.studyItem ?? ''}:${i}`,
       icon: facilitator ? FACILITATES.icon : PARTICIPATES.icon,
       title: `${facilitator ? 'Facilitator' : 'Participant'} · ${what}`,
-      detail: [p.studyItem, p.studyItemTitle, withCompletion(dates, p)].filter(Boolean).join(' · '),
+      // The title only when it says more than the item's name ("Grade 1 · Grade 1").
+      detail: [p.studyItem, p.studyItemTitle !== p.studyItem ? p.studyItemTitle : null, withCompletion(p)].filter(Boolean).join(' · '),
     };
   });
 }
@@ -447,8 +454,7 @@ function courseChip(key: string, entries: Participation[]): CourseChip {
   const label = short ? (first.activityType === 'sc' ? short.replace(/^B(?=\d)/, '') : short)
     : first.studyItem ?? first.heldAt ?? ACTIVITY_TYPES[first.activityType] ?? first.activityType;
   const lines = entries.map(p => {
-    const dates = p.startDate || p.endDate || p.current ? `${p.startDate ?? '?'} → ${p.current ? 'now' : p.endDate ?? '?'}` : null;
-    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, withCompletion(dates, p)]
+    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, withCompletion(p)]
       .filter(Boolean).join(' · ');
   });
   return {
