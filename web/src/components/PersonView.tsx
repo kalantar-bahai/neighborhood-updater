@@ -10,7 +10,7 @@ import { archiveView } from '@/lib/archiveInSrp';
 import Modal from './Modal';
 import { ArchiveDialog } from './people/ArchiveField';
 import { postHide } from './people/api';
-import { DeleteDialog, HideDialog } from './PersonDialogs';
+import { DeleteDialog, HideDialog, MoveDialog } from './PersonDialogs';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { ActivitiesSection } from './people/ActivitiesSection';
 import { EyeIcon, ICON, PencilIcon, PersonMenu } from './PersonMenu';
@@ -79,7 +79,12 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
     hideAt: d?.hideAt?.map(n => n.name) ?? [], unhideAt: d?.unhideAt?.map(n => n.name) ?? [],
     archive: d && archiveView(d) === 'offer' ? (d.archivedAt ? 'unarchive' : 'archive') : null,
     canDelete: d?.deleteRefusal === null && cluster !== null,
+    canMove: Boolean(d?.canMove) && cluster !== null,
   });
+  // Someone with no nucleus whom the user may place: "Add to a nucleus…" as a button of its own (Q191).
+  const canAdd = !person.nucleus && Boolean(d?.canMove) && cluster !== null;
+  // Who moves too: the rest of their household, first names only (the pictures: "Also moves: Ravi, Lena").
+  const alsoMoves = (d?.individual.household?.members ?? []).filter(m => m.id !== person.id).map(m => m.firstName ?? individualDisplayName(m));
   // Hide and Unhide can come once per nucleus, so an item is picked by its place in the menu.
   const pick = (item: PersonMenuItem) => {
     setFailure('');
@@ -97,13 +102,20 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
       {held?.tone === 'held' && <div style={{ fontSize: 13, color: '#744210' }}>{held.detail}</div>}
       {/* Who hid them, when and why: what tells you whether to unhide (coordinator, #392). */}
       {person.hide && <div style={{ fontSize: 13, color: '#4a5568' }}>{hideNote(person.hide)}</div>}
-      {(canInspect || menu.length > 0) && (
+      {(canInspect || menu.length > 0 || canAdd) && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {canInspect && (
             <button type="button" aria-label="Inspect" title="Inspect" disabled={editDisabled} onClick={() => onOpenDetails(true)} style={ICON}><EyeIcon /></button>
           )}
           {canEdit && (
             <button type="button" aria-label="Edit" title="Edit" disabled={editDisabled} onClick={() => onOpenDetails(false)} style={ICON}><PencilIcon /></button>
+          )}
+          {canAdd && (
+            <button type="button" onClick={() => setDialog({ key: 'move', label: 'Add to a nucleus…' })}
+              // One line at 390px, between the icons and "⋯" (coordinator, #394).
+              style={{ minHeight: 44, padding: '8px 10px', borderRadius: 8, border: 'none', background: '#3182ce', color: 'white', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              Add to a nucleus…
+            </button>
           )}
           <PersonMenu items={menu.map((it, i) => ({ key: String(i), label: it.label }))} onPick={k => pick(menu[Number(k)])} />
         </div>
@@ -118,6 +130,10 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
           )}
           {(dialog.key === 'archive' || dialog.key === 'unarchive') && (
             <ArchiveDialog details={d} onChanged={() => onChanged('details')} onClose={closeDialog} />
+          )}
+          {dialog.key === 'move' && cluster && (
+            <MoveDialog title={person.nucleus ? `Move ${person.name}` : `Add ${person.name} to a nucleus`} name={person.name} individualId={person.id} cluster={cluster}
+              current={person.nucleus} here={here} alsoMoves={alsoMoves} onDone={() => onChanged('details')} onClose={closeDialog} />
           )}
           {dialog.key === 'delete' && cluster && (
             <DeleteDialog name={person.name} individualId={person.id} cluster={cluster} onDone={() => onChanged('gone')} onClose={closeDialog} />

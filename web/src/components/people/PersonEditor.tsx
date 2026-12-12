@@ -3,6 +3,7 @@ import { householdMove } from '@/lib/households';
 import { revealOnOpen } from '@/lib/reveal';
 import { RESIDENT, canEditRole, roleLabel, srpAtNote } from '@/lib/people';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
+import { KeepRoles } from './KeepRoles';
 import { btn, type Editing, type PendingMove } from './shared';
 
 // A plain function, not a component: its <div> takes the place of the editor's button row, and React
@@ -18,18 +19,8 @@ function confirmMove({ e, m, srpAt, saving, setPendingMove, finish }: {
         <div style={{ fontWeight: 600 }}>{m.kind === 'in' ? `Move ${e.name} here?` : `Move ${e.name} out of ${m.oldName}?`}</div>
         <div>{m.kind === 'in' ? `Lives in: ${e.placePath || 'not recorded'}` : `To: ${m.to.path}`}</div>
         {m.kind === 'in' && srpAtNote(srpAt) && <div>{srpAtNote(srpAt)}</div>}
-        {m.oldRoles.length > 0 && (
-          <>
-            <div>
-              {e.name} is {m.oldRoles.map(r => `${roleLabel(r).label} ${roleLabel(r).icon ?? ''}`.trim()).join(' and ')}{' '}
-              {m.kind === 'in' ? `at ${m.oldName}.` : 'here.'}
-            </div>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <input type="checkbox" checked={m.keep} disabled={saving} onChange={ev => setPendingMove({ ...m, keep: ev.target.checked })} />
-              {m.kind === 'in' ? `Keep roles at ${m.oldName} (still working there)` : 'Keep roles here (still working in this nucleus)'}
-            </label>
-          </>
-        )}
+        <KeepRoles name={e.name} roles={m.oldRoles} at={m.kind === 'in' ? m.oldName : null} keep={m.keep} disabled={saving}
+          onKeep={keep => setPendingMove({ ...m, keep })} />
         {hm && <HouseholdMoveNote move={hm} name={e.name} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button type="button" disabled={saving} onClick={() => finish(e, m)} style={btn('#3182ce', 'white')}>{saving ? 'Moving…' : hm ? `Move all ${hm.total} people` : 'Move'}</button>
