@@ -1,4 +1,5 @@
 import { ITEM_VALUE_MAX, type FieldNote, type ItemEntry, type PersonItem } from '@/lib/personEdit';
+import { Shown } from './Shown';
 import { Note } from './FieldNote';
 import { TagPicker } from './TagPicker';
 
@@ -46,14 +47,8 @@ function ItemInput({ item, entry, disabled, describedBy, onChange }: {
   item: PersonItem; entry: ItemEntry | undefined; disabled: boolean; describedBy: string; onChange: (next: ItemEntry) => void;
 }) {
   if (!entry) {
-    const text = itemText(item);
-    if (text === null) return null;
-    return (
-      <div style={COLUMN}>
-        <div style={LABEL}>{item.name}</div>
-        <div style={{ fontSize: 15, color: '#2d3748' }}>{text}</div>
-      </div>
-    );
+    // Read-only (an item the viewer can't edit, or Inspect): the shared label + value.
+    return <Shown label={item.name}>{itemText(item)}</Shown>;
   }
   switch (item.kind) {
     case 'MARKER':

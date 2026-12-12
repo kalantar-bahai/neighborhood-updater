@@ -321,14 +321,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // Crossing Neighborhood creates or archives the nucleus's Setting, so the view reloads to pick up
   // isHome, memberCount and the Locality/Location control; Move them in's message rides the reload.
   const [membersIn, setMembersIn] = useState<{ text: string } | null>(null);
-  // Escape cancels the dialog; the listener lives only while it is open, and setState runs in the handler.
-  const membersDialogOpen = membersIn !== null;
-  useEffect(() => {
-    if (!membersDialogOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMembersIn(null); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [membersDialogOpen]);
+  // Escape is the dialog's own (Modal's onEscape, #385).
   function changeType(to: string) {
     const from = form.nucleusType;
     const prompt = typeChangePrompt({ from, to, isHome: detail.srp.isHome, memberCount });

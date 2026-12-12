@@ -12,12 +12,13 @@ const INPUT: React.CSSProperties = { fontSize: 16, padding: '8px 10px', borderRa
 const LABEL: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: '#2d3748' };
 const ERROR: React.CSSProperties = { fontSize: 13, color: '#c53030' };
 
-export function CautionField({ nucleus, individualId, caution, canAdd, disabled, onChanged }: {
+// readOnly (Inspect, Q191): the caution as it stands, with nothing to add, edit or remove.
+export function CautionField({ nucleus, individualId, caution, canAdd, disabled, readOnly = false, onChanged }: {
   // null: opened from Home's search (#220).
   nucleus: string | null; individualId: string; caution: Caution | null;
   // May set a caution where there is none.
   canAdd: boolean;
-  disabled: boolean;
+  disabled: boolean; readOnly?: boolean;
   onChanged: (next: Caution | null) => void;
 }) {
   const [draft, setDraft] = useState<{ warning: string; reason: string } | null>(null);
@@ -68,7 +69,7 @@ export function CautionField({ nucleus, individualId, caution, canAdd, disabled,
   }
 
   if (!caution) {
-    if (!canAdd) return null;
+    if (!canAdd || readOnly) return null;
     return (
       <button type="button" disabled={off} onClick={() => setDraft({ warning: '', reason: '' })}
         style={{ ...btn('white', '#c53030', '#feb2b2'), alignSelf: 'flex-start' }}>+ Add caution</button>
@@ -80,7 +81,7 @@ export function CautionField({ nucleus, individualId, caution, canAdd, disabled,
       <div style={{ fontSize: 15, fontWeight: 600, color: '#c53030', overflowWrap: 'anywhere' }}><span aria-hidden="true">⚠ </span>{caution.warning}</div>
       {caution.reason && <div style={{ fontSize: 14, color: '#4a5568', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{caution.reason}</div>}
       {failure && <div role="alert" style={ERROR}>{failure}</div>}
-      {caution.canEdit && (
+      {caution.canEdit && !readOnly && (
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" disabled={off} onClick={() => setDraft({ warning: caution.warning, reason: caution.reason ?? '' })}
             style={btn('white', '#c53030', '#feb2b2')}>Edit caution</button>

@@ -21,8 +21,9 @@ export type DetailsState = { status: 'loading' } | { status: 'error'; error: str
 // and a click on it closes the panel (owner, 2026-11-21).
 // The name is PersonName (#371): its SRP dot and Archived tag, the same as in every list. inSrp is required, so no
 // screen leaves the dot out; null only while it isn't known yet (a popup still loading). nameExtra is the screen's own.
-export function PersonPanel({ name, inSrp, archived = false, nameExtra, details, action, onHeaderClick, children }: {
-  name: string; inSrp: boolean | null; archived?: boolean; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
+// neighborhood: their home nucleus, under Address (Q191); none when they have no nucleus.
+export function PersonPanel({ name, inSrp, archived = false, neighborhood = null, nameExtra, details, action, onHeaderClick, children }: {
+  name: string; inSrp: boolean | null; archived?: boolean; neighborhood?: string | null; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
   onHeaderClick?: () => void; children?: React.ReactNode;
 }) {
   const summary = details?.status === 'ready' ? details.view.summary : null;
@@ -38,7 +39,7 @@ export function PersonPanel({ name, inSrp, archived = false, nameExtra, details,
       </div>
       {details?.status === 'loading' && <div className="pd-muted">Loading…</div>}
       {details?.status === 'error' && <div style={{ fontSize: 13, color: '#c53030' }}>{details.error}</div>}
-      {details?.status === 'ready' && <PersonDetailsBlock view={details.view} />}
+      {(details?.status === 'ready' || neighborhood) && <PersonDetailsBlock view={details?.status === 'ready' ? details.view : null} neighborhood={neighborhood} />}
       {children}
     </div>
   );
@@ -51,15 +52,16 @@ const CHECK_ICON = {
 
 // A person's SRP details under the PersonPanel header: check pills, then contact (each phone and email its
 // own tappable line).
-function PersonDetailsBlock({ view }: { view: DetailsView }) {
+function PersonDetailsBlock({ view, neighborhood }: { view: DetailsView | null; neighborhood: string | null }) {
   // Blank fields say it; no line for it (owner, 2026-12-01).
-  if (view.empty) return null;
-  const hasContact = view.phones.length > 0 || view.emails.length > 0 || view.address !== null;
+  if ((!view || view.empty) && !neighborhood) return null;
+  const phones = view?.phones ?? [], emails = view?.emails ?? [], address = view?.address ?? null, checks = view?.checks ?? [];
+  const hasContact = phones.length > 0 || emails.length > 0 || address !== null || neighborhood !== null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {view.checks.length > 0 && (
+      {checks.length > 0 && (
         <div className="pd-pills">
-          {view.checks.map(c => (
+          {checks.map(c => (
             <span key={c.text} className={`pd-pill ${c.tone}`}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"
                 strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{CHECK_ICON[c.tone]}</svg>
@@ -70,22 +72,28 @@ function PersonDetailsBlock({ view }: { view: DetailsView }) {
       )}
       {hasContact && (
         <dl className="pd-contact">
-          {view.phones.length > 0 && (
+          {phones.length > 0 && (
             <>
               <dt>Phone</dt>
-              <dd>{view.phones.map(p => <a key={p} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>)}</dd>
+              <dd>{phones.map(p => <a key={p} href={`tel:${p.replace(/[^\d+]/g, '')}`}>{p}</a>)}</dd>
             </>
           )}
-          {view.emails.length > 0 && (
+          {emails.length > 0 && (
             <>
               <dt>Email</dt>
-              <dd>{view.emails.map(e => <a key={e} href={`mailto:${e}`}>{e}</a>)}</dd>
+              <dd>{emails.map(e => <a key={e} href={`mailto:${e}`}>{e}</a>)}</dd>
             </>
           )}
-          {view.address && (
+          {address && (
             <>
               <dt>Address</dt>
-              <dd>{view.address}</dd>
+              <dd>{address}</dd>
+            </>
+          )}
+          {neighborhood && (
+            <>
+              <dt>Neighborhood</dt>
+              <dd>{neighborhood}</dd>
             </>
           )}
         </dl>

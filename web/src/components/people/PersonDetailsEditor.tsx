@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Links, Shown, telHref } from './Shown';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
+  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -46,16 +47,20 @@ const noteId = (f: keyof FormErrors) => `person-edit-${f}-note`;
 const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-describedby': noteId(f), 'aria-invalid': Boolean(error) });
 
 
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, onSaved, onClose }: {
+// readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
   addressBook?: AddressBook;
   // Members in the person's household (0 when none): from 2 up, the address is the household's.
   householdSize: number;
+  readOnly?: boolean;
   onSaved: (d: PersonDetails) => void; onClose: () => void;
 }) {
   const [saved, setSaved] = useState(details);
+  // Inspect until Edit is tapped (Q191: one component, so Inspect and Edit can't drift).
+  const [viewing, setViewing] = useState(readOnly);
   // Keep Save in reach while typing on a phone (owner, 2026-12-01): the dialog fits above the keyboard, and the field
   // being typed in stays in view as the keyboard opens.
   const area = useVisibleArea();
@@ -248,13 +253,18 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <div id="person-edit-title" tabIndex={-1} ref={el => { if (el && !opened.current) { opened.current = true; el.focus({ preventScroll: true }); } }}
             style={{ fontWeight: 700, fontSize: 17, outline: 'none' }}>{individualDisplayName(saved.individual)}</div>
         </div>
+        {viewing && saved.canEdit && (
+          <button type="button" onClick={() => setViewing(false)} style={{ ...btn('#3182ce', 'white'), fontWeight: 600 }}>Edit</button>
+        )}
         <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
       </div>
 
+      {/* Inspect (viewing): each field below shows its value as text (Shown), in the same place; empty ones aren't shown. */}
       <div style={{ overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <ArchivedBanner details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
         <CautionField nucleus={nucleus} individualId={details.individual.id} caution={saved.caution ?? null} canAdd={saved.canEditCaution === true}
-          disabled={saving} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
+          disabled={saving} readOnly={viewing} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />
+        {viewing ? <Shown label="First name">{form.firstName.trim()}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('firstName')} style={LABEL}>First name</label>
           <input id={inputId('firstName')} {...describe('firstName', errorFor('firstName'))} value={form.firstName} disabled={saving} autoComplete="off" style={INPUT}
@@ -267,14 +277,18 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             </button>
           )}
         </div>
+        )}
 
+        {viewing ? <Shown label="Family name">{form.familyName.trim()}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('familyName')} style={LABEL}>Family name</label>
           <input id={inputId('familyName')} {...describe('familyName', errorFor('familyName'))} value={form.familyName} disabled={saving} autoComplete="off" style={INPUT}
             onChange={ev => set('familyName', ev.target.value)} />
           <Note id={noteId('familyName')} error={errorFor('familyName')} note={noteFor('familyName')} />
         </div>
+        )}
 
+        {viewing ? <Shown label="Sex">{form.sex === 'FEMALE' ? 'Female' : form.sex === 'MALE' ? 'Male' : null}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Sex</legend>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -288,7 +302,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           </div>
           <Note id={noteId('sex')} error={errorFor('sex')} note={noteFor('sex')} />
         </fieldset>
+        )}
 
+        {viewing ? <Shown label="Age">{form.ageMode === 'birthdate' ? (form.birthdate ? [form.birthdate, age].filter(Boolean).join(' · ') : null) : (form.estAge.trim() ? `About ${form.estAge.trim()} (estimated)` : null)}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age</legend>
           <div role="group" aria-label="Enter age as" style={{ display: 'flex' }}>
@@ -316,10 +332,15 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           </div>
           <Note id={noteId(AGE_FIELD[form.ageMode])} error={errorFor(AGE_FIELD[form.ageMode])} note={noteFor('birthdate')} />
         </fieldset>
+        )}
 
+        {viewing ? <>
+          <Shown label="Address">{form.address.trim()}</Shown>
+          <Shown label="Neighborhood">{saved.homeNucleus?.name}</Shown>
+        </> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <label htmlFor={inputId('address')} style={LABEL}>Address</label>
-          {householdSize >= 2 && (
+          {householdSize >= 2 && !viewing && (
             <div style={{ fontSize: 13, color: '#4a5568' }}>Household address: changes it for all {householdSize} people in this household.</div>
           )}
           <input id={inputId('address')} {...describe('address', errorFor('address'))} value={form.address} disabled={saving} autoComplete="off" style={INPUT}
@@ -348,20 +369,31 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           )}
           {locationError && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{locationError}</div>}
         </div>
+        )}
 
+        {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={LABEL}>Phones</div>
           {list('phones', 'tel', '+ Add phone', 'Remove phone')}
           <Note id={noteId('phones')} error={errorFor('phones')} note={noteFor('phones')} />
         </div>
+        )}
 
+        {viewing ? <Shown label="Emails">{form.emails.some(v => v.trim()) && <Links values={form.emails} kind="mailto" />}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={LABEL}>Emails</div>
           {list('emails', 'email', '+ Add email', 'Remove email')}
           <Note id={noteId('emails')} error={errorFor('emails')} note={noteFor('emails')} />
         </div>
+        )}
 
-        {saved.canEditContacts && (
+        {viewing ? <Shown label="Contacts">{(saved.contacts ?? []).map(c => (
+          <span key={c.id} style={{ display: 'block' }}>
+            {[RELATIONSHIP_LABELS[c.relationship], c.name].filter(Boolean).join(': ')}
+            {c.phone && <> · <a href={telHref(c.phone)} style={{ color: '#2b6cb0' }}>{c.phone}</a></>}
+            {c.email && <> · <a href={`mailto:${c.email}`} style={{ color: '#2b6cb0' }}>{c.email}</a></>}
+          </span>
+        ))}</Shown> : saved.canEditContacts && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={LABEL}>Contacts</div>
             <ContactsField rows={form.contacts} rowErrors={contactErrors} firstId={inputId('contacts')} disabled={saving} onChange={rows => set('contacts', rows)} />
@@ -369,6 +401,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           </div>
         )}
 
+        {viewing ? <Shown label="Hosts devotionals">{form.devotionalHost === 'HOST' ? 'Host' : form.devotionalHost === 'CO_HOST' ? 'Co-host' : null}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Hosts devotionals</legend>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -383,23 +416,25 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           </div>
           <Note id={noteId('devotionalHost')} error={errorFor('devotionalHost')} note={noteFor('devotionalHost')} />
         </fieldset>
+        )}
 
         {saved.items.map(item => {
+          // Inspect: every item read-only (no editable entry), so it shows as text, entries already open.
           const props = {
-            item, entry: form.items[item.definitionId], disabled: saving, note: itemSyncNote(saved.fieldSync, item.definitionId),
+            item, entry: viewing ? undefined : form.items[item.definitionId], disabled: saving, note: itemSyncNote(saved.fieldSync, item.definitionId),
             onChange: (next: PersonForm['items'][string]) => set('items', { ...form.items, [item.definitionId]: next }),
           };
           return item.kind === 'ENTRIES'
-            ? <EntriesField key={item.definitionId} {...props} ownAge={saved.individual.ageCategory ?? null} thisYear={Number(localToday().slice(0, 4))} />
+            ? <EntriesField key={item.definitionId} {...props} readOnly={viewing} ownAge={saved.individual.ageCategory ?? null} thisYear={Number(localToday().slice(0, 4))} />
             : <ItemField key={item.definitionId} {...props} />;
         })}
 
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
 
-        <ArchiveField details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />
+        {!viewing && <ArchiveField details={saved} disabled={saving} onChanged={next => { setSaved(next); onSaved(next); }} />}
       </div>
 
-      <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+      {!viewing && <div style={{ borderTop: '1px solid #e2e8f0', padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {failure && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{failure}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
           <span role="status" style={{ fontSize: 13, color: '#2f855a', marginRight: 'auto' }}>{justSaved ? 'Saved.' : ''}</span>
@@ -409,7 +444,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
-      </div>
+      </div>}
     </Modal>
   );
 }

@@ -1,56 +1,80 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
 import type { Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { syncNote } from '@/lib/people';
+import { mergeWithUrl, personMenu } from '@/lib/personActions';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
 import { ActivitiesSection } from './people/ActivitiesSection';
-import { btn } from './people/shared';
+import { EyeIcon, ICON, PencilIcon, PersonMenu } from './PersonMenu';
+import { useCanMerge } from './useCanMerge';
 
 // One person, the same everywhere they are shown (#373, owner: "if we make a change in one, we expect it in the
 // other"): the People card's panel, the person popup (Home search, Tags to fix) and the admin Roles card. Everything
 // common is drawn here from the person's own data, so no screen can leave a part out:
 // - name with the SRP dot and Archived tag;
 // - age and Registered, checks, contact;
+// - Neighborhood under Address (their home nucleus);
 // - the held-move note;
-// - Edit details (when the server says canEdit);
+// - one row of actions (Q191): Inspect (eye), Edit (pencil, when the server says canEdit), and "⋯" with Open <nucleus>
+//   and Merge with…;
 // - ACTIVITIES.
-// A screen adds only its own: `action` and `nameExtra` in the header, `buttons` beside Edit details, and `children`
-// (its sections) at the end.
+// A screen adds only its own: `action` and `nameExtra` in the header, and `children` (its sections) at the end. Where
+// Inspect and Edit open is the screen's (onOpenDetails), and so is opening a nucleus (onOpenNucleus).
 
 /** What every screen knows about the person, from a People-card row or from their details. null: not known yet (a
  * popup still loading), and that part waits rather than showing something wrong. */
 export type PersonBasics = {
   id: string; name: string; inSrp: boolean | null; archived: boolean; placeSync: PlaceSync | null; participation: Participation[] | null;
+  nucleus: string | null; // their home nucleus: the Neighborhood row and Open <nucleus>
 };
 
 /** A person's basics from their details; before those arrive, what the screen already knows. */
 export const personFromDetails = (d: PersonDetails): PersonBasics => ({
   id: d.individual.id, name: individualDisplayName(d.individual), inSrp: d.individual.inSrp, archived: Boolean(d.archivedAt),
-  placeSync: d.individual.placeSync ?? null, participation: d.participation ?? [],
+  placeSync: d.individual.placeSync ?? null, participation: d.participation ?? [], nucleus: d.homeNucleus?.name ?? null,
 });
 
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onEditDetails, editDisabled = false, action, nameExtra, onHeaderClick, buttons, children }: {
+export function PersonView({ person, details, onOpenDetails, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children }: {
   person: PersonBasics; details: PersonDetailsLoad;
-  // Required: where Edit details opens is the screen's (the card keeps its editor outside the list, #173).
-  onEditDetails: () => void; editDisabled?: boolean;
-  action?: React.ReactNode; nameExtra?: React.ReactNode; onHeaderClick?: () => void;
-  buttons?: React.ReactNode; children?: React.ReactNode;
+  // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
+  onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
+  // Where a nucleus can be opened (not on the Admin page): Open <nucleus> in the menu.
+  onOpenNucleus?: (name: string) => void;
+  // The nucleus whose page this is (the People card): no Open for it.
+  here?: string | null;
+  action?: React.ReactNode; nameExtra?: React.ReactNode; onHeaderClick?: () => void; children?: React.ReactNode;
 }) {
+  const router = useRouter();
+  const canMerge = useCanMerge();
   const state: DetailsState = !details ? null
     : details.status === 'ready' ? { status: 'ready', view: personDetailsView(details.details) }
     : details;
   const held = syncNote(person.placeSync);
-  const canEdit = details?.status === 'ready' && details.details.canEdit;
+  const canInspect = details?.status === 'ready';
+  const canEdit = canInspect && details.details.canEdit;
+  const menu = personMenu({ nucleus: person.nucleus, canOpenNucleus: Boolean(onOpenNucleus), canMerge, here });
+  const pick = (key: string) => {
+    if (key === 'open' && person.nucleus) onOpenNucleus?.(person.nucleus);
+    if (key === 'merge') router.push(mergeWithUrl(person.id));
+  };
   return (
-    <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} nameExtra={nameExtra} details={state}
-      action={action} onHeaderClick={onHeaderClick}>
+    <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} neighborhood={person.nucleus} nameExtra={nameExtra}
+      details={state} action={action} onHeaderClick={onHeaderClick}>
       {held?.tone === 'held' && <div style={{ fontSize: 13, color: '#744210' }}>{held.detail}</div>}
-      {(canEdit || buttons) && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignSelf: 'flex-start' }}>
-          {canEdit && <button type="button" disabled={editDisabled} onClick={onEditDetails} style={btn('white', '#3182ce', '#bee3f8')}>Edit details</button>}
-          {buttons}
+      {(canInspect || menu.length > 0) && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {canInspect && (
+            <button type="button" aria-label="Inspect" title="Inspect" disabled={editDisabled} onClick={() => onOpenDetails(true)} style={ICON}><EyeIcon /></button>
+          )}
+          {canEdit && (
+            <button type="button" aria-label="Edit" title="Edit" disabled={editDisabled} onClick={() => onOpenDetails(false)} style={ICON}><PencilIcon /></button>
+          )}
+          <PersonMenu items={menu} onPick={pick} />
         </div>
       )}
       {person.participation && person.inSrp !== null && (
@@ -62,8 +86,8 @@ export function PersonView({ person, details, onEditDetails, editDisabled = fals
 }
 
 /** Before details arrive: only the name and, if the screen knows it, whether SRP has them. */
-export const personBeforeDetails = (id: string, name: string, inSrp: boolean | null = null): PersonBasics =>
-  ({ id, name, inSrp, archived: false, placeSync: null, participation: null });
+export const personBeforeDetails = (id: string, name: string, inSrp: boolean | null = null, nucleus: string | null = null): PersonBasics =>
+  ({ id, name, inSrp, archived: false, placeSync: null, participation: null, nucleus });
 
 /** A screen's Details (fetchDetails) as the view takes it; a 404 ('none') shows no details block. */
 export function detailsLoad(d: { status: 'loading' | 'none' | 'error' | 'ok'; details?: PersonDetails; error?: string } | null): PersonDetailsLoad {

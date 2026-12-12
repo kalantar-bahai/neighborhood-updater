@@ -1,0 +1,41 @@
+import type { AdminPerson, PersonDetails } from './clusterNotebook';
+
+// Q191 (owner: "yes", 2026-12-12): the actions on a person, the same in the shared PersonView on every screen. Words in
+// the "⋯" menu, as few as the pictures. Move, Hide, Archive and Delete join once cluster-notebook says who may.
+export type PersonMenuItem = { key: 'open' | 'merge'; label: string };
+
+// here: the nucleus whose page this is (the People card), which needs no Open.
+export function personMenu(p: { nucleus: string | null; canOpenNucleus: boolean; canMerge: boolean; here?: string | null }): PersonMenuItem[] {
+  const items: PersonMenuItem[] = [];
+  if (p.nucleus && p.canOpenNucleus && p.nucleus !== p.here) items.push({ key: 'open', label: `Open ${p.nucleus}` });
+  if (p.canMerge) items.push({ key: 'merge', label: 'Merge with…' });
+  return items;
+}
+
+/** Merge with…: the merge page, this person filled in as the one to keep (coordinator, 2026-12-12). */
+export const mergeWithUrl = (individualId: string) => `/admin/merge?keep=${encodeURIComponent(individualId)}`;
+
+/** The person kept, as the merge page holds a picked person, from their details; null without a cluster to merge in. */
+export function mergeKeepPerson(d: PersonDetails): { cluster: string; person: AdminPerson } | null {
+  const place = d.individual.place;
+  if (!place?.cluster) return null;
+  return {
+    cluster: place.cluster,
+    person: {
+      individual: d.individual, ageCategory: d.individual.ageCategory ?? null,
+      placePath: [place.cluster, place.locality, place.name].filter((x): x is string => Boolean(x)),
+      hasAccess: false, pendingInvitation: null, address: d.address ?? null,
+    } as AdminPerson,
+  };
+}
+
+// Where the "⋯" menu opens (fixed position): below the button when its rows fit, else above, else from the top of the
+// screen with a scroll. Rows are 44px tall, plus 8px of padding; 4px from the button and 8px from the screen's edge.
+export const MENU_ROW = 44;
+export function menuPlacement(button: { top: number; bottom: number }, viewport: number, rows: number):
+  { top: number; maxHeight?: number } | { bottom: number } {
+  const height = rows * MENU_ROW + 8;
+  if (button.bottom + 4 + height <= viewport - 8) return { top: button.bottom + 4 };
+  if (button.top - 4 - height >= 8) return { bottom: viewport - button.top + 4 };
+  return { top: 8, maxHeight: viewport - 16 };
+}

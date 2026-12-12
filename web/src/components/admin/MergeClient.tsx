@@ -6,6 +6,7 @@ import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
 import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, unarchiveFirstNote, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
+import { mergeKeepPerson } from '@/lib/personActions';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
 import PersonFinder from './PersonFinder';
@@ -338,7 +339,7 @@ const POLL_MS = 15_000;
 // A check of someone's activities in SRP normally takes seconds.
 const SRP_POLL_MS = 5_000;
 
-export default function MergeClient() {
+export default function MergeClient({ keepId = null }: { keepId?: string | null }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [cluster, setCluster] = useState('');
   const [keep, setKeep] = useState<AdminPerson | null>(null);
@@ -424,6 +425,8 @@ export default function MergeClient() {
   // While SRP is being asked about the removed person's activities, read the preview again until it has the answer.
   const srpWaiting = preview.kind === 'ready' && needsSrpCheck(preview.preview) && !srpCheckFailed(preview.preview);
   const refreshRef = useRef(refresh);
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; });
   useEffect(() => { refreshRef.current = refresh; });
   useEffect(() => {
     if (!srpWaiting) return;
@@ -432,6 +435,20 @@ export default function MergeClient() {
   }, [srpWaiting]);
 
   const pickKeep = (p: AdminPerson | null) => { setKeep(p); void load(p, remove); };
+  // "Merge with…" on a person (Q191): they start as the one to keep, in their cluster; a tap on Swap changes that.
+  const presetDone = useRef(false);
+  const ready = state.kind === 'ready';
+  useEffect(() => {
+    if (!ready || !keepId || presetDone.current) return;
+    presetDone.current = true;
+    void adminRead(`/api/admin/person?id=${encodeURIComponent(keepId)}`, "Couldn't load this person").then(({ data }) => {
+      const preset = data?.details ? mergeKeepPerson(data.details) : null;
+      if (!preset) return;
+      setCluster(preset.cluster);
+      setKeep(preset.person);
+      void loadRef.current(preset.person, null);
+    });
+  }, [ready, keepId]);
   const pickRemove = (p: AdminPerson | null) => { setRemove(p); void load(keep, p); };
   const swap = () => { setKeep(remove); setRemove(keep); void load(remove, keep); };
   const pickCluster = (name: string) => { setCluster(name); setKeep(null); setRemove(null); void load(null, null); };
