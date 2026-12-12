@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { srpActivityEntries, srpBookLines, srpCheckPending, srpEmptyText, srpStatusText } from './srpActivities';
+import { srpActivityEntries, srpBookLines, srpCheckPending, srpEmptyText, srpGaveUpText, srpStatusText, canRetrySrpCheck } from './srpActivities';
 import type { PersonSrpActivities, SrpActivityEntry, SrpBookRecord } from './clusterNotebook';
 
 const now = new Date('2026-12-06T20:00:00Z');
@@ -27,7 +27,10 @@ describe('srpStatusText', () => {
   });
   it('words the other outcomes', () => {
     expect(srpStatusText(check({ status: 'NOT_FOUND' }), now)).toBe("SRP doesn't have this person.");
-    expect(srpStatusText(check({ status: 'FAILED', error: 'TIMEOUT' }), now)).toBe("Couldn't check SRP. Open this again to try again.");
+    // #368: after a failure cluster-notebook waits 10 minutes (retryAfter) before asking SRP again; Try again shows after.
+    expect(srpStatusText(check({ status: 'FAILED', error: 'TIMEOUT', retryAfter: null }), now)).toBe("Couldn't check SRP.");
+    expect(srpStatusText(check({ status: 'FAILED', error: 'TIMEOUT', retryAfter: '2026-12-06T20:07:30Z' }), now))
+      .toBe("Couldn't check SRP. You can try again in 8 min.");
     expect(srpStatusText(check({ status: 'FAILED', error: 'NOT_IN_SRP' }), now)).toBe("This person isn't in SRP yet.");
   });
 });
@@ -106,5 +109,23 @@ describe('srpEmptyText with books', () => {
   it('counts the person\'s own records as something SRP lists', () => {
     expect(srpEmptyText(0, 1)).toBe('SRP lists nothing beyond the activities above.');
     expect(srpEmptyText(0, 0)).toBe('SRP lists no activities for them.');
+  });
+});
+
+describe('srpGaveUpText (#368)', () => {
+  it('says plainly that SRP has not answered yet, and how to see the answer later', () => {
+    expect(srpGaveUpText).toBe("SRP hasn't answered yet. Close this and open it again later to see the answer.");
+  });
+});
+
+describe('canRetrySrpCheck (#368)', () => {
+  const now = new Date('2026-12-06T20:00:00Z');
+  it('only after a failure, and only once its cooldown (retryAfter) has passed', () => {
+    expect(canRetrySrpCheck(check({ status: 'FAILED', error: 'TIMEOUT', retryAfter: null }), now)).toBe(true);
+    expect(canRetrySrpCheck(check({ status: 'FAILED', error: 'TIMEOUT', retryAfter: '2026-12-06T19:59:00Z' }), now)).toBe(true);
+    expect(canRetrySrpCheck(check({ status: 'FAILED', error: 'TIMEOUT', retryAfter: '2026-12-06T20:05:00Z' }), now)).toBe(false);
+    expect(canRetrySrpCheck(check({ status: 'FAILED', error: 'NOT_IN_SRP', retryAfter: null }), now)).toBe(false);
+    expect(canRetrySrpCheck(check({ status: 'DONE' }), now)).toBe(false);
+    expect(canRetrySrpCheck(null, now)).toBe(false);
   });
 });

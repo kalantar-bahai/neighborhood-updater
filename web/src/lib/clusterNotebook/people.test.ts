@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, getSrpActivities, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -381,6 +381,17 @@ describe('checkSrpActivities (#323)', () => {
     expect(await checkSrpActivities('i1')).toEqual({ status: 'PENDING', entries: [] });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.variables).toEqual({ individualId: 'i1' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked } }');
+  });
+});
+
+describe('getSrpActivities (#368)', () => {
+  test('reads the latest check with a query, never the mutation', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { personSrpActivities: { status: 'FAILED', entries: [] } } }));
+    expect(await getSrpActivities('i1')).toEqual({ status: 'FAILED', entries: [] });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.query).toMatch(/^\s*query /);
+    expect(body.query).toContain('personSrpActivities(individualId: $individualId)');
+    expect(body.query).not.toContain('checkSrpActivities');
   });
 });

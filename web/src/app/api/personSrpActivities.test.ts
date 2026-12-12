@@ -6,8 +6,8 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')
 
 import * as cn from '@/lib/clusterNotebook';
 import { ClusterNotebookForbiddenError } from '@/lib/clusterNotebook';
-import { send } from './routeTestSupport';
-import { POST } from './person-srp-activities/route';
+import { get, send } from './routeTestSupport';
+import { GET, POST } from './person-srp-activities/route';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -35,5 +35,21 @@ describe('person-srp-activities POST (#323)', () => {
     const res = await POST(send('person-srp-activities', 'POST', { individualId: 'i1' }));
     expect(res.status).toBe(403);
     expect((await res.json()).error).toBe("You can't see this person's activities in SRP.");
+  });
+});
+
+describe('person-srp-activities GET (#368): reads only, never asks SRP', () => {
+  it('reads the latest check and never asks for one', async () => {
+    vi.mocked(cn.getSrpActivities).mockResolvedValue({ status: 'FAILED' } as never);
+    const res = await GET(get('person-srp-activities', '?individualId=i1'));
+    expect(await res.json()).toEqual({ srpActivities: { status: 'FAILED' } });
+    expect(cn.getSrpActivities).toHaveBeenCalledWith('i1');
+    expect(cn.checkSrpActivities).not.toHaveBeenCalled();
+  });
+  it('signed out: 401; no person: 400', async () => {
+    expect((await GET(get('person-srp-activities', ''))).status).toBe(400);
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    expect((await GET(get('person-srp-activities', '?individualId=i1'))).status).toBe(401);
+    expect(cn.getSrpActivities).not.toHaveBeenCalled();
   });
 });
