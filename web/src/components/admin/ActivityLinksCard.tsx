@@ -11,6 +11,7 @@ import { changeBanner } from '@/lib/activityEdit';
 import CollapsibleCard from '../CollapsibleCard';
 import { ActivityCards } from '../ActivityView';
 import { BLUE, INPUT, ROW_BTN, TAG } from './styles';
+import AppHeader from '../AppHeader';
 
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
@@ -182,15 +183,9 @@ export default function ActivityLinksCard({ cluster }: { cluster: string }) {
   if (shown) {
     return createPortal(
       <div style={{ position: 'fixed', inset: 0, zIndex: 50, overflowY: 'auto', background: '#f7fafc' }}>
-        <div className="page-header">
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-            <button className="back-btn" onClick={closeActivity} style={{ minHeight: 44 }}>← Back</button>
-            <div style={{ minWidth: 0 }}>
-              <h1>{shown.title}</h1>
-              <div className="meta">{shown.placeName}{shown.localityName && shown.localityName !== shown.placeName ? ` · ${shown.localityName}` : ''}</div>
-            </div>
-          </div>
-        </div>
+        <AppHeader title={shown.title} page="admin" onBack={closeActivity}>
+          <div className="meta">{shown.placeName}{shown.localityName && shown.localityName !== shown.placeName ? ` · ${shown.localityName}` : ''}</div>
+        </AppHeader>
         <div className="container">
           <div className="card"><div className="card-body">{linkControls(shown)}</div></div>
           <ActivityCards activity={shown} />

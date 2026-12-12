@@ -15,6 +15,7 @@ import CreateNucleusModal from './CreateNucleusModal';
 import type { AddChild } from './NucleusGroup';
 import { childPreset, type CreatePreset } from '@/lib/createPreset';
 import { NO_ACCESS, deviceStore, normName as norm, readScope } from '@/lib/parentScope';
+import { HeaderProvider } from './AppHeader';
 
 // Marks a history entry we pushed (kept in history.state, which Next merges its own keys into), so returning to it
 // by browser Back or Forward still knows the in-app Back can step back rather than replace.
@@ -271,7 +272,7 @@ export default function AppClient() {
     const permissions = effectivePermissions(perms, detail.srp.state, detail.srp.action?.action);
     const shownPage = parsePage(selectedPage);
     return (
-      <>
+      <HeaderProvider isAdmin={initialData.isAdmin} onHome={goHome}>
       {/* Keyed by page: these views keep no guard against a previous page's late response. */}
       {shownPage?.kind === 'space' && (
         <SpaceView
@@ -314,7 +315,6 @@ export default function AppClient() {
         isAdmin={initialData.isAdmin}
         showBack={initialData.rows.length > 1}
         onBack={handleBack}
-        onHome={goHome}
         allPermissions={initialData.access.permissions}
         onSaved={() => {}}
         onReload={notice => reloadNucleus(selectedNucleus, notice)}
@@ -336,7 +336,7 @@ export default function AppClient() {
       />
       </div>
       {createModal}
-      </>
+      </HeaderProvider>
     );
   }
 
@@ -349,7 +349,7 @@ export default function AppClient() {
   const canCreateNucleus = initialData.clusterNames.length > 0;
 
   return (
-    <>
+    <HeaderProvider isAdmin={initialData.isAdmin}>
       {urlNote && (
         <div role="status" style={{ margin: '8px 0', padding: '8px 12px', fontSize: 13, color: '#744210', background: '#fffff0', border: '1px solid #f6e05e', borderRadius: 6, display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
           <span>{urlNote}</span>
@@ -369,6 +369,6 @@ export default function AppClient() {
       />
 
       {createModal}
-    </>
+    </HeaderProvider>
   );
 }

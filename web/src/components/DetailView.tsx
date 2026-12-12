@@ -25,7 +25,7 @@ import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
 import type { AlignedRingContent } from './detail/diagrams/AlignedConcentricDiagram';
 import FamiliesCard from './detail/FamiliesCard';
-import { DarkHeaderButton, HeaderActions } from './PageHeader';
+import AppHeader from './AppHeader';
 import IdentityCard from './detail/IdentityCard';
 import MapCard from './detail/MapCard';
 import { areaText, sourceNote } from '@/lib/sourceNote';
@@ -46,8 +46,6 @@ interface Props {
   email: string;
   showBack: boolean;
   onBack: () => void;
-  // Back to the Home list.
-  onHome: () => void;
   // Every nucleus's permissions: a child's item on a parent page is edited with that child's (#189).
   allPermissions: Record<string, PermissionSet>;
   onSaved: (savedBy: string, savedAt: string) => void;
@@ -91,7 +89,7 @@ function rowToForm(row: NucleusRow): FormState {
   return { ...row };
 }
 
-export default function DetailView({ detail, permissions, email, showBack, onBack, onHome, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, isAdmin, cardOpen, onCardOpenChange, onOpenSpace, onOpenActivities, participationRefresh }: Props) {
+export default function DetailView({ detail, permissions, email, showBack, onBack, allPermissions, onSaved, onReload, initialNotice, initialNoticeFailed, onRenamed, onOpenNucleus, canCreateInCluster, allNucleusNames, parentChoices, childCount, rows, addChild, isAdmin, cardOpen, onCardOpenChange, onOpenSpace, onOpenActivities, participationRefresh }: Props) {
   const { row } = detail;
   const [form, setForm] = useState<FormState>(() => rowToForm(row));
   const [pushing, setPushing] = useState(false);
@@ -627,31 +625,21 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
   return (
     <>
-      {/* On a phone the buttons wrap onto their own line below the name rather than squeezing it. */}
-      <div className="page-header" style={{ flexWrap: 'wrap', rowGap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 240px', minWidth: 0 }}>
-          {showBack && <button className="back-btn" onClick={handleBack}>← Back</button>}
-          <div style={{ minWidth: 0 }}>
-            <h1>{row.nucleus}</h1>
-            <div className="meta">{row.clusterCode} · {row.cluster} · {row.locality}</div>
-            {/* A child neighbourhood names its parent (#189): a link when the parent is in this user's list. */}
-            {row.parentNucleus && (
-              <div className="meta">
-                Part of{' '}
-                {rows.some(r => r.nucleus === row.parentNucleus)
-                  ? <button type="button" onClick={() => { if (!stay()) onOpenNucleus(row.parentNucleus); }}
-                      style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{row.parentNucleus}</button>
-                  : row.parentNucleus}
-              </div>
-            )}
-            <div className="last-updated">{updatedLine}</div>
+      {/* The app's one header (AppHeader): Home and Admin ask first when leaving with unsaved changes (stay). */}
+      <AppHeader title={row.nucleus} onBack={showBack ? handleBack : undefined} stay={stay}>
+        <div className="meta">{row.clusterCode} · {row.cluster} · {row.locality}</div>
+        {/* A child neighbourhood names its parent (#189): a link when the parent is in this user's list. */}
+        {row.parentNucleus && (
+          <div className="meta">
+            Part of{' '}
+            {rows.some(r => r.nucleus === row.parentNucleus)
+              ? <button type="button" onClick={() => { if (!stay()) onOpenNucleus(row.parentNucleus); }}
+                  style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{row.parentNucleus}</button>
+              : row.parentNucleus}
           </div>
-        </div>
-        {/* The Home page's buttons, with Home in place of Admin and no "+ Add" (owner, 2026-11-30). */}
-        <HeaderActions dark stay={stay}>
-          <DarkHeaderButton onClick={() => { if (!stay()) onHome(); }}>Home</DarkHeaderButton>
-        </HeaderActions>
-      </div>
+        )}
+        <div className="last-updated">{updatedLine}</div>
+      </AppHeader>
 
       <div className="container">
         <ScopeSwitch count={childTotal} scope={scope} onChange={setScope} />

@@ -8,6 +8,7 @@ import { changeBanner } from '@/lib/activityEdit';
 import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
 import { CreateFlow } from './ActivityFlows';
+import AppHeader from './AppHeader';
 
 interface Props {
   nucleus: string;
@@ -64,15 +65,9 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
 
   const title = kind?.plural ?? 'Activities';
   const header = (
-    <div className="page-header">
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-        <button className="back-btn" onClick={onBack} style={{ minHeight: 44 }}>← Back</button>
-        <div style={{ minWidth: 0 }}>
-          <h1>{title}</h1>
-          <div className="meta">{nucleus}</div>
-        </div>
-      </div>
-    </div>
+    <AppHeader title={title} onBack={onBack}>
+      <div className="meta">{nucleus}</div>
+    </AppHeader>
   );
 
   if (!data) {

@@ -17,6 +17,7 @@ import { fetchDetails } from './people/api';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
 import { PersonName } from './PersonName';
+import AppHeader from './AppHeader';
 
 interface Props {
   nucleus: string;
@@ -143,16 +144,10 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   }
 
   const header = (
-    <div className="page-header">
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: 1, minWidth: 0 }}>
-        <button className="back-btn" onClick={onBack} style={{ minHeight: 44 }}>← Back</button>
-        <div style={{ minWidth: 0 }}>
-          <h1>{activity?.title ?? kind?.singular ?? 'Activity'}</h1>
-          <div className="meta">{activity?.placeName ?? nucleus}</div>
-          {activity && <div className="meta" style={{ fontSize: 12 }}>{activityListAsOf(activity.rostersReadAt, new Date())}</div>}
-        </div>
-      </div>
-    </div>
+    <AppHeader title={activity?.title ?? kind?.singular ?? 'Activity'} onBack={onBack}>
+      <div className="meta">{activity?.placeName ?? nucleus}</div>
+      {activity && <div className="meta" style={{ fontSize: 12 }}>{activityListAsOf(activity.rostersReadAt, new Date())}</div>}
+    </AppHeader>
   );
 
   if (notFound || !activity) {
