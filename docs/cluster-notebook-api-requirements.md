@@ -1210,5 +1210,19 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
 - There is no retry mutation: calling archivePerson / unarchivePerson again files a new request. Steps already done
   are no-ops the second time, and asking SRP again is safe. The app offers Try again and no Stop.
 - LOGIN_NOT_DELETED is kept on the DONE request for someone in SRP.
+
+### Merging away someone archived in SRP, confirmed with cluster-notebook 2026-12-11 (their #408 and #412; our issue #364)
+
+- Once archiving in SRP is on (their #404), the person removed may be archived in SRP. The merge's first step is then
+  UNARCHIVE, which the worker plans after startMerge. Someone archived only here is still refused PERSON_ARCHIVED (unarchive
+  them first; that happens at once). The person kept may never be archived. While #404 is off, every archived person is
+  refused.
+- `Query.archivingInSrpOn: Boolean!` (anyone signed in). The merge page offers "Include archived" on the Remove side only
+  while it is on. The merge page is for Administrators only, the only callers who may merge.
+- `PersonSummary.archivedIn: ArchivedIn`, readable wherever `archivedAt` is. `searchPeople(includeArchived: true)` returns
+  the cluster's archived people to Administrators and CSOs of the cluster. `/api/admin/people?archived=1` keeps only
+  those archived in SRP.
+- `MergePreview.unarchivesFirst: Boolean!`: true only when SRP has the person removed, they are archived, and archiving in
+  SRP is on (the same rule that lifts PERSON_ARCHIVED). The preview then says they'll be unarchived in SRP first.
 - `mergePreview` and `startMerge` refuse an archived person (`PERSON_ARCHIVED`) or one with an open archive
   (`ARCHIVE_OPEN`).

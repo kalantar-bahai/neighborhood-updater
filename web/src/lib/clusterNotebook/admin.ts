@@ -8,7 +8,7 @@ import type { AgeCategory, PersonHide } from './people';
 import { PERMISSION_SET_SELECTION } from './permissions';
 import type { RoleGrant } from './permissions';
 import { LOG_PAGE } from '../admin';
-import { ARCHIVE_EFFECTS_SELECTION, ARCHIVE_SELECTION, type ArchiveEffects, type PersonArchive } from './archive';
+import { ARCHIVE_EFFECTS_SELECTION, ARCHIVE_SELECTION, type ArchiveEffects, type ArchivedIn, type PersonArchive } from './archive';
 
 // ---- Admin page (Phase 1) ----
 
@@ -23,7 +23,8 @@ export async function getAdminClusters(): Promise<AdminCluster[]> {
 
 export interface AdminPerson {
   // household: selected only by getPeopleNotInSrp, to pick a new contact before archiving (owner's Q172).
-  individual: PersonSummary & { household?: ContactHousehold | null }; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
+  // archivedAt / archivedIn: selected only by searchPeople with includeArchived (cluster-notebook #412; merge page, #364).
+  individual: PersonSummary & { household?: ContactHousehold | null; archivedAt?: string | null; archivedIn?: ArchivedIn | null }; ageCategory: AgeCategory | null; placePath: string[]; hasAccess: boolean;
   // Confirmed with cluster-notebook 2026-11-24: the person's pending invitation, if any. Selected only by this admin search.
   pendingInvitation: { id: string; expiresAt: string } | null;
   // Confirmed with cluster-notebook 2026-12-01 (their #163): selected only by searchPeople, for the finder's second line
@@ -52,15 +53,22 @@ const ADMIN_PERSON_SELECTION = `individual { ${PERSON_SUMMARY_SELECTION} } ${ADM
 
 // Confirmed with cluster-notebook 2026-11-24: allowed for an Administrator or a CSO of the cluster. Names repeat,
 // so every result carries ageCategory and placePath; later calls use the person's id.
-export async function searchPeople(clusterName: string, search: string, limit = 20): Promise<AdminPerson[]> {
-  const query = `
+// includeArchived (cluster-notebook #396, #412): archived people of the cluster too, each with archivedAt and archivedIn.
+export async function searchPeople(clusterName: string, search: string, limit = 20, includeArchived = false): Promise<AdminPerson[]> {
+  const query = includeArchived ? `
+    query SearchPeople($clusterName: String!, $search: String!, $limit: Int, $includeArchived: Boolean) {
+      searchPeople(clusterName: $clusterName, search: $search, limit: $limit, includeArchived: $includeArchived) {
+        individual { ${PERSON_SUMMARY_SELECTION} archivedAt archivedIn } ${ADMIN_PERSON_REST} address
+      }
+    }
+  ` : `
     query SearchPeople($clusterName: String!, $search: String!, $limit: Int) {
       searchPeople(clusterName: $clusterName, search: $search, limit: $limit) {
         ${ADMIN_PERSON_SELECTION} address
       }
     }
   `;
-  const data = await request<{ searchPeople: AdminPerson[] }>(query, { clusterName, search, limit });
+  const data = await request<{ searchPeople: AdminPerson[] }>(query, { clusterName, search, limit, ...(includeArchived ? { includeArchived } : {}) });
   return data.searchPeople;
 }
 

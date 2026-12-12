@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
-import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
+import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, unarchiveFirstNote, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
 import PageHeader, { HeaderButton } from '../PageHeader';
 import PersonChoice from '../PersonChoice';
@@ -19,7 +19,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'denied'; message: string }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; clusters: AdminCluster[] };
+  | { kind: 'ready'; clusters: AdminCluster[]; archivingInSrpOn: boolean };
 
 type Preview =
   | { kind: 'none' }
@@ -40,8 +40,9 @@ function Header() {
 }
 
 // One of the two people: a finder until chosen, then the person with Change.
-function Side({ label, cluster, person, onPick }: {
-  label: string; cluster: string; person: AdminPerson | null; onPick: (p: AdminPerson | null) => void;
+// offerArchived: the Remove side, while archiving in SRP is on (#364): someone archived in SRP can be merged away.
+function Side({ label, cluster, person, offerArchived = false, onPick }: {
+  label: string; cluster: string; person: AdminPerson | null; offerArchived?: boolean; onPick: (p: AdminPerson | null) => void;
 }) {
   return (
     <div className="card" style={{ padding: 12 }}>
@@ -54,7 +55,7 @@ function Side({ label, cluster, person, onPick }: {
           <button type="button" style={BTN} onClick={() => onPick(null)}>Change</button>
         </div>
       ) : (
-        <PersonFinder cluster={cluster} onPick={onPick} />
+        <PersonFinder cluster={cluster} offerArchived={offerArchived} onPick={onPick} />
       )}
     </div>
   );
@@ -134,8 +135,12 @@ function PreviewView({ preview, choices, edits, errors, onChoose, onEdit, onSwap
       )}
     </div>
   );
+  const unarchiveNote = unarchiveFirstNote(preview);
   return (
     <div className="card" style={{ padding: 12 }}>
+      {unarchiveNote && (
+        <div role="status" style={{ border: '1px solid #bee3f8', background: '#ebf8ff', borderRadius: 6, padding: 10, marginBottom: 8, fontSize: 14 }}>{unarchiveNote}</div>
+      )}
       {blockers.length > 0 && (
         <div style={{ border: '1px solid #feb2b2', background: '#fff5f5', borderRadius: 6, padding: 10, marginBottom: 8 }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#c53030', marginBottom: 4 }}>These two can&apos;t be merged yet</div>
@@ -361,7 +366,7 @@ export default function MergeClient() {
         if (r.status === 403) { setState({ kind: 'denied', message: data.error || 'Access denied' }); return; }
         if (!r.ok || data.error) { setState({ kind: 'error', message: data.error || 'Failed to load.' }); return; }
         const clusters: AdminCluster[] = data.clusters ?? [];
-        setState({ kind: 'ready', clusters });
+        setState({ kind: 'ready', clusters, archivingInSrpOn: data.archivingInSrpOn === true });
         if (clusters.length === 1) setCluster(clusters[0].name);
       })
       .catch(() => setState({ kind: 'error', message: 'Failed to load. Please refresh.' }));
@@ -492,7 +497,7 @@ export default function MergeClient() {
             {cluster && (
               <>
                 <Side key={`keep:${cluster}`} label="Keep" cluster={cluster} person={keep} onPick={pickKeep} />
-                <Side key={`remove:${cluster}`} label="Remove" cluster={cluster} person={remove} onPick={pickRemove} />
+                <Side key={`remove:${cluster}`} label="Remove" cluster={cluster} person={remove} offerArchived={state.archivingInSrpOn} onPick={pickRemove} />
                 {keep && remove && (
                   <div><button type="button" style={BTN} onClick={swap}>Swap keep and remove</button></div>
                 )}

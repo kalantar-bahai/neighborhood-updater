@@ -41,3 +41,9 @@ export async function unarchivePerson(individualId: string): Promise<PersonArchi
   const query = `mutation UnarchivePerson($individualId: String!) { unarchivePerson(individualId: $individualId) { ${ARCHIVE_SELECTION} } }`;
   return (await request<{ unarchivePerson: PersonArchive }>(query, { individualId })).unarchivePerson;
 }
+
+// Confirmed with cluster-notebook 2026-12-11 (their #412): whether archiving people in SRP is switched on (their #404).
+// Readable by anyone signed in; no person data. The merge page offers archived people only while it is on (#364).
+export async function archivingInSrpOn(): Promise<boolean> {
+  return (await request<{ archivingInSrpOn: boolean }>('query ArchivingInSrpOn { archivingInSrpOn }', {})).archivingInSrpOn;
+}

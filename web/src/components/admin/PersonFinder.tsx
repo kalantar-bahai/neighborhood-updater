@@ -12,8 +12,12 @@ const DEBOUNCE_MS = 300;
 
 // Search people in one cluster. Every result shows age and place path so same-named people can be told
 // apart; the caller gets the whole AdminPerson and must use its individual id from then on, never the name.
-export default function PersonFinder({ cluster, onPick }: { cluster: string; onPick: (p: AdminPerson) => void }) {
+// offerArchived (the merge page's Remove side, #364): "Include archived", as on Home search; the route then adds people
+// archived in SRP, the only archived people a merge can remove, tagged as such.
+export default function PersonFinder({ cluster, offerArchived = false, onPick }: { cluster: string; offerArchived?: boolean; onPick: (p: AdminPerson) => void }) {
   const [text, setText] = useState('');
+  const [withArchived, setWithArchived] = useState(false);
+  const includeArchived = offerArchived && withArchived;
   const [results, setResults] = useState<AdminPerson[] | null>(null);
   const [error, setError] = useState('');
   const [searching, setSearching] = useState(false);
@@ -23,22 +27,22 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  const search = async (q: string, n: number) => {
-    const { data, error } = await adminRead(`/api/admin/people?cluster=${encodeURIComponent(cluster)}&q=${encodeURIComponent(q)}`, 'Search failed');
+  const search = async (q: string, n: number, archived: boolean) => {
+    const { data, error } = await adminRead(`/api/admin/people?cluster=${encodeURIComponent(cluster)}&q=${encodeURIComponent(q)}${archived ? '&archived=1' : ''}`, 'Search failed');
     if (n !== seq.current) return;
     if (error) { setError(error); setResults(null); }
     else { setError(''); setResults(data.people); }
     setSearching(false);
   };
 
-  const onChange = (value: string) => {
+  const onChange = (value: string, archived = includeArchived) => {
     setText(value);
     if (timer.current) clearTimeout(timer.current);
     const q = value.trim();
     const n = ++seq.current;
     if (!q) { setResults(null); setError(''); setSearching(false); return; }
     setSearching(true);
-    timer.current = setTimeout(() => { void search(q, n); }, DEBOUNCE_MS);
+    timer.current = setTimeout(() => { void search(q, n, archived); }, DEBOUNCE_MS);
   };
 
   return (
@@ -51,6 +55,12 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
         aria-label="Find a person in this cluster"
         style={INPUT}
       />
+      {offerArchived && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#4a5568', minHeight: 44, cursor: 'pointer' }}>
+          <input type="checkbox" checked={withArchived} onChange={e => { setWithArchived(e.target.checked); onChange(text, e.target.checked); }} style={{ width: 18, height: 18 }} />
+          Include archived
+        </label>
+      )}
       {error && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{error}</div>}
       {searching && <div style={{ fontSize: 12, color: '#718096', marginTop: 6 }}>Searching…</div>}
       {!searching && results && results.length === 0 && <div style={{ fontSize: 13, color: '#718096', marginTop: 6 }}>No one found.</div>}
@@ -67,6 +77,7 @@ export default function PersonFinder({ cluster, onPick }: { cluster: string; onP
                 <span style={{ flex: '1 1 200px', minWidth: 0 }}>
                   <PersonChoice name={individualDisplayName(p.individual)} ageCategory={p.ageCategory} address={p.address ?? null} place={p.placePath.join(' › ')} />
                 </span>
+                {p.individual.archivedAt && <span style={TAG}>Archived in SRP</span>}
                 {adminPersonTags(p).map(t => <span key={t} style={TAG}>{t}</span>)}
               </button>
             );

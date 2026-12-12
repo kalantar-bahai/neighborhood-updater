@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import type { MergeBook, MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
-import { keeperRecords, bookLines, booksSummary, needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText } from './mergePreview';
+import type { AdminPerson, MergeBook, MergeActivityEntry, MergeField, MergeHousehold, MergeLocalData, MergePreview, PersonMerge } from './clusterNotebook';
+import { keeperRecords, bookLines, booksSummary, needsSrpCheck, outOfReachLines, srpCheckFailed, abandonText, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, keeperPatch, mergeErrors, mergeOpen, mergeStatusText, stepText, fieldLabel, householdText, localDataLines, mergeValueText, outcomeText, removeCandidates, unarchiveFirstNote } from './mergePreview';
 
 const activity = { id: 'a1', activityType: 'sc' as const, title: 'Book 1, Westbrook', placeName: 'Maple Court', localityName: 'Westbrook' };
 const entry = (over: Partial<MergeActivityEntry> = {}): MergeActivityEntry =>
@@ -402,5 +402,22 @@ describe('Books and Courses in the merge preview', () => {
   });
   it('says "By hand in SRP" alone when no reason is given', () => {
     expect(bookLines([mbook({ copied: false, byHandReason: null })])[0].outcome).toBe('By hand in SRP');
+  });
+});
+
+describe('removeCandidates (#364)', () => {
+  const person = (id: string, archivedAt: string | null, archivedIn: 'HERE' | 'SRP' | null) =>
+    ({ individual: { id, archivedAt, archivedIn } }) as unknown as AdminPerson;
+  it('with archived people included, keeps the active and those archived in SRP; drops those archived only here', () => {
+    const out = removeCandidates([person('a', null, null), person('b', '2026-12-01T00:00:00Z', 'SRP'), person('c', '2026-12-01T00:00:00Z', 'HERE')]);
+    expect(out.map(p => p.individual.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('unarchiveFirstNote (#364)', () => {
+  it('one line when the merge would unarchive the person removed first, else nothing', () => {
+    expect(unarchiveFirstNote({ unarchivesFirst: true } as MergePreview)).toBe("They'll be unarchived in SRP first, then merged.");
+    expect(unarchiveFirstNote({ unarchivesFirst: false } as MergePreview)).toBeNull();
+    expect(unarchiveFirstNote({} as MergePreview)).toBeNull();
   });
 });

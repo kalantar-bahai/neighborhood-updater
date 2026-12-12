@@ -27,6 +27,23 @@ describe('admin client', () => {
     expect(q).toContain('adminClusters { id name }');
   });
 
+  test('searchPeople with includeArchived reads where each is archived (#364)', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [] } }));
+    await searchPeople('Testville', 'ana', 20, true);
+    const { vars, q } = norm(0);
+    expect(vars).toEqual({ clusterName: 'Testville', search: 'ana', limit: 20, includeArchived: true });
+    expect(q).toContain('searchPeople(clusterName: $clusterName, search: $search, limit: $limit, includeArchived: $includeArchived)');
+    expect(q).toContain('archivedAt archivedIn }');
+  });
+
+  test('searchPeople without includeArchived asks nothing new', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [] } }));
+    await searchPeople('Testville', 'ana');
+    const { q } = norm(0);
+    expect(q).not.toContain('includeArchived');
+    expect(q).not.toContain('archivedIn');
+  });
+
   test('searchPeople sends cluster, search and limit (default 20)', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [] } }));
     expect(await searchPeople('Testville', 'ana')).toEqual([]);
