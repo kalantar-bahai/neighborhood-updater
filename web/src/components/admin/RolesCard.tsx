@@ -112,7 +112,7 @@ export default function RolesCard({ cluster }: { cluster: string }) {
       onToggle={() => setOpen(o => !o)}
       keepBody
     >
-      {!person || !basics ? <PersonFinder cluster={cluster} onPick={pick} /> : (
+      {!person || !basics ? <PersonFinder cluster={cluster} allowAdd onPick={pick} /> : (
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
           onChanged={what => (what === 'gone' ? changePerson() : void read(person.individual.id))} onNotesDirty={d => { notesDirty.current = d; }}
           action={<button type="button" onClick={changePerson} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button>}>

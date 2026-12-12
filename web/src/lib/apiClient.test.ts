@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { adminRead, adminWrite, createIndividual, readJson, readJsonLenient, readJsonStrict, sendJson } from './apiClient';
+import { adminRead, adminWrite, readJson, readJsonLenient, readJsonStrict, sendJson } from './apiClient';
 
 const answer = (body: string, status = 200) => new Response(body, { status });
 const HTML = '<html>oops</html>';
@@ -97,20 +97,3 @@ describe('an admin body that is not JSON', () => {
   });
 });
 
-describe('createIndividual', () => {
-  test('posts the nucleus and name, and gives the new person', async () => {
-    const fetch = stubFetch(answer('{"id":"p1","name":"Test Person"}'));
-    expect(await createIndividual('Alpha', 'Test Person')).toEqual({ id: 'p1', name: 'Test Person' });
-    expect(fetch).toHaveBeenCalledWith('/api/individuals', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"nucleus":"Alpha","name":"Test Person"}',
-    });
-  });
-  test('throws "Create failed" when a failure has no message', async () => {
-    stubFetch(answer('{}', 500));
-    await expect(createIndividual('Alpha', 'Test Person')).rejects.toThrow('Create failed');
-  });
-  test('lets a network failure through', async () => {
-    stubFetch(new TypeError('Failed to fetch'));
-    await expect(createIndividual('Alpha', 'Test Person')).rejects.toThrow('Failed to fetch');
-  });
-});

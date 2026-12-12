@@ -39,7 +39,7 @@ export interface PlaceSync {
   code: string | null;
 }
 // Confirmed with cluster-notebook 2026-11-19 (PR #45): inSrp is true if SRP has given us this person, false if
-// they exist only here (createIndividual never creates anyone in SRP). False doesn't prove SRP lacks them: someone
+// they exist only here (Add person never creates anyone in SRP). False doesn't prove SRP lacks them: someone
 // typed in here may duplicate a person SRP holds.
 export interface PersonSummary extends PersonName { place: PlaceSummary | null; placeSync: PlaceSync | null; inSrp: boolean }
 

@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom';
 import type { RoleGrant } from '@/lib/clusterNotebook';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
-import { createIndividual, readJsonStrict, sendJson } from '@/lib/apiClient';
+import { readJsonStrict, sendJson } from '@/lib/apiClient';
+import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
 import { manageAccessRoles } from '@/lib/manageAccessRoles';
@@ -137,7 +138,8 @@ export default function ManageAccessCard({ nucleus }: Props) {
   }
 
   // Caller must hold the gate; it is released here when the save settles.
-  async function runSave(role: string, personIds: string[]) {
+  // True when it saved.
+  async function runSave(role: string, personIds: string[]): Promise<boolean> {
     setSaving(true);
     setActionError(null);
     try {
@@ -145,8 +147,10 @@ export default function ManageAccessCard({ nucleus }: Props) {
       const data = await readJsonStrict(res, 'Save failed');
       const updated = (data.workers as Worker[]).map(w => ({ id: w.id, name: w.name, inSrp: w.inSrp, role }));
       setEntries(prev => [...(prev ?? []).filter(e => e.role !== role), ...updated]);
+      return true;
     } catch (e: unknown) {
       setActionError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -160,22 +164,23 @@ export default function ManageAccessCard({ nucleus }: Props) {
     void runSave(newRole, [...idsForRole(newRole), worker.id]);
   }
 
-  async function createAndAdd(name: string) {
+  // Someone not found (Q195): the one Add person form, with what was typed and this nucleus; then given the role. If
+  // that save fails they stay picked (their name in the box, them the one suggestion), so a retry never adds them twice.
+  const addCluster = useAddCluster({ nucleus });
+  const [adding, setAdding] = useState<string | null>(null);
+  async function addPicked(p: Picked) {
+    setAdding(null);
     if (!gate.tryAcquire()) return;
-    setSaving(true);
-    setActionError(null);
-    try {
-      const data = await createIndividual(nucleus, name);
-      setInput('');
-      setSuggestions([]);
-      setDropdownPos(null);
-      // Keep the gate held straight through the role save (no gap for a click).
-      await runSave(newRole, [...idsForRole(newRole), data.id]);
-    } catch (e: unknown) {
-      setActionError(e instanceof Error ? e.message : String(e));
-      setSaving(false);
+    setInput('');
+    setSuggestions([]);
+    setDropdownPos(null);
+    if (!(await runSave(newRole, [...idsForRole(newRole), p.id]))) {
+      setInput(p.name);
+      setSuggestions([{ id: p.id, name: p.name, inSrp: p.inSrp } as Worker]);
+      setHighlighted(0);
     }
   }
+
 
   // Shared by Enter and the "Add" button -- both must prefer a matched
   // suggestion over creating a new Individual, so clicking "Add" after typing
@@ -187,8 +192,9 @@ export default function ManageAccessCard({ nucleus }: Props) {
     if (saving || isSearchPending(input, settledQuery)) return;
     if (suggestions.length > 0) {
       addPerson(suggestions[highlighted]);
-    } else if (input.trim()) {
-      void createAndAdd(input.trim());
+    } else if (input.trim() && addCluster) {
+      // Never creates anyone: on a name nobody matches it opens the form.
+      setAdding(input.trim());
     }
   }
 
@@ -289,6 +295,15 @@ export default function ManageAccessCard({ nucleus }: Props) {
           Add
         </button>
       </div>
+      {addCluster && input.trim() && !saving && !isSearchPending(input, settledQuery) && suggestions.every(x => x.name.toLowerCase() !== input.trim().toLowerCase()) && (
+        <button type="button" onClick={() => setAdding(input.trim())}
+          style={{ background: 'none', border: 'none', padding: '6px 2px', cursor: 'pointer', fontSize: 14, color: '#3182ce', minHeight: 44 }}>
+          Add “{input.trim()}”…
+        </button>
+      )}
+      {adding !== null && addCluster && (
+        <AddPersonDialog cluster={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
+      )}
       {actionError && <div style={{ fontSize: 13, color: '#e53e3e', marginTop: 6 }}>{actionError}</div>}
     </div>
   );

@@ -7,8 +7,7 @@ import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
-import { AGE_RANGE_ERROR, agePreview, yearFromAge } from '@/lib/estimatedAge';
-import { readJsonLenient, sendJson } from '@/lib/apiClient';
+import { readJsonLenient } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
@@ -386,105 +385,13 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
 }
 
 // The person search for activities. With allowNew (cluster-notebook #235: Activity.canAddPeopleNotInSrp or
-// Nucleus.activityPeopleNotInSrpAllowed), "Create" opens NewPersonForm, which asks for what SRP needs before making
-// them; without it, only people already in SRP can be found and added (#259).
+// Nucleus.activityPeopleNotInSrpAllowed), someone not found is added with the one Add person form (Q195), asking for
+// what SRP needs (require 'srp'); without it, only people already in SRP can be found and added (#259).
 export function ActivityPersonSearch({ nucleus, allowNew, onPick, onCancel, placeholder = 'Search everyone in the cluster' }: {
   nucleus: string; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
 }) {
-  const [creating, setCreating] = useState<string | null>(null);
-  if (creating !== null) {
-    return <NewPersonForm nucleus={nucleus} typed={creating} onCancel={() => setCreating(null)} onMade={p => { setCreating(null); onPick(p); }} />;
-  }
   return (
-    <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={allowNew} onCreate={allowNew ? setCreating : undefined}
+    <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={allowNew} require="srp"
       placeholder={placeholder} onCancel={onCancel} onPick={p => onPick({ id: p.id, name: p.name })} />
-  );
-}
-
-// Someone SRP doesn't have yet (#261). Coordinator 2026-12-03: ask up front for what SRP needs (first and family name,
-// female or male, a birthdate or an estimated age (no birth year: owner, 2026-12-12), and a locality when the nucleus has none of its own), so SRP doesn't refuse
-// them later. The app creates them here; SRP gets them with the activity change.
-function NewPersonForm({ nucleus, typed, onMade, onCancel }: {
-  nucleus: string; typed: string; onMade: (p: { id: string; name: string }) => void; onCancel: () => void;
-}) {
-  const words = typed.trim().split(/\s+/);
-  const [firstName, setFirstName] = useState(words[0] ?? '');
-  const [familyName, setFamilyName] = useState(words.slice(1).join(' '));
-  const [sex, setSex] = useState<'' | 'FEMALE' | 'MALE'>('');
-  const [birthdate, setBirthdate] = useState('');
-  // An estimated age, sent as the estimated birth year it works out to (#288).
-  const [estAge, setEstAge] = useState('');
-  const today = localToday(new Date());
-  const ageYear = yearFromAge(estAge, today);
-  const preview = agePreview(estAge, today);
-  // Filling one clears the other.
-  const pickAge = (which: 'date' | 'age', v: string) => {
-    if (error === AGE_RANGE_ERROR) setError('');
-    if (which === 'date') setBirthdate(v); else if (v) setBirthdate('');
-    if (which === 'age') setEstAge(v); else if (v) setEstAge('');
-  };
-  const [place, setPlace] = useState<{ ask: boolean; localities: { id: string; name: string }[] } | null>(null);
-  const [localityId, setLocalityId] = useState('');
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    fetch(`/api/activities/new-person?nucleus=${encodeURIComponent(nucleus)}`)
-      .then(r => readJsonLenient(r, "Couldn't load where they can be placed."))
-      .then(setPlace, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [nucleus]);
-
-  async function save() {
-    if (ageYear === 'invalid') { setError(AGE_RANGE_ERROR); return; }
-    setSaving(true);
-    setError('');
-    const year = ageYear ?? undefined;
-    const res = await sendJson('/api/activities/new-person', 'POST', {
-      nucleus, firstName, familyName, sex, ...(birthdate ? { birthdate } : {}), ...(year !== undefined ? { estimatedBirthYear: year } : {}),
-      ...(place?.ask ? { localityId } : {}),
-    }).catch(() => null);
-    setSaving(false);
-    const data = res ? await res.json().catch(() => ({})) : {};
-    if (!res || !res.ok) { setError(data.error || "They couldn't be added. Please try again."); return; }
-    // Made, but a later step failed: the activity change may be refused for missing details, which offers to add them.
-    onMade(data.person);
-  }
-
-  return (
-    <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ fontSize: 14, color: '#4a5568' }}>Someone not in SRP yet. They are added to SRP with this change; SRP needs these details.</div>
-      <label style={FIELD}>First name<input value={firstName} onChange={e => setFirstName(e.target.value)} style={INPUT} /></label>
-      <label style={FIELD}>Family name<input value={familyName} onChange={e => setFamilyName(e.target.value)} style={INPUT} /></label>
-      <fieldset style={{ border: 'none', padding: 0, margin: 0, display: 'flex', gap: 16, fontSize: 15 }}>
-        <legend style={{ fontSize: 14, color: '#2d3748', marginBottom: 4 }}>Sex</legend>
-        <label style={ROW}><input type="radio" name="new-person-sex" checked={sex === 'FEMALE'} onChange={() => setSex('FEMALE')} /> Female</label>
-        <label style={ROW}><input type="radio" name="new-person-sex" checked={sex === 'MALE'} onChange={() => setSex('MALE')} /> Male</label>
-      </fieldset>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <label style={{ ...FIELD, flex: 1, minWidth: 150 }}>Birth date
-          <input type="date" value={birthdate} onChange={e => pickAge('date', e.target.value)} style={INPUT} />
-        </label>
-        <label style={{ ...FIELD, width: 110 }}>or est. age
-          <input inputMode="numeric" value={estAge} placeholder="e.g. 8" maxLength={3} onChange={e => pickAge('age', e.target.value)} style={INPUT} />
-        </label>
-      </div>
-      {preview && <div style={{ fontSize: 14, color: '#718096', marginTop: -4 }}>{preview}</div>}
-      {place?.ask && (
-        <label style={FIELD}>Locality where they live
-          <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>
-            <option value="">Choose…</option>
-            {place.localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
-        </label>
-      )}
-      {error && <div role="alert" style={{ color: '#c53030', fontSize: 14 }}>{error}</div>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" onClick={() => void save()} disabled={saving || !place}
-          style={{ minHeight: 44, padding: '4px 16px', borderRadius: 6, border: 'none', background: '#2b6cb0', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
-          {saving ? 'Adding…' : 'Add them'}
-        </button>
-        <button type="button" onClick={onCancel} style={{ minHeight: 44, padding: '4px 16px', borderRadius: 6, border: '1px solid #cbd5e0', background: 'white', cursor: 'pointer' }}>Cancel</button>
-      </div>
-    </div>
   );
 }

@@ -9,6 +9,7 @@ import { createSearchSchedule } from '@/lib/searchSchedule';
 import PersonChoice from '../PersonChoice';
 import { PersonDetailsEditor } from './PersonDetailsEditor';
 import { fetchNewPerson } from './api';
+import { splitStartName } from '@/lib/addPerson';
 
 // Add person (coordinator 2026-12-12): one form for making someone, with full entry. It is Edit details itself
 // (PersonDetailsEditor's create), so the fields, their order and their parts are the same; only First name is needed,
@@ -51,8 +52,9 @@ function Matches({ name, onPick }: { name: { firstName: string; familyName: stri
   return <MatchList people={found.query === query ? found.people : []} onPick={onPick} />;
 }
 
-export function AddPerson({ clusters, startName = '', startNucleus = null, onMade, onExisting, onClose }: {
-  clusters: string[]; startName?: string; startNucleus?: string | null;
+// require 'srp': a class, group or study circle, where SRP needs more (Q195).
+export function AddPerson({ clusters, startName = '', startNucleus = null, require, onMade, onExisting, onClose }: {
+  clusters: string[]; startName?: string; startNucleus?: string | null; require?: 'srp';
   onMade: (d: PersonDetails) => void; onExisting: (m: Match) => void; onClose: () => void;
 }) {
   const [cluster, setCluster] = useState(clusters[0] ?? '');
@@ -97,7 +99,7 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, onMad
     <PersonDetailsEditor key={cluster} nucleus={null} details={form.details} inSrp={false} householdSize={0}
       onSaved={() => {}} onClose={onClose}
       create={{
-        cluster, start: startName ? { firstName: startName, familyName: '' } : undefined, startNucleus, top: top || undefined,
+        cluster, start: startName.trim() ? splitStartName(startName) : undefined, startNucleus, require, top: top || undefined,
         // recheck: asked again after a create whose answer was lost. Opening someone drops what was typed beyond the name: ask.
         belowName: (name, recheck) => <Matches key={recheck} name={name} onPick={m => { if (!discardOk('beyondName')) return; onClose(); onExisting(m); }} />,
         onMade, onEntered,

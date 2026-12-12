@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, createIndividual, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -77,25 +77,6 @@ describe('searchIndividuals', () => {
 
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: 21 });
-  });
-});
-
-describe('createIndividual', () => {
-  test('sends name and nucleusName, returns the created individual', async () => {
-    const created: Individual = { id: '99', firstName: 'New Person', familyName: null, middleNames: null, nickname: null, sex: null, phone: null, email: null, ageCategory: null, inSrp: true };
-    mockFetch.mockResolvedValue(jsonResponse({ data: { createIndividual: created } }));
-
-    const result = await createIndividual('New Person', 'Alpha');
-
-    expect(result).toEqual(created);
-    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ name: 'New Person', nucleusName: 'Alpha' });
-  });
-
-  test('throws when the nucleus is not found', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { createIndividual: null } }));
-
-    await expect(createIndividual('New Person', 'Nonexistent')).rejects.toThrow('cluster-notebook has no nucleus named "Nonexistent"');
   });
 });
 

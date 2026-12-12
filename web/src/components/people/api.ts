@@ -7,6 +7,7 @@ import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/perso
 import type { Details, Moves } from './shared';
 import type { EntryChoice } from '@/lib/itemEntries';
 import { moveChoices } from '@/lib/personActions';
+import { placeOf } from '@/lib/addPerson';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
 
@@ -162,11 +163,12 @@ export async function fetchNewPerson(cluster: string): Promise<PersonDetails> {
 
 // Add person's one Save: the person with every field and their Neighborhood, all or nothing. Throws SaveError, as
 // saveDetails does, so the form shows a refusal by its field.
-export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, moveToNucleus: string | null): Promise<PersonDetails> {
+// place: the Neighborhood drop-down's value, a nucleus or a locality (placeOf).
+export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, place: string | null): Promise<PersonDetails> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
   let res: Response;
   try {
-    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...(moveToNucleus ? { moveToNucleus } : {}) });
+    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...placeOf(place) });
   } catch {
     throw new SaveError('unconfirmed');
   }
@@ -174,4 +176,10 @@ export async function createPersonDetails(cluster: string, patch: PersonDetailsP
   const failed = saveAnswerError(res.status, data);
   if (failed) throw failed;
   return data.details;
+}
+
+// The cluster's localities, offered under the neighborhoods for a class, group or study circle (Q195).
+export async function fetchLocalities(cluster: string): Promise<{ id: string; name: string }[]> {
+  const res = await fetch(`/api/person-new?localities=1&cluster=${encodeURIComponent(cluster)}`);
+  return (await readJson(res, "Couldn't load the localities.") as { localities: { id: string; name: string }[] }).localities;
 }

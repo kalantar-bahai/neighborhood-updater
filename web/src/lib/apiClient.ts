@@ -68,7 +68,3 @@ export function adminWrite(url: string, method: 'POST' | 'PATCH' | 'DELETE', bod
   }, failed);
 }
 
-// A new person, created from a search box at a nucleus.
-export async function createIndividual(nucleus: string, name: string): Promise<{ id: string; name: string }> {
-  return readJsonStrict(await sendJson('/api/individuals', 'POST', { nucleus, name }), 'Create failed');
-}
