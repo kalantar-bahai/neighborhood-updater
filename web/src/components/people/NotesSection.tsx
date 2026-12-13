@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { PersonNote } from '@/lib/clusterNotebook';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { noteHeading } from '@/lib/personNotes';
+import { noteHeading, noteIsGrey } from '@/lib/personNotes';
 import { localToday } from '../PersonPanel';
 import { btn } from './shared';
 
@@ -21,7 +21,7 @@ export function NotesList({ notes, more, today, busy, onMore, onDelete }: {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {notes.map(n => (
         // The app's own notes (created, moved, roles, hides, archives, merges) in grey.
-        <div key={n.id} data-by-app={n.byApp} style={{ fontSize: 14, color: n.byApp ? '#718096' : '#2d3748' }}>
+        <div key={n.id} data-by-app={n.byApp} data-grey={noteIsGrey(n)} style={{ fontSize: 14, color: noteIsGrey(n) ? '#718096' : '#2d3748' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#718096' }}>
             <span>{noteHeading(n, today)}</span>
             {n.canDelete && (

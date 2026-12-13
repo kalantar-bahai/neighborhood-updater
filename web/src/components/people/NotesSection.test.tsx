@@ -23,8 +23,8 @@ describe('NotesSection, closed', () => {
 describe('NotesList', () => {
   const by = { firstName: 'Ada', middleNames: null, familyName: 'Example', nickname: null, place: null, placeSync: null, inSrp: false };
   const notes = [
-    { id: 'a', createdAt: '2026-12-12T15:00:00Z', text: 'Met at the devotional.\nWants to help with a class.', byApp: false, kind: null, canDelete: true, author: by },
-    { id: 'b', createdAt: '2026-12-10T15:00:00Z', text: '<b>Moved</b> to Cedar Walk', byApp: true, kind: 'MOVED' as const, canDelete: false, author: by },
+    { id: 'a', createdAt: '2026-12-12T15:00:00Z', text: 'Met at the devotional.\nWants to help with a class.', byApp: false, kind: null, canDelete: true, author: by, hasUserText: true },
+    { id: 'b', createdAt: '2026-12-10T15:00:00Z', text: '<b>Moved</b> to Cedar Walk', byApp: true, kind: 'MOVED' as const, canDelete: false, author: by, hasUserText: false },
   ];
   const h = renderToStaticMarkup(<NotesList notes={notes as never} more today="2026-12-13" busy={false} onMore={() => {}} onDelete={() => {}} />);
   test('date and author, then the text as plain text with its line breaks', () => {

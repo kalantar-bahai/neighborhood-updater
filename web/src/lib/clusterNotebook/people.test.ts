@@ -451,7 +451,15 @@ describe('person notes', () => {
     expect(await getPersonNotes('7', 'n1', 'note9')).toEqual({ notes: [], more: false });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ individualId: '7', nucleusId: 'n1', limit: 10, before: 'note9' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('personNotes(individualId: $individualId, nucleusId: $nucleusId, limit: $limit, before: $before) { notes { id createdAt text byApp kind canDelete author {');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('personNotes(individualId: $individualId, nucleusId: $nucleusId, limit: $limit, before: $before) { notes { id createdAt text byApp kind canDelete hasUserText author {');
+  });
+  // The owner (2026-12-13): the popup's answer fills in the "Added." note (cluster-notebook's fillAddedNote).
+  test('addPersonNote, filling in "Added."', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { addPersonNote: { id: 'x' } } }));
+    await addPersonNote('7', 'Neighbour of Ben.', true);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ individualId: '7', text: 'Neighbour of Ben.', fillAddedNote: true });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('addPersonNote(individualId: $individualId, text: $text, fillAddedNote: $fillAddedNote)');
   });
   test('addPersonNote and deletePersonNote', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { addPersonNote: { id: 'x' } } }));

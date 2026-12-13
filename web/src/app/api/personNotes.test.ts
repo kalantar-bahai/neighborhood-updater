@@ -34,11 +34,16 @@ describe('person-notes', () => {
   it('POST adds; a blank or too long note in words', async () => {
     vi.mocked(cn.addPersonNote).mockResolvedValue({ id: 'x' } as never);
     expect(await (await POST(send('person-notes', 'POST', { individualId: 'p1', text: 'Met at the devotional.' }))).json()).toEqual({ note: { id: 'x' } });
-    expect(cn.addPersonNote).toHaveBeenCalledWith('p1', 'Met at the devotional.');
+    expect(cn.addPersonNote).toHaveBeenCalledWith('p1', 'Met at the devotional.', false);
     vi.mocked(cn.addPersonNote).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'NOTE_TOO_LONG', 'x'));
     const res = await POST(send('person-notes', 'POST', { individualId: 'p1', text: 'x' }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('At most 2000 characters.');
+  });
+  it('POST may fill in the "Added." note (the popup after Add person)', async () => {
+    vi.mocked(cn.addPersonNote).mockResolvedValue({ id: 'x' } as never);
+    await POST(send('person-notes', 'POST', { individualId: 'p1', text: 'Neighbour of Ben.', fillAddedNote: true }));
+    expect(cn.addPersonNote).toHaveBeenCalledWith('p1', 'Neighbour of Ben.', true);
   });
   it('DELETE removes; refused in words', async () => {
     vi.mocked(cn.deletePersonNote).mockResolvedValue(true);

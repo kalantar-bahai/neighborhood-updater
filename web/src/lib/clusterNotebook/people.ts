@@ -426,8 +426,9 @@ export async function createPerson(cluster: string, patch: PersonDetailsPatch, m
 // Only the notes the caller may see. byApp: written by the app (kind says which change); author: who wrote it, or whose
 // change it notes. Text is plain, trimmed, line breaks kept, at most 2000 characters.
 export type PersonNoteKind = 'CREATED' | 'MOVED' | 'ROLE_GIVEN' | 'ROLE_ENDED' | 'HIDDEN' | 'UNHIDDEN' | 'ARCHIVED' | 'UNARCHIVED' | 'MERGED';
-export interface PersonNote { id: string; createdAt: string; text: string; byApp: boolean; kind: PersonNoteKind | null; canDelete: boolean; author: PersonSummary | null }
-const PERSON_NOTE_SELECTION = `id createdAt text byApp kind canDelete author { ${PERSON_SUMMARY_SELECTION} }`;
+// hasUserText (confirmed with cluster-notebook 2026-12-13, their #449): true for a typed note and an "Added: <text>" one.
+export interface PersonNote { id: string; createdAt: string; text: string; byApp: boolean; kind: PersonNoteKind | null; canDelete: boolean; author: PersonSummary | null; hasUserText: boolean }
+const PERSON_NOTE_SELECTION = `id createdAt text byApp kind canDelete hasUserText author { ${PERSON_SUMMARY_SELECTION} }`;
 export const NOTES_PAGE = 10;
 
 export async function getPersonNotes(individualId: string, nucleusId: string | null, before: string | null): Promise<{ notes: PersonNote[]; more: boolean } | null> {
@@ -440,13 +441,19 @@ export async function getPersonNotes(individualId: string, nucleusId: string | n
 }
 
 // NOTE_EMPTY, NOTE_TOO_LONG (over 2000), FORBIDDEN unless canAddNote, NOT_FOUND.
-export async function addPersonNote(individualId: string, text: string): Promise<PersonNote> {
-  const mutation = `
+// fillAddedNote (confirmed with cluster-notebook 2026-12-13): when the person's CREATED note is still a plain "Added."
+// the caller wrote, it becomes "Added: <text>" (same id); otherwise an ordinary note is added, so nothing is lost.
+export async function addPersonNote(individualId: string, text: string, fillAddedNote = false): Promise<PersonNote> {
+  const mutation = fillAddedNote ? `
+    mutation AddPersonNote($individualId: String!, $text: String!, $fillAddedNote: Boolean) {
+      addPersonNote(individualId: $individualId, text: $text, fillAddedNote: $fillAddedNote) { ${PERSON_NOTE_SELECTION} }
+    }
+  ` : `
     mutation AddPersonNote($individualId: String!, $text: String!) {
       addPersonNote(individualId: $individualId, text: $text) { ${PERSON_NOTE_SELECTION} }
     }
   `;
-  return (await request<{ addPersonNote: PersonNote }>(mutation, { individualId, text })).addPersonNote;
+  return (await request<{ addPersonNote: PersonNote }>(mutation, { individualId, text, ...(fillAddedNote ? { fillAddedNote } : {}) })).addPersonNote;
 }
 
 // For good. FORBIDDEN unless the note's canDelete; NOT_FOUND.
