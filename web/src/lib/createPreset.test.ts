@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { NucleusSummary } from '@/types';
 import type { LocalityOption } from './clusterNotebook';
-import { canCreateNucleus, childPreset, newNucleusTypes, formLocality, localityIdOf, localityPreset, presetLocalityId } from './createPreset';
+import { canCreateNucleus, childPreset, createPlace, newNucleusTypes, formLocality, localityIdOf, localityPreset, presetLocalityId } from './createPreset';
 
 const row = (id: string, nucleus: string, cluster: string, locality: string, localityId = ''): NucleusSummary =>
   ({ id, nucleus, cluster, locality, localityId, parentNucleus: '' } as NucleusSummary);
@@ -102,10 +102,25 @@ describe('canCreateNucleus', () => {
 });
 
 describe('newNucleusTypes (#199)', () => {
-  test("Area only from the cluster's \"+ Add\"", () => {
+  test("Area from the cluster's \"+ Add\" and from Home's top \"+ Add\", never from a locality or a parent", () => {
     expect(newNucleusTypes({ cluster: 'Orange' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
     expect(newNucleusTypes({ cluster: 'Orange', locality: 'Carrboro' })).toEqual(['Neighborhood', 'Network', 'Population']);
     expect(newNucleusTypes({ cluster: 'Orange', parent: 'Elm Park', parentId: 'n-1' })).toEqual(['Neighborhood', 'Network', 'Population']);
-    expect(newNucleusTypes(undefined)).toEqual(['Neighborhood', 'Network', 'Population']);
+    // Home's top "+ Add" (no preset): the form picks a cluster, and an Area sits at it (owner, 2026-12-13).
+    expect(newNucleusTypes(undefined)).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
+  });
+});
+
+describe('createPlace', () => {
+  const chosen = { locality: 'Carrboro', localityId: 'loc-1' };
+  test('a Neighborhood goes to its chosen locality', () => {
+    expect(createPlace({ ...chosen, nucleusType: 'Neighborhood', localityFixed: false })).toEqual(chosen);
+  });
+  test('an Area chosen after a locality sits at the cluster: no locality is sent', () => {
+    expect(createPlace({ ...chosen, nucleusType: 'Area', localityFixed: false })).toEqual({ locality: '', localityId: '' });
+  });
+  test("a Network or Population from a locality bar stays at that locality", () => {
+    expect(createPlace({ ...chosen, nucleusType: 'Network', localityFixed: true })).toEqual(chosen);
+    expect(createPlace({ ...chosen, nucleusType: 'Population', localityFixed: false })).toEqual({ locality: '', localityId: '' });
   });
 });
