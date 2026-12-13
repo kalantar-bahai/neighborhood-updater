@@ -23,7 +23,7 @@ describe('identityControls', () => {
 
   it('offers Neighborhood to a Network at a Locality', () => {
     expect(identityControls({ ...base, locationType: 'LOCALITY' }))
-      .toEqual({ place: 'location', typeOptions: ['', 'Neighborhood', 'Network', 'Population'] });
+      .toEqual({ place: 'location', typeOptions: ['', 'Neighborhood', 'Network', 'Population', 'Area'] });
   });
 
   it('does not offer Neighborhood at the Cluster, which has no Locality', () => {
@@ -31,15 +31,16 @@ describe('identityControls', () => {
       .toEqual({ place: 'location', typeOptions: ['', 'Network', 'Population', 'Area'] });
   });
 
-  // Area (#199): only at the Cluster (cluster-notebook refuses it elsewhere with AREA_AT_CLUSTER), and it stays there.
-  it('offers Area only at the Cluster', () => {
+  // Area (#199; Q202, owner 2026-12-13): at the Cluster or a Locality, never at a Setting.
+  it('offers Area at the Cluster and at a Locality', () => {
     expect(identityControls({ ...base, locationType: 'CLUSTER' }).typeOptions).toContain('Area');
-    expect(identityControls({ ...base, locationType: 'LOCALITY' }).typeOptions).not.toContain('Area');
+    expect(identityControls({ ...base, locationType: 'LOCALITY' }).typeOptions).toEqual(['', 'Neighborhood', 'Network', 'Population', 'Area']);
     expect(identityControls({ ...base, isHome: true, locationType: 'SETTING' }).typeOptions).not.toContain('Area');
   });
-  it("keeps an Area's place at the Cluster", () => {
+  it("lets an Area's place change between the Cluster and a Locality", () => {
     expect(identityControls({ ...base, locationType: 'CLUSTER', nucleusType: 'Area' }))
-      .toEqual({ place: 'readonly', typeOptions: ['', 'Network', 'Population', 'Area'] });
+      .toEqual({ place: 'location', typeOptions: ['', 'Network', 'Population', 'Area'] });
+    expect(identityControls({ ...base, locationType: 'LOCALITY', nucleusType: 'Area' }).place).toBe('location');
   });
 
   it('is read-only without canChangeIdentity', () => {

@@ -143,7 +143,8 @@ export function pendingIdentityLocks(
   return { location: true, type: action === 'create' };
 }
 
-// Area (#199): a cluster-level group of Neighborhoods that can span localities; it sits at the cluster.
+// Area (#199): a group of Neighborhoods that can span localities. It sits at the cluster, or at a locality (Q202,
+// owner 2026-12-13); never in SRP.
 export type NewNucleusType = 'Neighborhood' | 'Network' | 'Population' | 'Area';
 export const NEW_NUCLEUS_TYPES: NewNucleusType[] = ['Neighborhood', 'Network', 'Population'];
 
@@ -172,7 +173,7 @@ export function createPayload(input: {
     cluster: input.cluster,
   };
   if (input.nucleusType && input.nucleusType !== 'Neighborhood') {
-    if (input.localityId && input.nucleusType !== 'Area') identity.localityId = input.localityId;
+    if (input.localityId) identity.localityId = input.localityId;
     identity.nucleusType = input.nucleusType;
   } else if (input.locality) {
     if (input.createInSrp) identity.srpLocality = input.locality;

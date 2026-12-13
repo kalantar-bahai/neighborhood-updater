@@ -63,6 +63,22 @@ describe('homeTop (where Home lists a nucleus at the top level, #246)', () => {
   test('a nucleus with no locality under a parent with none is only inside that parent', () => {
     expect(at('Area Child')).toBeUndefined();
   });
+  // Q202: an Area at a locality lists its children there; one in another locality is also at the top of its own.
+  test("an Area at a locality: its same-locality children only inside it, others also at their own locality", () => {
+    const local = [
+      typed('South Area', '', 'Area', 'Carrboro'),
+      typed('Cedar Walk', 'South Area', 'Neighborhood', 'Carrboro'),
+      typed('Elm Park', 'South Area', 'Neighborhood', 'Chapel Hill'),
+      typed('Oak Lane', 'Maple Court', 'Neighborhood', 'Carrboro'),
+      typed('Maple Court', '', 'Neighborhood', 'Chapel Hill'),
+    ];
+    const top = (name: string) => homeTop(local, local.find(r => r.nucleus === name)!);
+    expect(top('South Area')).toBe('Carrboro');
+    expect(top('Cedar Walk')).toBeUndefined();
+    expect(top('Elm Park')).toBe('Chapel Hill');
+    // Under a Neighborhood parent, as before: only inside it.
+    expect(top('Oak Lane')).toBeUndefined();
+  });
   test("a parent the user can't see counts as none", () => {
     expect(at('Hidden Parent Child')).toBe('Carrboro');
     expect(at('Lost Child')).toBeNull();

@@ -102,9 +102,9 @@ describe('canCreateNucleus', () => {
 });
 
 describe('newNucleusTypes (#199)', () => {
-  test("Area from the cluster's \"+ Add\" and from Home's top \"+ Add\", never from a locality or a parent", () => {
+  test("Area from the cluster's, a locality's (Q202) and Home's top \"+ Add\", never from a parent", () => {
     expect(newNucleusTypes({ cluster: 'Orange' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
-    expect(newNucleusTypes({ cluster: 'Orange', locality: 'Carrboro' })).toEqual(['Neighborhood', 'Network', 'Population']);
+    expect(newNucleusTypes({ cluster: 'Orange', locality: 'Carrboro' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
     expect(newNucleusTypes({ cluster: 'Orange', parent: 'Elm Park', parentId: 'n-1' })).toEqual(['Neighborhood', 'Network', 'Population']);
     // Home's top "+ Add" (no preset): the form picks a cluster, and an Area sits at it (owner, 2026-12-13).
     expect(newNucleusTypes(undefined)).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
@@ -118,6 +118,9 @@ describe('createPlace', () => {
   });
   test('an Area chosen after a locality sits at the cluster: no locality is sent', () => {
     expect(createPlace({ ...chosen, nucleusType: 'Area', localityFixed: false })).toEqual({ locality: '', localityId: '' });
+  });
+  test("an Area from a locality bar sits at that locality (Q202)", () => {
+    expect(createPlace({ ...chosen, nucleusType: 'Area', localityFixed: true })).toEqual(chosen);
   });
   test("a Network or Population from a locality bar stays at that locality", () => {
     expect(createPlace({ ...chosen, nucleusType: 'Network', localityFixed: true })).toEqual(chosen);

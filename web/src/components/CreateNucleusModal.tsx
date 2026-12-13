@@ -49,9 +49,9 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const namesChecked = !loadingLocalities && !localityError;
   const canCreate = canCreateNucleus({ name: nucleus, cluster, locality, creating, createInSrp, clash, namesChecked, nucleusType });
   // A Network or Population sits where its "+ Add" was: the preset locality (a locality bar, or a parent's), else the
-  // cluster; an Area always at the cluster. Neither is placed by choosing a locality here (createPlace).
+  // cluster; an Area likewise (Q202). Neither is placed by choosing a locality here (createPlace).
   const place = createPlace({ nucleusType, localityFixed, locality, localityId });
-  const placeHere = neighborhood || (localityFixed && nucleusType !== 'Area');
+  const placeHere = neighborhood || localityFixed;
 
   async function handleClusterChange(next: string) {
     setCluster(next);
