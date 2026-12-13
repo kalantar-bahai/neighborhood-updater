@@ -25,13 +25,24 @@ beforeEach(() => {
 // Q195: "Add “name”…" is offered only where the user may create a person in that cluster (createableEntityTypes).
 describe('person-new ?can', () => {
   it('by cluster', async () => {
-    expect(await (await GET(get('person-new', '?can=1&cluster=Test%20Cluster'))).json()).toEqual({ cluster: 'Test Cluster' });
-    expect(await (await GET(get('person-new', '?can=1&cluster=Other%20Cluster'))).json()).toEqual({ cluster: null });
+    expect(await (await GET(get('person-new', '?can=1&cluster=Test%20Cluster'))).json()).toEqual({ cluster: 'Test Cluster', only: null });
+    expect(await (await GET(get('person-new', '?can=1&cluster=Other%20Cluster'))).json()).toEqual({ cluster: null, only: null });
   });
   it("by a nucleus: its cluster's", async () => {
-    expect(await (await GET(get('person-new', '?can=1&nucleus=Maple%20Court'))).json()).toEqual({ cluster: 'Test Cluster' });
+    expect(await (await GET(get('person-new', '?can=1&nucleus=Maple%20Court'))).json()).toEqual({ cluster: 'Test Cluster', only: null });
     expect(cn.getNucleusFields).toHaveBeenCalledWith('Maple Court');
     expect(cn.newPersonTemplate).not.toHaveBeenCalled();
+    expect(cn.getPersonNuclei).not.toHaveBeenCalled();
+  });
+  // Q201: a role on a neighborhood lets them add people into it (or one under it) only.
+  it('by a nucleus, allowed only by neighborhood: the neighborhoods they may add into', async () => {
+    vi.mocked(cn.getNucleusFields).mockResolvedValue({ cluster: { name: 'Other Cluster' } } as never);
+    vi.mocked(cn.getPersonNuclei).mockResolvedValue([
+      { name: 'Maple Court', nucleusType: 'Neighborhood', cluster: { name: 'Other Cluster' }, myPermissions: { createableEntityTypes: ['individual'] } },
+      { name: 'Elm Park', nucleusType: 'Neighborhood', cluster: { name: 'Other Cluster' }, myPermissions: { createableEntityTypes: [] } },
+    ] as never);
+    expect(await (await GET(get('person-new', '?can=1&nucleus=Maple%20Court'))).json()).toEqual({ cluster: 'Other Cluster', only: ['Maple Court'] });
+    expect(await (await GET(get('person-new', '?can=1&nucleus=Elm%20Park'))).json()).toEqual({ cluster: null, only: null });
   });
 });
 

@@ -28,6 +28,20 @@ export function placeOf(value: string | null): { moveToNucleus?: string; moveToL
   return value.startsWith(LOCALITY) ? { moveToLocation: value.slice(LOCALITY.length) } : { moveToNucleus: value };
 }
 
+// Where Add person may add someone (Q201): a user who may create a person in the cluster adds anywhere in it (only null,
+// as before). Otherwise, if their role puts this nucleus in scope, they add only into the Neighborhoods in scope in this
+// cluster (only, by name); a Network in scope isn't a place itself. Nothing is offered when there's none.
+export type AddScope = { cluster: string; only: string[] | null };
+export function addScope(cluster: string | null, clusterAllows: boolean, nucleus: string | null,
+  nuclei: { name: string; nucleusType: string | null; cluster: string; individual: boolean }[]): AddScope | null {
+  if (!cluster) return null;
+  if (clusterAllows) return { cluster, only: null };
+  if (!nucleus || !nuclei.some(n => n.name === nucleus && n.individual)) return null;
+  const only = nuclei.filter(n => n.cluster === cluster && n.nucleusType === 'Neighborhood' && n.individual)
+    .map(n => n.name).sort((a, b) => a.localeCompare(b));
+  return only.length > 0 ? { cluster, only } : null;
+}
+
 // The starting neighborhood (the page's nucleus) stays chosen from the start. It is dropped only when the loaded
 // choices really lack it (a page that isn't a neighborhood); while they load, or if they failed, it stays and the
 // server decides (coordinator's review of #412). Any other pick is the user's own and is kept.

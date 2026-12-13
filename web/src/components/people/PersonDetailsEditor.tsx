@@ -68,6 +68,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // the fields (the Cluster). belowName: under the name, given the name as typed (people it may already be).
   create?: {
     cluster: string; start?: { firstName: string; familyName: string }; startNucleus?: string | null; top?: React.ReactNode;
+    // Q201: the neighborhoods they may add into, when a role on a neighborhood is all that lets them add (a place is
+    // then required, and nothing else is offered); null or left out for anywhere in the cluster.
+    only?: string[] | null;
     // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
     belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode;
     // Called before onClose, so Add person can stay to ask how they're known (HowKnown).
@@ -109,7 +112,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [hoodError, setHoodError] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
   const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
-  const srpCluster = needSrp ? create?.cluster ?? null : null;
+  const only = create?.only ?? null;
+  const srpCluster = needSrp && !only ? create?.cluster ?? null : null;
   useEffect(() => {
     if (!srpCluster) return;
     let live = true;
@@ -158,7 +162,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const current = saved.homeNucleus?.name ?? null;
   const [chosen, setChosen] = useState<string | null>(create?.startNucleus ?? null);
   // null while loading; 'failed' when they couldn't be read.
-  const [hoodChoices, setHoodChoices] = useState<string[] | null | 'failed'>(null);
+  const [fetchedChoices, setHoodChoices] = useState<string[] | null | 'failed'>(null);
+  // Allowed only by neighborhood (Q201): just theirs, no need to read the cluster's.
+  const hoodChoices = only ?? fetchedChoices;
   // A starting nucleus that isn't a neighborhood they can be placed in (Add person from a page that isn't one) is no pick.
   const hood = neighborhoodChoice(keepStart(chosen, create?.startNucleus ?? null, hoodChoices), current);
   const moving = canMove && hood.moveTo !== null;
@@ -175,11 +181,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // it; only while they're being read (holdSave), so someone who can't be placed is never held.
   const waitingChoices = holdSave(editingHood, create?.startNucleus ?? null, hoodChoices);
   useEffect(() => {
-    if (!editingHood || !cluster) return;
+    if (!editingHood || !cluster || only) return;
     let live = true;
     fetchMoveChoices(cluster, null).then(c => { if (live) setHoodChoices(c); }, () => { if (live) setHoodChoices('failed'); });
     return () => { live = false; };
-  }, [editingHood, cluster]);
+  }, [editingHood, cluster, only]);
   // What we hold suggests for a new address (or for someone in no nucleus), a moment after typing stops.
   const typed = form.address.trim();
   const ask = editingHood && askAddressNucleus(typed, baseline.address, current);
@@ -282,6 +288,11 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       if (miss.age) found[AGE_FIELD[form.ageMode]] ??= miss.age;
       setHoodError(miss.neighborhood ?? '');
       if (miss.neighborhood && Object.keys(found).length === 0) return;
+    } else if (only) {
+      // A place is required (Q201): one of their neighborhoods.
+      const miss = srpMissing(form, hood.value).neighborhood ?? '';
+      setHoodError(miss);
+      if (miss && Object.keys(found).length === 0) return;
     }
     const badContacts = validateContacts(form.contacts);
     const firstBadContact = Object.keys(badContacts).map(Number).sort((a, b) => a - b)[0];
@@ -496,7 +507,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={Array.isArray(hoodChoices) ? hoodChoices : []} suggestion={shownSuggestion(suggestion, form.address)}
             alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
             oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setChosen(n); setHoodError(''); setJustSaved(false); }} onKeep={setKeepRoles}
-            required={needSrp} error={hoodError} localities={localities} />
+            required={needSrp || Boolean(only)} error={hoodError} localities={localities} />
         )}
 
         {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (
