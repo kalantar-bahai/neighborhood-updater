@@ -69,7 +69,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   create?: {
     cluster: string; start?: { firstName: string; familyName: string }; startNucleus?: string | null; top?: React.ReactNode;
     // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
-    belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode; onMade: (d: PersonDetails) => void;
+    belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode;
+    // noteGiven: the form's own "How do you know them?" was filled in. Called before onClose.
+    onMade: (d: PersonDetails, noteGiven: boolean) => void;
     // 'srp': for a class, group or study circle: SRP needs a family name, sex, a birthdate or an age, and a place (Q195).
     require?: 'srp';
     // What has been entered: anything, and anything beyond the name (so the caller asks before dropping it).
@@ -302,8 +304,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       if (create) {
         // One Save makes them, all or nothing; then the caller shows them.
         const made = await createPersonDetails(create.cluster, patch, moveTo, firstNote);
+        // onMade first: Add person may keep itself open to ask how they're known (HowKnown).
+        create.onMade(made, Boolean(firstNote.trim()));
         onClose();
-        create.onMade(made);
         return;
       }
       const next = await saveDetails(nucleus, details.individual.id, patch, moveTo);
