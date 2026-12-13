@@ -10,6 +10,8 @@ import PersonChoice from '../PersonChoice';
 import { PersonDetailsEditor } from './PersonDetailsEditor';
 import { fetchNewPerson } from './api';
 import { splitStartName } from '@/lib/addPerson';
+import { HowKnown, askHowKnown, once } from './HowKnown';
+import { individualDisplayName } from '@/lib/personName';
 
 // Add person (coordinator 2026-12-12): one form for making someone, with full entry. It is Edit details itself
 // (PersonDetailsEditor's create), so the fields, their order and their parts are the same; only First name is needed,
@@ -58,6 +60,17 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, requi
   onMade: (d: PersonDetails) => void; onExisting: (m: Match) => void; onClose: () => void;
 }) {
   const [cluster, setCluster] = useState(clusters[0] ?? '');
+  // The owner's try-out (2026-12-13): after Save, "How do you know Ben?" (HowKnown), unless the form's own box was
+  // filled in or they may have no notes. This is its only caller; it then goes on exactly as without it, once.
+  const [asking, setAsking] = useState<{ person: PersonDetails; finish: () => void } | null>(null);
+  const keepOpen = useRef(false);
+  const made = (d: PersonDetails, noteGiven: boolean) => {
+    if (!askHowKnown(noteGiven, d.canAddNote)) { onMade(d); return; }
+    keepOpen.current = true;
+    setAsking({ person: d, finish: once(() => { onClose(); onMade(d); }) });
+  };
+  // The editor closes itself after Save; while asking, Add person stays (only the popup shows).
+  const closeEditor = () => { if (!keepOpen.current) onClose(); };
   // What has been typed (the editor tells us): another cluster or "Already here?" asks before dropping it.
   const entered = useRef({ any: false, beyondName: false });
   const onEntered = useCallback((e: { any: boolean; beyondName: boolean }) => { entered.current = e; }, []);
@@ -93,16 +106,19 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, requi
       </Modal>
     );
   }
+  if (asking) {
+    return <HowKnown firstName={asking.person.individual.firstName || individualDisplayName(asking.person.individual)} individualId={asking.person.individual.id} onDone={asking.finish} />;
+  }
   if (!form.details || form.cluster !== cluster) return null;
   return (
     // Keyed by cluster: another cluster has its own items, so the form starts again.
     <PersonDetailsEditor key={cluster} nucleus={null} details={form.details} inSrp={false} householdSize={0}
-      onSaved={() => {}} onClose={onClose}
+      onSaved={() => {}} onClose={closeEditor}
       create={{
         cluster, start: startName.trim() ? splitStartName(startName) : undefined, startNucleus, require, top: top || undefined,
         // recheck: asked again after a create whose answer was lost. Opening someone drops what was typed beyond the name: ask.
         belowName: (name, recheck) => <Matches key={recheck} name={name} onPick={m => { if (!discardOk('beyondName')) return; onClose(); onExisting(m); }} />,
-        onMade, onEntered,
+        onMade: made, onEntered,
       }} />
   );
 }
