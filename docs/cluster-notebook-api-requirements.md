@@ -1336,3 +1336,5 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
     kind CREATED). Otherwise it adds an ordinary note. Only the note's author can fill it in, with no time limit.
   - `PersonNote.hasUserText: Boolean!` is true for typed notes and "Added: …" notes, and false for a plain "Added."
     and the other app notes. The app shows the false ones in grey.
+  - canDelete: the author may delete their own "Added: …" note; a plain "Added." only an Administrator (confirmed
+    2026-12-13). The app shows whatever canDelete says.
