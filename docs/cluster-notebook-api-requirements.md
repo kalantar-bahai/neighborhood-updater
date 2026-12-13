@@ -1336,3 +1336,5 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
     kind CREATED). Otherwise it adds an ordinary note. Only the note's author can fill it in, with no time limit.
   - `PersonNote.hasUserText: Boolean!` is true for typed notes and "Added: …" notes, and false for a plain "Added."
     and the other app notes. The app shows the false ones in grey.
+- Q197 (owner, 2026-12-13): "How do you know them?" is asked only by the popup after Save (fillAddedNote). The app no
+  longer sends createPerson's `note`.

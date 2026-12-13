@@ -13,11 +13,11 @@ describe('HowKnown', () => {
     expect(h).toContain('>Save<');
     expect(h).toContain('>Skip<');
   });
-  test('asked only when the form\'s own box was left empty and they may have notes', () => {
-    expect(askHowKnown(false, true)).toBe(true);
-    expect(askHowKnown(true, true)).toBe(false);
-    expect(askHowKnown(false, false)).toBe(false);
-    expect(askHowKnown(false, undefined)).toBe(true);
+  // The owner chose the popup (Q197): asked after every Save that makes a person, unless they may have no notes.
+  test('asked unless they may have no notes', () => {
+    expect(askHowKnown(true)).toBe(true);
+    expect(askHowKnown(undefined)).toBe(true);
+    expect(askHowKnown(false)).toBe(false);
   });
   test('onMade runs exactly once, whichever way out (Save, Skip, Escape, a tap outside) and however often', () => {
     const onMade = vi.fn();

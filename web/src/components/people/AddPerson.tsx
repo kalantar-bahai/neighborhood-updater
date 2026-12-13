@@ -60,12 +60,12 @@ export function AddPerson({ clusters, startName = '', startNucleus = null, requi
   onMade: (d: PersonDetails) => void; onExisting: (m: Match) => void; onClose: () => void;
 }) {
   const [cluster, setCluster] = useState(clusters[0] ?? '');
-  // The owner's try-out (2026-12-13): after Save, "How do you know Ben?" (HowKnown), unless the form's own box was
-  // filled in or they may have no notes. This is its only caller; it then goes on exactly as without it, once.
+  // After Save, "How do you know Ben?" (HowKnown, the owner's choice, Q197), unless they may have no notes. Then it goes
+  // on exactly as without it, once.
   const [asking, setAsking] = useState<{ person: PersonDetails; finish: () => void } | null>(null);
   const keepOpen = useRef(false);
-  const made = (d: PersonDetails, noteGiven: boolean) => {
-    if (!askHowKnown(noteGiven, d.canAddNote)) { onMade(d); return; }
+  const made = (d: PersonDetails) => {
+    if (!askHowKnown(d.canAddNote)) { onMade(d); return; }
     keepOpen.current = true;
     setAsking({ person: d, finish: once(() => { onClose(); onMade(d); }) });
   };
