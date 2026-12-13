@@ -312,7 +312,6 @@ export default function AppClient() {
         detail={detail}
         permissions={permissions}
         email={initialData.email}
-        isAdmin={initialData.isAdmin}
         showBack={initialData.rows.length > 1}
         onBack={handleBack}
         allPermissions={initialData.access.permissions}

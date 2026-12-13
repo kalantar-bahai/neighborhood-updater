@@ -51,12 +51,6 @@ export function boundaryFeatures(boundaries: NucleusBoundary[]): { type: 'Featur
   };
 }
 
-// The list under the map: each shape's name and what it is, drawn ones first.
-export function boundaryList(boundaries: NucleusBoundary[]): { name: string; what: string; drawn: boolean }[] {
-  return [...boundaries.filter(isDrawn), ...boundaries.filter(b => !isDrawn(b))]
-    .map(b => ({ name: b.name, what: isDrawn(b) ? 'Drawn boundary' : b.kind === 'us_block_group' ? 'Census block group' : 'Area', drawn: isDrawn(b) }));
-}
-
 // Shapes as the map can draw them (#299). Confirmed with cluster-notebook 2026-12-05: imported geometry is a 2D
 // Polygon or MultiPolygon object in lng/lat. Anything else (a string, a Feature wrapper, positions outside lng/lat)
 // is read where it can be and otherwise skipped, so one bad shape never takes the page down.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundaryBounds, boundaryFeatures, boundaryList, drawableBoundaries, isDrawn, type NucleusBoundary } from './boundaries';
+import { boundaryBounds, boundaryFeatures, drawableBoundaries, isDrawn, type NucleusBoundary } from './boundaries';
 
 const ring = (x: number, y: number, d = 1) => [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
 const square = (x: number, y: number, d = 1): NucleusBoundary['geometry'] => ({ type: 'Polygon', coordinates: ring(x, y, d) });
@@ -36,21 +36,6 @@ describe('boundaryFeatures', () => {
     expect(fc.type).toBe('FeatureCollection');
     expect(fc.features.map(f => [f.properties.name, f.properties.drawn])).toEqual([['Block Group 1', false], ['Cedar Walk', true]]);
     expect(fc.features[1].geometry).toBe(drawn.geometry);
-  });
-});
-
-describe('boundaryList', () => {
-  it('names each boundary with what it is, drawn first', () => {
-    expect(boundaryList([area, drawn])).toEqual([
-      { name: 'Cedar Walk', what: 'Drawn boundary', drawn: true },
-      { name: 'Block Group 1', what: 'Census block group', drawn: false },
-    ]);
-  });
-});
-
-describe('boundaryList, other kinds', () => {
-  it('calls an unknown kind an area', () => {
-    expect(boundaryList([{ ...area, kind: 'something_new' }])[0]).toEqual({ name: 'Block Group 1', what: 'Area', drawn: false });
   });
 });
 
