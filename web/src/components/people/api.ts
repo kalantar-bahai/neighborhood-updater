@@ -164,12 +164,11 @@ export async function fetchNewPerson(cluster: string): Promise<PersonDetails> {
 // Add person's one Save: the person with every field and their Neighborhood, all or nothing. Throws SaveError, as
 // saveDetails does, so the form shows a refusal by its field.
 // place: the Neighborhood drop-down's value, a nucleus or a locality (placeOf).
-// note: "How do you know them?", their first note (Q194), in the same all-or-nothing call.
-export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, place: string | null, note = ''): Promise<PersonDetails> {
+export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, place: string | null): Promise<PersonDetails> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
   let res: Response;
   try {
-    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...placeOf(place), ...(note.trim() ? { note } : {}) });
+    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...placeOf(place) });
   } catch {
     throw new SaveError('unconfirmed');
   }

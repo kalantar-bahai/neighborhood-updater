@@ -45,11 +45,11 @@ describe('person-new', () => {
   it('POST: the patch and the chosen neighborhood\'s place in one call', async () => {
     const res = await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana', address: '22 Sample Court' }, moveToNucleus: 'Cedar Hollow' }));
     expect(res.status).toBe(200);
-    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana', address: '22 Sample Court' }, 'loc2', null);
+    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana', address: '22 Sample Court' }, 'loc2');
   });
   it('POST without a neighborhood: placed at the cluster', async () => {
     await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana' } }));
-    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, null, null);
+    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, null);
     expect(cn.getMoveContext).not.toHaveBeenCalled();
   });
   it('a refusal in words; nothing made', async () => {
@@ -78,17 +78,7 @@ describe('person-new localities', () => {
   });
   it('POST with a locality: its id is the moveTo', async () => {
     await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana' }, moveToLocation: 'l1' }));
-    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, 'l1', null);
+    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, 'l1');
     expect(cn.getMoveContext).not.toHaveBeenCalled();
-  });
-});
-
-// Q194 part 2: "How do you know them?" goes with the same Save.
-describe('person-new with a note', () => {
-  it('passes the note; none when blank', async () => {
-    await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana' }, note: 'Met at the devotional.' }));
-    expect(cn.createPerson).toHaveBeenCalledWith('Test Cluster', { firstName: 'Ana' }, null, 'Met at the devotional.');
-    await POST(send('person-new', 'POST', { cluster: 'Test Cluster', patch: { firstName: 'Ana' }, note: '  ' }));
-    expect(cn.createPerson).toHaveBeenLastCalledWith('Test Cluster', { firstName: 'Ana' }, null, null);
   });
 });

@@ -5,14 +5,14 @@ import { readJson, sendJson } from '@/lib/apiClient';
 import Modal from '../Modal';
 import { btn } from './shared';
 
-// The owner's try-out (2026-12-13): right after Add person's Save, "How do you know Ben?" as a small popup, beside the
-// box at the end of the form (kept). One component and one caller (AddPerson), so either can be taken out again.
-// Save adds it as any note is added (addPersonNote); Skip, Escape and a tap outside go on. onDone runs once, however
-// it closes; the person is already saved, so it never makes them again.
+// How Add person asks "How do you know Ben?": a small popup right after Save, the owner's chosen design (Q197, in place
+// of a box at the end of the form). Save fills in their "Added." note ("Added: <text>", fillAddedNote); Skip, Escape
+// and a tap outside go on. onDone runs once, however it closes; the person is already saved, so it never makes them
+// again. One caller: AddPerson.
 
-// Asked only when the form's own box was left empty, and only when the new person may have notes.
-export function askHowKnown(noteGiven: boolean, canAddNote: boolean | undefined): boolean {
-  return !noteGiven && canAddNote !== false;
+// Asked after every Save that makes a person, unless they may have no notes.
+export function askHowKnown(canAddNote: boolean | undefined): boolean {
+  return canAddNote !== false;
 }
 
 // A function that runs only the first time it's called.

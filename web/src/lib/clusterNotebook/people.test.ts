@@ -421,14 +421,6 @@ describe('Add person', () => {
     expect(body.variables).toEqual({ cluster: 'Test Cluster', patch: { firstName: 'Ana' } });
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('createPerson(cluster: $cluster, patch: $patch) {');
   });
-  // Q194 part 2 (cluster-notebook #445): "How do you know them?" is saved in the same call; left out when empty.
-  test('createPerson with a note', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { createPerson: { canEdit: true } } }));
-    await createPerson('Test Cluster', { firstName: 'Ana' }, null, 'Met at the devotional.');
-    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ cluster: 'Test Cluster', patch: { firstName: 'Ana' }, note: 'Met at the devotional.' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('createPerson(cluster: $cluster, patch: $patch, note: $note) {');
-  });
   test('suggestNucleusForAddress for someone not made yet asks by cluster', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { suggestNucleusForAddress: null } }));
     await suggestNucleusForAddress({ cluster: 'Test Cluster' }, '22 Sample Court');

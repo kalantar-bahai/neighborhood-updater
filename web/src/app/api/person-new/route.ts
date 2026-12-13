@@ -60,9 +60,7 @@ export async function POST(req: NextRequest) {
     moveTo = place.locationId;
   }
   try {
-    // "How do you know them?" (Q194): their first note, in the same call; blank means none.
-    const note = typeof body.note === 'string' && body.note.trim() ? body.note : null;
-    return NextResponse.json({ details: await createPerson(cluster, patch, moveTo, note) });
+    return NextResponse.json({ details: await createPerson(cluster, patch, moveTo) });
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { OTHER_CLUSTER: 'That neighborhood is in another cluster.' } });
   }

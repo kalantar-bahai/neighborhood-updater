@@ -70,8 +70,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     cluster: string; start?: { firstName: string; familyName: string }; startNucleus?: string | null; top?: React.ReactNode;
     // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
     belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode;
-    // noteGiven: the form's own "How do you know them?" was filled in. Called before onClose.
-    onMade: (d: PersonDetails, noteGiven: boolean) => void;
+    // Called before onClose, so Add person can stay to ask how they're known (HowKnown).
+    onMade: (d: PersonDetails) => void;
     // 'srp': for a class, group or study circle: SRP needs a family name, sex, a birthdate or an age, and a place (Q195).
     require?: 'srp';
     // What has been entered: anything, and anything beyond the name (so the caller asks before dropping it).
@@ -107,8 +107,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const needSrp = create?.require === 'srp';
   const mark = needSrp ? ' *' : '';
   const [hoodError, setHoodError] = useState('');
-  // Add person: "How do you know them?", their first note (Q194), saved with the same Save. Optional.
-  const [firstNote, setFirstNote] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
   const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
   const srpCluster = needSrp ? create?.cluster ?? null : null;
@@ -194,9 +192,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     }, 400);
     return () => { live = false; clearTimeout(t); };
   }, [ask, typed, details.individual.id, askCluster]);
-  const dirty = hasChanges(baseline, form, localToday()) || moving || Boolean(firstNote.trim());
+  const dirty = hasChanges(baseline, form, localToday()) || moving;
   // Add person: tell the caller what has been entered (a Cluster change or "Already here?" asks before dropping it).
-  const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving || Boolean(firstNote.trim()));
+  const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving);
   const onEntered = create?.onEntered;
   useEffect(() => { onEntered?.({ any: dirty, beyondName }); }, [onEntered, dirty, beyondName]);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
@@ -303,9 +301,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       const moveTo = moving ? hood.moveTo : null;
       if (create) {
         // One Save makes them, all or nothing; then the caller shows them.
-        const made = await createPersonDetails(create.cluster, patch, moveTo, firstNote);
+        const made = await createPersonDetails(create.cluster, patch, moveTo);
         // onMade first: Add person may keep itself open to ask how they're known (HowKnown).
-        create.onMade(made, Boolean(firstNote.trim()));
+        create.onMade(made);
         onClose();
         return;
       }
@@ -560,15 +558,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         })}
 
         {saved.comment && saved.comment.segments.length > 0 && <CommentSegments segments={saved.comment.segments} />}
-
-        {/* Last, where it invites an answer without getting in the way (coordinator): their first note. */}
-        {create && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <label htmlFor="person-edit-first-note" style={LABEL}>How do you know them?</label>
-            <textarea id="person-edit-first-note" value={firstNote} maxLength={2000} rows={3} disabled={saving} onChange={ev => { setFirstNote(ev.target.value); setJustSaved(false); }}
-              style={{ ...INPUT, resize: 'vertical' }} />
-          </div>
-        )}
 
       </div>
 
