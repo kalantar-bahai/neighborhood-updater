@@ -66,8 +66,16 @@ export function canCreateNucleus(f: { name: string; cluster: string; locality: s
   return !neighborhood || !f.createInSrp || (f.namesChecked && !f.clash);
 }
 
-// The types a "+ Add" offers: an Area (#199) only from the cluster's own "+ Add", since it sits at the cluster.
+// Where the new nucleus is placed: a Neighborhood at its locality; a Network or Population at the locality its "+ Add"
+// fixed, else the cluster; an Area always at the cluster. A locality chosen before switching the type isn't sent.
+export function createPlace(f: { nucleusType: string; localityFixed: boolean; locality: string; localityId: string }): { locality: string; localityId: string } {
+  const here = f.nucleusType === 'Neighborhood' || (f.localityFixed && f.nucleusType !== 'Area');
+  return here ? { locality: f.locality, localityId: f.localityId } : { locality: '', localityId: '' };
+}
+
+// The types a "+ Add" offers: an Area (#199) sits at the cluster, so it's offered from the cluster's own "+ Add" and
+// from Home's top "+ Add" (no preset: the form picks the cluster; owner, 2026-12-13), never from a locality or a parent.
 export function newNucleusTypes(preset: CreatePreset | undefined): NewNucleusType[] {
-  const atCluster = !!preset && !preset.locality && !preset.parent;
+  const atCluster = !preset || (!preset.locality && !preset.parent);
   return atCluster ? [...NEW_NUCLEUS_TYPES, 'Area'] : NEW_NUCLEUS_TYPES;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
-import { canCreateNucleus, formLocality, newNucleusTypes, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
+import { canCreateNucleus, createPlace, formLocality, newNucleusTypes, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
 import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
@@ -49,8 +49,9 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   const namesChecked = !loadingLocalities && !localityError;
   const canCreate = canCreateNucleus({ name: nucleus, cluster, locality, creating, createInSrp, clash, namesChecked, nucleusType });
   // A Network or Population sits where its "+ Add" was: the preset locality (a locality bar, or a parent's), else the
-  // cluster. It is never placed by choosing a locality here.
-  const placeHere = neighborhood || localityFixed;
+  // cluster; an Area always at the cluster. Neither is placed by choosing a locality here (createPlace).
+  const place = createPlace({ nucleusType, localityFixed, locality, localityId });
+  const placeHere = neighborhood || (localityFixed && nucleusType !== 'Area');
 
   async function handleClusterChange(next: string) {
     setCluster(next);
@@ -98,7 +99,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
     setError('');
     try {
       const res = await sendJson('/api/nucleus', 'PUT', { formData: createPayload({
-        name: nucleus, cluster, locality: placeHere ? locality : '', localityId: placeHere ? localityId : '',
+        name: nucleus, cluster, ...place,
         createInSrp: neighborhood && createInSrp, parentId: preset?.parentId, nucleusType,
       }) });
       const data = await readJsonStrict(res, 'Create failed');
