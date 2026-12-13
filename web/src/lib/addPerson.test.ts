@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { holdSave, keepStart, localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
+import { addScope, holdSave, keepStart, localityValue, placeOf, splitStartName, srpMissing } from './addPerson';
 
 // Q195 (owner: yes, 2026-12-12).
 describe('splitStartName', () => {
@@ -62,5 +62,30 @@ describe('holdSave', () => {
     expect(holdSave(true, 'Cedar Walk', 'failed')).toBe(false);
     expect(holdSave(true, null, null)).toBe(false);
     expect(holdSave(false, 'Cedar Walk', null)).toBe(false);
+  });
+});
+
+// Q201: Add person where the user may create a person in the cluster, or (by a role on a neighborhood) into this one.
+describe('addScope', () => {
+  const nuclei = [
+    { name: 'Birchfield', nucleusType: 'Neighborhood', cluster: 'Test Cluster', individual: true },
+    { name: 'Alder Row', nucleusType: 'Neighborhood', cluster: 'Test Cluster', individual: true },
+    { name: 'East Side', nucleusType: 'Network', cluster: 'Test Cluster', individual: true },
+    { name: 'Cedar Hollow', nucleusType: 'Neighborhood', cluster: 'Test Cluster', individual: false },
+    { name: 'Far Away', nucleusType: 'Neighborhood', cluster: 'Other Cluster', individual: true },
+  ];
+  test('a cluster-level user: the cluster, any place, as now', () => {
+    expect(addScope('Test Cluster', true, 'Cedar Hollow', [])).toEqual({ cluster: 'Test Cluster', only: null });
+  });
+  test('by neighborhood: their Neighborhoods in this cluster, by name', () => {
+    expect(addScope('Test Cluster', false, 'Birchfield', nuclei)).toEqual({ cluster: 'Test Cluster', only: ['Alder Row', 'Birchfield'] });
+    // A Network over their neighborhoods is in scope; it is no place itself.
+    expect(addScope('Test Cluster', false, 'East Side', nuclei)).toEqual({ cluster: 'Test Cluster', only: ['Alder Row', 'Birchfield'] });
+  });
+  test('not here, not by cluster, or nowhere to put them: nothing offered', () => {
+    expect(addScope('Test Cluster', false, 'Cedar Hollow', nuclei)).toBeNull();
+    expect(addScope('Test Cluster', false, null, nuclei)).toBeNull();
+    expect(addScope(null, true, 'Birchfield', nuclei)).toBeNull();
+    expect(addScope('Test Cluster', false, 'East Side', nuclei.filter(n => n.nucleusType !== 'Neighborhood'))).toBeNull();
   });
 });

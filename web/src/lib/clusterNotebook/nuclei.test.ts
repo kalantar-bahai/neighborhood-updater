@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { createNucleus, deleteNucleus, getActivitySummaries, getAllNuclei, getClusters, getLocationOptions, getNucleusBoundaries, getNucleusCounts, getNucleusFields, pushNucleusToSrp, updateActivitySummary, updateNucleus } from './nuclei';
+import { createNucleus, deleteNucleus, getActivitySummaries, getAllNuclei, getClusters, getLocationOptions, getNucleusBoundaries, getNucleusCounts, getNucleusFields, getPersonNuclei, pushNucleusToSrp, updateActivitySummary, updateNucleus } from './nuclei';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './request';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -769,5 +769,17 @@ describe('getNucleusBoundaries', () => {
   test('is null for a nucleus the caller cannot read', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
     expect(await getNucleusBoundaries('Gone')).toBeNull();
+  });
+});
+
+// Q201 (confirmed with cluster-notebook 2026-12-13, their #469): a nucleus's createableEntityTypes has "individual" where
+// the user may add a person into it: cluster-level creators everywhere, a role holder on the role's nucleus and those under it.
+describe('getPersonNuclei', () => {
+  test('each nucleus with its type, cluster and what the user may create in it', async () => {
+    const rows = [{ name: 'Alpha', nucleusType: 'Neighborhood', cluster: { name: 'Test Cluster' }, myPermissions: { createableEntityTypes: ['individual'] } }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nuclei: rows } }));
+    expect(await getPersonNuclei()).toEqual(rows);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.query.replace(/\s+/g, ' ')).toContain('nuclei { name nucleusType cluster { name } myPermissions { createableEntityTypes } }');
   });
 });

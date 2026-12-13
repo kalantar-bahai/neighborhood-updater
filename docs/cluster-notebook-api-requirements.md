@@ -1338,3 +1338,8 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
     and the other app notes. The app shows the false ones in grey.
 - Q197 (owner, 2026-12-13): "How do you know them?" is asked only by the popup after Save (fillAddedNote). The app no
   longer sends createPerson's `note`.
+- Q201 (confirmed 2026-12-13, cluster-notebook #469): a nucleus's `myPermissions.createableEntityTypes` has
+  `"individual"` where the user may add a person into it: every nucleus for a cluster-level creator, and for a role
+  that allows it, the role's nucleus and every one under it. It means "in scope"; only a Neighborhood is a place.
+  The app reads it with `nuclei { name nucleusType cluster { name } myPermissions { createableEntityTypes } }` and
+  offers Add person on such a nucleus, with only those Neighborhoods to choose from and a place required.

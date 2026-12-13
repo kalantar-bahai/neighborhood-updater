@@ -272,7 +272,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
         </button>
       )}
       {adding !== null && addCluster && (
-        <AddPersonDialog cluster={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
+        <AddPersonDialog scope={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
       )}
       {saving && <div style={{ color: '#718096', fontSize: 12, marginBottom: 8 }}>Saving...</div>}
       {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{error}</div>}

@@ -365,6 +365,16 @@ export async function getAllNuclei(): Promise<NucleusSummary[]> {
   return data.nuclei;
 }
 
+// Q201 (confirmed with cluster-notebook 2026-12-13, their #469): where the user may add a person. createableEntityTypes
+// has "individual" on every nucleus for a cluster-level creator, and for a role that allows it on the role's nucleus
+// and every one under it. It means "in scope": only a Neighborhood is a place to put someone.
+// The list can hold other types too ("nucleus", "setting", "activity"), so callers read only "individual".
+export interface PersonNucleus { name: string; nucleusType: string | null; cluster: { name: string }; myPermissions: { createableEntityTypes: string[] } }
+export async function getPersonNuclei(): Promise<PersonNucleus[]> {
+  const query = `query PersonNuclei { nuclei { name nucleusType cluster { name } myPermissions { createableEntityTypes } } }`;
+  return (await request<{ nuclei: PersonNucleus[] }>(query, {})).nuclei;
+}
+
 const NUCLEUS_FIELDS_SELECTION = 'stage locality populationMakeup population populationSource households householdsSource populationMakeupSource areaSqMi areaSource connectedPopulation connectedHouseholds '
   + 'inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities educationalFacilitators helpingOthers accompanying '
   + 'hasSocialAction socialActionDescription hasCommunityGatherings communityGatheringDescription narrative nucleusType '

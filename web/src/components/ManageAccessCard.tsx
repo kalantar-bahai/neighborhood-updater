@@ -302,7 +302,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
         </button>
       )}
       {adding !== null && addCluster && (
-        <AddPersonDialog cluster={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
+        <AddPersonDialog scope={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
       )}
       {actionError && <div style={{ fontSize: 13, color: '#e53e3e', marginTop: 6 }}>{actionError}</div>}
     </div>

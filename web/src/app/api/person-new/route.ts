@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createPerson, getClusters, getLocationOptions, getNucleusFields, newPersonTemplate } from '@/lib/clusterNotebook';
+import { createPerson, getClusters, getLocationOptions, getNucleusFields, getPersonNuclei, newPersonTemplate } from '@/lib/clusterNotebook';
+import { addScope, type AddScope } from '@/lib/addPerson';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { parsePatch } from '@/lib/personEditBody';
 import { nucleusPlace } from '@/lib/nucleusPlace';
@@ -11,12 +12,15 @@ import { requireSignedIn } from '@/lib/routeAuth';
 const FORBIDDEN = "You can't add people in this cluster.";
 
 // ?can=1 (Q195): whether "Add “name”…" is offered: the cluster (given, or the nucleus's) when the user may create a
-// person there (createableEntityTypes has "individual", the check createPerson enforces), else null.
-async function canAdd(nucleus: string | null, given: string | null): Promise<string | null> {
+// person there (createableEntityTypes has "individual", the check createPerson enforces). Q201: else, on a nucleus their
+// role puts in scope, the Neighborhoods they may add into (only). Nothing for neither.
+async function canAdd(nucleus: string | null, given: string | null): Promise<AddScope | null> {
   const cluster = given ?? (nucleus ? (await getNucleusFields(nucleus))?.cluster?.name ?? null : null);
   if (!cluster) return null;
-  const allowed = (await getClusters()).find(c => c.name === cluster)?.myPermissions.createableEntityTypes.includes('individual');
-  return allowed ? cluster : null;
+  const allowed = Boolean((await getClusters()).find(c => c.name === cluster)?.myPermissions.createableEntityTypes.includes('individual'));
+  if (allowed || !nucleus || given) return addScope(cluster, allowed, nucleus, []);
+  const nuclei = (await getPersonNuclei()).map(n => ({ name: n.name, nucleusType: n.nucleusType, cluster: n.cluster.name, individual: n.myPermissions.createableEntityTypes.includes('individual') }));
+  return addScope(cluster, false, nucleus, nuclei);
 }
 
 export async function GET(req: NextRequest) {
@@ -24,7 +28,8 @@ export async function GET(req: NextRequest) {
   if (signedOut) return signedOut;
   if (req.nextUrl.searchParams.get('can')) {
     try {
-      return NextResponse.json({ cluster: await canAdd(req.nextUrl.searchParams.get('nucleus'), req.nextUrl.searchParams.get('cluster')) });
+      const scope = await canAdd(req.nextUrl.searchParams.get('nucleus'), req.nextUrl.searchParams.get('cluster'));
+      return NextResponse.json(scope ?? { cluster: null, only: null });
     } catch (e: unknown) {
       return clusterNotebookErrorResponse(e);
     }

@@ -56,3 +56,24 @@ describe('Edit details read-only (Inspect)', () => {
     for (const label of ['Phones', 'Emails', 'Contacts', 'Hosts devotionals']) expect(bare, label).not.toContain(`>${label}<`);
   });
 });
+
+// Q201: someone who may add people only into the neighborhoods their role is on chooses among those alone, starting on
+// this page's, with a place required: no other neighborhoods, no localities (even for a class, group or study circle).
+describe('Add person, allowed only by neighborhood (Q201)', () => {
+  const template = { ...details, individual: { ...details.individual, id: '', inSrp: false }, homeNucleus: null, canMove: true } as unknown as PersonDetails;
+  const render = (require?: 'srp') => renderToStaticMarkup(<PersonDetailsEditor nucleus="Birchfield" details={template} inSrp={false} householdSize={0}
+    onSaved={() => {}} onClose={() => {}}
+    create={{ cluster: 'Test Cluster', only: ['Birchfield', 'Alder Row'], startNucleus: 'Birchfield', require, onMade: () => {} }} />);
+  const select = (html: string) => html.slice(html.indexOf('id="person-neighborhood"'), html.indexOf('</select>', html.indexOf('id="person-neighborhood"')));
+  test('only their neighborhoods, this one chosen, required', () => {
+    const html = render();
+    const options = [...select(html).matchAll(/<option[^>]*value="([^"]*)"/g)].map(m => m[1]);
+    // "Choose…" (empty) stays for a required pick; the rest are theirs alone.
+    expect(options.sort()).toEqual(['', 'Alder Row', 'Birchfield']);
+    expect(select(html)).toMatch(/value="Birchfield" selected/);
+    expect(html).toContain('Neighborhood *');
+  });
+  test('no localities for a class, group or study circle', () => {
+    expect(select(render('srp'))).not.toContain('Localities');
+  });
+});
