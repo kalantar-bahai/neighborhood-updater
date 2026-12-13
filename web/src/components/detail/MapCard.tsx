@@ -5,8 +5,6 @@ import dynamic from 'next/dynamic';
 import CollapsibleCard from '../CollapsibleCard';
 import { drawableBoundaries, type NucleusBoundary } from '@/lib/boundaries';
 import type { SetOpen } from './shared';
-import { SourceNoteLine } from './fields';
-import type { SourceNote } from '@/lib/sourceNote';
 
 // MapLibre loads only when there is something to draw (#297): never on Home, nor on a page whose map stays closed.
 const BoundaryMap = dynamic(() => import('./BoundaryMap'), { ssr: false, loading: () => <p className="map-note">Loading map…</p> });
@@ -14,8 +12,8 @@ const BoundaryMap = dynamic(() => import('./BoundaryMap'), { ssr: false, loading
 // Map: the nucleus's boundaries (map step 5, owner 2026-12-04). Closed at first; the shapes are read the first time
 // it opens, since they are large. The map moves with one finger in the card, with no list under it: the shapes speak for
 // themselves (the owner's choice, Q99 B).
-// area: "Area: 0.42 sq mi" (lib/sourceNote areaText), read-only, with where it came from (cluster-notebook #286).
-export default function MapCard({ nucleus, mapOpen, setMapOpen, area, areaNote }: { nucleus: string; mapOpen: boolean; setMapOpen: SetOpen; area: string | null; areaNote: SourceNote | null }) {
+// area: "Area: 0.42 sq mi" (lib/sourceNote areaText), read-only; not how it was measured (owner, 2026-12-13).
+export default function MapCard({ nucleus, mapOpen, setMapOpen, area }: { nucleus: string; mapOpen: boolean; setMapOpen: SetOpen; area: string | null }) {
   const [boundaries, setBoundaries] = useState<NucleusBoundary[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const started = useRef(false);
@@ -52,7 +50,7 @@ export default function MapCard({ nucleus, mapOpen, setMapOpen, area, areaNote }
           <>
             <BoundaryMap boundaries={drawable!.shown} label={`Map of ${nucleus}`} />
             {drawable!.skipped > 0 && <p className="map-note" style={{ marginTop: 6 }}>{drawable!.skipped === 1 ? "1 boundary couldn't be drawn." : `${drawable!.skipped} boundaries couldn't be drawn.`}</p>}
-            {area && <div className="map-area">{area}<SourceNoteLine note={areaNote} /></div>}
+            {area && <div className="map-area">{area}</div>}
           </>
         )}
     </CollapsibleCard>

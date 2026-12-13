@@ -200,14 +200,16 @@ describe('getNucleusFields', () => {
     expect(body.query).toMatch(/\bpopulationSource\b/);
   });
 
-  test('asks for the census import fields: householdsSource, populationMakeupSource, areaSqMi, areaSource (cluster-notebook #286)', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { householdsSource: 'ACS B11001', populationMakeupSource: 'ACS', areaSqMi: 0.42, areaSource: 'census land area' } } }));
+  test('asks for the census import fields: householdsSource, populationMakeupSource, areaSqMi (cluster-notebook #286); not areaSource', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { householdsSource: 'ACS B11001', populationMakeupSource: 'ACS', areaSqMi: 0.42 } } }));
 
     const result = await getNucleusFields('Alpha');
 
-    expect(result).toMatchObject({ householdsSource: 'ACS B11001', populationMakeupSource: 'ACS', areaSqMi: 0.42, areaSource: 'census land area' });
+    expect(result).toMatchObject({ householdsSource: 'ACS B11001', populationMakeupSource: 'ACS', areaSqMi: 0.42 });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    for (const f of ['householdsSource', 'populationMakeupSource', 'areaSqMi', 'areaSource']) expect(body.query).toMatch(new RegExp(`\\b${f}\\b`));
+    for (const f of ['householdsSource', 'populationMakeupSource', 'areaSqMi']) expect(body.query).toMatch(new RegExp(`\\b${f}\\b`));
+    // The Map card no longer says how the area was measured (owner, 2026-12-13).
+    expect(body.query).not.toMatch(/\bareaSource\b/);
   });
 
   test('returns null when the nucleus is not found', async () => {

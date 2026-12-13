@@ -51,7 +51,6 @@ export interface NucleusRow {
   householdsSource?: string | null;
   populationMakeupSource?: string | null;
   areaSqMi?: number | null;
-  areaSource?: string | null;
   totalHH: string;
   indNum: string;
   hhNum: string;
