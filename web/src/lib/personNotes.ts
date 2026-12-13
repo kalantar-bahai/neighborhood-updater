@@ -11,3 +11,9 @@ export function noteHeading(n: { createdAt: string; author: PersonSummary | null
   const date = `${at.getDate()} ${MONTHS[at.getMonth()]}${String(y) === today.slice(0, 4) ? '' : ` ${y}`}`;
   return n.author ? `${date} · ${individualDisplayName(n.author)}` : date;
 }
+
+// Grey for the app's own words only (owner, 2026-12-13): "Added: <text>" carries the user's, so it reads like a typed
+// note. cluster-notebook says which (hasUserText, their #449).
+export function noteIsGrey(n: { hasUserText: boolean }): boolean {
+  return !n.hasUserText;
+}

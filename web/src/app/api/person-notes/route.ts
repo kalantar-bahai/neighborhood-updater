@@ -41,7 +41,8 @@ export async function POST(req: NextRequest) {
   const text = typeof body?.text === 'string' ? body.text : '';
   if (!individualId || !text.trim()) return NextResponse.json({ error: 'Missing parameter' }, { status: 400 });
   try {
-    return NextResponse.json({ note: await addPersonNote(individualId, text) });
+    // fillAddedNote: the popup after Add person fills in the "Added." note rather than adding a second one.
+    return NextResponse.json({ note: await addPersonNote(individualId, text, body?.fillAddedNote === true) });
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e, { forbidden: "You can't add notes for this person.", messages: NOTE_MESSAGES });
   }

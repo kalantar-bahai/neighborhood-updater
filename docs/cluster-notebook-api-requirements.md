@@ -1330,3 +1330,9 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   - NOT_FOUND for an unknown `after` (the app then reads the first page again), or an unknown cluster.
 - `AdminListPerson { individual, placePath, roles: [RoleHolding] }`. A role's `entity` is null only for Administrator.
   The rows don't carry AdminPerson's other fields, so the list stays a fixed number of queries.
+- One "Added: <text>" note (their #449, live as 5975882; owner 2026-12-13):
+  - createPerson(…, note) writes one note, "Added: <note>". With no note, or a blank one, it is "Added.".
+  - `addPersonNote(…, fillAddedNote: Boolean)` turns the caller's own plain "Added." into "Added: <text>" (same id,
+    kind CREATED). Otherwise it adds an ordinary note. Only the note's author can fill it in, with no time limit.
+  - `PersonNote.hasUserText: Boolean!` is true for typed notes and "Added: …" notes, and false for a plain "Added."
+    and the other app notes. The app shows the false ones in grey.

@@ -29,7 +29,8 @@ export function HowKnown({ firstName, individualId, onDone }: { firstName: strin
     if (!text.trim()) { onDone(); return; }
     setSaving(true); setError('');
     try {
-      await readJson(await sendJson('/api/person-notes', 'POST', { individualId, text }), "Couldn't save the note.");
+      // One note, "Added: <text>" (owner, 2026-12-13): it fills in the "Added." note; if it can't, it's an ordinary note.
+      await readJson(await sendJson('/api/person-notes', 'POST', { individualId, text, fillAddedNote: true }), "Couldn't save the note.");
       onDone();
     } catch (e: unknown) {
       // The text stays; Skip still goes on.
