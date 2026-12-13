@@ -173,14 +173,15 @@ describe('getRowData', () => {
       cluster: { name: 'NC-1 Example', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       location: null, lastUpdated: null, parentName: null };
     mockGetNucleusFields.mockResolvedValue({ ...base, householdsSource: 'ACS B11001', populationMakeupSource: 'ACS shares',
-      areaSqMi: 0.42, areaSource: 'census land area' } as never);
+      areaSqMi: 0.42 } as never);
 
     const row = (await getRowData('Alpha'))?.row;
-    expect(row).toMatchObject({ householdsSource: 'ACS B11001', populationMakeupSource: 'ACS shares', areaSqMi: 0.42, areaSource: 'census land area' });
+    expect(row).toMatchObject({ householdsSource: 'ACS B11001', populationMakeupSource: 'ACS shares', areaSqMi: 0.42 });
+    expect(row).not.toHaveProperty('areaSource');
 
     mockGetNucleusFields.mockResolvedValue(base as never);
     const bare = (await getRowData('Alpha'))?.row;
-    expect(bare).toMatchObject({ householdsSource: null, populationMakeupSource: null, areaSqMi: null, areaSource: null });
+    expect(bare).toMatchObject({ householdsSource: null, populationMakeupSource: null, areaSqMi: null });
   });
 
   test('maps nucleusFields onto the row', async () => {

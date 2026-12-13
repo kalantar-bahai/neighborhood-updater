@@ -91,7 +91,6 @@ function nucleusFieldsFromClusterNotebook(fields: NucleusFields | null) {
     householdsSource: fields?.householdsSource ?? null,
     populationMakeupSource: fields?.populationMakeupSource ?? null,
     areaSqMi: fields?.areaSqMi ?? null,
-    areaSource: fields?.areaSource ?? null,
     totalHH: fields?.households != null ? String(fields.households) : '',
     indNum: fields?.connectedPopulation != null ? String(fields.connectedPopulation) : '',
     hhNum: fields?.connectedHouseholds != null ? String(fields.connectedHouseholds) : '',

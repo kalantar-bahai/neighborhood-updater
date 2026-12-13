@@ -17,6 +17,13 @@ describe('Map card: B only (Q99)', () => {
     expect(src('../../app/globals.css')).not.toMatch(/\.map-(still|open-hint|full|test|list|swatch|what)/);
   });
 
+  // Owner, 2026-12-13: "Area: 0.42 sq mi" stays; the line saying how it was measured goes, whatever the source.
+  test('the area without where it came from', () => {
+    const card = src('./MapCard.tsx');
+    expect(card).toMatch(/map-area/);
+    expect(card).not.toMatch(/areaNote|SourceNoteLine/);
+  });
+
   test('no list under the map; the map has a name only screen readers hear', () => {
     expect(src('./MapCard.tsx')).not.toMatch(/map-list|boundaryList|Drawn boundary/);
     expect(src('../../lib/boundaries.ts')).not.toMatch(/boundaryList|Drawn boundary|Census block group/);
