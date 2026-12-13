@@ -29,12 +29,15 @@ export function childTree(rows: NucleusSummary[], name: string): ChildNode[] {
 // "sort of has 2 parents. A geographic locality parent and a non-geographic (area) parent. I want it to appear in
 // both"). A locality: at the top of it, when the nucleus has a locality and no parent, or a parent with no locality
 // (an Area). null: at the top of the cluster, when it has neither a locality nor a parent. undefined: only inside its
-// parent, wherever that is listed. A parent the user can't see counts as none.
+// parent, wherever that is listed. A parent the user can't see counts as none. Q202: an Area at a locality holds its
+// children in that locality only inside it; one in another locality is also at the top of its own, as under an Area
+// at the cluster.
 export function homeTop(rows: NucleusSummary[], r: NucleusSummary): string | null | undefined {
   const parentName = (r.parentNucleus || '').trim();
   const parent = parentName && parentName !== r.nucleus ? rows.find(x => x.nucleus === parentName) : undefined;
   const locality = (r.locality || '').trim();
-  if (parent && (parent.locality || '').trim()) return undefined;
+  const parentLocality = (parent?.locality || '').trim();
+  if (parent && parentLocality && (parent.nucleusType !== 'Area' || parentLocality === locality)) return undefined;
   if (locality) return locality;
   return parent ? undefined : null;
 }

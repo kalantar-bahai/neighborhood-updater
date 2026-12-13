@@ -19,12 +19,10 @@ export function identityControls(input: {
 }): IdentityControls {
   if (!input.canChangeIdentity || input.pending || input.inSrp) return { place: 'readonly', typeOptions: null };
   if (input.isHome) return { place: 'locality', typeOptions: ['Neighborhood', 'Network', 'Population'] };
-  // An Area (#199) exists only at the Cluster: cluster-notebook refuses it elsewhere (AREA_AT_CLUSTER), so it is
-  // offered there only, and an Area's place stays fixed.
-  if (input.locationType !== 'LOCALITY') {
-    return { place: input.nucleusType === 'Area' ? 'readonly' : 'location', typeOptions: ['', 'Network', 'Population', 'Area'] };
-  }
-  return { place: 'location', typeOptions: ['', 'Neighborhood', 'Network', 'Population'] };
+  // An Area (#199) sits at the Cluster or a Locality (Q202, owner 2026-12-13; confirmed with cluster-notebook the same
+  // day, their #472): offered at either, and its place can move between them with the Location select (locationName).
+  if (input.locationType !== 'LOCALITY') return { place: 'location', typeOptions: ['', 'Network', 'Population', 'Area'] };
+  return { place: 'location', typeOptions: ['', 'Neighborhood', 'Network', 'Population', 'Area'] };
 }
 
 type TypeChangePrompt =
