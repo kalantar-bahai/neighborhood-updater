@@ -20,12 +20,13 @@ import { useRemoveAccess } from './useRemoveAccess';
 // People card), and a tap on their name there closes them. The rows, filters and paging are the Roles card's list;
 // each row's account and invitation come from the cluster's accounts and invitations, matched by id.
 export default function RolesCard({ cluster, me }: { cluster: string; me: { id: string } | null }) {
-  const [open, setOpen] = useState(true);
+  // Closed at first, as every Admin card (owner 2026-12-14); nothing is read until it is first opened.
+  const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(open);
   const { list: accounts, reload: reloadAccounts, loadError: accountsError } = useClusterList<AccountInfo>(
-    `/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`, 'accounts', "Couldn't load accounts");
+    `/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`, 'accounts', "Couldn't load accounts", opened);
   const { list: invitations, reload: reloadInvitations, loadError: invitationsError } = useClusterList<Invitation>(
-    `/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`, 'invitations', "Couldn't load invitations");
+    `/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`, 'invitations', "Couldn't load invitations", opened);
   // Until both have loaded, and while either failed, no row claims anything about accounts (accessView).
   const ready = !!accounts && !!invitations && !accountsError && !invitationsError;
   const index = accessIndex(accounts ?? [], invitations ?? []);

@@ -28,7 +28,8 @@ const rowKey = (h: HiddenPerson) => `${h.individual.id}|${h.nucleusName}`;
 // People hidden from nuclei in one cluster. The card is keyed by cluster in AdminClient, so switching
 // cluster remounts it.
 export default function HiddenCard({ cluster }: { cluster: string }) {
-  const [open, setOpen] = useState(true);
+  // Closed at first, as every Admin card (owner 2026-12-14); the count in the title is read anyway.
+  const [open, setOpen] = useState(false);
   const { list: hidden, loadError, reload } = useClusterList<HiddenPerson>(
     `/api/admin/hidden?cluster=${encodeURIComponent(cluster)}`, 'hidden', "Couldn't load hidden people");
   // Busy and error are per row (keyed by rowKey), so a reply always clears and reports on its own row even if
