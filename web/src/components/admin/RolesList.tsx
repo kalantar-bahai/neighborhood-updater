@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
+import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import { placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
 import { individualDisplayName } from '@/lib/personName';
@@ -18,13 +18,23 @@ type Picked = { individual: PersonSummary };
 const SEARCH_DELAY = 300;
 
 // active: read nothing until the card has been opened. version: goes up when something changed while a person was open;
-// the list is then read again, as many as were loaded, and the scroll put back.
-export default function RolesList({ cluster, hidden, active, version, onPick }: {
-  cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void;
+// the list is then read again, as many as were loaded, and the scroll put back. row: draws each person instead of the
+// plain row (Test Roles), given their roles line.
+// open: the person open in the list (Test Roles), shown in place of their row, or above the list when their row isn't
+// loaded (just added, on a later page, or no longer matching). leave: asked before a filter or the search changes while
+// someone is open; false keeps everything as it is.
+export type ListRow = (p: AdminListPerson, ctx: { roles: React.ReactNode }) => React.ReactNode;
+export default function RolesList({ cluster, hidden, active, version, onPick, row, open, leave }: {
+  cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void; row?: ListRow;
+  open?: { id: string; top: boolean; panel: React.ReactNode } | null; leave?: () => boolean;
 }) {
-  const [role, setRole] = useState('all');
-  const [place, setPlace] = useState('all');
-  const [search, setSearch] = useState('');
+  const [role, setRoleNow] = useState('all');
+  const [place, setPlaceNow] = useState('all');
+  const [search, setSearchNow] = useState('');
+  const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (!leave || leave()) set(v); };
+  const setRole = guarded(setRoleNow);
+  const setPlace = guarded(setPlaceNow);
+  const setSearch = guarded(setSearchNow);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<{ key: string; page: AdminPeopleListPage } | null>(null);
   const [roleKeys, setRoleKeys] = useState<string[]>([]);
@@ -64,11 +74,16 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
   const loaded = useRef(0);
   const readVersion = useRef(version);
   const restoreOnData = useRef(false);
+  const keepRow = useRef<string | null>(null);
+  const keepId = open && !open.top ? open.id : null;
+  useEffect(() => { keepRow.current = keepId; });
   useEffect(() => {
     if (!active) return;
     let live = true;
     const again = readVersion.current !== version;
     readVersion.current = version;
+    // A re-read keeps the list where it is now (a shown list; a hidden one keeps what pick() saved).
+    if (again && scroll.current && scroll.current.clientHeight > 0) scrollTop.current = scroll.current.scrollTop;
     const { limit } = relist(again, loaded.current);
     void adminRead(`/api/admin/people-list?${key}${again ? `&limit=${limit}` : ''}`, "Couldn't load people").then(({ data, error }) => {
       if (!live) return;
@@ -76,7 +91,14 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
       setError('');
       // A re-read on the way back from a person: its rows put the scroll back once more when they arrive.
       restoreOnData.current = again;
-      setList({ key, page: data });
+      // The person open in place keeps their row through a re-read that leaves them out, so their panel stays put
+      // (and nothing typed there is lost) until they're closed.
+      const id = keepRow.current;
+      setList(prev => {
+        const at = id && again && prev?.key === key ? prev.page.people.findIndex(p => p.individual.id === id) : -1;
+        if (at < 0 || data.people.some((p: AdminListPerson) => p.individual.id === id)) return { key, page: data };
+        return { key, page: { ...data, people: [...data.people.slice(0, at), prev!.page.people[at], ...data.people.slice(at)] } };
+      });
       setRoleKeys(data.roleKeys ?? []);
     });
     return () => { live = false; };
@@ -125,6 +147,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
   // The reason they match comes first in each row (review of #416).
   const first = { role: role !== 'all' && role !== 'none' ? role : undefined, places: place !== 'all' ? placesUnder(places, place) : undefined };
   const filtered = role !== 'all' || place !== 'all';
+  const inPlace = !!open && !open.top && !!page?.people.some(p => p.individual.id === open.id);
   const hiddenByFilters = filtered && query ? page?.hiddenByFilters ?? 0 : 0;
   return (
     <div style={hidden ? { display: 'none' } : undefined}>
@@ -134,14 +157,17 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
           { label: 'Filter by place', value: place, options: placeFilterOptions(places), onChange: setPlace },
         ]} />
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
+      {open && !inPlace && <div style={{ marginBottom: 8 }}>{open.panel}</div>}
       <PeopleListScroll scrollRef={scroll}>
         {!page && !error && <div style={{ fontSize: 13, color: '#718096' }}>Loading…</div>}
-        {page?.people.map(p => (
-          <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
-            <PeopleListRow name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} onPick={() => pick({ individual: p.individual })}
-              second={p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />} />
-          </div>
-        ))}
+        {page?.people.map(p => {
+          const roles = p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />;
+          return (
+            <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+              {inPlace && open.id === p.individual.id ? open.panel : row ? row(p, { roles }) : <PeopleListRow name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} onPick={() => pick({ individual: p.individual })} second={roles} />}
+            </div>
+          );
+        })}
         {page && page.people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}
         {page?.next && (
           <button type="button" disabled={more} onClick={() => void seeMore()}
@@ -153,7 +179,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
       {hiddenByFilters > 0 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#4a5568', marginTop: 6 }}>
           <span>{hiddenByFilters === 1 ? '1 more matches' : `${hiddenByFilters} more match`} without the filters.</span>
-          <button type="button" onClick={() => { setRole('all'); setPlace('all'); }}
+          <button type="button" onClick={() => { if (!leave || leave()) { setRoleNow('all'); setPlaceNow('all'); } }}
             style={{ background: 'none', border: 'none', color: '#3182ce', fontSize: 13, cursor: 'pointer', minHeight: 40, padding: 0 }}>Clear filters</button>
         </div>
       ) : page && query && (
