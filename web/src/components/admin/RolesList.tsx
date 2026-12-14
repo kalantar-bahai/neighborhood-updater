@@ -145,12 +145,12 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
         ]} />
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
       {open && !inPlace && <div style={{ marginBottom: 8 }}>{open.panel}</div>}
-      <PeopleListScroll scrollRef={scroll}>
+      <PeopleListScroll scrollRef={el => { scroll.current = el; }} openKey={inPlace ? open.id : null}>
         {!page && !error && <div style={{ fontSize: 13, color: '#718096' }}>Loading…</div>}
         {page?.people.map(p => {
           const roles = p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />;
           return (
-            <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+            <div key={p.individual.id} data-list-open={inPlace && open.id === p.individual.id ? '' : undefined} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
               {inPlace && open.id === p.individual.id ? open.panel : row(p, { roles })}
             </div>
           );

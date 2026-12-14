@@ -2,7 +2,7 @@
 
 import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from './people/PeopleList';
 import { useEffect, useRef, useState } from 'react';
-import { PersonView, detailsLoad } from './PersonView';
+import { PersonView, detailsLoad, personBeforeDetails, personFromDetails } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
@@ -88,7 +88,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   // The person whose "Edit details" screen is open, as they were when it opened: the screen stays open even if they
   // drop off the list meanwhile (#173), e.g. someone else hides them.
   // readOnly: opened with Inspect (Q191), the same screen as Edit details.
-  const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string; inSrp: boolean; householdSize: number; readOnly: boolean } | null>(null);
+  const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string | null; inSrp: boolean; householdSize: number; readOnly: boolean } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -142,15 +142,15 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     setCardError('');
     setDetailsFor(null);
     setAdding(false);
-    // Read details on each open; a new person isn't one of this nucleus's people yet, so has none here.
-    if (e.isNew) { setDetails(null); return; }
+    // Read details on each open. Someone picked through + Add isn't one of this nucleus's people yet, so theirs are read
+    // as from Home (no nucleus), and they open in the same view as anyone (the owner missed their notes, 2026-12-14).
     setDetails({ personId: e.id, status: 'loading' });
-    loadDetails(e.id);
+    loadDetails(e.id, e.isNew ? null : nucleusOf(e.id));
   }
 
-  async function loadDetails(personId: string) {
+  async function loadDetails(personId: string, at: string | null) {
     const request = ++detailsRequest.current;
-    const next = await fetchDetails(nucleusOf(personId), personId);
+    const next = await fetchDetails(at, personId);
     // Drop the answer if the panel has closed or switched to someone else meanwhile.
     if (editingId.current === personId && detailsRequest.current === request) setDetails(next);
   }
@@ -330,6 +330,24 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   // message can't be dropped unseen (#356).
   // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
+  // Someone picked through + Add, not listed here yet: the same view as an opened row (Inspect, Edit, Activities, Notes),
+  // with the Resident and role ticks as its section. Without details (they can't be read), the ticks still show.
+  const newPanel = (e: Editing) => {
+    const d = details?.personId === e.id ? details : null;
+    const person = d?.status === 'ok' && d.details ? personFromDetails(d.details) : personBeforeDetails(e.id, e.name, null, e.homeNucleus);
+    return (
+      <PersonView person={person} details={detailsLoad(d)} editDisabled={saving}
+        onOpenDetails={readOnly => d?.details && setDetailsFor({ id: e.id, nucleus: null, inSrp: d.details.individual.inSrp, householdSize: e.household?.size ?? 0, readOnly })}
+        onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, p) => personChanged(e.id, p)}
+        onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}>
+        <div className="pd-section">
+          <div className="pd-section-label">In this nucleus</div>
+          {editor(e)}
+        </div>
+      </PersonView>
+    );
+  };
+
   const panel = (e: Editing, r: PersonRow) => (
     <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
@@ -407,18 +425,12 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
           }}
         />
       )}
-      {editing?.isNew && (
-        <div style={{ border: '1px solid #e2e8f0', borderRadius: 6, padding: '6px 10px', marginBottom: 8 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>{editing.name}</div>
-          {editing.placePath && <div style={{ fontSize: 12, color: '#718096' }}>{editing.placePath}</div>}
-          {editor(editing)}
-        </div>
-      )}
+      {editing?.isNew && <div style={{ marginBottom: 8 }}>{newPanel(editing)}</div>}
 
       {rows.length === 0 ? (
         <div style={{ fontSize: 13, color: '#718096' }}>No one is connected to this nucleus yet.</div>
       ) : (
-        <PeopleListScroll>
+        <PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}>
           {(sortBy === 'address' ? groupByAddress(shown, book) : [{ key: 'all', title: '', rows: shown }] as AddressGroup<PersonRow>[]).map(g => (
             <div key={g.key}>
               {g.title && <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', background: '#f7fafc', padding: '4px 6px', marginTop: 4 }}>{g.title}</div>}
@@ -426,7 +438,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
                 const note = syncNote(r.placeSync);
                 const open = editing && !editing.isNew && editing.id === r.id ? editing : null;
                 return (
-                  <div key={r.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+                  <div key={r.id} data-list-open={open ? '' : undefined} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
                     {!open && (
                       <PeopleListRow name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={nucleus} row={r} />} marks={<RoleMarks row={r} isHome={isHome} />}
                         onPick={!saving ? () => startEdit(fromRow(r)) : undefined} />
