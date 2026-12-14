@@ -56,6 +56,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['HAS_LOGIN', 409, 'upstream: 3 groups in use'],
     ['HOUSEHOLD_MEMBERS', 409, 'upstream: 3 groups in use'],
     ['ON_A_ROSTER', 409, 'upstream: 3 groups in use'],
+    ['ACTIVITY_CHANGE_WAITING', 409, 'upstream: 3 groups in use'],
     ['IN_USE', 409, 'upstream: 3 groups in use'],
     ['CLERK_NOT_CONFIGURED', 503, "Invitations aren't set up yet."],
     ['HAS_MEMBERS', 409, 'This nucleus has members. Choose whether to move them in or end their memberships.'],

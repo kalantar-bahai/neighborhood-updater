@@ -351,6 +351,8 @@ describe('deleting a person not in SRP (#290)', () => {
     ['INVITATION_PENDING', "Can't delete: this person has a pending invitation. Cancel it first."],
     ['HOUSEHOLD_MEMBERS', "Can't delete: this person shares a household. Take them out of it first."],
     ['ON_A_ROSTER', "Can't delete: this person is on an activity roster."],
+    // cluster-notebook #485.
+    ['ACTIVITY_CHANGE_WAITING', "Can't delete: they're in a change to an activity that is waiting for SRP. Cancel that change first."],
     ['IN_USE', "Can't delete: something else here still refers to this person."],
     ['FORBIDDEN', "Can't delete: you don't have permission to delete this person."],
     ['NOT_FOUND', "Can't delete: this person no longer exists."],

@@ -248,6 +248,8 @@ const DELETE_REASONS: Record<string, string> = {
   INVITATION_PENDING: 'this person has a pending invitation. Cancel it first.',
   HOUSEHOLD_MEMBERS: 'this person shares a household. Take them out of it first.',
   ON_A_ROSTER: 'this person is on an activity roster.',
+  // cluster-notebook #485: named in an activity change waiting for SRP.
+  ACTIVITY_CHANGE_WAITING: "they're in a change to an activity that is waiting for SRP. Cancel that change first.",
   IN_USE: 'something else here still refers to this person.',
   NOT_FOUND: 'this person no longer exists.',
 };
