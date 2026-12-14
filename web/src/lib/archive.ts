@@ -56,6 +56,8 @@ export const ARCHIVE_MESSAGES: Partial<Record<string, string>> = {
   MERGE_OPEN: '{name} is part of a merge that is under way. Finish or stop it under Merge people first.',
   ARCHIVE_OPEN: '{name} is already being archived or unarchived.',
   CONTACT_MUST_STAY: "{name} is their family's contact. Make someone else the contact first.",
+  // cluster-notebook #485: named in an activity change waiting for SRP.
+  ACTIVITY_CHANGE_WAITING: "{name} can't be archived: they're in a change to an activity that is waiting for SRP. Cancel that change first.",
   // Confirmed with cluster-notebook 2026-12-08 (their #396): archiving removes access and ends roles.
   // Setting the new contact first (setHouseholdContact): their family changed meanwhile.
   NOT_A_MEMBER: "{name}'s family changed. Close this and try again.",

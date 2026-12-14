@@ -154,6 +154,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   HAS_LOGIN: { status: 409, message: null },
   HOUSEHOLD_MEMBERS: { status: 409, message: null },
   ON_A_ROSTER: { status: 409, message: null },
+  // cluster-notebook #485: delete and archive refuse someone named in an activity change waiting for SRP.
+  ACTIVITY_CHANGE_WAITING: { status: 409, message: null },
   IN_USE: { status: 409, message: null },
   CLERK_NOT_CONFIGURED: { status: 503, message: "Invitations aren't set up yet." },
   // Confirmed with cluster-notebook 2026-11-29 (person edit, their #140): why a save of a person's details is refused.

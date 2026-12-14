@@ -28,9 +28,12 @@ describe('archivedNote', () => {
 describe('ARCHIVE_MESSAGES', () => {
   test('words every refusal archive part A can give', () => {
     for (const code of ['NOT_FOUND', 'ALREADY_ARCHIVED', 'NOT_ARCHIVED', 'IN_SRP_NOT_YET', 'MAY_BE_IN_SRP', 'ON_ITS_WAY_TO_SRP',
-      'MERGE_OPEN', 'ARCHIVE_OPEN', 'CONTACT_MUST_STAY', 'SELF_LOCKOUT', 'CLERK_NOT_CONFIGURED']) {
+      'MERGE_OPEN', 'ARCHIVE_OPEN', 'CONTACT_MUST_STAY', 'SELF_LOCKOUT', 'CLERK_NOT_CONFIGURED', 'ACTIVITY_CHANGE_WAITING']) {
       expect(ARCHIVE_MESSAGES[code], code).toMatch(/\.$/);
     }
+  });
+  test('ACTIVITY_CHANGE_WAITING (cluster-notebook #485)', () => {
+    expect(ARCHIVE_MESSAGES.ACTIVITY_CHANGE_WAITING).toBe("{name} can't be archived: they're in a change to an activity that is waiting for SRP. Cancel that change first.");
   });
   test('HAS_LOGIN is not worded: archive removes access (Q174)', () => {
     expect(ARCHIVE_MESSAGES.HAS_LOGIN).toBeUndefined();
