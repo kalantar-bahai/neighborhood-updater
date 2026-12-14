@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
-import { PeopleListBar, PeopleListCount, PeopleListScroll } from '../people/PeopleList';
+import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListScroll } from '../people/PeopleList';
 import { AddPersonButton } from '../people/AddPersonButton';
 
 // Admin → Roles: the cluster's people as a list, like a nucleus's People card and built from the same parts
@@ -164,11 +164,7 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
       {page && <PeopleListCount>{page.total === 1 ? '1 person' : `${page.total} people`}</PeopleListCount>}
       {/* Someone with this name hidden by the filters: say so, and clear them, before offering to add anyone. */}
       {hiddenByFilters > 0 ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#4a5568', marginTop: 6 }}>
-          <span>{hiddenByFilters === 1 ? '1 more matches' : `${hiddenByFilters} more match`} without the filters.</span>
-          <button type="button" onClick={() => { if (leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }}
-            style={{ background: 'none', border: 'none', color: '#3182ce', fontSize: 13, cursor: 'pointer', minHeight: 40, padding: 0 }}>Clear filters</button>
-        </div>
+        <MoreWithoutFilters count={hiddenByFilters} onClear={() => { if (leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }} />
       ) : page && query && (
         <AddPersonButton name={query} cluster={cluster}
           onPicked={p => onAdded({ individual: { id: p.id, firstName: p.name, familyName: null, middleNames: null, nickname: null, inSrp: p.inSrp, place: null, placeSync: null } as PersonSummary })} />

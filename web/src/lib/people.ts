@@ -120,10 +120,17 @@ export const AGE_FILTERS: { key: 'all' | AgeCategory; label: string }[] = [
   ...(Object.keys(AGE_LABELS) as AgeCategory[]).map(a => ({ key: a, label: AGE_LABELS[a] })),
 ];
 
-function matchesFilter(r: PersonRow, filter: string): boolean {
+// With children included (a parent page, #189), Resident and Member both mean "belongs to the nucleus their row is from":
+// a resident there (a Neighborhood) or a member there (a Network). Owner 2026-12-14, so a parent never opens near-empty.
+function belongs(r: PersonRow): boolean {
+  return r.isResident || r.roles.includes('member');
+}
+
+export function matchesFilter(r: PersonRow, filter: string, withChildren = false): boolean {
   if (filter === 'hidden') return r.hidden;
   if (r.hidden) return false;
   if (filter === 'all') return true;
+  if (withChildren && (filter === 'resident' || filter === 'member')) return belongs(r);
   if (filter === 'resident') return r.isResident;
   if (filter === 'educational') return r.participates;
   if (filter === 'participating') return r.inSpaces;
@@ -132,12 +139,34 @@ function matchesFilter(r: PersonRow, filter: string): boolean {
   return r.roles.includes(filter);
 }
 
-export function filterPeople(rows: PersonRow[], filter: string, search: string, age: 'all' | AgeCategory = 'all'): PersonRow[] {
+export function filterPeople(rows: PersonRow[], filter: string, search: string, age: 'all' | AgeCategory = 'all', withChildren = false): PersonRow[] {
   const q = search.trim().toLowerCase();
   return rows.filter(r =>
-    matchesFilter(r, filter) &&
+    matchesFilter(r, filter, withChildren) &&
     (age === 'all' || r.ageCategory === age) &&
     (!q || r.name.toLowerCase().includes(q)));
+}
+
+// The first filter the People card starts on (owner 2026-12-14): Resident on a home nucleus, Member elsewhere, the
+// option peopleFilters offers by type. If nobody visible matches but there are people, All, so it never opens empty.
+export function defaultPeopleFilter(rows: PersonRow[], isHome: boolean, withChildren: boolean): string {
+  const start = isHome ? 'resident' : 'member';
+  const visible = rows.filter(r => !r.hidden);
+  return visible.length > 0 && !visible.some(r => matchesFilter(r, start, withChildren)) ? 'all' : start;
+}
+
+// Whether the filters leave someone out (a hidden person is under Hidden, not this). After someone picked through
+// + Add is saved, the People card switches to All and All ages if so (owner 2026-12-14).
+export function hiddenByFilters(r: PersonRow, filter: string, age: 'all' | AgeCategory, withChildren: boolean): boolean {
+  return !r.hidden && (!matchesFilter(r, filter, withChildren) || (age !== 'all' && r.ageCategory !== age));
+}
+
+// How many people match the search but are left out by the filters ("N more match without the filters", as on
+// Admin → Roles). Hidden people are not counted; none without a search or with nothing filtered.
+export function moreWithoutFilters(rows: PersonRow[], filter: string, age: 'all' | AgeCategory, search: string, withChildren: boolean): number {
+  if (!search.trim() || (filter === 'all' && age === 'all')) return 0;
+  const shown = filterPeople(rows, filter, search, age, withChildren).filter(r => !r.hidden).length;
+  return filterPeople(rows, 'all', search, 'all', withChildren).length - shown;
 }
 
 // The total line under the list: "85 people", or "12 of 85 people" while a filter or search narrows it.

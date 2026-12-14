@@ -54,3 +54,15 @@ export function PeopleListRow({ name, inSrp, nameExtra, marks, second, onPick }:
 export function PeopleListCount({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: 12, color: '#718096', borderTop: '1px solid #e2e8f0', paddingTop: 4, marginTop: 2 }}>{children}</div>;
 }
+
+// A search that matches people the filters leave out says so, with a way back (Admin → Roles, the People card):
+// "N more match without the filters. Clear filters".
+export function MoreWithoutFilters({ count, onClear }: { count: number; onClear: () => void }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#4a5568', marginTop: 6 }}>
+      <span>{count === 1 ? '1 more matches' : `${count} more match`} without the filters.</span>
+      <button type="button" onClick={onClear}
+        style={{ background: 'none', border: 'none', color: '#3182ce', fontSize: 13, cursor: 'pointer', minHeight: 40, padding: 0 }}>Clear filters</button>
+    </div>
+  );
+}

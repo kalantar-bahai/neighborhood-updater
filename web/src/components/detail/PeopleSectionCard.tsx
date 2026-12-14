@@ -7,7 +7,7 @@ import CollapsibleCard from '../CollapsibleCard';
 
 // People (2026-11-18): everyone connected to this nucleus -- role holders here, plus
 // residents on a home nucleus.
-export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, onOpenNucleus, onShowOwn, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged }: {
+export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, onOpenNucleus, onShowOwn, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged, chosenFilter, onChooseFilter }: {
   peopleOpen: boolean;
   setPeopleOpen: SetOpen;
   row: NucleusRow;
@@ -20,6 +20,8 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
   participationRefresh: number;
   refreshRoleLists: ComponentProps<typeof PeopleCard>['onRolesChanged'];
   handlePeopleChanged: ComponentProps<typeof PeopleCard>['onPeopleChanged'];
+  chosenFilter: ComponentProps<typeof PeopleCard>['chosenFilter'];
+  onChooseFilter: ComponentProps<typeof PeopleCard>['onChooseFilter'];
 }) {
   return (
     <CollapsibleCard
@@ -27,7 +29,8 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
       open={peopleOpen}
       onToggle={() => setPeopleOpen(o => !o)}
     >
-      <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged} />
+      <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged}
+        chosenFilter={chosenFilter} onChooseFilter={onChooseFilter} />
     </CollapsibleCard>
   );
 }
