@@ -1,5 +1,7 @@
-import type { AccountInfo, AdminListPerson, AdminPerson, Invitation } from './clusterNotebook';
+import type { AccountInfo, AdminListPerson, AdminPerson, Invitation, RoleHolding } from './clusterNotebook';
 import { canResendOrCancel } from './admin';
+import { anyRoleLabel } from './adminRolesList';
+import { individualDisplayName } from './personName';
 
 // Admin → Test Roles (owner, 2026-12-14): each person's account and invitation, read from the cluster's accounts and
 // invitations and matched to the list's rows by id.
@@ -37,18 +39,30 @@ export function accessIcons(s: AccessState | undefined, isSelf: boolean): { invi
   };
 }
 
-// The first line under an open row, and the login email shown after it (an enabled account's, else the invitation's).
-export function accessLine(s: AccessState | undefined): { text: string; email: string | null } {
+// The first line under an open row: the state, the login email (an enabled account's, else the invitation's), and for an
+// invitation who sent it (owner 2026-12-14: "invited · expires <date> · <email> · invited by <name>"; the same order when
+// expired; no "invited by" when nobody is recorded).
+export function accessLine(s: AccessState | undefined): { text: string; email: string | null; by: string | null } {
   const a = s?.account ?? null;
   const i = s?.invitation ?? null;
   if (a && !a.disabledAt) {
     const text = [a.createdAt ? `since ${day(a.createdAt)}` : '', a.lastSeenAt ? `last seen ${day(a.lastSeenAt)}` : 'never seen'].filter(Boolean).join(' · ');
-    return { text, email: a.email };
+    return { text, email: a.email, by: null };
   }
   const parts: string[] = [];
   if (a?.disabledAt) parts.push(`access removed ${day(a.disabledAt)}`);
   if (i) parts.push(i.status === 'PENDING' ? `invited · expires ${day(i.expiresAt)}` : `invitation expired ${day(i.expiresAt)}`);
-  return parts.length ? { text: parts.join(' · '), email: i?.email ?? null } : { text: 'no account', email: null };
+  if (!parts.length) return { text: 'no account', email: null, by: null };
+  return { text: parts.join(' · '), email: i?.email ?? null, by: i?.invitedBy ? `invited by ${individualDisplayName(i.invitedBy)}` : null };
+}
+
+// The role a pending or expired invitation offers, not held yet ("offered: Accompanying · Parkside", in the app's role
+// words). None without an invitation or a role, or when they already hold that role at that place.
+export function accessOffer(s: AccessState | undefined, roles: RoleHolding[]): string | null {
+  const i = s?.invitation ?? null;
+  if (!i?.role) return null;
+  if (roles.some(h => h.role === i.role && (h.entity?.id ?? null) === (i.entity?.id ?? null))) return null;
+  return `offered: ${[anyRoleLabel(i.role), i.entity?.name].filter(Boolean).join(' · ')}`;
 }
 
 // A row's person for the invite form.
