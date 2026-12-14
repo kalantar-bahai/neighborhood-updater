@@ -61,3 +61,10 @@ export function accessPerson(p: AdminListPerson, s: AccessState | undefined): Ad
     accessRemovedAt: a?.disabledAt ?? null,
   };
 }
+
+// A row's icons and account line. Until both the accounts and the invitations have loaded (or while either failed),
+// nothing is known: every icon is off and there is no line, rather than everyone looking like "no account".
+export function accessView(ready: boolean, s: AccessState | undefined, isSelf: boolean) {
+  if (!ready) return { icons: { invite: false, resend: false, cancel: false, revoke: false }, line: null };
+  return { icons: accessIcons(s, isSelf), line: accessLine(s) };
+}

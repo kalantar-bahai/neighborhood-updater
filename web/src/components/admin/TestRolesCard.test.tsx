@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AccessIcons } from './TestRolesCard';
+import RolesList from './RolesList';
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const noop = () => {};
@@ -42,5 +43,38 @@ describe('Test Roles', () => {
     const panel = src('./AdminPersonPanel.tsx');
     expect(panel).toContain("onHeaderClick={closeBy === 'header' ? close : undefined}");
     expect(panel).toContain("window.confirm('Discard your changes?')");
+  });
+
+  // Review of #435, 1: until both accounts and invitations have loaded (and while either failed), no false "no account".
+  test('rows wait for both lists, and stay blank beside a load error', () => {
+    const t = src('./TestRolesCard.tsx');
+    expect(t).toContain('const ready = !!accounts && !!invitations && !accountsError && !invitationsError;');
+    expect(t).toContain('accessView(ready, s,');
+  });
+
+  // 2: another person, a filter or the search closes the open one the same way as their name: ask, then re-read.
+  test('every way of closing the open person asks first and keeps what changed', () => {
+    const t = src('./TestRolesCard.tsx');
+    const leave = t.slice(t.indexOf('const leave = ()'), t.indexOf('const openPerson'));
+    expect(leave).toContain("window.confirm('Discard your changes?')");
+    expect(leave).toContain('if (changed) relist();');
+    expect(t.slice(t.indexOf('const openPerson'), t.indexOf('// Closing a row'))).toContain('if (!leave()) return;');
+    expect(t).toContain('onTrack={t => { track.current = t; }}');
+    const list = src('./RolesList.tsx');
+    expect(list).toContain('const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (!leave || leave()) set(v); };');
+    for (const s of ['setRole = guarded(', 'setPlace = guarded(', 'setSearch = guarded(']) expect(list).toContain(s);
+  });
+
+  // 3: a re-read keeps the list where it is now, not where it was at the last pick.
+  test('a re-read starts from the current scroll position', () => {
+    expect(src('./RolesList.tsx')).toContain('if (again && scroll.current && scroll.current.clientHeight > 0) scrollTop.current = scroll.current.scrollTop;');
+  });
+
+  // 4: someone whose row isn't loaded (just added, a later page) opens above the list.
+  test('the open person shows even without their row', () => {
+    const h = renderToStaticMarkup(<RolesList cluster="Example" hidden={false} active={false} version={0} onPick={noop}
+      open={{ id: 'p-9', top: false, panel: <div>OPEN PANEL</div> }} />);
+    expect(h).toContain('OPEN PANEL');
+    expect(h.indexOf('OPEN PANEL')).toBeLessThan(h.indexOf('overflow-y:auto'));
   });
 });

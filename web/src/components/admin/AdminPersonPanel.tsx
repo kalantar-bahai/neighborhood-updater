@@ -21,8 +21,12 @@ const NEW_FORM: Form = { value: null, saving: false };
 // (Roles); 'header' closes on a tap of the name, as a nucleus's People card does (Test Roles, owner 2026-12-14).
 // A note typed and not saved asks first either way (Q194). onClose(changed): whether anything changed while they were
 // open (a role, an edit, a move, a hide, a delete, or they were just added), so the list is read again.
-export default function AdminPersonPanel({ cluster, person, isNew = false, closeBy, onClose }: {
+// onTrack: both, as they change, for a caller that may close them some other way (another person tapped, a filter
+// changed) and must still ask first and read the list again (Test Roles).
+export type PanelTrack = { changed: boolean; dirty: boolean };
+export default function AdminPersonPanel({ cluster, person, isNew = false, closeBy, onClose, onTrack }: {
   cluster: string; person: { individual: PersonSummary }; isNew?: boolean; closeBy: 'change' | 'header'; onClose: (changed: boolean) => void;
+  onTrack?: (t: PanelTrack) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
@@ -34,8 +38,8 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
   const id = person.individual.id;
   // Closed: a late reply is dropped.
   const live = useRef(true);
-  const changed = useRef(isNew);
-  const notesDirty = useRef(false);
+  const t = useRef<PanelTrack>({ changed: isNew, dirty: false });
+  const mark = (patch: Partial<PanelTrack>) => { t.current = { ...t.current, ...patch }; onTrack?.(t.current); };
 
   // After details arrive their name is used, so a name changed in Edit details shows here at once.
   const name = loaded?.details ? individualDisplayName(loaded.details.individual) : individualDisplayName(person.individual);
@@ -59,10 +63,10 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
   }, [id]);
 
   const close = () => {
-    if (notesDirty.current && !window.confirm('Discard your changes?')) return;
-    notesDirty.current = false;
+    if (t.current.dirty && !window.confirm('Discard your changes?')) return;
+    mark({ dirty: false });
     live.current = false;
-    onClose(changed.current);
+    onClose(t.current.changed);
   };
 
   const endRole = async (h: RoleHolding) => {
@@ -72,7 +76,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
     const { error } = await adminWrite('/api/admin/roles', 'DELETE', { roleId: h.id }, "Couldn't end the role");
     if (!live.current) return;
     if (error) { setError(error); setEnding(null); return; }
-    changed.current = true;
+    mark({ changed: true });
     await read();
     if (live.current) setEnding(null);
   };
@@ -88,7 +92,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
     if (!live.current) return;
     if (error) { setError(error); setForm(f => f && { ...f, saving: false }); return; }
     setForm(null);
-    changed.current = true;
+    mark({ changed: true });
     await read();
   };
 
@@ -108,8 +112,8 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
   return (
     <>
       <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
-        onChanged={what => { changed.current = true; if (what === 'gone') { live.current = false; onClose(true); } else void read(); }}
-        onNotesDirty={d => { notesDirty.current = d; }}
+        onChanged={what => { mark({ changed: true }); if (what === 'gone') { live.current = false; onClose(true); } else void read(); }}
+        onNotesDirty={d => mark({ dirty: d })}
         onHeaderClick={closeBy === 'header' ? close : undefined}
         action={closeBy === 'change' ? <button type="button" onClick={close} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button> : undefined}>
         {loaded && (
@@ -147,7 +151,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
         <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp} readOnly={editing.readOnly}
           householdSize={loaded.details.individual.household?.members.length ?? 0}
           // Read them again, so the name, details and anything the save changed show at once.
-          onSaved={() => { changed.current = true; void read(); }} onClose={() => setEditing(null)} />
+          onSaved={() => { mark({ changed: true }); void read(); }} onClose={() => setEditing(null)} />
       )}
     </>
   );

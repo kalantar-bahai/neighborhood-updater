@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
-import type { AccountInfo, AdminListPerson, Invitation } from '@/lib/clusterNotebook';
-import { accessIcons, accessIndex, accessLine, accessPerson } from '@/lib/accessRow';
+import { useRef, useState } from 'react';
+import type { AccountInfo, AdminListPerson, Invitation, PersonSummary } from '@/lib/clusterNotebook';
+import { accessIndex, accessPerson, accessView } from '@/lib/accessRow';
 import { individualDisplayName } from '@/lib/personName';
 import { PersonName } from '../PersonName';
 import CollapsibleCard from '../CollapsibleCard';
 import RolesList from './RolesList';
-import AdminPersonPanel from './AdminPersonPanel';
+import AdminPersonPanel, { type PanelTrack } from './AdminPersonPanel';
 import InviteForm from './InviteForm';
 import { useClusterList } from './useClusterList';
 import { useInvitationActions } from './useInvitationActions';
@@ -25,17 +25,42 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
     `/api/admin/accounts?cluster=${encodeURIComponent(cluster)}`, 'accounts', "Couldn't load accounts");
   const { list: invitations, reload: reloadInvitations, loadError: invitationsError } = useClusterList<Invitation>(
     `/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`, 'invitations', "Couldn't load invitations");
+  // Until both have loaded, and while either failed, no row claims anything about accounts (accessView).
+  const ready = !!accounts && !!invitations && !accountsError && !invitationsError;
   const index = accessIndex(accounts ?? [], invitations ?? []);
   // Something changed a person's roles (a role given with an invitation, roles ended with access): read the list again.
   const [listVersion, setListVersion] = useState(0);
   const relist = () => setListVersion(v => v + 1);
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [showEmail, setShowEmail] = useState<Set<string>>(new Set());
   const [inviteFor, setInviteFor] = useState<{ id: string; seq: number } | null>(null);
-  const [person, setPerson] = useState<{ id: string; isNew: boolean; seq: number } | null>(null);
+  // The person open: in place of their row, or above the list (top) when just added. seq keys their panel.
+  const [person, setPerson] = useState<{ individual: PersonSummary; top: boolean; isNew: boolean; seq: number } | null>(null);
+  // What the open panel reports: changed while open (read the list again on close), a note typed and not saved.
+  const track = useRef<PanelTrack>({ changed: false, dirty: false });
 
   const invitationActions = useInvitationActions(cluster, reloadInvitations);
   const removeAccess = useRemoveAccess(cluster, async () => { await reloadAccounts(); relist(); });
+
+  // Closing the open person any way at all (their name, another person, a filter or the search): a note typed and not
+  // saved asks first; a change made while they were open reads the list again. false: they stay open.
+  const leave = (): boolean => {
+    if (!person) return true;
+    if (track.current.dirty && !window.confirm('Discard your changes?')) return false;
+    const changed = track.current.changed;
+    track.current = { changed: false, dirty: false };
+    setPerson(null);
+    if (changed) relist();
+    return true;
+  };
+  const openPerson = (individual: PersonSummary, isNew: boolean) => {
+    if (person?.individual.id === individual.id && !isNew) return;
+    if (!leave()) return;
+    track.current = { changed: isNew, dirty: false };
+    setPerson(x => ({ individual, top: isNew, isNew, seq: (x?.seq ?? 0) + 1 }));
+    if (isNew) relist();
+  };
 
   // Closing a row also closes its invite form.
   const toggle = (id: string) => {
@@ -44,45 +69,39 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
     if (closing) setInviteFor(f => (f?.id === id ? null : f));
   };
   const expand = (id: string) => setExpanded(s => (s.has(id) ? s : new Set(s).add(id)));
+  const flip = (id: string) => setShowEmail(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const row = (p: AdminListPerson, ctx: { roles: React.ReactNode }) => {
     const id = p.individual.id;
     const name = individualDisplayName(p.individual);
-    if (person?.id === id) {
-      return (
-        <AdminPersonPanel key={`${id}:${person.seq}`} cluster={cluster} person={p} isNew={person.isNew} closeBy="header"
-          onClose={changed => { setPerson(null); if (changed) relist(); }} />
-      );
-    }
     const s = index.get(id);
     const inv = s?.invitation ?? null;
     const isOpen = expanded.has(id);
-    const line = accessLine(s);
+    const view = accessView(ready, s, id === me?.id);
     const invBusy = inv ? invitationActions.busy[inv.id] : undefined;
-    const enabled = accessIcons(s, id === me?.id);
     return (
       <div>
         <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
           <button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} aria-label={`${name}: account and roles`}
             style={{ ...ICON_BTN, width: 28, fontSize: 11, color: '#718096' }}>{isOpen ? '▼' : '▶'}</button>
-          <button type="button" onClick={() => setPerson(x => ({ id, isNew: false, seq: (x?.seq ?? 0) + 1 }))}
+          <button type="button" onClick={() => openPerson(p.individual, false)}
             style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: '0 4px', minHeight: 40, cursor: 'pointer', fontSize: 14, color: 'inherit', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <PersonName name={name} inSrp={p.individual.inSrp} />
           </button>
           <AccessIcons name={name} enabled={{
-            invite: enabled.invite && inviteFor?.id !== id,
-            resend: enabled.resend && !invBusy, cancel: enabled.cancel && !invBusy,
-            revoke: enabled.revoke && !removeAccess.busy[id] && removeAccess.confirm?.id !== id,
+            invite: view.icons.invite && inviteFor?.id !== id,
+            resend: view.icons.resend && !invBusy, cancel: view.icons.cancel && !invBusy,
+            revoke: view.icons.revoke && !removeAccess.busy[id] && removeAccess.confirm?.id !== id,
           }} on={{
             invite: () => { expand(id); setInviteFor(f => ({ id, seq: (f?.seq ?? 0) + 1 })); },
-            resend: () => { if (inv) void invitationActions.act(inv, 'resend'); },
-            cancel: () => { if (inv) void invitationActions.act(inv, 'cancel'); },
+            resend: () => { if (inv) void invitationActions.act(inv, 'resend', id); },
+            cancel: () => { if (inv) void invitationActions.act(inv, 'cancel', id); },
             revoke: () => removeAccess.ask(id),
           }} />
         </div>
         {isOpen && (
           <div style={{ paddingLeft: 32, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <AccountLine line={line} />
+            {view.line && <AccountLine line={view.line} full={showEmail.has(id)} onFlip={() => flip(id)} />}
             {ctx.roles || <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>}
           </div>
         )}
@@ -94,28 +113,40 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
         )}
         {removeAccess.confirmView(id, name)}
         {removeAccess.notes(id)}
-        {inv && invitationActions.errors[inv.id] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{invitationActions.errors[inv.id]}</div>}
+        {invitationActions.errors[id] && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{invitationActions.errors[id]}</div>}
       </div>
     );
   };
+
+  const panel = person && (
+    <AdminPersonPanel key={`${person.individual.id}:${person.seq}`} cluster={cluster} person={person} isNew={person.isNew} closeBy="header"
+      onTrack={t => { track.current = t; }}
+      onClose={changed => { track.current = { changed: false, dirty: false }; setPerson(null); if (changed) relist(); }} />
+  );
 
   return (
     <CollapsibleCard title="Test Roles" open={open} onToggle={() => { setOpen(o => !o); setOpened(true); }} keepBody>
       {(accountsError || invitationsError) && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginBottom: 6 }}>{accountsError || invitationsError}</div>}
       <RolesList cluster={cluster} hidden={false} active={opened} version={listVersion}
-        // Just added (Add person): read the list again, and open them where they appear.
-        onPick={(p, isNew) => { setPerson(x => ({ id: p.individual.id, isNew, seq: (x?.seq ?? 0) + 1 })); if (isNew) relist(); }}
+        open={person && { id: person.individual.id, top: person.top, panel }} leave={leave}
+        // Add person: open them above the list, whether or not their row is loaded.
+        onPick={(p, isNew) => openPerson(p.individual, isNew)}
         row={(p, ctx) => row(p, ctx)} />
     </CollapsibleCard>
   );
 }
 
-// The account line, short: the state, then the login email, which gives way first.
-function AccountLine({ line }: { line: { text: string; email: string | null } }) {
+// The account line, short: the state, then the login email, which gives way first; a tap shows it all (a phone has
+// no hover).
+function AccountLine({ line, full, onFlip }: { line: { text: string; email: string | null }; full: boolean; onFlip: () => void }) {
   return (
-    <div style={{ display: 'flex', gap: 4, fontSize: 12, color: '#4a5568', minWidth: 0 }}>
+    <div style={{ display: 'flex', gap: 4, fontSize: 12, color: '#4a5568', minWidth: 0, flexWrap: full ? 'wrap' : undefined }}>
       <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{line.text}</span>
-      {line.email && <span title={line.email} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>· {line.email}</span>}
+      {line.email && (
+        <button type="button" onClick={onFlip} title={line.email} aria-expanded={full}
+          style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left', minWidth: 0,
+            ...(full ? { wordBreak: 'break-all' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>· {line.email}</button>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AccountInfo, Invitation, PersonSummary } from './clusterNotebook';
-import { accessIcons, accessIndex, accessLine, accessPerson } from './accessRow';
+import { accessIcons, accessIndex, accessLine, accessPerson, accessView } from './accessRow';
 
 const person = (id: string): PersonSummary => ({ id, firstName: 'Ada', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null, placeSync: null } as PersonSummary);
 const account = (id: string, a: Partial<AccountInfo> = {}): AccountInfo => ({
@@ -67,4 +67,15 @@ describe('accessLine: the short account line and the login email', () => {
 test('accessPerson: the person for the invite form', () => {
   const p = accessPerson({ individual: person('p'), placePath: ['Carrboro'], roles: [] }, { account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null });
   expect(p).toMatchObject({ individual: { id: 'p' }, placePath: ['Carrboro'], hasAccess: false, pendingInvitation: null, accessRemovedAt: '2026-12-05T00:00:00Z' });
+});
+
+describe('accessView: nothing until both accounts and invitations have loaded', () => {
+  const off = { invite: false, resend: false, cancel: false, revoke: false };
+  test('not loaded (or failed to load): every icon off and no account line, never a false "no account"', () => {
+    expect(accessView(false, undefined, false)).toEqual({ icons: off, line: null });
+    expect(accessView(false, { account: account('p'), invitation: null }, false)).toEqual({ icons: off, line: null });
+  });
+  test('loaded: the icons and the line', () => {
+    expect(accessView(true, undefined, false)).toEqual({ icons: { ...off, invite: true }, line: { text: 'no account', email: null } });
+  });
 });
