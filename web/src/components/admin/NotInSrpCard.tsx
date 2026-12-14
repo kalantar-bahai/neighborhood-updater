@@ -85,13 +85,15 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
   const openId = opened.person && shown.some(p => p.individual.id === opened.person!.individual.id) ? opened.person.individual.id : null;
   const title = people ? `People not in SRP (${people.length})` : 'People not in SRP';
 
+  // The row's dot (red, yellow), the same in the opened person's header; its words are its hover and accessible label.
+  const statusDot = (p: AdminPerson) => p.srpStatus && <PersonStatusDot status={p.srpStatus} label={srpStatusLabel(p.srpStatus, p.srpStatusReason)} />;
+
   // What the list knows about them, at the top of their opened panel: readable on a phone, where there is no hover.
   const about = (p: AdminPerson) => {
     const note = createdNote(p);
     const tags = adminPersonTags(p);
     return (
       <div className="pd-section" style={{ gap: 4 }}>
-        {p.srpStatus && <div style={{ fontSize: 13, color: '#4a5568' }}>{srpStatusLabel(p.srpStatus, p.srpStatusReason)}</div>}
         {note && <div style={{ fontSize: 13, color: '#4a5568' }}>{note}</div>}
         {tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map(t => <span key={t} style={TAG}>{t}</span>)}</div>}
         {p.deleteRefusal && <div style={{ fontSize: 13, color: '#718096' }}>{deleteRefusalText(p.deleteRefusal)}</div>}
@@ -109,7 +111,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
     return (
       <>
         <PersonIconRow onOpen={() => opened.open(p.individual)}
-          name={<>{name}{p.srpStatus && <PersonStatusDot status={p.srpStatus} label={srpStatusLabel(p.srpStatus, p.srpStatusReason)} />}</>}
+          name={<>{name}{statusDot(p)}</>}
           after={p.placePath.at(-1)}
           icons={<>
             {/* Always tappable: when they can't be sent yet, the tap says why. */}
@@ -170,7 +172,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
           <PeopleListScroll openKey={openId} openReady={opened.ready}>
             {shown.map(p => (
               <div key={p.individual.id} data-list-open={openId === p.individual.id ? '' : undefined} style={{ borderBottom: '1px solid #f7fafc', padding: '2px 0' }}>
-                {openId === p.individual.id ? opened.panel(about(p)) : row(p)}
+                {openId === p.individual.id ? opened.panel(about(p), statusDot(p)) : row(p)}
               </div>
             ))}
             {shown.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}

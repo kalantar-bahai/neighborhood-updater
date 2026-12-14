@@ -22,8 +22,9 @@ export type DetailsState = { status: 'loading' } | { status: 'error'; error: str
 // The name is PersonName (#371): its SRP dot and Archived tag, the same as in every list. inSrp is required, so no
 // screen leaves the dot out; null only while it isn't known yet (a popup still loading). nameExtra is the screen's own.
 // neighborhood: their home nucleus, under Address (Q191); none when they have no nucleus.
-export function PersonPanel({ name, inSrp, archived = false, neighborhood = null, nameExtra, details, action, onHeaderClick, children }: {
-  name: string; inSrp: boolean | null; archived?: boolean; neighborhood?: string | null; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode;
+// dot: a screen's own status dot in place of the green or red one (Admin → People not in SRP: yellow while on its way).
+export function PersonPanel({ name, inSrp, archived = false, neighborhood = null, nameExtra, details, action, onHeaderClick, children, dot }: {
+  name: string; inSrp: boolean | null; archived?: boolean; neighborhood?: string | null; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode; dot?: React.ReactNode;
   onHeaderClick?: () => void; children?: React.ReactNode;
 }) {
   const summary = details?.status === 'ready' ? details.view.summary : null;
@@ -32,7 +33,7 @@ export function PersonPanel({ name, inSrp, archived = false, neighborhood = null
       <div className={`pd-header${onHeaderClick ? ' pd-header-sticky' : ''}`} onClick={onHeaderClick}>
         <div className="pd-avatar" aria-hidden="true">{initials(name)}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
-          <div className="pd-name">{inSrp === null ? name : <PersonName name={name} inSrp={inSrp} archived={archived} />}{nameExtra}</div>
+          <div className="pd-name">{dot ? <>{name}{dot}</> : inSrp === null ? name : <PersonName name={name} inSrp={inSrp} archived={archived} />}{nameExtra}</div>
           {summary && <div className="pd-summary">{summary}</div>}
         </div>
         {action}

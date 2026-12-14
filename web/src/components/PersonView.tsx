@@ -46,7 +46,7 @@ export const personFromDetails = (d: PersonDetails): PersonBasics => ({
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty, offerAdd = true }: {
+export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty, offerAdd = true, dot }: {
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
@@ -62,6 +62,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   onNotesDirty?: (dirty: boolean) => void;
   // false: no "Add to a nucleus…" here, where the screen has its own way to place them (the People card's Resident tick).
   offerAdd?: boolean;
+  // The screen's own status dot for the header (PersonPanel).
+  dot?: React.ReactNode;
 }) {
   const router = useRouter();
   const canMerge = useCanMerge();
@@ -99,7 +101,7 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   const closeDialog = () => setDialog(null);
   return (
     <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} neighborhood={person.nucleus} nameExtra={nameExtra}
-      details={state} action={action} onHeaderClick={onHeaderClick}>
+      details={state} action={action} onHeaderClick={onHeaderClick} dot={dot}>
       {held?.tone === 'held' && <div style={{ fontSize: 13, color: '#744210' }}>{held.detail}</div>}
       {/* Who hid them, when and why: what tells you whether to unhide (coordinator, #392). */}
       {/* From PersonDetails (cluster-notebook #435), so the card, the popup and Roles say the same. */}

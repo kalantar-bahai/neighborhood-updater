@@ -337,7 +337,8 @@ describe('nextLogCursor and mergeLogPages', () => {
 
 describe('deleting a person not in SRP (#290)', () => {
   test('the dot words for each SRP status', () => {
-    expect(srpStatusLabel('NOT_GOING', null)).toBe('Not going to SRP');
+    // Owner 2026-12-14: "Not going to SRP" read as a decision.
+    expect(srpStatusLabel('NOT_GOING', null)).toBe('Not in SRP');
     expect(srpStatusLabel('SCHEDULED', 'ON_ITS_WAY_TO_SRP')).toBe('Scheduled for SRP: on its way');
     expect(srpStatusLabel('SCHEDULED', 'MAY_BE_IN_SRP')).toBe('Scheduled for SRP: may already be in SRP');
     expect(srpStatusLabel('SCHEDULED', null)).toBe('Scheduled for SRP');

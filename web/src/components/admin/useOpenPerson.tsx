@@ -27,9 +27,9 @@ export function useOpenPerson(cluster: string, onChanged: () => void) {
     setPerson(x => ({ individual, top: isNew, isNew, seq: (x?.seq ?? 0) + 1 }));
     if (isNew) onChanged();
   };
-  // extra: the list's own lines about them, at the top of the panel.
-  const panel = (extra?: React.ReactNode) => person && (
-    <AdminPersonPanel key={`${person.individual.id}:${person.seq}`} cluster={cluster} person={person} isNew={person.isNew} extra={extra}
+  // extra: the list's own lines about them, at the top of the panel. dot: the list's own status dot for its header.
+  const panel = (extra?: React.ReactNode, dot?: React.ReactNode) => person && (
+    <AdminPersonPanel key={`${person.individual.id}:${person.seq}`} cluster={cluster} person={person} isNew={person.isNew} extra={extra} dot={dot}
       onTrack={t => { track.current = t; }} onLoaded={() => setLoadedSeq(person.seq)}
       onClose={changed => { track.current = { changed: false, dirty: false }; setPerson(null); if (changed) onChanged(); }} />
   );

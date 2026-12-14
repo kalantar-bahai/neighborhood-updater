@@ -99,3 +99,14 @@ describe('PersonView, sections', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
+
+// Admin → People not in SRP (owner 2026-12-14): the header can show the list's own status dot (yellow included).
+describe('PersonPanel: a dot of the screen\'s own', () => {
+  test('in place of the green or red one', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PersonPanel } = await import('./PersonPanel');
+    const h = renderToStaticMarkup(<PersonPanel name="Ana Example" inSrp={false} details={null} dot={<span aria-label="Scheduled for SRP: on its way" />} />);
+    expect(h).toContain('aria-label="Scheduled for SRP: on its way"');
+    expect(h).not.toContain('Not linked to SRP');
+  });
+});
