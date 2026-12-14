@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendBlocker, SrpSendPerson } from './clusterNotebook';
-import { addedNote, canCancel, confirmSend, needsSettle, sendLines, sendStep, settleWords, stillGoing } from './srpSend';
+import { addedNote, canCancel, confirmSend, noFamilyName, needsSettle, sendLines, sendStep, settleWords, stillGoing } from './srpSend';
 
 const who = (id: string, first: string, family = 'Example'): PersonSummary => ({ id, firstName: first, familyName: family, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null } as PersonSummary);
 const ana = who('a', 'Ana'), ben = who('b', 'Ben'), cy = who('c', 'Cy');
@@ -20,12 +20,12 @@ describe('sendStep', () => {
   });
   test('details missing: whose and which, each person once; the contact for a household place', () => {
     const s = sendStep(p({ srpSendPeople: [ana, ben], srpSendBlockers: [
-      block('MISSING_SEX', ana), block('MISSING_BIRTHDATE', ana), block('MISSING_FAMILY_NAME', ben),
+      block('MISSING_SEX', ana), block('MISSING_BIRTHDATE', ana), block('MISSING_FIRST_NAME', ben),
       block('MISSING_LOCALITY', ben, [ana]), block('CONTACT_HAS_NO_ADDRESS', ben, [ana]),
     ] }));
     expect(s).toEqual({ kind: 'fix', fixes: [
       { person: ana, needs: ['sex', 'age', 'neighborhood', 'address'], words: 'female or male, birthdate or age, neighborhood, address' },
-      { person: ben, needs: ['familyName'], words: 'family name' },
+      { person: ben, needs: ['firstName'], words: 'first name' },
     ], others: [] });
   });
   test('a possible duplicate: who is already in SRP, and stop', () => {
@@ -99,5 +99,14 @@ describe('the line once it worked', () => {
     const all = ['first_names', 'family_name', 'sex', 'birthdate', 'is_estimated_birthdate', 'locality', 'focus_neighbourhood', 'address', 'telephones', 'emails', 'devotional_host'];
     expect(addedNote(req('CREATED', [one(ana, 'CREATED', { mismatchedFields: all })]))!.mismatches[0].text)
       .toBe('SRP shows a different: first name, family name, sex, birthdate, locality, neighborhood, address, phone, email, devotional host');
+  });
+});
+
+// Owner 2026-12-14: a family name isn't required; the confirm says when someone going has none, so it's a choice.
+describe('noFamilyName', () => {
+  test('anyone going without one (blank counts)', () => {
+    expect(noFamilyName([ana, ben])).toBe(false);
+    expect(noFamilyName([ana, { ...ben, familyName: null }])).toBe(true);
+    expect(noFamilyName([{ ...ana, familyName: '  ' }])).toBe(true);
   });
 });
