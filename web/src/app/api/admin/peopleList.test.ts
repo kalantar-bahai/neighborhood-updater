@@ -33,7 +33,7 @@ describe('admin people-list GET', () => {
     await GET(get('admin/people-list', '?cluster=Testville&noRole=1'));
     expect(cn.adminPeopleList).toHaveBeenCalledWith('Testville', { noRole: true });
   });
-  it('involved and the account state (Test Roles); an unknown state is left out', async () => {
+  it('involved and the account state (Admin → Roles); an unknown state is left out', async () => {
     await GET(get('admin/people-list', '?cluster=Testville&involved=1&accountState=NO_ACCOUNT'));
     expect(cn.adminPeopleList).toHaveBeenCalledWith('Testville', { involved: true, accountState: 'NO_ACCOUNT' });
     await GET(get('admin/people-list', '?cluster=Testville&accountState=BOGUS'));

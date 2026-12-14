@@ -3,7 +3,7 @@ import { canResendOrCancel } from './admin';
 import { anyRoleLabel } from './adminRolesList';
 import { individualDisplayName } from './personName';
 
-// Admin → Test Roles (owner, 2026-12-14): each person's account and invitation, read from the cluster's accounts and
+// Admin → Roles (owner, 2026-12-14): each person's account and invitation, read from the cluster's accounts and
 // invitations and matched to the list's rows by id.
 export type AccessState = { account: AccountInfo | null; invitation: Invitation | null };
 

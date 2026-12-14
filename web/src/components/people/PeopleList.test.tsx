@@ -24,10 +24,11 @@ describe('PeopleList parts', () => {
     expect(renderToStaticMarkup(<PeopleListScroll><div>x</div></PeopleListScroll>)).toContain('overflow-y:auto');
     expect(renderToStaticMarkup(<PeopleListCount>12 of 40 people</PeopleListCount>)).toContain('12 of 40 people');
   });
-  test('the People card and Admin Roles both use them', () => {
-    for (const file of ['../PeopleCard.tsx', '../admin/RolesList.tsx']) {
+  test('the People card and Admin Roles both use them (Admin Roles draws its own rows, with their icons)', () => {
+    const parts = { '../PeopleCard.tsx': ['<PeopleListBar', '<PeopleListRow', '<PeopleListCount', '<PeopleListScroll'], '../admin/RolesList.tsx': ['<PeopleListBar', '<PeopleListCount', '<PeopleListScroll'] };
+    for (const [file, want] of Object.entries(parts)) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8');
-      for (const part of ['<PeopleListBar', '<PeopleListRow', '<PeopleListCount', '<PeopleListScroll']) expect(src, `${file} ${part}`).toContain(part);
+      for (const part of want) expect(src, `${file} ${part}`).toContain(part);
     }
   });
 });

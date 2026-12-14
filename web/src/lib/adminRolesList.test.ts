@@ -70,7 +70,7 @@ describe('relist', () => {
   });
 });
 
-// Test Roles (owner 2026-12-14; cluster-notebook #475).
+// Admin → Roles (owner 2026-12-14; cluster-notebook #475).
 describe('accountFilterOptions', () => {
   test('All, Has account, Invited, No account', () => {
     expect(accountFilterOptions()).toEqual([
@@ -81,17 +81,14 @@ describe('accountFilterOptions', () => {
 
 describe('listParams', () => {
   const base = { cluster: 'Testville', query: '', role: 'all', place: 'all', account: 'all' };
-  test('Roles: today\'s list, never involved or an account state', () => {
-    expect(listParams({ ...base, account: 'INVITED' }, false).toString()).toBe('cluster=Testville');
-    expect(listParams({ ...base, query: 'ana', role: 'none', place: 'L1' }, false, 'c2').toString()).toBe('cluster=Testville&search=ana&noRole=1&placeId=L1&after=c2');
-  });
-  test('Test Roles: with no search, only people with a role, an account or an invitation', () => {
-    expect(listParams(base, true).get('involved')).toBe('1');
+  test('with no search, only people with a role, an account or an invitation', () => {
+    expect(listParams(base).toString()).toBe('cluster=Testville&involved=1');
     // "No account" with no search still lists only those with a role or a past invitation (as No account yet did).
-    expect(listParams({ ...base, account: 'NO_ACCOUNT' }, true).toString()).toBe('cluster=Testville&involved=1&accountState=NO_ACCOUNT');
+    expect(listParams({ ...base, account: 'NO_ACCOUNT' }).toString()).toBe('cluster=Testville&involved=1&accountState=NO_ACCOUNT');
   });
-  test('Test Roles: a search reaches everyone (and their emails)', () => {
-    expect(listParams({ ...base, query: 'ada@' }, true).toString()).toBe('cluster=Testville&search=ada%40');
-    expect(listParams({ ...base, query: 'ada@', account: 'HAS_ACCOUNT' }, true).get('involved')).toBeNull();
+  test('a search reaches everyone (and their emails); the filters and the page go with it', () => {
+    expect(listParams({ ...base, query: 'ada@' }).toString()).toBe('cluster=Testville&search=ada%40');
+    expect(listParams({ ...base, query: 'ana', role: 'none', place: 'L1', account: 'HAS_ACCOUNT' }, 'c2').toString())
+      .toBe('cluster=Testville&search=ana&noRole=1&placeId=L1&accountState=HAS_ACCOUNT&after=c2');
   });
 });

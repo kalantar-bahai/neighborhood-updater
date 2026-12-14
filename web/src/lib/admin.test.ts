@@ -1,10 +1,10 @@
 import { describe, test, expect, vi } from 'vitest';
-import { adminPersonLine, adminPersonDetail, accountDetail, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
-  invitationStatusWord, invitationLine, accountLine, accountRemovedNote, accountInvitePerson, activeAccountCount, prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
-  inviteRequestBody, cancelInvitationConfirm, splitInvitations, canResendOrCancel, findAccounts, findPeople, hidesToLift,
+import { adminPersonLine, adminPersonDetail, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
+  prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
+  inviteRequestBody, cancelInvitationConfirm, canResendOrCancel, findPeople, hidesToLift,
   deleteRefusalText, deletePersonConfirm, DELETE_PERSON_MESSAGES, srpStatusLabel,
   logHeadline, logChanges, logRefusal, changeValueText, nextLogCursor, mergeLogPages, createdNote } from './admin';
-import type { AdminPerson, AdminPlace, RoleHolding, Invitation, AccountInfo, PersonDetails, PersonSummary, HiddenPerson, MoveResult, LogEntry } from './clusterNotebook';
+import type { AdminPerson, AdminPlace, RoleHolding, PersonDetails, PersonSummary, HiddenPerson, MoveResult, LogEntry } from './clusterNotebook';
 
 const person = (ageCategory: AdminPerson['ageCategory'], placePath: string[]): AdminPerson => ({
   individual: { id: 'i1', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: null, placeSync: null, inSrp: true },
@@ -92,74 +92,6 @@ describe('lookupIsAdmin', () => {
 
 const summary = (firstName: string, familyName: string): PersonSummary =>
   ({ id: 'x', firstName, familyName, middleNames: null, nickname: null, place: null, placeSync: null, inSrp: true });
-const invitation = (o: Partial<Invitation> = {}): Invitation => ({
-  id: 'inv1', individual: summary('Ana', 'Lopez'), email: 'ana@example.org', role: 'CSO',
-  entity: { id: 'e1', name: 'NC-215 Triangle', type: 'cluster' }, status: 'PENDING',
-  invitedBy: summary('Ben', 'Okafor'), createdAt: '2026-11-24T10:00:00Z', expiresAt: '2026-12-24T10:00:00Z',
-  acceptedAt: null, replacedBy: null, ...o,
-});
-const account = (o: Partial<AccountInfo> = {}): AccountInfo => ({
-  individual: summary('Ana', 'Lopez'), email: 'ana@example.org', provider: 'google',
-  createdAt: '2026-11-24T10:00:00Z', lastSeenAt: '2026-11-25T08:00:00Z', disabledAt: null, ...o,
-});
-
-describe('invitationStatusWord', () => {
-  test('words', () => {
-    expect(invitationStatusWord('PENDING')).toBe('pending');
-    expect(invitationStatusWord('ACCEPTED')).toBe('accepted');
-    expect(invitationStatusWord('EXPIRED')).toBe('expired');
-    expect(invitationStatusWord('REVOKED')).toBe('cancelled');
-    // Resent: the old row is revoked and points to the new invitation.
-    expect(invitationStatusWord('REVOKED', 'inv-2')).toBe('replaced by a new invitation');
-    expect(invitationStatusWord('EXPIRED', null)).toBe('expired');
-  });
-});
-
-describe('invitationLine', () => {
-  test('full line', () => {
-    expect(invitationLine(invitation())).toBe('Ana Lopez · ana@example.org · CSO at NC-215 Triangle · invited by Ben Okafor 2026-11-24 · expires 2026-12-24');
-  });
-  test('no role', () => {
-    expect(invitationLine(invitation({ role: null, entity: null }))).toBe('Ana Lopez · ana@example.org · invited by Ben Okafor 2026-11-24 · expires 2026-12-24');
-  });
-  test('role without entity', () => {
-    expect(invitationLine(invitation({ entity: null }))).toBe('Ana Lopez · ana@example.org · CSO · invited by Ben Okafor 2026-11-24 · expires 2026-12-24');
-  });
-  test('unknown inviter', () => {
-    expect(invitationLine(invitation({ invitedBy: null }))).toBe('Ana Lopez · ana@example.org · CSO at NC-215 Triangle · expires 2026-12-24');
-  });
-});
-
-describe('accountLine and accountRemovedNote', () => {
-  test('full line', () => {
-    expect(accountLine(account())).toBe('Ana Lopez · ana@example.org · since 2026-11-24 · last seen 2026-11-25');
-  });
-  test('never seen', () => {
-    expect(accountLine(account({ lastSeenAt: null }))).toBe('Ana Lopez · ana@example.org · since 2026-11-24 · never seen');
-  });
-  test('omits a null email', () => {
-    expect(accountLine(account({ email: null }))).toBe('Ana Lopez · since 2026-11-24 · last seen 2026-11-25');
-  });
-  test('removed note', () => {
-    expect(accountRemovedNote(account({ disabledAt: '2026-11-26T09:00:00Z' }))).toBe('access removed 2026-11-26');
-    expect(accountRemovedNote(account())).toBeNull();
-  });
-  test('active count skips removed logins', () => {
-    expect(activeAccountCount([])).toBe(0);
-    expect(activeAccountCount([account(), account({ disabledAt: '2026-11-26T09:00:00Z' }), account()])).toBe(2);
-  });
-});
-
-describe('accountInvitePerson', () => {
-  test('hands a removed account to the Invite card as a person without access', () => {
-    const a = account({ disabledAt: '2026-11-26T09:00:00Z' });
-    expect(accountInvitePerson(a)).toEqual({
-      individual: a.individual, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null,
-      accessRemovedAt: '2026-11-26T09:00:00Z',
-    });
-  });
-});
-
 describe('prefillEmail', () => {
   const details = (emails: string[]): PersonDetails => ({
     individual: summary('Ana', 'Lopez'), estimatedAge: null, isRegistered: null, registrationDate: null,
@@ -265,43 +197,6 @@ describe('canResendOrCancel', () => {
     expect(canResendOrCancel('EXPIRED')).toBe(true);
     expect(canResendOrCancel('ACCEPTED')).toBe(false);
     expect(canResendOrCancel('REVOKED')).toBe(false);
-  });
-});
-
-describe('splitInvitations', () => {
-  test('pending soonest-expiring first; past newest first', () => {
-    const a = invitation({ id: 'a', status: 'PENDING', expiresAt: '2026-12-30T00:00:00Z' });
-    const b = invitation({ id: 'b', status: 'PENDING', expiresAt: '2026-12-01T00:00:00Z' });
-    const c = invitation({ id: 'c', status: 'ACCEPTED', createdAt: '2026-11-01T00:00:00Z' });
-    const d = invitation({ id: 'd', status: 'REVOKED', createdAt: '2026-11-20T00:00:00Z' });
-    const e = invitation({ id: 'e', status: 'EXPIRED', createdAt: '2026-10-01T00:00:00Z' });
-    const { pending, past } = splitInvitations([c, a, d, b, e]);
-    expect(pending.map(i => i.id)).toEqual(['b', 'a']);
-    expect(past.map(i => i.id)).toEqual(['d', 'c', 'e']);
-  });
-  test('empty', () => {
-    expect(splitInvitations([])).toEqual({ pending: [], past: [] });
-  });
-});
-
-describe('findAccounts', () => {
-  const ana = account();
-  const ben = account({ individual: summary('Ben', 'Okafor'), email: 'ben@example.org' });
-  const cy = account({ individual: summary('Cy', 'Adams'), email: null, disabledAt: '2026-11-26T09:00:00Z' });
-  test('matches every word against name or email, ignoring case', () => {
-    expect(findAccounts([ana, ben, cy], 'OKA').shown).toEqual([ben]);
-    expect(findAccounts([ana, ben, cy], 'ana example').shown).toEqual([ana]);
-    expect(findAccounts([ana, ben, cy], 'ben lopez').shown).toEqual([]);
-  });
-  test('empty search lists everyone, active first, then by name', () => {
-    expect(findAccounts([cy, ben, ana], '  ').shown).toEqual([ana, ben, cy]);
-  });
-  test('caps the list and reports how many matched', () => {
-    const many = Array.from({ length: 30 }, (_, n) => account({ individual: summary(`P${String(n).padStart(2, '0')}`, 'Test') }));
-    const r = findAccounts(many, '', 20);
-    expect(r.shown).toHaveLength(20);
-    expect(r.matched).toBe(30);
-    expect(r.shown[0].individual.firstName).toBe('P00');
   });
 });
 
@@ -475,8 +370,5 @@ describe('the name split from the rest, so the name is drawn with its SRP dot (#
   test('adminPersonDetail: age and place, without the name', () => {
     expect(adminPersonDetail(person('ADULT', ['NC-215 Triangle', 'Chapel Hill']))).toBe('Adult · NC-215 Triangle › Chapel Hill');
     expect(adminPersonDetail(person(null, []))).toBe('');
-  });
-  test('accountDetail: email and dates, without the name', () => {
-    expect(accountDetail(account())).toBe('ana@example.org · since 2026-11-24 · last seen 2026-11-25');
   });
 });

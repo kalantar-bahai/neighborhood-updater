@@ -5,7 +5,7 @@ import type { RoleHolding } from './clusterNotebook';
 
 const person = (id: string): PersonSummary => ({ id, firstName: 'Ada', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null, placeSync: null } as PersonSummary);
 const account = (id: string, a: Partial<AccountInfo> = {}): AccountInfo => ({
-  individual: person(id), email: 'ada@example.com', provider: 'google', createdAt: '2026-11-02T10:00:00Z', lastSeenAt: '2026-12-10T09:00:00Z', disabledAt: null, ...a,
+  individual: person(id), email: 'ada@example.com', createdAt: '2026-11-02T10:00:00Z', lastSeenAt: '2026-12-10T09:00:00Z', disabledAt: null, ...a,
 });
 const invitation = (id: string, who: string, i: Partial<Invitation> = {}): Invitation => ({
   id, individual: person(who), email: 'ada@example.org', role: null, entity: null, status: 'PENDING', invitedBy: null,

@@ -3,8 +3,8 @@ import type { CSSProperties } from 'react';
 
 const PLAIN: CSSProperties = { borderRadius: 6, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#4a5568' };
 
-// Buttons: the compact one (Roles, Hidden people); 44px tall (Invite, No account yet); 44px tall and wider, for
-// row buttons that are easy to hit on a phone (Accounts, Log, People not in SRP); and the small "Change".
+// Buttons: the compact one (Roles, Hidden people); 44px tall (the invite form); 44px tall and wider, for
+// row buttons that are easy to hit on a phone (Remove access, Log, People not in SRP); and the small "Change".
 export const BTN: CSSProperties = { fontSize: 13, padding: '4px 10px', ...PLAIN };
 export const TALL_BTN: CSSProperties = { fontSize: 13, padding: '4px 10px', minHeight: 44, ...PLAIN };
 export const ROW_BTN: CSSProperties = { fontSize: 13, padding: '4px 12px', minHeight: 44, ...PLAIN };

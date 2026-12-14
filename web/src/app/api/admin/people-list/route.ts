@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     if (q.get('noRole') === '1') f.noRole = true;
     if (q.get('placeId')) f.placeId = q.get('placeId')!;
     if (q.get('after')) f.after = q.get('after')!;
-    // Test Roles: people with a role, an account or an invitation; and one account state.
+    // People with a role, an account or an invitation; and one account state.
     if (q.get('involved') === '1') f.involved = true;
     const state = q.get('accountState');
     if (state && (ACCOUNT_STATES as readonly string[]).includes(state)) f.accountState = state as AccountState;

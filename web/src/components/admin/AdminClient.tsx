@@ -1,16 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import AppHeader from '../AppHeader';
 import RolesCard from './RolesCard';
-import TestRolesCard from './TestRolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
 import SrpMissingCard from './SrpMissingCard';
 import SrpReadsCard from './SrpReadsCard';
-import InviteCard, { type InviteHandle } from './InviteCard';
-import NoAccountCard from './NoAccountCard';
-import AccountsCard from './AccountsCard';
 import LogCard from './LogCard';
 import AddressesCard from './AddressesCard';
 import ItemsCard from './ItemsCard';
@@ -38,12 +34,6 @@ export default function AdminClient() {
   // its own and starts closed. A closed cluster's cards unmount, which clears any picked person or open form.
   const [openClusters, setOpenClusters] = useState<Set<string>>(new Set());
 
-  // Each cluster's Invite card, so Invite… on the No account yet card can fill it in; and a counter per cluster that
-  // goes up when an invitation is sent, so the No account yet card re-reads.
-  const inviteRefs = useRef(new Map<string, InviteHandle | null>());
-  const [versions, setVersions] = useState<Record<string, number>>({});
-  const bump = (name: string) => setVersions(v => ({ ...v, [name]: (v[name] ?? 0) + 1 }));
-
   useEffect(() => {
     fetch('/api/admin/clusters')
       .then(async r => {
@@ -52,7 +42,7 @@ export default function AdminClient() {
         if (!r.ok || data.error) { setState({ kind: 'error', message: data.error || 'Failed to load.' }); return; }
         const clusters: AdminCluster[] = data.clusters;
         if (clusters.length === 0) { setState({ kind: 'denied' }); return; }
-        // me is null when cluster-notebook couldn't say who the caller is; the Accounts card then can't spot their own row.
+        // me is null when cluster-notebook couldn't say who the caller is; the Roles card then can't spot their own row.
         setState({ kind: 'ready', clusters, me: data.me ?? null, canMerge: data.canMergePeople === true });
       })
       .catch(() => setState({ kind: 'error', message: 'Failed to load. Please refresh.' }));
@@ -84,7 +74,7 @@ export default function AdminClient() {
   const single = state.clusters.length === 1;
   return (
     <>
-    <Header sub="Invitations, accounts, roles, items and hidden people" />
+    <Header sub="Roles, items and hidden people" />
     <div className="picker-container" style={{ paddingBottom: 40 }}>
       {state.canMerge && (
         <button type="button" onClick={goMerge}
@@ -104,14 +94,7 @@ export default function AdminClient() {
             {/* Cards are keyed by cluster, so each cluster has its own. */}
             {isOpen && (
               <div className="cluster-rows open" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6, marginBottom: 16 }}>
-                {/* On trial (owner, 2026-12-14): the four cards after it in one list. */}
-                <TestRolesCard key={`testroles:${c.name}`} cluster={c.name} me={state.me} />
-                <InviteCard key={`invite:${c.name}`} cluster={c.name} ref={h => { inviteRefs.current.set(c.name, h); }} onInvitationsChanged={() => bump(c.name)} />
-                <NoAccountCard key={`noaccount:${c.name}`} cluster={c.name} version={versions[c.name] ?? 0}
-                  onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />
-                <AccountsCard key={`accounts:${c.name}`} cluster={c.name} me={state.me}
-                  onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />
-                <RolesCard key={`roles:${c.name}`} cluster={c.name} />
+                <RolesCard key={`roles:${c.name}`} cluster={c.name} me={state.me} />
                 <ItemsCard key={`items:${c.name}`} cluster={c.name} />
                 <AddressesCard key={`addresses:${c.name}`} cluster={c.name} />
                 <HiddenCard key={`hidden:${c.name}`} cluster={c.name} />

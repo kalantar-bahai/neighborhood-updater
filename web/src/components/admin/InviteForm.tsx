@@ -14,7 +14,7 @@ const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#4a5
 type Outcome = { text: string; offerReplace: boolean } | null;
 
 // The invite form for one person: email (their first SRP email to start with), an optional role, days to expiry
-// (shared by the Invite card and Test Roles). The caller keys it by person, so a new person starts afresh. `roles` is
+// (Admin → Roles). The caller keys it by person, so a new person starts afresh. `roles` is
 // what the person already holds (an invitation never removes them). onSending reports a send in flight; onSent the
 // email it went to. The login email is shown and sent only here; it is never written anywhere else.
 export default function InviteForm({ cluster, person, onSending, onSent }: {
