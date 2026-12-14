@@ -19,7 +19,7 @@ const NEEDS: Record<string, SrpNeed> = {
   MISSING_LOCALITY: 'neighborhood', CONTACT_HAS_NO_ADDRESS: 'address',
 };
 const NEED_WORDS: Record<SrpNeed, string> = {
-  firstName: 'first name', familyName: 'family name', sex: 'female or male', age: 'birthdate', neighborhood: 'neighborhood', address: 'address',
+  firstName: 'first name', familyName: 'family name', sex: 'female or male', age: 'birthdate or age', neighborhood: 'neighborhood', address: 'address',
 };
 const OPEN = ['WAITING', 'SENDING', 'OUTCOME_UNKNOWN'];
 
@@ -56,8 +56,9 @@ const STATUS_WORDS: Record<SrpSendPersonStatus, string> = {
   OUTCOME_UNKNOWN: 'not known yet', NOT_CREATED: 'not in SRP', CANCELLED: 'cancelled',
 };
 // One line per person in the request: who, and where they are (with SRP's or the app's reason, if any).
+// An unknown outcome is in our words only: the server's message for it names an error type.
 export function sendLines(send: SrpPersonSend): string[] {
-  return send.people.map(x => `${individualDisplayName(x.individual)}: ${STATUS_WORDS[x.status] ?? x.status}${x.message ? ` · ${x.message}` : ''}`);
+  return send.people.map(x => `${individualDisplayName(x.individual)}: ${STATUS_WORDS[x.status] ?? x.status}${x.message && x.status !== 'OUTCOME_UNKNOWN' ? ` · ${x.message}` : ''}`);
 }
 export const canCancel = (send: SrpPersonSend) => send.status === 'WAITING';
 // An Administrator says they were not created, after looking in SRP.
@@ -74,3 +75,27 @@ export const SEND_REFUSALS: Partial<Record<string, string>> = {
   NOT_WAITING: 'It is already being sent, so it can no longer be cancelled.',
   NOT_UNKNOWN: 'That is already settled.',
 };
+
+// Settling an unknown outcome could lead to a duplicate in SRP: say what to do first, then ask once more.
+export const settleWords = (who: PersonSummary) => ({
+  hint: `SRP didn't answer clearly. Look for ${individualDisplayName(who)} in SRP.`,
+  ask: 'Not in SRP? They can then be sent again.',
+});
+
+// While a request is waiting or being sent, it is read again every few seconds (until it finishes or closes).
+export const stillGoing = (send: SrpPersonSend | null) => send !== null && (send.status === 'WAITING' || send.status === 'SENDING');
+
+// The line above the list once someone was created (they leave the list, so nothing else would say it worked), and
+// what SRP shows differently for each, so it can be checked against SRP.
+const FIELD_WORDS: Record<string, string> = {
+  firstName: 'first name', familyName: 'family name', middleNames: 'middle names', sex: 'sex', birthdate: 'birthdate', address: 'address',
+};
+export function addedNote(send: SrpPersonSend): { text: string; mismatches: { person: PersonSummary; text: string }[] } | null {
+  const made = send.people.filter(x => x.status === 'CREATED');
+  if (made.length === 0) return null;
+  return {
+    text: `Added ${names(made.map(x => x.individual))} to SRP.`,
+    mismatches: made.filter(x => x.mismatchedFields.length > 0)
+      .map(x => ({ person: x.individual, text: `SRP shows a different: ${x.mismatchedFields.map(f => FIELD_WORDS[f] ?? f).join(', ')}` })),
+  };
+}

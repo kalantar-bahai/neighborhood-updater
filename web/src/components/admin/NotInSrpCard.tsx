@@ -1,7 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { AdminPerson } from '@/lib/clusterNotebook';
+import type { AdminPerson, PersonSummary, SrpPersonSend } from '@/lib/clusterNotebook';
+import { addedNote } from '@/lib/srpSend';
+import { PersonPopup } from '../PersonPopup';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { adminPersonTags, createdNote, deletePersonConfirm, deleteRefusalText, findPeople, srpStatusLabel } from '@/lib/admin';
 import { individualDisplayName } from '@/lib/personName';
@@ -13,9 +15,7 @@ import ArchiveConfirm from './ArchiveConfirm';
 import { ICON_SVG, IconButton, PersonIconRow } from './RowIcons';
 import { useOpenPerson } from './useOpenPerson';
 import SrpSendPanel from './SrpSendPanel';
-import { ROW_BTN, TAG } from './styles';
-
-const DANGER: React.CSSProperties = { ...ROW_BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' };
+import { ROW_BTN, SMALL_ACTION, SMALL_DANGER, TAG } from './styles';
 
 const ARCHIVE = <svg {...ICON_SVG}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" /><path d="M10 13h4" /></svg>;
 const DELETE = <svg {...ICON_SVG}><path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></svg>;
@@ -43,6 +43,11 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
   const [archivedNote, setArchivedNote] = useState('');
   // The row whose Add to SRP step is open (owner 2026-12-14): what stands in the way, or the confirm, then progress.
   const [sending, setSending] = useState<string | null>(null);
+  // Once someone is added they leave the list, so a line above it says so, with what SRP shows differently (the owner
+  // checks the first against SRP). looking: a name in that line, opened.
+  const [added, setAdded] = useState<ReturnType<typeof addedNote>>(null);
+  const [looking, setLooking] = useState<PersonSummary | null>(null);
+  const finished = (send: SrpPersonSend) => { const n = addedNote(send); if (n) setAdded(n); };
 
   // Latest read; an older read never overwrites a newer one.
   const readSeq = useRef(0);
@@ -90,7 +95,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
         {note && <div style={{ fontSize: 13, color: '#4a5568' }}>{note}</div>}
         {tags.length > 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags.map(t => <span key={t} style={TAG}>{t}</span>)}</div>}
         {p.deleteRefusal && <div style={{ fontSize: 13, color: '#718096' }}>{deleteRefusalText(p.deleteRefusal)}</div>}
-        <SrpSendPanel cluster={cluster} individualId={p.individual.id} mode="state" onChanged={() => void load()} />
+        <SrpSendPanel cluster={cluster} individualId={p.individual.id} mode="state" onChanged={() => void load()} onFinished={finished} />
       </div>
     );
   };
@@ -121,14 +126,14 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
             <div style={{ fontWeight: 600 }}>{question}</div>
             <div style={{ fontSize: 13, color: '#4a5568' }}>{detail}</div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" disabled={busy} onClick={() => setConfirming(null)} style={ROW_BTN}>Cancel</button>
-              <button type="button" disabled={busy} onClick={() => void remove(id)} style={{ ...DANGER, opacity: busy ? 0.5 : 1 }}>{busy ? 'Deleting…' : 'Delete'}</button>
+              <button type="button" disabled={busy} onClick={() => setConfirming(null)} style={SMALL_ACTION}>Cancel</button>
+              <button type="button" disabled={busy} onClick={() => void remove(id)} style={{ ...SMALL_DANGER, opacity: busy ? 0.5 : 1 }}>{busy ? 'Deleting…' : 'Delete'}</button>
             </div>
           </div>
         )}
-        {sending === id && <SrpSendPanel cluster={cluster} individualId={id} mode="step" onChanged={() => void load()} onClose={() => setSending(null)} />}
+        {sending === id && <SrpSendPanel cluster={cluster} individualId={id} mode="step" onChanged={() => void load()} onClose={() => setSending(null)} onFinished={finished} />}
         {archiving === id && (
-          <ArchiveConfirm individualId={id} name={name} household={p.individual.household} onCancel={() => setArchiving(null)}
+          <ArchiveConfirm compact individualId={id} name={name} household={p.individual.household} onCancel={() => setArchiving(null)}
             onDone={note => { setArchiving(null); setArchivedNote(note ?? ''); void load(); }} />
         )}
         {rowErrors[id] && <div style={{ color: '#c53030', fontSize: 13 }}>{rowErrors[id]}</div>}
@@ -145,6 +150,17 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
         </div>
       )}
       {archivedNote && <div role="status" style={{ fontSize: 13, color: '#4a5568', marginBottom: 6 }}>{archivedNote}</div>}
+      {added && (
+        <div role="status" style={{ fontSize: 13, color: '#4a5568', marginBottom: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span>{added.text}</span>
+          {added.mismatches.map(m => (
+            <span key={m.person.id}>
+              <button type="button" onClick={() => setLooking(m.person)} style={{ background: 'none', border: 'none', padding: 0, color: '#2b6cb0', fontSize: 13, cursor: 'pointer' }}>{individualDisplayName(m.person)}</button>: {m.text}
+            </span>
+          ))}
+        </div>
+      )}
+      {looking && <PersonPopup person={{ id: looking.id, name: individualDisplayName(looking), nucleus: null, householdSize: 1, inSrp: true }} onClose={() => setLooking(null)} />}
       {!people && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
       {people && people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No one here is missing from SRP.</div>}
       {people && people.length > 0 && (

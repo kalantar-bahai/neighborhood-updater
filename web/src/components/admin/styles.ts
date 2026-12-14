@@ -15,3 +15,9 @@ export const BLUE: CSSProperties = { background: '#3182ce', color: 'white', bord
 
 export const INPUT: CSSProperties = { width: '100%', boxSizing: 'border-box', fontSize: 16, padding: '6px 8px', border: '1px solid #a0aec0', borderRadius: 6 };
 export const TAG: CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' };
+
+// Small buttons inside a row's step or confirm (People not in SRP; owner 2026-12-14: no giant buttons): one line, normal
+// text, about 32px high. CLOSE_X: the small × at a panel's top right, in place of a Close button.
+export const SMALL_ACTION: CSSProperties = { fontSize: 14, height: 32, padding: '0 10px', whiteSpace: 'nowrap', ...PLAIN };
+export const SMALL_DANGER: CSSProperties = { ...SMALL_ACTION, background: '#c53030', color: 'white', border: '1px solid #c53030' };
+export const CLOSE_X: CSSProperties = { position: 'absolute', top: 4, right: 4, width: 32, height: 32, border: 'none', background: 'none', color: '#718096', fontSize: 18, cursor: 'pointer', lineHeight: 1 };

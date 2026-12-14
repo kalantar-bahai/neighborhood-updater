@@ -26,7 +26,7 @@ describe('People not in SRP', () => {
   });
   test('the confirm steps are kept: Delete asks inline, Archive uses ArchiveConfirm', () => {
     expect(card).toContain('deletePersonConfirm(name)');
-    expect(card).toContain('<ArchiveConfirm individualId={id}');
+    expect(card).toContain('<ArchiveConfirm compact individualId={id}');
   });
   test('closed at first', () => expect(card).toMatch(/const \[open, setOpen\] = useState\(false\);/));
 });
@@ -72,4 +72,32 @@ describe('People not in SRP: Add to SRP', () => {
     expect(panel).toContain('setRefused(error);');
     expect(panel).toContain("{(refused || error) && <div role=\"alert\"");
   });
+  // Review of #454 (coordinator 2026-12-14).
+  test('small buttons and an × instead of Close; the confirms too', () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).not.toMatch(/ROW_BTN|>Close</);
+    expect(panel).toContain('aria-label="Close" title="Close" onClick={onClose} style={CLOSE_X}>×</button>');
+    expect(card).toContain("style={SMALL_ACTION}>Cancel</button>");
+    expect(src('./ArchiveConfirm.tsx')).toContain("style={compact ? SMALL_ACTION : ROW_BTN}>Cancel</button>");
+  });
+  test('settling: what to do first, then asked once more', () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).toContain('onClick={() => setSettling(x.individual.id)} style={SMALL_ACTION}>Not in SRP…</button>');
+    expect(panel).toContain("onClick={() => { setSettling(null); void act('settle', x.individual.id); }}");
+    expect(panel.indexOf('{words.hint}')).toBeGreaterThan(0);
+    expect(panel.indexOf('{words.ask}')).toBeGreaterThan(0);
+  });
+  test('on its way: read again every few seconds until it finishes or closes; then the list, and who was added', () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).toContain('const t = setTimeout(() => setReads(n => n + 1), POLL_MS);');
+    expect(panel).toContain('return () => clearTimeout(t);');
+    expect(panel).toContain('if (wasGoing.current && !stillGoing(send)) { if (send) onFinished?.(send); onChanged(); }');
+    expect(card).toContain('const finished = (send: SrpPersonSend) => { const n = addedNote(send); if (n) setAdded(n); };');
+    expect(card).toContain('{added.text}');
+    expect(card).toContain('onClick={() => setLooking(m.person)}');
+  });
+  test('a duplicate: merge instead', () => {
+    expect(src('./SrpSendPanel.tsx')).toContain('If this is the same person, merge them instead.');
+  });
 });
+

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendBlocker, SrpSendPerson } from './clusterNotebook';
-import { canCancel, confirmSend, needsSettle, sendLines, sendStep } from './srpSend';
+import { addedNote, canCancel, confirmSend, needsSettle, sendLines, sendStep, settleWords, stillGoing } from './srpSend';
 
 const who = (id: string, first: string, family = 'Example'): PersonSummary => ({ id, firstName: first, familyName: family, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null } as PersonSummary);
 const ana = who('a', 'Ana'), ben = who('b', 'Ben'), cy = who('c', 'Cy');
@@ -24,7 +24,7 @@ describe('sendStep', () => {
       block('MISSING_LOCALITY', ben, [ana]), block('CONTACT_HAS_NO_ADDRESS', ben, [ana]),
     ] }));
     expect(s).toEqual({ kind: 'fix', fixes: [
-      { person: ana, needs: ['sex', 'age', 'neighborhood', 'address'], words: 'female or male, birthdate, neighborhood, address' },
+      { person: ana, needs: ['sex', 'age', 'neighborhood', 'address'], words: 'female or male, birthdate or age, neighborhood, address' },
       { person: ben, needs: ['familyName'], words: 'family name' },
     ], others: [] });
   });
@@ -62,5 +62,37 @@ describe('the request in words', () => {
     expect(needsSettle(one(ana, 'OUTCOME_UNKNOWN', { lookupsLeft: false }))).toBe(true);
     expect(needsSettle(one(ana, 'OUTCOME_UNKNOWN'))).toBe(false);
     expect(needsSettle(one(ana, 'CREATED', { lookupsLeft: false }))).toBe(false);
+  });
+});
+
+// Review of #454 (coordinator 2026-12-14).
+describe('settling an unknown outcome', () => {
+  test('say what to do first, then ask once more', () => {
+    expect(settleWords(ana)).toEqual({ hint: "SRP didn't answer clearly. Look for Ana Example in SRP.", ask: 'Not in SRP? They can then be sent again.' });
+  });
+  test('our own words for an unknown outcome, never the server\'s message', () => {
+    const send = req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN', { message: 'SrpTimeout: read timed out' })]);
+    expect(sendLines(send)).toEqual(['Ana Example: not known yet']);
+  });
+});
+
+describe('progress: read again while it is on its way', () => {
+  test('waiting or being sent: keep reading; anything else: stop', () => {
+    expect(stillGoing(req('WAITING', []))).toBe(true);
+    expect(stillGoing(req('SENDING', []))).toBe(true);
+    for (const st of ['CREATED', 'STOPPED', 'OUTCOME_UNKNOWN', 'CANCELLED'] as const) expect(stillGoing(req(st, []))).toBe(false);
+    expect(stillGoing(null)).toBe(false);
+  });
+});
+
+describe('the line once it worked', () => {
+  test('who was added; nothing when nobody was', () => {
+    expect(addedNote(req('CREATED', [one(ana, 'CREATED'), one(ben, 'CREATED')]))).toEqual({ text: 'Added Ana Example and Ben Example to SRP.', mismatches: [] });
+    expect(addedNote(req('STOPPED', [one(ana, 'CREATED'), one(ben, 'REFUSED')]))!.text).toBe('Added Ana Example to SRP.');
+    expect(addedNote(req('STOPPED', [one(ana, 'REFUSED')]))).toBeNull();
+  });
+  test('what SRP shows differently, by person, in plain words', () => {
+    const n = addedNote(req('CREATED', [one(ana, 'CREATED', { mismatchedFields: ['birthdate', 'address'] }), one(ben, 'CREATED')]));
+    expect(n!.mismatches).toEqual([{ person: ana, text: 'SRP shows a different: birthdate, address' }]);
   });
 });
