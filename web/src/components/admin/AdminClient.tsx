@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import AppHeader from '../AppHeader';
 import RolesCard from './RolesCard';
+import TestRolesCard from './TestRolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
 import SrpMissingCard from './SrpMissingCard';
@@ -103,6 +104,8 @@ export default function AdminClient() {
             {/* Cards are keyed by cluster, so each cluster has its own. */}
             {isOpen && (
               <div className="cluster-rows open" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6, marginBottom: 16 }}>
+                {/* On trial (owner, 2026-12-14): the four cards after it in one list. */}
+                <TestRolesCard key={`testroles:${c.name}`} cluster={c.name} me={state.me} />
                 <InviteCard key={`invite:${c.name}`} cluster={c.name} ref={h => { inviteRefs.current.set(c.name, h); }} onInvitationsChanged={() => bump(c.name)} />
                 <NoAccountCard key={`noaccount:${c.name}`} cluster={c.name} version={versions[c.name] ?? 0}
                   onInvite={p => inviteRefs.current.get(c.name)?.start(p)} />

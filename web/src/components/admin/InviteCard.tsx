@@ -3,26 +3,17 @@
 import { individualDisplayName } from '@/lib/personName';
 import { PersonName } from '../PersonName';
 import { useImperativeHandle, useRef, useState } from 'react';
-import type { AdminPerson, Invitation, RoleHolding } from '@/lib/clusterNotebook';
-import { adminRead, adminWrite } from '@/lib/apiClient';
-import { adminPersonDetail, adminPersonTags, currentRolesLine, canResendOrCancel, cancelInvitationConfirm, invitationLine, invitationStatusWord, inviteRequestBody, prefillEmail, splitInvitations } from '@/lib/admin';
+import type { AdminPerson, Invitation } from '@/lib/clusterNotebook';
+import { adminPersonDetail, adminPersonTags, canResendOrCancel, invitationLine, invitationStatusWord, splitInvitations } from '@/lib/admin';
 import PersonFinder from './PersonFinder';
-import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
+import InviteForm from './InviteForm';
 import CollapsibleCard from '../CollapsibleCard';
 import { useClusterList } from './useClusterList';
-import { BLUE, INPUT, TAG, TALL_BTN as BTN } from './styles';
+import { useInvitationActions } from './useInvitationActions';
+import { TAG, TALL_BTN as BTN } from './styles';
 
-const PRIMARY: React.CSSProperties = { ...BTN, ...BLUE };
-const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#4a5568', display: 'flex', flexDirection: 'column', gap: 4 };
-
-// The invite form for one picked person. `seq` changes on every pick and keys the PlaceRolePicker so it resets.
-// `roles` is what the person already holds (null until loaded); an invitation never removes them.
-type Form = {
-  person: AdminPerson; seq: number; email: string; value: PlaceRole | 'none' | null; days: string;
-  roles: RoleHolding[] | null;
-};
-// An invite error in words; offerReplace after 409 ALREADY_HAS_ACCESS ("{name} already has access.") shows "Replace their login?".
-type Outcome = { text: string; offerReplace: boolean } | null;
+// The person picked for the form; `seq` changes on every pick and keys the form so it starts afresh.
+type Form = { person: AdminPerson; seq: number };
 
 // Invite a person by email, optionally with a role, and list this cluster's invitations (spec: admin page,
 // Invite card). The card is keyed by cluster in AdminClient, so switching cluster remounts it and clears the form.
@@ -37,36 +28,22 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
   // Mirrors `sending` so the imperative start() can read it without stale state.
   const sendingRef = useRef(false);
   const setSendingBoth = (v: boolean) => { sendingRef.current = v; setSending(v); };
-  const [outcome, setOutcome] = useState<Outcome>(null);
   // "Invitation sent to {email}." Kept after the form closes, until the next pick.
   const [sent, setSent] = useState('');
 
   const { list: invitations, loadError, reload } = useClusterList<Invitation>(
     `/api/admin/invitations?cluster=${encodeURIComponent(cluster)}`, 'invitations', "Couldn't load invitations");
-  const [busy, setBusy] = useState<Record<string, 'resend' | 'cancel'>>({});
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+  const { busy, errors: rowErrors, act } = useInvitationActions(cluster, reload, onInvitationsChanged);
   // "Past invitations" (accepted, expired, cancelled) starts collapsed.
   const [showPast, setShowPast] = useState(false);
 
-  // The pick now showing. A details or invite reply for an earlier pick is dropped, so A's email never lands on B.
+  // The pick now showing. A send for an earlier pick only re-reads the lists, so A's outcome never lands on B.
   const pickSeq = useRef(0);
-  // Whether the admin has typed in Email since this pick; the prefill then never overwrites their text.
-  const emailTyped = useRef(false);
 
-  const pick = async (p: AdminPerson) => {
+  const pick = (p: AdminPerson) => {
     const seq = ++pickSeq.current;
-    emailTyped.current = false;
-    // The email is replaced on every pick: empty now, then the person's first SRP email if they have one.
-    setForm({ person: p, seq, email: '', value: 'none', days: '30', roles: null });
-    setOutcome(null); setSent(''); setSendingBoth(false);
-    const { data, error } = await adminRead(`/api/admin/person?id=${encodeURIComponent(p.individual.id)}`, "Couldn't load this person");
-    // On a failure: no prefill and no roles line; the field stays empty and editable.
-    if (pickSeq.current !== seq || error) return;
-    const roles: RoleHolding[] = data.roles ?? [];
-    // The prefill never overwrites what the admin has typed since this pick.
-    setForm(f => f && f.seq === seq
-      ? { ...f, roles, email: emailTyped.current ? f.email : prefillEmail(data.details) }
-      : f);
+    setForm({ person: p, seq });
+    setSent(''); setSendingBoth(false);
   };
 
   // Invite… on another card: open this card, replace any half-filled form with that person (as Change person would), show it.
@@ -74,94 +51,33 @@ export default function InviteCard({ cluster, ref, onInvitationsChanged }: { clu
     start(p: AdminPerson) {
       if (sendingRef.current) return;
       setOpen(true);
-      void pick(p);
+      pick(p);
       rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     },
   }));
 
-  const changePerson = () => { pickSeq.current++; setForm(null); setOutcome(null); setSendingBoth(false); };
+  const changePerson = () => { pickSeq.current++; setForm(null); setSendingBoth(false); };
 
-  // Any edit withdraws a stale "Replace their login?" offer, so a replace always re-sends what the admin last saw.
-  const edit = (patch: Partial<Form>) => { setForm(f => f && { ...f, ...patch }); setOutcome(null); };
-
-  const invite = async (replaceExisting: boolean) => {
-    if (!form || form.value === null || sending) return;
-    const { seq, email } = form;
-    setSendingBoth(true); setOutcome(null); setSent('');
-    const { data, error } = await adminWrite('/api/admin/invitations', 'POST', inviteRequestBody({
-      cluster, individualId: form.person.individual.id, email, value: form.value, expiresInDays: form.days, replaceExisting,
-    }), "Couldn't send the invitation");
-    const failure: Outcome = error ? { text: error, offerReplace: data.code === 'ALREADY_HAS_ACCESS' } : null;
-    // Sent, but the admin has since picked someone else: the form is theirs now, yet the lists must still re-read.
-    if (pickSeq.current !== seq) { if (!failure) { void reload(); onInvitationsChanged?.(); } return; }
-    setSendingBoth(false);
-    if (failure) { setOutcome(failure); return; }
-    pickSeq.current++;
-    setForm(null); setSent(`Invitation sent to ${email.trim()}.`);
+  // Sent, but the admin has since picked someone else: the form is theirs now, yet the lists must still re-read.
+  const sentFor = (seq: number, email: string) => {
+    if (pickSeq.current === seq) { pickSeq.current++; setForm(null); setSent(`Invitation sent to ${email}.`); }
     void reload();
     onInvitationsChanged?.();
   };
 
-  const setBusyFor = (id: string, what: 'resend' | 'cancel' | null) =>
-    setBusy(b => { const n = { ...b }; if (what) n[id] = what; else delete n[id]; return n; });
-  const setErrorFor = (id: string, text: string) =>
-    setRowErrors(e => { const n = { ...e }; if (text) n[id] = text; else delete n[id]; return n; });
-
-  const act = async (i: Invitation, action: 'resend' | 'cancel') => {
-    if (busy[i.id]) return;
-    if (action === 'cancel' && !window.confirm(cancelInvitationConfirm(i.email))) return;
-    setBusyFor(i.id, action); setErrorFor(i.id, '');
-    const { data, error: failure } = await adminWrite('/api/admin/invitations', 'PATCH', { cluster, id: i.id, action },
-      action === 'resend' ? "Couldn't resend the invitation" : "Couldn't cancel the invitation");
-    // NOT_PENDING: it was accepted or cancelled meanwhile, so the list is out of date; re-read it.
-    const reread = !failure || data.code === 'NOT_PENDING';
-    // Resending an expired invitation sends a new one and marks the old one replaced (cluster-notebook, 2026-11-29).
-    const changed = failure ? data.code === 'NOT_PENDING' : action === 'cancel' || i.status === 'EXPIRED';
-    if (failure) setErrorFor(i.id, failure);
-    if (reread) await reload();
-    if (changed) onInvitationsChanged?.();
-    setBusyFor(i.id, null);
-  };
-
-  const formView = (f: Form) => {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <strong><PersonName name={individualDisplayName(f.person.individual)} inSrp={f.person.individual.inSrp} />{adminPersonDetail(f.person) && ` · ${adminPersonDetail(f.person)}`}</strong>
-            {adminPersonTags(f.person).map(t => <span key={t} style={TAG}>{t}</span>)}
-          </span>
-          <button type="button" disabled={sending} onClick={changePerson} style={BTN}>Change person</button>
-        </div>
-        {f.roles && <div style={{ fontSize: 13, color: '#4a5568' }}>{currentRolesLine(f.roles)}</div>}
-        <label style={LABEL}>
-          Email
-          <input type="email" value={f.email} autoComplete="off"
-            onChange={e => { emailTyped.current = true; edit({ email: e.target.value }); }} style={INPUT} />
-        </label>
-        <PlaceRolePicker key={f.seq} cluster={cluster} optional onChange={v => edit({ value: v })} />
-        <label style={LABEL}>
-          Expires in (days)
-          <input type="number" inputMode="numeric" min={1} max={90} value={f.days}
-            onChange={e => edit({ days: e.target.value })} style={{ ...INPUT, width: 120 }} />
-        </label>
-        <div>
-          <button type="button" disabled={f.value === null || sending} onClick={() => invite(false)}
-            style={{ ...PRIMARY, opacity: f.value === null || sending ? 0.5 : 1 }}>
-            {sending ? 'Sending…' : 'Invite'}
-          </button>
-        </div>
-        {outcome && (
-          <div style={{ color: '#c53030', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span>{outcome.text}</span>
-            {outcome.offerReplace && (
-              <button type="button" disabled={sending || f.value === null} onClick={() => invite(true)} style={BTN}>Replace their login?</button>
-            )}
-          </div>
-        )}
+  const formView = (f: Form) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
+        <span style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <strong><PersonName name={individualDisplayName(f.person.individual)} inSrp={f.person.individual.inSrp} />{adminPersonDetail(f.person) && ` · ${adminPersonDetail(f.person)}`}</strong>
+          {adminPersonTags(f.person).map(t => <span key={t} style={TAG}>{t}</span>)}
+        </span>
+        <button type="button" disabled={sending} onClick={changePerson} style={BTN}>Change person</button>
       </div>
-    );
-  };
+      <InviteForm key={f.seq} cluster={cluster} person={f.person}
+        onSending={v => { if (pickSeq.current === f.seq) setSendingBoth(v); }} onSent={email => sentFor(f.seq, email)} />
+    </div>
+  );
 
   const invitationRow = (i: Invitation) => {
     const rowBusy = !!busy[i.id];

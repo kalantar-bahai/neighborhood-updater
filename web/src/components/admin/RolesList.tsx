@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
+import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import { placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
 import { individualDisplayName } from '@/lib/personName';
@@ -18,9 +18,11 @@ type Picked = { individual: PersonSummary };
 const SEARCH_DELAY = 300;
 
 // active: read nothing until the card has been opened. version: goes up when something changed while a person was open;
-// the list is then read again, as many as were loaded, and the scroll put back.
-export default function RolesList({ cluster, hidden, active, version, onPick }: {
-  cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void;
+// the list is then read again, as many as were loaded, and the scroll put back. row: draws each person instead of the
+// plain row (Test Roles), given their roles line.
+export type ListRow = (p: AdminListPerson, ctx: { roles: React.ReactNode }) => React.ReactNode;
+export default function RolesList({ cluster, hidden, active, version, onPick, row }: {
+  cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void; row?: ListRow;
 }) {
   const [role, setRole] = useState('all');
   const [place, setPlace] = useState('all');
@@ -136,12 +138,14 @@ export default function RolesList({ cluster, hidden, active, version, onPick }: 
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
       <PeopleListScroll scrollRef={scroll}>
         {!page && !error && <div style={{ fontSize: 13, color: '#718096' }}>Loading…</div>}
-        {page?.people.map(p => (
-          <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
-            <PeopleListRow name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} onPick={() => pick({ individual: p.individual })}
-              second={p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />} />
-          </div>
-        ))}
+        {page?.people.map(p => {
+          const roles = p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />;
+          return (
+            <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+              {row ? row(p, { roles }) : <PeopleListRow name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} onPick={() => pick({ individual: p.individual })} second={roles} />}
+            </div>
+          );
+        })}
         {page && page.people.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}
         {page?.next && (
           <button type="button" disabled={more} onClick={() => void seeMore()}
