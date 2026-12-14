@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPlace, RoleHolding } from './clusterNotebook';
-import { placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from './adminRolesList';
+import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from './adminRolesList';
 
 // Admin → Roles list (owner, 2026-12-12).
 describe('roleFilterOptions', () => {
@@ -67,5 +67,31 @@ describe('relist', () => {
     expect(relist(true, 60)).toEqual({ reread: true, limit: 60 });
     expect(relist(true, 3)).toEqual({ reread: true, limit: 25 });
     expect(relist(false, 60)).toEqual({ reread: false, limit: 25 });
+  });
+});
+
+// Test Roles (owner 2026-12-14; cluster-notebook #475).
+describe('accountFilterOptions', () => {
+  test('All, Has account, Invited, No account', () => {
+    expect(accountFilterOptions()).toEqual([
+      { key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'INVITED', label: 'Invited' }, { key: 'NO_ACCOUNT', label: 'No account' },
+    ]);
+  });
+});
+
+describe('listParams', () => {
+  const base = { cluster: 'Testville', query: '', role: 'all', place: 'all', account: 'all' };
+  test('Roles: today\'s list, never involved or an account state', () => {
+    expect(listParams({ ...base, account: 'INVITED' }, false).toString()).toBe('cluster=Testville');
+    expect(listParams({ ...base, query: 'ana', role: 'none', place: 'L1' }, false, 'c2').toString()).toBe('cluster=Testville&search=ana&noRole=1&placeId=L1&after=c2');
+  });
+  test('Test Roles: with no search, only people with a role, an account or an invitation', () => {
+    expect(listParams(base, true).get('involved')).toBe('1');
+    // "No account" with no search still lists only those with a role or a past invitation (as No account yet did).
+    expect(listParams({ ...base, account: 'NO_ACCOUNT' }, true).toString()).toBe('cluster=Testville&involved=1&accountState=NO_ACCOUNT');
+  });
+  test('Test Roles: a search reaches everyone (and their emails)', () => {
+    expect(listParams({ ...base, query: 'ada@' }, true).toString()).toBe('cluster=Testville&search=ada%40');
+    expect(listParams({ ...base, query: 'ada@', account: 'HAS_ACCOUNT' }, true).get('involved')).toBeNull();
   });
 });

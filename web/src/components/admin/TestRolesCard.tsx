@@ -40,7 +40,8 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
   // What the open panel reports: changed while open (read the list again on close), a note typed and not saved.
   const track = useRef<PanelTrack>({ changed: false, dirty: false });
 
-  const invitationActions = useInvitationActions(cluster, reloadInvitations);
+  // A cancel, or an expired invitation resent, can move them between account filters: read the list again.
+  const invitationActions = useInvitationActions(cluster, reloadInvitations, relist);
   const removeAccess = useRemoveAccess(cluster, async () => { await reloadAccounts(); relist(); });
 
   // Closing the open person any way at all (their name, another person, a filter or the search): a note typed and not
@@ -127,7 +128,7 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
   return (
     <CollapsibleCard title="Test Roles" open={open} onToggle={() => { setOpen(o => !o); setOpened(true); }} keepBody>
       {(accountsError || invitationsError) && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginBottom: 6 }}>{accountsError || invitationsError}</div>}
-      <RolesList cluster={cluster} hidden={false} active={opened} version={listVersion}
+      <RolesList access cluster={cluster} hidden={false} active={opened} version={listVersion}
         open={person && { id: person.individual.id, top: person.top, panel }} leave={leave}
         // Add person: open them above the list, whether or not their row is loaded.
         onPick={(p, isNew) => openPerson(p.individual, isNew)}

@@ -426,12 +426,20 @@ export async function resolveSrpPersonMissing(individualId: string, outcome: Srp
 export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[] }
 export interface AdminPeopleListPage { people: AdminListPerson[]; total: number; next: string | null; hiddenByFilters: number; roleKeys: string[] }
 // limit: a page (25) by default; more to read again as many as were loaded (1–200).
-export type AdminPeopleListFilters = { search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string; limit?: number };
+// Test Roles (cluster-notebook #475, live 2026-12-14). involved: only people with a current role in the cluster, an
+// account (enabled or removed) or any invitation there (also someone living elsewhere who is only invited). accountState:
+// HAS_ACCOUNT an enabled account; INVITED none, and a pending unexpired invitation; NO_ACCOUNT neither. search also
+// matches login and invitation emails, and a non-blank search finds the invited-only too. Archived people are left out.
+export const ACCOUNT_STATES = ['HAS_ACCOUNT', 'INVITED', 'NO_ACCOUNT'] as const;
+export type AccountState = typeof ACCOUNT_STATES[number];
+export type AdminPeopleListFilters = {
+  search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string; limit?: number; involved?: boolean; accountState?: AccountState;
+};
 export const ADMIN_LIST_PAGE = 25;
 export async function adminPeopleList(clusterName: string, f: AdminPeopleListFilters): Promise<AdminPeopleListPage> {
   const query = `
-    query AdminPeopleList($clusterName: String!, $search: String, $role: String, $noRole: Boolean, $placeId: String, $limit: Int, $after: String) {
-      adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after) {
+    query AdminPeopleList($clusterName: String!, $search: String, $role: String, $noRole: Boolean, $placeId: String, $limit: Int, $after: String, $involved: Boolean, $accountState: AccountState) {
+      adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState) {
         people { individual { ${PERSON_SUMMARY_SELECTION} } placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys
       }
     }

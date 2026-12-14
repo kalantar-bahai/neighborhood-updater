@@ -6,8 +6,9 @@ import { PersonName } from '../PersonName';
 
 export type ListFilter = { label: string; value: string; options: { key: string; label: string; group?: string }[]; onChange: (v: string) => void };
 
-export function PeopleListBar({ filters, search, onSearch, action }: {
-  filters: ListFilter[]; search: string; onSearch: (s: string) => void; action?: React.ReactNode;
+// searchLabel: what the search matches, when more than names (Admin → Test Roles: emails too).
+export function PeopleListBar({ filters, search, onSearch, action, searchLabel = 'Search names' }: {
+  filters: ListFilter[]; search: string; onSearch: (s: string) => void; action?: React.ReactNode; searchLabel?: string;
 }) {
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
@@ -23,7 +24,7 @@ export function PeopleListBar({ filters, search, onSearch, action }: {
           </select>
         );
       })}
-      <input type="search" value={search} onChange={e => onSearch(e.target.value)} placeholder="Search names…" aria-label="Search names" style={{ flex: 1, minWidth: 120 }} />
+      <input type="search" value={search} onChange={e => onSearch(e.target.value)} placeholder={`${searchLabel}…`} aria-label={searchLabel} style={{ flex: 1, minWidth: 120 }} />
       {action}
     </div>
   );

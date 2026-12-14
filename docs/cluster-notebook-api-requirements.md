@@ -1328,6 +1328,15 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
     whom the filters leave out.
   - `roleKeys`: the roles held in the cluster that the caller may see, sorted.
   - NOT_FOUND for an unknown `after` (the app then reads the first page again), or an unknown cluster.
+- Test Roles (owner 2026-12-14; cluster-notebook #475, live as 6d22b35). Optional arguments, combined with the others;
+  total, paging and hiddenByFilters follow them:
+  - `involved: Boolean`: people with a current role in the cluster, an account (enabled or removed), or an invitation of
+    any status there, including someone living elsewhere who is only invited to a place in the cluster (placePath is
+    their own place, roles empty). Every person from `accounts` and `invitations` has a row, except archived people.
+  - `accountState: HAS_ACCOUNT | INVITED | NO_ACCOUNT`: an enabled account; none, with a pending unexpired invitation;
+    neither. Every person is in exactly one.
+  - `search` also matches login and invitation emails, ignoring case. A non-blank search also finds the invited-only.
+  - The app sends `involved` only while the search is blank. The Roles card sends neither.
 - `AdminListPerson { individual, placePath, roles: [RoleHolding] }`. A role's `entity` is null only for Administrator.
   The rows don't carry AdminPerson's other fields, so the list stays a fixed number of queries.
 - One "Added: <text>" note (their #449, live as 5975882; owner 2026-12-13):
