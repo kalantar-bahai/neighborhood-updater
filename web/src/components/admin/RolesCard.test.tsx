@@ -42,12 +42,14 @@ describe('Roles', () => {
 
   // 2: another person, a filter or the search closes the open one the same way as their name: ask, then re-read.
   test('every way of closing the open person asks first and keeps what changed', () => {
-    const t = src('./RolesCard.tsx');
-    const leave = t.slice(t.indexOf('const leave = ()'), t.indexOf('const openPerson'));
+    // The shared open-in-place logic (useOpenPerson), used by Roles and People not in SRP.
+    const t = src('./useOpenPerson.tsx');
+    const leave = t.slice(t.indexOf('const leave = ()'), t.indexOf('const open = '));
     expect(leave).toContain("window.confirm('Discard your changes?')");
-    expect(leave).toContain('if (changed) relist();');
-    expect(t.slice(t.indexOf('const openPerson'), t.indexOf('// Closing a row'))).toContain('if (!leave()) return;');
+    expect(leave).toContain('if (changed) onChanged();');
+    expect(t.slice(t.indexOf('const open = '), t.indexOf('const panel = '))).toContain('if (!leave()) return;');
     expect(t).toContain('onTrack={t => { track.current = t; }}');
+    expect(src('./RolesCard.tsx')).toContain('const opened_ = useOpenPerson(cluster, relist);');
     const list = src('./RolesList.tsx');
     expect(list).toContain('const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (leave()) set(v); };');
     for (const s of ['setRole = guarded(', 'setPlace = guarded(', 'setSearch = guarded(']) expect(list).toContain(s);
