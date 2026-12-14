@@ -4,36 +4,31 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
-import { individualDisplayName } from '@/lib/personName';
-import { PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from '../people/PeopleList';
+import { PeopleListBar, PeopleListCount, PeopleListScroll } from '../people/PeopleList';
 import { AddPersonButton } from '../people/AddPersonButton';
 
 // Admin → Roles: the cluster's people as a list, like a nucleus's People card and built from the same parts
-// (owner, 2026-12-12): Role and Place filters with the name search on top, each person with their roles and where
-// they're held, the total at the bottom, "See more" for the next page. A tap picks them (onPick). The card keeps this
-// mounted while someone is open (hidden), so going back finds the same filters, search and scroll position.
+// (owner, 2026-12-12): Role, Place and Account filters with the search on top, each person drawn by the card (row) with
+// their roles line, the total at the bottom, "See more" for the next page. With no search, only people with a role, an
+// account or an invitation (listParams); a search reaches everyone, and matches emails too.
 // A name nobody matches: "Add “name”…" (Q195), unless the filters hide someone with that name; then say so first.
-type Picked = { individual: PersonSummary };
-// isNew: just made with Add person (the list doesn't have them yet).
 const SEARCH_DELAY = 300;
 
-// active: read nothing until the card has been opened. version: goes up when something changed while a person was open;
-// the list is then read again, as many as were loaded, and the scroll put back. row: draws each person instead of the
-// plain row (Test Roles), given their roles line.
-// open: the person open in the list (Test Roles), shown in place of their row, or above the list when their row isn't
-// loaded (just added, on a later page, or no longer matching). leave: asked before a filter or the search changes while
-// someone is open; false keeps everything as it is. access (Test Roles): the account filter, email search, and with no
-// search only people with a role, an account or an invitation (listParams).
+// active: read nothing until the card has been opened. version: goes up when something changed; the list is then read
+// again, as many as were loaded, keeping its scroll. open: the person open in the list, shown in place of their row, or
+// above the list when their row isn't loaded (just added, on a later page, or no longer matching). leave: asked before
+// a filter or the search changes while someone is open; false keeps everything as it is. onAdded: someone just made
+// with Add person (the list doesn't have them yet).
 export type ListRow = (p: AdminListPerson, ctx: { roles: React.ReactNode }) => React.ReactNode;
-export default function RolesList({ cluster, hidden, active, version, onPick, row, open, leave, access = false }: {
-  cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void; row?: ListRow;
-  open?: { id: string; top: boolean; panel: React.ReactNode } | null; leave?: () => boolean; access?: boolean;
+export default function RolesList({ cluster, active, version, onAdded, row, open, leave }: {
+  cluster: string; active: boolean; version: number; onAdded: (p: { individual: PersonSummary }) => void; row: ListRow;
+  open: { id: string; top: boolean; panel: React.ReactNode } | null; leave: () => boolean;
 }) {
   const [role, setRoleNow] = useState('all');
   const [place, setPlaceNow] = useState('all');
   const [account, setAccountNow] = useState('all');
   const [search, setSearchNow] = useState('');
-  const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (!leave || leave()) set(v); };
+  const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (leave()) set(v); };
   const setRole = guarded(setRoleNow);
   const setPlace = guarded(setPlaceNow);
   const setAccount = guarded(setAccountNow);
@@ -64,7 +59,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
     return () => { live = false; };
   }, [cluster]);
 
-  const params = (after?: string | null) => listParams({ cluster, query, role, place, account }, access, after);
+  const params = (after?: string | null) => listParams({ cluster, query, role, place, account }, after);
   const key = params().toString();
   // How many are loaded, and the version last read, so a re-read after a change asks for as many (relist).
   const loaded = useRef(0);
@@ -78,7 +73,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
     let live = true;
     const again = readVersion.current !== version;
     readVersion.current = version;
-    // A re-read keeps the list where it is now (a shown list; a hidden one keeps what pick() saved).
+    // A re-read keeps the list where it is now (unless the card is closed, which shows nothing).
     if (again && scroll.current && scroll.current.clientHeight > 0) scrollTop.current = scroll.current.scrollTop;
     const { limit } = relist(again, loaded.current);
     void adminRead(`/api/admin/people-list?${key}${again ? `&limit=${limit}` : ''}`, "Couldn't load people").then(({ data, error }) => {
@@ -119,11 +114,8 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
 
   const page = list?.key === key ? list.page : null;
   useEffect(() => { loaded.current = page?.people.length ?? 0; });
-  // The scroll is put back only on the way back from a person: once when the list shows again, and once more when the
-  // re-read after a change arrives. See more leaves it alone; a new filter or search starts at the top (review of #416).
-  useLayoutEffect(() => {
-    if (!hidden && scroll.current) scroll.current.scrollTop = scrollTop.current;
-  }, [hidden]);
+  // A re-read after a change puts the scroll back where it was when it started. See more leaves it alone; a new filter or
+  // search starts at the top (review of #416).
   useLayoutEffect(() => {
     if (!restoreOnData.current) return;
     restoreOnData.current = false;
@@ -136,23 +128,19 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
     scrollTop.current = 0;
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [key]);
-  const pick = (p: Picked, isNew = false) => {
-    scrollTop.current = scroll.current?.scrollTop ?? 0;
-    onPick(p, isNew);
-  };
   // The reason they match comes first in each row (review of #416).
   const first = { role: role !== 'all' && role !== 'none' ? role : undefined, places: place !== 'all' ? placesUnder(places, place) : undefined };
   // Only what the user chose: the involved default is not a filter, so it never alone makes "more match without the filters".
-  const filtered = role !== 'all' || place !== 'all' || (access && account !== 'all');
+  const filtered = role !== 'all' || place !== 'all' || account !== 'all';
   const inPlace = !!open && !open.top && !!page?.people.some(p => p.individual.id === open.id);
   const hiddenByFilters = filtered && query ? page?.hiddenByFilters ?? 0 : 0;
   return (
-    <div style={hidden ? { display: 'none' } : undefined}>
-      <PeopleListBar search={search} onSearch={setSearch} searchLabel={access ? 'Search names or email' : undefined}
+    <div>
+      <PeopleListBar search={search} onSearch={setSearch} searchLabel="Search names or email"
         filters={[
           { label: 'Filter by role', value: role, options: roleFilterOptions(roleKeys), onChange: setRole },
           { label: 'Filter by place', value: place, options: placeFilterOptions(places), onChange: setPlace },
-          ...(access ? [{ label: 'Filter by account', value: account, options: accountFilterOptions(), onChange: setAccount }] : []),
+          { label: 'Filter by account', value: account, options: accountFilterOptions(), onChange: setAccount },
         ]} />
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
       {open && !inPlace && <div style={{ marginBottom: 8 }}>{open.panel}</div>}
@@ -162,7 +150,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
           const roles = p.roles.length > 0 && <RolesLine line={rolesLine(p.roles, first)} />;
           return (
             <div key={p.individual.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
-              {inPlace && open.id === p.individual.id ? open.panel : row ? row(p, { roles }) : <PeopleListRow name={individualDisplayName(p.individual)} inSrp={p.individual.inSrp} onPick={() => pick({ individual: p.individual })} second={roles} />}
+              {inPlace && open.id === p.individual.id ? open.panel : row(p, { roles })}
             </div>
           );
         })}
@@ -177,12 +165,12 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
       {hiddenByFilters > 0 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#4a5568', marginTop: 6 }}>
           <span>{hiddenByFilters === 1 ? '1 more matches' : `${hiddenByFilters} more match`} without the filters.</span>
-          <button type="button" onClick={() => { if (!leave || leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }}
+          <button type="button" onClick={() => { if (leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }}
             style={{ background: 'none', border: 'none', color: '#3182ce', fontSize: 13, cursor: 'pointer', minHeight: 40, padding: 0 }}>Clear filters</button>
         </div>
       ) : page && query && (
         <AddPersonButton name={query} cluster={cluster}
-          onPicked={p => pick({ individual: { id: p.id, firstName: p.name, familyName: null, middleNames: null, nickname: null, inSrp: p.inSrp, place: null, placeSync: null } as PersonSummary }, true)} />
+          onPicked={p => onAdded({ individual: { id: p.id, firstName: p.name, familyName: null, middleNames: null, nickname: null, inSrp: p.inSrp, place: null, placeSync: null } as PersonSummary })} />
       )}
     </div>
   );

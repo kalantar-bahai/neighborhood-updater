@@ -3,10 +3,10 @@ import type { Invitation } from '@/lib/clusterNotebook';
 import { adminWrite } from '@/lib/apiClient';
 import { cancelInvitationConfirm } from '@/lib/admin';
 
-// Resend and Cancel on an invitation (the Invite card and Test Roles). Busy is per invitation id; errors are under
-// `row` (the invitation id unless given: Test Roles keys them by person, as a NOT_PENDING invitation leaves its row). reload re-reads the invitations; onChanged runs when the set of invitations
+// Resend and Cancel on an invitation (Admin → Roles). Busy is per invitation id; errors are per person (`row`), as a
+// NOT_PENDING invitation leaves its row. reload re-reads the invitations; onChanged runs when the set of invitations
 // changed (cancelled, an expired one resent as a new one, or NOT_PENDING: changed meanwhile).
-export function useInvitationActions(cluster: string, reload: () => Promise<unknown>, onChanged?: () => void) {
+export function useInvitationActions(cluster: string, reload: () => Promise<unknown>, onChanged: () => void) {
   const [busy, setBusy] = useState<Record<string, 'resend' | 'cancel'>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -15,7 +15,7 @@ export function useInvitationActions(cluster: string, reload: () => Promise<unkn
   const setErrorFor = (id: string, text: string) =>
     setErrors(e => { const n = { ...e }; if (text) n[id] = text; else delete n[id]; return n; });
 
-  const act = async (i: Invitation, action: 'resend' | 'cancel', row: string = i.id) => {
+  const act = async (i: Invitation, action: 'resend' | 'cancel', row: string) => {
     if (busy[i.id]) return;
     if (action === 'cancel' && !window.confirm(cancelInvitationConfirm(i.email))) return;
     setBusyFor(i.id, action); setErrorFor(row, '');
@@ -27,7 +27,7 @@ export function useInvitationActions(cluster: string, reload: () => Promise<unkn
     const changed = failure ? data.code === 'NOT_PENDING' : action === 'cancel' || i.status === 'EXPIRED';
     if (failure) setErrorFor(row, failure);
     if (reread) await reload();
-    if (changed) onChanged?.();
+    if (changed) onChanged();
     setBusyFor(i.id, null);
   };
 

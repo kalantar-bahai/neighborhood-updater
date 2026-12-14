@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AccessIcons, AccountLine, OfferLine } from './TestRolesCard';
+import { AccessIcons, AccountLine, OfferLine } from './RolesCard';
 import RolesList from './RolesList';
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const noop = () => {};
 
-// Admin → Test Roles (owner, 2026-12-14): Invite, No account yet, Accounts and Roles in one list.
-describe('Test Roles', () => {
+// Admin → Roles (owner, 2026-12-14; Q207): invitations, accounts and roles in one list.
+describe('Roles', () => {
   test('four icons, always in the same order, each named; those that do not apply are disabled', () => {
     const h = renderToStaticMarkup(<AccessIcons name="Ada Example"
       enabled={{ invite: false, resend: true, cancel: true, revoke: false }} on={{ invite: noop, resend: noop, cancel: noop, revoke: noop }} />);
@@ -20,48 +20,36 @@ describe('Test Roles', () => {
     for (const tip of ['Invite', 'Resend invitation', 'Cancel invitation', 'Remove access']) expect(h).toContain(`title="${tip}"`);
   });
 
-  test('first in each cluster, before the four cards it may replace', () => {
+  test('first in each cluster, and the old Invite, No account yet and Accounts cards are gone (Q207)', () => {
     const a = src('./AdminClient.tsx');
-    expect(a.indexOf('<TestRolesCard')).toBeGreaterThan(0);
-    expect(a.indexOf('<TestRolesCard')).toBeLessThan(a.indexOf('<InviteCard'));
+    expect(a.indexOf('<RolesCard')).toBeLessThan(a.indexOf('<ItemsCard'));
+    expect(a).not.toMatch(/InviteCard|NoAccountCard|AccountsCard|TestRolesCard/);
   });
 
-  test('the same code as the old cards (owner: "SAME code")', () => {
-    const t = src('./TestRolesCard.tsx');
-    for (const [file, part] of [
-      ['./InviteCard.tsx', '<InviteForm'], ['./InviteCard.tsx', 'useInvitationActions('],
-      ['./AccountsCard.tsx', 'useRemoveAccess('], ['./RolesCard.tsx', '<AdminPersonPanel'], ['./RolesCard.tsx', '<RolesList'],
-    ]) {
-      expect(src(file), `${file} ${part}`).toContain(part);
-      expect(t, part).toContain(part);
-    }
-  });
-
-  test('a person opens in place and closes from their name, as on a nucleus; Roles keeps Change', () => {
-    expect(src('./TestRolesCard.tsx')).toContain('closeBy="header"');
-    expect(src('./RolesCard.tsx')).toContain('closeBy="change"');
+  test('a person opens in place and closes from their name, as on a nucleus', () => {
     const panel = src('./AdminPersonPanel.tsx');
-    expect(panel).toContain("onHeaderClick={closeBy === 'header' ? close : undefined}");
+    expect(panel).toContain('onHeaderClick={close}');
     expect(panel).toContain("window.confirm('Discard your changes?')");
+    expect(panel).not.toContain('>Change<');
   });
 
   // Review of #435, 1: until both accounts and invitations have loaded (and while either failed), no false "no account".
   test('rows wait for both lists, and stay blank beside a load error', () => {
-    const t = src('./TestRolesCard.tsx');
+    const t = src('./RolesCard.tsx');
     expect(t).toContain('const ready = !!accounts && !!invitations && !accountsError && !invitationsError;');
     expect(t).toContain('accessView(ready, s,');
   });
 
   // 2: another person, a filter or the search closes the open one the same way as their name: ask, then re-read.
   test('every way of closing the open person asks first and keeps what changed', () => {
-    const t = src('./TestRolesCard.tsx');
+    const t = src('./RolesCard.tsx');
     const leave = t.slice(t.indexOf('const leave = ()'), t.indexOf('const openPerson'));
     expect(leave).toContain("window.confirm('Discard your changes?')");
     expect(leave).toContain('if (changed) relist();');
     expect(t.slice(t.indexOf('const openPerson'), t.indexOf('// Closing a row'))).toContain('if (!leave()) return;');
     expect(t).toContain('onTrack={t => { track.current = t; }}');
     const list = src('./RolesList.tsx');
-    expect(list).toContain('const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (!leave || leave()) set(v); };');
+    expect(list).toContain('const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (leave()) set(v); };');
     for (const s of ['setRole = guarded(', 'setPlace = guarded(', 'setSearch = guarded(']) expect(list).toContain(s);
   });
 
@@ -72,32 +60,27 @@ describe('Test Roles', () => {
 
   // 4: someone whose row isn't loaded (just added, a later page) opens above the list.
   test('the open person shows even without their row', () => {
-    const h = renderToStaticMarkup(<RolesList cluster="Example" hidden={false} active={false} version={0} onPick={noop}
+    const h = renderToStaticMarkup(<RolesList cluster="Example" active={false} version={0} onAdded={noop} row={() => null} leave={() => true}
       open={{ id: 'p-9', top: false, panel: <div>OPEN PANEL</div> }} />);
     expect(h).toContain('OPEN PANEL');
     expect(h.indexOf('OPEN PANEL')).toBeLessThan(h.indexOf('overflow-y:auto'));
   });
 
-  // #436: the account filter, email search and the involved default (cluster-notebook #475); Roles keeps today's list.
-  test('Test Roles asks for the account filter and email search; Roles does not', () => {
-    expect(src('./TestRolesCard.tsx')).toContain('<RolesList access ');
-    expect(src('./RolesCard.tsx')).not.toMatch(/<RolesList[^>]*\baccess\b/);
-    const h = renderToStaticMarkup(<RolesList access cluster="Example" hidden={false} active={false} version={0} onPick={noop} />);
+  // #436: the account filter, email search and the involved default (cluster-notebook #475).
+  test('the account filter and email search', () => {
+    const h = renderToStaticMarkup(<RolesList cluster="Example" active={false} version={0} onAdded={noop} row={() => null} leave={() => true} open={null} />);
     expect(h).toContain('aria-label="Filter by account"');
     expect(h).toContain('placeholder="Search names or email…"');
-    const roles = renderToStaticMarkup(<RolesList cluster="Example" hidden={false} active={false} version={0} onPick={noop} />);
-    expect(roles).not.toContain('Filter by account');
-    expect(roles).toContain('placeholder="Search names…"');
   });
 
   test('Clear filters clears the account filter too; only chosen filters count as filters', () => {
     const list = src('./RolesList.tsx');
     expect(list).toContain("setRoleNow('all'); setPlaceNow('all'); setAccountNow('all');");
-    expect(list).toContain("const filtered = role !== 'all' || place !== 'all' || (access && account !== 'all');");
+    expect(list).toContain("const filtered = role !== 'all' || place !== 'all' || account !== 'all';");
   });
 
   test('every action that can change who matches reads the list again', () => {
-    const t = src('./TestRolesCard.tsx');
+    const t = src('./RolesCard.tsx');
     expect(t).toContain('useInvitationActions(cluster, reloadInvitations, relist)');
     expect(t).toContain('useRemoveAccess(cluster, async () => { await reloadAccounts(); relist(); })');
     expect(t).toContain('void reloadInvitations(); relist();');
@@ -124,7 +107,7 @@ describe('Test Roles', () => {
     const h = renderToStaticMarkup(<OfferLine text="offered: Accompanying · Parkside" />);
     expect(h).toContain('font-style:italic');
     expect(h).toContain('offered: Accompanying · Parkside');
-    const t = src('./TestRolesCard.tsx');
+    const t = src('./RolesCard.tsx');
     expect(t.indexOf('{ctx.roles ||')).toBeLessThan(t.indexOf('{offer && <OfferLine'));
     expect(t).toContain("{ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}");
   });

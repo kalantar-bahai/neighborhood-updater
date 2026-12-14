@@ -6,7 +6,7 @@ import { PersonName } from '../PersonName';
 
 export type ListFilter = { label: string; value: string; options: { key: string; label: string; group?: string }[]; onChange: (v: string) => void };
 
-// searchLabel: what the search matches, when more than names (Admin → Test Roles: emails too).
+// searchLabel: what the search matches, when more than names (Admin → Roles: emails too).
 export function PeopleListBar({ filters, search, onSearch, action, searchLabel = 'Search names' }: {
   filters: ListFilter[]; search: string; onSearch: (s: string) => void; action?: React.ReactNode; searchLabel?: string;
 }) {

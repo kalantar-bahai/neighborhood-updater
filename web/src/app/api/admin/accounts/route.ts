@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/adminAccess';
 import { ACCOUNT_MESSAGES, accessErrorResponse, removeAccessReply } from '@/lib/accessRoute';
 import { getAccounts } from '@/lib/clusterNotebook';
 
-// Who can sign in, in one cluster (Admin page, Accounts card), and removing a person's access (a removed person is invited again).
+// Who can sign in, in one cluster (Admin → Roles), and removing a person's access (a removed person is invited again).
 export async function GET(req: NextRequest) {
   const cluster = req.nextUrl.searchParams.get('cluster') ?? '';
   try {

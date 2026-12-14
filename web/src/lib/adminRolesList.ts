@@ -3,7 +3,7 @@ import { ITEM_ROLES } from './itemDefinitions';
 import { roleLabel } from './people';
 import { placeTree } from './admin';
 
-// Admin → Roles list (owner, 2026-12-12): the filters over the cluster's people and what each row says.
+// Admin → Roles list (owner, 2026-12-12; 2026-12-14): the filters over the cluster's people and what each row says.
 
 // A role's words: the People card's labels (Accompanying, Contact…), then the cluster roles' (ATC collaborator…), else
 // the key as it is.
@@ -58,20 +58,20 @@ export function relist(changed: boolean, loaded: number): { reread: boolean; lim
   return { reread: changed, limit: changed ? Math.max(LIST_PAGE, loaded) : LIST_PAGE };
 }
 
-// Account (Test Roles only, cluster-notebook #475): All, then each state, the same meanings as the row icons.
+// Account (cluster-notebook #475): All, then each state, the same meanings as the row icons.
 export function accountFilterOptions(): { key: string; label: string }[] {
   return [{ key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'INVITED', label: 'Invited' }, { key: 'NO_ACCOUNT', label: 'No account' }];
 }
 
-// The list's request. Roles: name, role, place. Test Roles (access) adds the account state, and with no search lists
-// only people with a role, an account or an invitation (involved); a search reaches everyone, and matches emails too.
-export function listParams(f: { cluster: string; query: string; role: string; place: string; account: string }, access: boolean, after?: string | null): URLSearchParams {
+// The list's request: name or email, role, place, account state; with no search only people with a role, an account
+// or an invitation (involved). A search reaches everyone.
+export function listParams(f: { cluster: string; query: string; role: string; place: string; account: string }, after?: string | null): URLSearchParams {
   const q = new URLSearchParams({ cluster: f.cluster });
   if (f.query) q.set('search', f.query);
   if (f.role === 'none') q.set('noRole', '1'); else if (f.role !== 'all') q.set('role', f.role);
   if (f.place !== 'all') q.set('placeId', f.place);
-  if (access && !f.query) q.set('involved', '1');
-  if (access && f.account !== 'all') q.set('accountState', f.account);
+  if (!f.query) q.set('involved', '1');
+  if (f.account !== 'all') q.set('accountState', f.account);
   if (after) q.set('after', after);
   return q;
 }

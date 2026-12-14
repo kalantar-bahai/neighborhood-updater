@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, getRoleHoldersWithoutAccess, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpRead, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -79,17 +79,6 @@ describe('admin client', () => {
     expect(norm(0).q).toContain('deletePerson(individualId: $individualId)');
   });
 
-  test('getRoleHoldersWithoutAccess filters searchPeople to role holders with no account and selects roles', async () => {
-    const person = { individual: { id: 'i1' }, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null, roles: [], accessRemovedAt: null };
-    mockFetch.mockResolvedValue(jsonResponse({ data: { searchPeople: [person] } }));
-    expect(await getRoleHoldersWithoutAccess('NC-215 Triangle')).toEqual([person]);
-    const { vars, q } = norm(0);
-    expect(vars).toEqual({ clusterName: 'NC-215 Triangle', search: '', limit: 1000, holdsRole: true, hasAccess: false });
-    expect(q).toContain('$search: String!, $limit: Int!, $holdsRole: Boolean, $hasAccess: Boolean');
-    expect(q).toContain('individual {');
-    expect(q).toContain('roles { id role entity { id name type } start } accessRemovedAt');
-  });
-
   describe('getChangeLog', () => {
     test('first page sends clusterName and limit 100 only', async () => {
       mockFetch.mockResolvedValue(jsonResponse({ data: { changeLog: [] } }));
@@ -150,14 +139,11 @@ describe('admin client', () => {
     expect(norm(0).q).toContain('removeAccess(individualId: $individualId, endRoles: $endRoles)');
   });
 
-  test('getInvitations sends cluster and status (null when none)', async () => {
+  test('getInvitations: every invitation in the cluster, of any status', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { invitations: [] } }));
-    expect(await getInvitations('Testville', null)).toEqual([]);
-    await getInvitations('Testville', 'PENDING');
-    expect(norm(0).vars).toEqual({ clusterName: 'Testville', status: null });
-    expect(norm(1).vars).toEqual({ clusterName: 'Testville', status: 'PENDING' });
-    expect(norm(0).q).toContain('invitations(clusterName: $clusterName, status: $status)');
-    expect(norm(0).q).toContain('$status: InvitationStatus');
+    expect(await getInvitations('Testville')).toEqual([]);
+    expect(norm(0).vars).toEqual({ clusterName: 'Testville' });
+    expect(norm(0).q).toContain('invitations(clusterName: $clusterName) {');
   });
 
   test('getAccounts', async () => {
@@ -165,7 +151,7 @@ describe('admin client', () => {
     expect(await getAccounts('Testville')).toEqual([]);
     expect(norm(0).vars).toEqual({ clusterName: 'Testville' });
     expect(norm(0).q).toContain('accounts(clusterName: $clusterName)');
-    expect(norm(0).q).toContain('provider createdAt lastSeenAt disabledAt');
+    expect(norm(0).q).toContain('email createdAt lastSeenAt disabledAt }');
   });
 
   test('getIndividualRoles', async () => {
@@ -324,7 +310,7 @@ describe('adminPeopleList', () => {
     await adminPeopleList('Testville', { noRole: true });
     expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', noRole: true, limit: 25 });
   });
-  // Test Roles (cluster-notebook #475, 2026-12-14).
+  // Admin → Roles (cluster-notebook #475, 2026-12-14).
   test('involved and the account state', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
     await adminPeopleList('Testville', { involved: true, accountState: 'INVITED' });

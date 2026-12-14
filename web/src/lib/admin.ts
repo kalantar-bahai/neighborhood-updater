@@ -1,5 +1,5 @@
 // Admin page: pure decisions, tested in admin.test.ts.
-import type { AccountInfo, AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, Invitation, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
+import type { AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
 import { AGE_LABELS, formatDate, refusalText, roleLabel } from './people';
 import { individualDisplayName } from './personName';
 import { archivedName } from './archive';
@@ -24,7 +24,7 @@ export function roleHoldingLine(h: RoleHolding): string {
   return h.entity ? `${holdingLabel(h)} · ${h.entity.name}` : holdingLabel(h);
 }
 
-// The Invite card's reminder of what the person already holds, so "No new role" isn't read as "no roles".
+// The invite form's reminder of what the person already holds, so "No new role" isn't read as "no roles".
 export function currentRolesLine(roles: RoleHolding[]): string {
   return roles.length ? `Current roles: ${roles.map(roleHoldingLine).join('; ')}` : 'No current roles';
 }
@@ -79,51 +79,8 @@ export async function lookupIsAdmin(lookup: () => Promise<AdminCluster[]>): Prom
   }
 }
 
-const STATUS_WORDS: Record<InvitationStatus, string> = { PENDING: 'pending', ACCEPTED: 'accepted', EXPIRED: 'expired', REVOKED: 'cancelled' };
-// replacedBy: set on a revoked invitation that was resent (confirmed with cluster-notebook 2026-11-29).
-export function invitationStatusWord(s: InvitationStatus, replacedBy: string | null = null): string {
-  return s === 'REVOKED' && replacedBy ? 'replaced by a new invitation' : STATUS_WORDS[s];
-}
 
 const day = (iso: string) => iso.slice(0, 10);
-
-export function invitationLine(i: Invitation): string {
-  const role = i.role ? (i.entity ? `${roleLabel(i.role).label} at ${i.entity.name}` : roleLabel(i.role).label) : '';
-  return [
-    individualDisplayName(i.individual),
-    i.email,
-    role,
-    i.invitedBy ? `invited by ${individualDisplayName(i.invitedBy)} ${day(i.createdAt)}` : '',
-    `expires ${day(i.expiresAt)}`,
-  ].filter(Boolean).join(' · ');
-}
-
-export function accountLine(a: AccountInfo): string {
-  return [individualDisplayName(a.individual), accountDetail(a)].filter(Boolean).join(' · ');
-}
-// The same without the name, for the Accounts rows, which draw the name with PersonName (#371).
-export function accountDetail(a: AccountInfo): string {
-  return [
-    a.email,
-    a.createdAt ? `since ${day(a.createdAt)}` : '',
-    a.lastSeenAt ? `last seen ${day(a.lastSeenAt)}` : 'never seen',
-  ].filter(Boolean).join(' · ');
-}
-
-export function accountRemovedNote(a: AccountInfo): string | null {
-  return a.disabledAt ? `access removed ${day(a.disabledAt)}` : null;
-}
-
-// A removed account handed to the Invite card (Invite… on its row). Its login was deleted, so the person is invited
-// again; accepting re-points the old account (confirmed with cluster-notebook 2026-12-03, their #249).
-export function accountInvitePerson(a: AccountInfo): AdminPerson {
-  return { individual: a.individual, ageCategory: null, placePath: [], hasAccess: false, pendingInvitation: null, accessRemovedAt: a.disabledAt };
-}
-
-// The n in "Accounts (n)": logins that can still sign in (removed ones stay listed, greyed, but don't count).
-export function activeAccountCount(accounts: AccountInfo[]): number {
-  return accounts.filter(a => !a.disabledAt).length;
-}
 
 // The login email is not the contact email, but SRP's first email is the best starting guess; the field stays editable.
 export function prefillEmail(details: PersonDetails | null): string {
@@ -155,7 +112,7 @@ export function cancelInvitationConfirm(email: string): string {
   return `Cancel the invitation to ${email}?`;
 }
 
-// The Invite card's POST body. role/entityId go only with a chosen place and role ('none' means access only).
+// The invite form's POST body. role/entityId go only with a chosen place and role ('none' means access only).
 // The expiry text is sent as a number when it is one, else as typed, so the route's validateInvite words the error.
 export function inviteRequestBody(f: {
   cluster: string; individualId: string; email: string; value: { entityId: string; role: string } | 'none';
@@ -196,24 +153,6 @@ export function validateInvite(body: Record<string, unknown>): { ok: true; value
 // resent (a fresh invitation is sent) or cancelled, as a pending one can.
 export function canResendOrCancel(status: InvitationStatus): boolean {
   return status === 'PENDING' || status === 'EXPIRED';
-}
-
-// The Invite card shows pending invitations (soonest to expire first) and keeps the rest, newest first, under a
-// collapsed "Past invitations" so the card doesn't grow with every invitation ever sent.
-export function splitInvitations(list: Invitation[]): { pending: Invitation[]; past: Invitation[] } {
-  const pending = list.filter(i => i.status === 'PENDING').sort((a, b) => a.expiresAt.localeCompare(b.expiresAt));
-  const past = list.filter(i => i.status !== 'PENDING').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return { pending, past };
-}
-
-// The Accounts card's search: every word must appear in the name or the login email (ignoring case). Active
-// logins come first, then by name; at most `limit` rows are shown, and `matched` says how many there were.
-export function findAccounts(accounts: AccountInfo[], search: string, limit = 20): { shown: AccountInfo[]; matched: number } {
-  const name = (a: AccountInfo) => individualDisplayName(a.individual);
-  const hits = accounts
-    .filter(a => matchesWords(`${name(a)} ${a.email ?? ''}`, search))
-    .sort((a, b) => Number(!!a.disabledAt) - Number(!!b.disabledAt) || name(a).localeCompare(name(b)));
-  return { shown: hits.slice(0, limit), matched: hits.length };
 }
 
 // A person list's search (People not in SRP): every word must appear in the name or the place path (ignoring case).

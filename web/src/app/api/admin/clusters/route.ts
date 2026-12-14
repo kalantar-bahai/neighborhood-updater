@@ -5,7 +5,7 @@ import { canMergePeople, getMe } from '@/lib/clusterNotebook';
 
 // The clusters the caller administers (Administrator: all; CSO: theirs). 403 when there are none.
 // canMergePeople shows the Merge people button (Administrators only); a failed check hides it.
-// `me` lets the Accounts card spot the caller's own row; a failed lookup gives null rather than breaking the page.
+// `me` lets the Roles card spot the caller's own row; a failed lookup gives null rather than breaking the page.
 export async function GET() {
   try {
     const admin = await requireAdmin();
@@ -15,7 +15,7 @@ export async function GET() {
       const person = await getMe();
       me = person ? { id: person.id } : null;
     } catch (e) {
-      console.error('me lookup failed; the Accounts card will not warn on self-removal', e);
+      console.error('me lookup failed; the Roles card cannot spot their own row', e);
     }
     let canMerge = false;
     try {

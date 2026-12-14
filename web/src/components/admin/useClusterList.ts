@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adminRead } from '@/lib/apiClient';
 
-// One of a cluster's admin lists (the answer's `field`), read on mount, when `version` changes, and by reload().
+// One of a cluster's admin lists (the answer's `field`), read on mount and by reload().
 // Only the latest read writes, so an older answer never replaces a newer one. A failed read keeps the list shown.
-export function useClusterList<T>(url: string, field: string, failed: string, version?: number) {
+export function useClusterList<T>(url: string, field: string, failed: string) {
   const [list, setList] = useState<T[] | null>(null);
   const [loadError, setLoadError] = useState('');
   const readSeq = useRef(0);
@@ -18,7 +18,7 @@ export function useClusterList<T>(url: string, field: string, failed: string, ve
     });
   }, [url, field, failed]);
 
-  useEffect(() => { void reload(); }, [reload, version]);
+  useEffect(() => { void reload(); }, [reload]);
 
   return { list, loadError, reload };
 }

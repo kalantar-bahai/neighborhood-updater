@@ -16,17 +16,15 @@ type Form = { value: PlaceRole | null; saving: boolean };
 
 const NEW_FORM: Form = { value: null, saving: false };
 
-// One person open on Admin, with their roles (add, end) and Edit details: the Roles card and Test Roles both show it.
-// The caller keys it by person, so a new person starts afresh. closeBy: 'change' puts a Change button in the header
-// (Roles); 'header' closes on a tap of the name, as a nucleus's People card does (Test Roles, owner 2026-12-14).
-// A note typed and not saved asks first either way (Q194). onClose(changed): whether anything changed while they were
-// open (a role, an edit, a move, a hide, a delete, or they were just added), so the list is read again.
-// onTrack: both, as they change, for a caller that may close them some other way (another person tapped, a filter
-// changed) and must still ask first and read the list again (Test Roles).
+// One person open in Admin → Roles, with their roles (add, end) and Edit details. The caller keys it by person, so a new
+// person starts afresh. A tap on their name closes them, as on a nucleus's People card (owner 2026-12-14); a note typed
+// and not saved asks first (Q194). onClose(changed): whether anything changed while they were open (a role, an edit, a
+// move, a hide, a delete, or they were just added), so the list is read again. onTrack: both, as they change, for the
+// card, which may close them some other way (another person tapped, a filter changed) and must still ask and re-read.
 export type PanelTrack = { changed: boolean; dirty: boolean };
-export default function AdminPersonPanel({ cluster, person, isNew = false, closeBy, onClose, onTrack }: {
-  cluster: string; person: { individual: PersonSummary }; isNew?: boolean; closeBy: 'change' | 'header'; onClose: (changed: boolean) => void;
-  onTrack?: (t: PanelTrack) => void;
+export default function AdminPersonPanel({ cluster, person, isNew = false, onClose, onTrack }: {
+  cluster: string; person: { individual: PersonSummary }; isNew?: boolean; onClose: (changed: boolean) => void;
+  onTrack: (t: PanelTrack) => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,7 +37,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
   // Closed: a late reply is dropped.
   const live = useRef(true);
   const t = useRef<PanelTrack>({ changed: isNew, dirty: false });
-  const mark = (patch: Partial<PanelTrack>) => { t.current = { ...t.current, ...patch }; onTrack?.(t.current); };
+  const mark = (patch: Partial<PanelTrack>) => { t.current = { ...t.current, ...patch }; onTrack(t.current); };
 
   // After details arrive their name is used, so a name changed in Edit details shows here at once.
   const name = loaded?.details ? individualDisplayName(loaded.details.individual) : individualDisplayName(person.individual);
@@ -114,8 +112,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, close
       <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })}
         onChanged={what => { mark({ changed: true }); if (what === 'gone') { live.current = false; onClose(true); } else void read(); }}
         onNotesDirty={d => mark({ dirty: d })}
-        onHeaderClick={closeBy === 'header' ? close : undefined}
-        action={closeBy === 'change' ? <button type="button" onClick={close} style={{ ...BTN, border: 'none', background: 'none', color: '#2b6cb0', minHeight: 36 }}>Change</button> : undefined}>
+        onHeaderClick={close}>
         {loaded && (
           <div className="pd-section" style={{ gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

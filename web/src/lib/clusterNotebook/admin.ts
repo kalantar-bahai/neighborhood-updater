@@ -30,9 +30,7 @@ export interface AdminPerson {
   // Confirmed with cluster-notebook 2026-12-01 (their #163): selected only by searchPeople, for the finder's second line
   // (#201); null unless the caller may edit that person.
   address?: string | null;
-  // Confirmed with cluster-notebook 2026-11-25 (5a0b624): selected only by getRoleHoldersWithoutAccess. accessRemovedAt
-  // is when the account was disabled (null if enabled or never had one); roles lists every current role.
-  roles?: RoleHolding[];
+  // When the account was disabled (null if enabled or never had one): set by Admin → Roles for its invite form (accessPerson).
   accessRemovedAt?: string | null;
   // Confirmed with cluster-notebook 2026-11-25: selected only by getPeopleNotInSrp. createdAt is from the audit log
   // (null before auditing began); createdBy is null for the SRP sync, scripts, or before auditing.
@@ -93,21 +91,6 @@ export async function deletePerson(individualId: string): Promise<boolean> {
   const mutation = `mutation DeletePerson($individualId: String!) { deletePerson(individualId: $individualId) }`;
   const data = await request<{ deletePerson: boolean }>(mutation, { individualId });
   return data.deletePerson;
-}
-
-// Confirmed with cluster-notebook 2026-11-25 (5a0b624): holdsRole = a current recognised role (not Administrator,
-// promoter or protagonist) at a live place in the cluster; hasAccess false includes people whose access was removed.
-// No maximum limit, so 1000 reads them all; the card caps what it shows.
-export async function getRoleHoldersWithoutAccess(clusterName: string): Promise<AdminPerson[]> {
-  const query = `
-    query GetRoleHoldersWithoutAccess($clusterName: String!, $search: String!, $limit: Int!, $holdsRole: Boolean, $hasAccess: Boolean) {
-      searchPeople(clusterName: $clusterName, search: $search, limit: $limit, holdsRole: $holdsRole, hasAccess: $hasAccess) {
-        ${ADMIN_PERSON_SELECTION} roles { id role entity { id name type } start } accessRemovedAt
-      }
-    }
-  `;
-  const data = await request<{ searchPeople: AdminPerson[] }>(query, { clusterName, search: '', limit: 1000, holdsRole: true, hasAccess: false });
-  return data.searchPeople;
 }
 
 // Confirmed with cluster-notebook 2026-11-25: `changes` is { field: { old, new } } (create: old null; delete: new null;
@@ -238,7 +221,7 @@ export interface Invitation {
   acceptedAt: string | null; replacedBy: string | null;
 }
 export interface AccountInfo {
-  individual: PersonSummary; email: string | null; provider: string | null; createdAt: string | null;
+  individual: PersonSummary; email: string | null; createdAt: string | null;
   lastSeenAt: string | null; disabledAt: string | null;
 }
 
@@ -283,20 +266,21 @@ export async function removeAccess(individualId: string, endRoles: boolean): Pro
   return data.removeAccess;
 }
 
-export async function getInvitations(clusterName: string, status: InvitationStatus | null): Promise<Invitation[]> {
+// Every invitation in the cluster, of any status (Admin → Roles picks the one each row acts on).
+export async function getInvitations(clusterName: string): Promise<Invitation[]> {
   const query = `
-    query GetInvitations($clusterName: String!, $status: InvitationStatus) {
-      invitations(clusterName: $clusterName, status: $status) { ${INVITATION_SELECTION} }
+    query GetInvitations($clusterName: String!) {
+      invitations(clusterName: $clusterName) { ${INVITATION_SELECTION} }
     }
   `;
-  const data = await request<{ invitations: Invitation[] }>(query, { clusterName, status });
+  const data = await request<{ invitations: Invitation[] }>(query, { clusterName });
   return data.invitations;
 }
 
 export async function getAccounts(clusterName: string): Promise<AccountInfo[]> {
   const query = `
     query GetAccounts($clusterName: String!) {
-      accounts(clusterName: $clusterName) { individual { ${PERSON_SUMMARY_SELECTION} } email provider createdAt lastSeenAt disabledAt }
+      accounts(clusterName: $clusterName) { individual { ${PERSON_SUMMARY_SELECTION} } email createdAt lastSeenAt disabledAt }
     }
   `;
   const data = await request<{ accounts: AccountInfo[] }>(query, { clusterName });
@@ -426,7 +410,7 @@ export async function resolveSrpPersonMissing(individualId: string, outcome: Srp
 export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[] }
 export interface AdminPeopleListPage { people: AdminListPerson[]; total: number; next: string | null; hiddenByFilters: number; roleKeys: string[] }
 // limit: a page (25) by default; more to read again as many as were loaded (1–200).
-// Test Roles (cluster-notebook #475, live 2026-12-14). involved: only people with a current role in the cluster, an
+// Admin → Roles (cluster-notebook #475, live 2026-12-14). involved: only people with a current role in the cluster, an
 // account (enabled or removed) or any invitation there (also someone living elsewhere who is only invited). accountState:
 // HAS_ACCOUNT an enabled account; INVITED none, and a pending unexpired invitation; NO_ACCOUNT neither. search also
 // matches login and invitation emails, and a non-blank search finds the invited-only too. Archived people are left out.

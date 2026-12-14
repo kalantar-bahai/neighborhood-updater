@@ -2,23 +2,17 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/adminAccess';
 import { accessErrorResponse } from '@/lib/accessRoute';
 import { validateInvite } from '@/lib/admin';
-import { getInvitations, inviteIndividual, resendInvitation, revokeInvitation, type InvitationStatus } from '@/lib/clusterNotebook';
+import { getInvitations, inviteIndividual, resendInvitation, revokeInvitation } from '@/lib/clusterNotebook';
 
-const STATUSES: InvitationStatus[] = ['PENDING', 'ACCEPTED', 'EXPIRED', 'REVOKED'];
-
-// Invitations in one cluster (Admin page, Invite card): list, invite, and resend/cancel. The login email only
+// Invitations in one cluster (Admin → Roles): list, invite, and resend/cancel. The login email only
 // ever appears on these rows; cluster-notebook owns the invitation end to end.
 export async function GET(req: NextRequest) {
   const cluster = req.nextUrl.searchParams.get('cluster') ?? '';
-  const status = req.nextUrl.searchParams.get('status');
   try {
     const admin = await requireAdmin(cluster);
     if (admin instanceof NextResponse) return admin;
     if (!cluster) return NextResponse.json({ error: 'Missing cluster' }, { status: 400 });
-    if (status !== null && !STATUSES.includes(status as InvitationStatus)) {
-      return NextResponse.json({ error: 'Unknown status' }, { status: 400 });
-    }
-    return NextResponse.json({ invitations: await getInvitations(cluster, status as InvitationStatus | null) });
+    return NextResponse.json({ invitations: await getInvitations(cluster) });
   } catch (e: unknown) {
     return accessErrorResponse(e);
   }

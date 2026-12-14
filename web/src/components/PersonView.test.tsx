@@ -54,7 +54,7 @@ describe('PersonView (#373)', () => {
   test('no Neighborhood row for someone with no nucleus', () => {
     expect(render({ ...fromRow, nucleus: null }, { details: { status: 'ready', details: { ...details, homeNucleus: null } } })).not.toContain('Neighborhood');
   });
-  test('the People card, the popup and the Admin person panel (Roles, Test Roles) all use it, and none draws a person panel of its own', () => {
+  test('the People card, the popup and the Admin person panel (Roles) all use it, and none draws a person panel of its own', () => {
     for (const file of ['./PeopleCard.tsx', './PersonPopup.tsx', './admin/AdminPersonPanel.tsx']) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8');
       expect(src, file).toContain('<PersonView');

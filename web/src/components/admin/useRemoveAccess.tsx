@@ -9,7 +9,7 @@ const DANGER: React.CSSProperties = { ...BTN, background: '#c53030', color: 'whi
 // The inline "Remove access…" confirm, open on at most one row at a time.
 type Confirm = { id: string; endRoles: boolean };
 
-// Remove access (the Accounts card and Test Roles): the inline confirm with "Also end their roles", then the request.
+// Remove access (Admin → Roles): the inline confirm with "Also end their roles", then the request.
 // Busy, error and warning are per person id, so a reply always reports on its own row. reload re-reads after a reply.
 export function useRemoveAccess(cluster: string, reload: () => Promise<unknown>) {
   const [confirm, setConfirm] = useState<Confirm | null>(null);

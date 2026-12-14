@@ -7,7 +7,6 @@ import { adminPersonTags } from '@/lib/admin';
 import { INPUT, TAG } from './styles';
 import PersonChoice from '../PersonChoice';
 import { individualDisplayName } from '@/lib/personName';
-import { AddPersonButton, type Picked } from '../people/AddPersonButton';
 
 const DEBOUNCE_MS = 300;
 
@@ -15,10 +14,8 @@ const DEBOUNCE_MS = 300;
 // apart; the caller gets the whole AdminPerson and must use its individual id from then on, never the name.
 // offerArchived (the merge page's Remove side, #364): "Include archived", as on Home search; the route then adds people
 // archived in SRP, the only archived people a merge can remove, tagged as such.
-// allowAdd (Roles, Invite; not Merge, which is for people who exist): someone not found is added with the one Add
-// person form (Q195), with no starting neighborhood, and then picked as if found.
-export default function PersonFinder({ cluster, offerArchived = false, allowAdd = false, onPick }: {
-  cluster: string; offerArchived?: boolean; allowAdd?: boolean; onPick: (p: AdminPerson) => void;
+export default function PersonFinder({ cluster, offerArchived = false, onPick }: {
+  cluster: string; offerArchived?: boolean; onPick: (p: AdminPerson) => void;
 }) {
   const [text, setText] = useState('');
   const [withArchived, setWithArchived] = useState(false);
@@ -52,13 +49,6 @@ export default function PersonFinder({ cluster, offerArchived = false, allowAdd 
 
   // The person just added (or tapped under "Already here?"), read as this search reads people, then picked. If they
   // can't be read back, their name stays in the box so the search shows them.
-  async function pickAdded(p: Picked) {
-    const { data } = await adminRead(`/api/admin/people?cluster=${encodeURIComponent(cluster)}&q=${encodeURIComponent(p.name)}`, 'Search failed');
-    const found = (data?.people as AdminPerson[] | undefined)?.find(x => x.individual.id === p.id);
-    if (found) onPick(found);
-    else onChange(p.name);
-  }
-
   return (
     <div>
       <input
@@ -78,7 +68,6 @@ export default function PersonFinder({ cluster, offerArchived = false, allowAdd 
       {error && <div style={{ color: '#c53030', fontSize: 13, marginTop: 6 }}>{error}</div>}
       {searching && <div style={{ fontSize: 12, color: '#718096', marginTop: 6 }}>Searching…</div>}
       {!searching && results && results.length === 0 && <div style={{ fontSize: 13, color: '#718096', marginTop: 6 }}>No one found.</div>}
-      {allowAdd && !searching && results && <AddPersonButton name={text} cluster={cluster} onPicked={p => void pickAdded(p)} />}
       {results && results.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
           {results.map(p => {

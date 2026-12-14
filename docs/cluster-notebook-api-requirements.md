@@ -390,7 +390,7 @@ type Invitation { id: String!  individual: PersonSummary!  email: String!  role:
                   status: InvitationStatus!  invitedBy: PersonSummary  createdAt: DateTime!  expiresAt: DateTime!
                   acceptedAt: DateTime  replacedBy: String }
 type AccountInfo { individual: PersonSummary!  email: String  provider: String!  createdAt: DateTime!
-                   lastSeenAt: DateTime  disabledAt: DateTime }          # email is nullable
+                   lastSeenAt: DateTime  disabledAt: DateTime }          # email is nullable; provider unused since 2026-12-14
 type AdminPerson { ...  pendingInvitation: Invitation }                  # we ask only for { id expiresAt }
 type Mutation {
   inviteIndividual(individualId: String!, email: String!, role: String, entityId: String,
@@ -412,7 +412,9 @@ type Mutation {
   `REVOKED` by `revokeInvitation`, by a resend (the old one is revoked, `replacedBy` points at the new one) or by
   `removeAccess`. Resend and revoke also work on an `EXPIRED` invitation (confirmed 2026-11-29): resend returns the new
   pending invitation, and revoke succeeds even if Clerk refuses. Both fail with `NOT_PENDING` only on `ACCEPTED` or
-  `REVOKED`. We show `REVOKED` as "cancelled", or as "replaced by a new invitation" when `replacedBy` is set.
+  `REVOKED`. Admin → Roles acts on a person's pending invitation, else their latest expired one. Since 2026-12-14
+  (Q207) the app reads every invitation without `status`, and shows neither `acceptedAt` nor `replacedBy` (past
+  invitations, #438, would).
 - **`CLERK_USER_EXISTS`** (cluster-notebook #148): invite or resend to an email that already has a login. Nothing is
   sent; we say to link that login to the person instead.
 - **One account per person.** `accounts.individual_id` is unique. An accepted `replaceExisting: true` invitation
@@ -482,6 +484,8 @@ type AdminPerson { ...existing...  roles: [RoleHolding!]!  accessRemovedAt: Date
 type LogEntry { ...existing...  entityName: String }
 ```
 
+- No longer used by the app (2026-12-14, Q207: the No account yet card is gone; Admin → Roles uses `adminPeopleList`):
+  `holdsRole`, `hasAccess`, `roles` and `accessRemovedAt` below.
 - "Role holders without access" is `searchPeople(clusterName, search: "", limit: 1000, holdsRole: true, hasAccess: false)`. There is no maximum limit; the default stays 20. A null filter means no filter.
 - `holdsRole: true` is a current recognised role (not Administrator, not promoter/protagonist) at a live place in the cluster. `hasAccess: false` is no enabled account, so removed-access people are included.
 - `roles` lists every current role (informal ones included), with the same visibility as `individualRoles`.
@@ -1328,7 +1332,7 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
     whom the filters leave out.
   - `roleKeys`: the roles held in the cluster that the caller may see, sorted.
   - NOT_FOUND for an unknown `after` (the app then reads the first page again), or an unknown cluster.
-- Test Roles (owner 2026-12-14; cluster-notebook #475, live as 6d22b35). Optional arguments, combined with the others;
+- Admin → Roles (owner 2026-12-14; cluster-notebook #475, live as 6d22b35). Optional arguments, combined with the others;
   total, paging and hiddenByFilters follow them:
   - `involved: Boolean`: people with a current role in the cluster, an account (enabled or removed), or an invitation of
     any status there, including someone living elsewhere who is only invited to a place in the cluster (placePath is
@@ -1336,7 +1340,7 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   - `accountState: HAS_ACCOUNT | INVITED | NO_ACCOUNT`: an enabled account; none, with a pending unexpired invitation;
     neither. Every person is in exactly one.
   - `search` also matches login and invitation emails, ignoring case. A non-blank search also finds the invited-only.
-  - The app sends `involved` only while the search is blank. The Roles card sends neither.
+  - The app sends `involved` only while the search is blank.
 - `AdminListPerson { individual, placePath, roles: [RoleHolding] }`. A role's `entity` is null only for Administrator.
   The rows don't carry AdminPerson's other fields, so the list stays a fixed number of queries.
 - One "Added: <text>" note (their #449, live as 5975882; owner 2026-12-13):
