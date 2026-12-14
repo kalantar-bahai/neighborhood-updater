@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { AccountInfo, AdminListPerson, Invitation, PersonSummary } from '@/lib/clusterNotebook';
-import { accessIndex, accessPerson, accessView } from '@/lib/accessRow';
+import { accessIndex, accessOffer, accessPerson, accessView } from '@/lib/accessRow';
 import { individualDisplayName } from '@/lib/personName';
 import { PersonName } from '../PersonName';
 import CollapsibleCard from '../CollapsibleCard';
@@ -79,6 +79,7 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
     const inv = s?.invitation ?? null;
     const isOpen = expanded.has(id);
     const view = accessView(ready, s, id === me?.id);
+    const offer = ready ? accessOffer(s, p.roles) : null;
     const invBusy = inv ? invitationActions.busy[inv.id] : undefined;
     return (
       <div>
@@ -103,7 +104,8 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
         {isOpen && (
           <div style={{ paddingLeft: 32, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
             {view.line && <AccountLine line={view.line} full={showEmail.has(id)} onFlip={() => flip(id)} />}
-            {ctx.roles || <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>}
+            {ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}
+            {offer && <OfferLine text={offer} />}
           </div>
         )}
         {isOpen && inviteFor?.id === id && (
@@ -137,19 +139,32 @@ export default function TestRolesCard({ cluster, me }: { cluster: string; me: { 
   );
 }
 
-// The account line, short: the state, then the login email, which gives way first; a tap shows it all (a phone has
-// no hover).
-function AccountLine({ line, full, onFlip }: { line: { text: string; email: string | null }; full: boolean; onFlip: () => void }) {
+// The account line: the state, the login email, then who invited them. Closed it is one line that never widens the
+// card: the email gives way first, then "invited by", then the state. A tap shows it all, wrapped (a phone has no hover).
+const CUT: React.CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 };
+export function AccountLine({ line, full, onFlip }: { line: { text: string; email: string | null; by: string | null }; full: boolean; onFlip: () => void }) {
+  // How readily each part gives way, closed: the email first (down to "· c…", so it's seen to be there), then "invited
+  // by"; the state never (the card clips it rather than widen).
+  const parts: [string, number][] = [[line.text, 0], ...(line.email ? [[`· ${line.email}`, 1000] as [string, number]] : []), ...(line.by ? [[`· ${line.by}`, 1] as [string, number]] : [])];
+  // Open, it reads as one sentence that wraps (break anywhere in a long email).
+  const style: React.CSSProperties = full
+    ? { display: 'block', fontSize: 12, color: '#4a5568', minWidth: 0, overflowWrap: 'anywhere' }
+    : { display: 'flex', gap: 4, flexWrap: 'nowrap', overflow: 'hidden', fontSize: 12, color: '#4a5568', minWidth: 0 };
+  const spans = parts.map(([t, shrink], i) => full
+    ? <span key={t}>{i > 0 && ' '}{t}</span>
+    : <span key={t} style={{ ...CUT, flexShrink: shrink, ...(shrink === 1000 ? { minWidth: 28 } : {}) }}>{t}</span>);
+  if (parts.length === 1) return <div style={style}>{spans}</div>;
   return (
-    <div style={{ display: 'flex', gap: 4, fontSize: 12, color: '#4a5568', minWidth: 0, flexWrap: full ? 'wrap' : undefined }}>
-      <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{line.text}</span>
-      {line.email && (
-        <button type="button" onClick={onFlip} title={line.email} aria-expanded={full}
-          style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left', minWidth: 0,
-            ...(full ? { wordBreak: 'break-all' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>· {line.email}</button>
-      )}
-    </div>
+    <button type="button" onClick={onFlip} aria-expanded={full} title={parts.map(p => p[0]).join(' ')}
+      style={{ ...style, background: 'none', border: 'none', padding: 0, fontFamily: 'inherit', lineHeight: 1.4, cursor: 'pointer', textAlign: 'left', width: '100%' }}>
+      {spans}
+    </button>
   );
+}
+
+// The role an invitation offers, not held yet: grey and in italics, so it never reads as a role they have.
+export function OfferLine({ text }: { text: string }) {
+  return <div style={{ ...CUT, fontSize: 12, color: '#718096', fontStyle: 'italic' }}>{text}</div>;
 }
 
 const ICON_BTN: React.CSSProperties = {

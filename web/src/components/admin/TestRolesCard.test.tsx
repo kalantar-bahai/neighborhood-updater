@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AccessIcons } from './TestRolesCard';
+import { AccessIcons, AccountLine, OfferLine } from './TestRolesCard';
 import RolesList from './RolesList';
 
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
@@ -101,5 +101,31 @@ describe('Test Roles', () => {
     expect(t).toContain('useInvitationActions(cluster, reloadInvitations, relist)');
     expect(t).toContain('useRemoveAccess(cluster, async () => { await reloadAccounts(); relist(); })');
     expect(t).toContain('void reloadInvitations(); relist();');
+  });
+
+  // #439 (owner 2026-12-14): "invited · expires <date> · <email> · invited by <name>", one line until tapped.
+  test('the invitation line: state, email, inviter in that order; one line, the email giving way first; a tap shows it all', () => {
+    const line = { text: 'invited · expires 2026-12-31', email: 'cara@example.org', by: 'invited by Ada Example' };
+    const closed = renderToStaticMarkup(<AccountLine line={line} full={false} onFlip={noop} />);
+    const at = ['invited · expires 2026-12-31', '· cara@example.org', '· invited by Ada Example'].map(t => closed.indexOf(t));
+    expect(at.every(i => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(closed).toContain('flex-wrap:nowrap');
+    expect(closed).toMatch(/flex-shrink:1000">· cara@example.org/);
+    expect(closed).toMatch(/flex-shrink:1">· invited by Ada Example/);
+    expect(closed).toContain('aria-expanded="false"');
+    const open = renderToStaticMarkup(<AccountLine line={line} full onFlip={noop} />);
+    expect(open).toContain('display:block');
+    expect(open).not.toContain('text-overflow:ellipsis');
+    expect(open).toContain('cara@example.org');
+  });
+
+  test('the role offered reads as not held: grey italics, after any roles', () => {
+    const h = renderToStaticMarkup(<OfferLine text="offered: Accompanying · Parkside" />);
+    expect(h).toContain('font-style:italic');
+    expect(h).toContain('offered: Accompanying · Parkside');
+    const t = src('./TestRolesCard.tsx');
+    expect(t.indexOf('{ctx.roles ||')).toBeLessThan(t.indexOf('{offer && <OfferLine'));
+    expect(t).toContain("{ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}");
   });
 });

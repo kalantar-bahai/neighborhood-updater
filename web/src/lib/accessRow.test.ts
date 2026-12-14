@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { AccountInfo, Invitation, PersonSummary } from './clusterNotebook';
-import { accessIcons, accessIndex, accessLine, accessPerson, accessView } from './accessRow';
+import { accessIcons, accessIndex, accessLine, accessOffer, accessPerson, accessView } from './accessRow';
+import type { RoleHolding } from './clusterNotebook';
 
 const person = (id: string): PersonSummary => ({ id, firstName: 'Ada', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null, placeSync: null } as PersonSummary);
 const account = (id: string, a: Partial<AccountInfo> = {}): AccountInfo => ({
@@ -52,15 +53,15 @@ describe('accessIcons: always four, enabled by the same rules as the old cards',
 
 describe('accessLine: the short account line and the login email', () => {
   test('an account: since and last seen (or never seen), with its email', () => {
-    expect(accessLine({ account: account('p'), invitation: null })).toEqual({ text: 'since 2026-11-02 · last seen 2026-12-10', email: 'ada@example.com' });
+    expect(accessLine({ account: account('p'), invitation: null })).toEqual({ text: 'since 2026-11-02 · last seen 2026-12-10', email: 'ada@example.com', by: null });
     expect(accessLine({ account: account('p', { lastSeenAt: null }), invitation: null }).text).toBe('since 2026-11-02 · never seen');
   });
   test('invited, expired, removed, none', () => {
-    expect(accessLine({ account: null, invitation: invitation('i', 'p') })).toEqual({ text: 'invited · expires 2026-12-31', email: 'ada@example.org' });
+    expect(accessLine({ account: null, invitation: invitation('i', 'p') })).toEqual({ text: 'invited · expires 2026-12-31', email: 'ada@example.org', by: null });
     expect(accessLine({ account: null, invitation: invitation('i', 'p', { status: 'EXPIRED' }) }).text).toBe('invitation expired 2026-12-31');
-    expect(accessLine({ account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null })).toEqual({ text: 'access removed 2026-12-05', email: null });
+    expect(accessLine({ account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null })).toEqual({ text: 'access removed 2026-12-05', email: null, by: null });
     expect(accessLine({ account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: invitation('i', 'p') }).text).toBe('access removed 2026-12-05 · invited · expires 2026-12-31');
-    expect(accessLine(undefined)).toEqual({ text: 'no account', email: null });
+    expect(accessLine(undefined)).toEqual({ text: 'no account', email: null, by: null });
   });
 });
 
@@ -76,6 +77,37 @@ describe('accessView: nothing until both accounts and invitations have loaded', 
     expect(accessView(false, { account: account('p'), invitation: null }, false)).toEqual({ icons: off, line: null });
   });
   test('loaded: the icons and the line', () => {
-    expect(accessView(true, undefined, false)).toEqual({ icons: { ...off, invite: true }, line: { text: 'no account', email: null } });
+    expect(accessView(true, undefined, false)).toEqual({ icons: { ...off, invite: true }, line: { text: 'no account', email: null, by: null } });
+  });
+});
+
+// Owner 2026-12-14 (#439): "invited · expires <date> · <email> · invited by <name>"; the same order when expired.
+describe('accessLine: who invited them', () => {
+  const ben = { ...person('b'), firstName: 'Ben' };
+  test('after the email, "invited by" with the name; left out when nobody is recorded', () => {
+    expect(accessLine({ account: null, invitation: invitation('i', 'p', { invitedBy: ben }) })).toEqual({ text: 'invited · expires 2026-12-31', email: 'ada@example.org', by: 'invited by Ben Example' });
+    expect(accessLine({ account: null, invitation: invitation('i', 'p', { status: 'EXPIRED', invitedBy: ben }) }).by).toBe('invited by Ben Example');
+  });
+  test('an enabled account keeps its line', () => {
+    expect(accessLine({ account: account('p'), invitation: invitation('i', 'p', { invitedBy: ben }) }).by).toBeNull();
+  });
+});
+
+describe('accessOffer: the role an invitation offers, not held yet', () => {
+  const at = (role: string, id: string, name: string): RoleHolding => ({ id: `r-${id}`, role, entity: { id, name, type: 'nucleus' }, start: null } as RoleHolding);
+  const offering = (i: Partial<Invitation> = {}) => ({ account: null, invitation: invitation('i', 'p', { role: 'accompanier', entity: { id: 'N1', name: 'Parkside', type: 'nucleus' }, ...i }) });
+  test('the role in the app\'s words, and the place', () => {
+    expect(accessOffer(offering(), [])).toBe('offered: Accompanying · Parkside');
+    expect(accessOffer(offering({ status: 'EXPIRED' }), [])).toBe('offered: Accompanying · Parkside');
+  });
+  test('a role with no place (Administrator)', () => {
+    expect(accessOffer(offering({ role: 'Administrator', entity: null }), [])).toBe('offered: Administrator');
+  });
+  test('nothing without a role, without an invitation, or when they already hold it there', () => {
+    expect(accessOffer(offering({ role: null, entity: null }), [])).toBeNull();
+    expect(accessOffer({ account: null, invitation: null }, [])).toBeNull();
+    expect(accessOffer(undefined, [])).toBeNull();
+    expect(accessOffer(offering(), [at('accompanier', 'N1', 'Parkside')])).toBeNull();
+    expect(accessOffer(offering(), [at('accompanier', 'N2', 'Elm Row'), at('contact', 'N1', 'Parkside')])).toBe('offered: Accompanying · Parkside');
   });
 });
