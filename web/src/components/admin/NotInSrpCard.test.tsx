@@ -44,3 +44,32 @@ describe('the shared row and icon', () => {
     expect(h.indexOf('Maple Court')).toBeLessThan(h.indexOf('>X<'));
   });
 });
+
+// Part 2 (owner 2026-12-14; cluster-notebook #478): Add to SRP.
+describe('People not in SRP: Add to SRP', () => {
+  test('a third icon, first in the row, tappable even when they can\'t be sent yet (the tap says why)', () => {
+    const at = ['label={`Add ${name} to SRP`}', 'label={`Archive ${name}`}', 'label={`Delete ${name}`}'].map(t => card.indexOf(t));
+    expect(at.every(i => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(card).toContain('tip="Add to SRP" enabled={!deleting && sending !== id}');
+  });
+  test('the tap opens the step under the row; the opened person shows the request', () => {
+    expect(card).toContain('{sending === id && <SrpSendPanel cluster={cluster} individualId={id} mode="step"');
+    expect(card).toContain('<SrpSendPanel cluster={cluster} individualId={p.individual.id} mode="state"');
+  });
+  test('one person read on the tap (never on the list); details missing open the editor on just those fields', () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).toContain('/api/admin/srp-send?cluster=');
+    expect(panel).toContain('needs={fixing.needs}');
+    expect(panel).toContain('const d = await fetchDetails(null, who.id);');
+    expect(panel).toContain('onSaved={() => { setFixing(null); reread(); onChanged(); }}');
+    expect(panel).toContain('<PersonPopup person={{ id: looking.id');
+    expect(src('../../lib/clusterNotebook/admin.ts')).not.toContain('srpSendBlockers');
+  });
+  // Found in the browser: a refused send (NOT_YET_AVAILABLE) was cleared by the read that follows it.
+  test("a refusal stays on screen through the read that follows it", () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).toContain('setRefused(error);');
+    expect(panel).toContain("{(refused || error) && <div role=\"alert\"");
+  });
+});

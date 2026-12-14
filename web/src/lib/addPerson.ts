@@ -9,7 +9,8 @@ export function splitStartName(typed: string): { firstName: string; familyName: 
 
 // A class, group or study circle still needs what SRP needs before they can be added (as NewPersonForm asked): a family
 // name, female or male, a birthdate or an age, and a place (a neighborhood, which has a locality). Each missing one.
-export type SrpNeed = 'familyName' | 'sex' | 'age' | 'neighborhood';
+// firstName and address only for Add to SRP's fixes (Admin → People not in SRP); srpMissing never returns them.
+export type SrpNeed = 'familyName' | 'sex' | 'age' | 'neighborhood' | 'firstName' | 'address';
 export function srpMissing(f: Pick<PersonForm, 'familyName' | 'sex' | 'ageMode' | 'birthdate' | 'estAge'>, neighborhood: string): Partial<Record<SrpNeed, string>> {
   const out: Partial<Record<SrpNeed, string>> = {};
   if (!f.familyName.trim()) out.familyName = 'Enter a family name';

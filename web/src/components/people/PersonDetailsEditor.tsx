@@ -13,7 +13,7 @@ import { createPersonDetails, fetchAddressNucleus, fetchLocalities, fetchDetails
 import { NeighborhoodField } from './NeighborhoodField';
 import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
 import { rolesToClear } from '@/lib/people';
-import { holdSave, keepStart, srpMissing } from '@/lib/addPerson';
+import { holdSave, keepStart, srpMissing, type SrpNeed } from '@/lib/addPerson';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
@@ -52,7 +52,7 @@ const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-de
 
 
 // readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create }: {
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create, needs }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
@@ -63,6 +63,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   onSaved: (d: PersonDetails) => void; onClose: () => void;
   // After it closes, when a move was saved here (Q191 part C).
   onMoved?: () => void;
+  // Add to SRP (Admin → People not in SRP): the details SRP still needs from this person, marked with * and checked
+  // before Save, so they're filled in here and the send can go on.
+  needs?: SrpNeed[];
   // Add person (coordinator 2026-12-12): the same form for someone not made yet. details is cluster-notebook's
   // newPersonTemplate; Save makes them (createPerson), then onMade. start: the name already typed elsewhere. top: above
   // the fields (the Cluster). belowName: under the name, given the name as typed (people it may already be).
@@ -108,7 +111,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [recheck, setRecheck] = useState(0);
   // Fields SRP needs (create.require 'srp'): marked with *, and checked before Save.
   const needSrp = create?.require === 'srp';
-  const mark = needSrp ? ' *' : '';
+  const markOf = (n: SrpNeed) => (needSrp || needs?.includes(n) ? ' *' : '');
   const [hoodError, setHoodError] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
   const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
@@ -288,6 +291,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       if (miss.age) found[AGE_FIELD[form.ageMode]] ??= miss.age;
       setHoodError(miss.neighborhood ?? '');
       if (miss.neighborhood && Object.keys(found).length === 0) return;
+    } else if (needs?.length) {
+      // Add to SRP: only what SRP said is missing.
+      const miss = srpMissing(form, hood.value);
+      if (needs.includes('familyName') && miss.familyName) found.familyName ??= miss.familyName;
+      if (needs.includes('sex') && miss.sex) found.sex ??= miss.sex;
+      if (needs.includes('age') && miss.age) found[AGE_FIELD[form.ageMode]] ??= miss.age;
+      if (needs.includes('address') && !form.address.trim()) found.address ??= 'Enter an address';
+      const hoodMiss = needs.includes('neighborhood') ? miss.neighborhood ?? '' : '';
+      setHoodError(hoodMiss);
+      if (hoodMiss && Object.keys(found).length === 0) return;
     } else if (only) {
       // A place is required (Q201): one of their neighborhoods.
       const miss = srpMissing(form, hood.value).neighborhood ?? '';
@@ -397,7 +410,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           disabled={saving} readOnly={viewing} onChanged={caution => { const next = { ...saved, caution }; setSaved(next); onSaved(next); }} />}
         {viewing ? <Shown label="First name">{form.firstName.trim()}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor={inputId('firstName')} style={LABEL}>First name</label>
+          <label htmlFor={inputId('firstName')} style={LABEL}>First name{needs?.includes('firstName') ? ' *' : ''}</label>
           <input id={inputId('firstName')} {...describe('firstName', errorFor('firstName'))} value={form.firstName} disabled={saving} autoComplete="off" style={INPUT}
             onChange={ev => set('firstName', ev.target.value)} />
           <Note id={noteId('firstName')} error={errorFor('firstName')} note={noteFor('firstName')} />
@@ -412,7 +425,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         {viewing ? <Shown label="Family name">{form.familyName.trim()}</Shown> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor={inputId('familyName')} style={LABEL}>Family name{mark}</label>
+          <label htmlFor={inputId('familyName')} style={LABEL}>Family name{markOf('familyName')}</label>
           <input id={inputId('familyName')} {...describe('familyName', errorFor('familyName'))} value={form.familyName} disabled={saving} autoComplete="off" style={INPUT}
             onChange={ev => set('familyName', ev.target.value)} />
           <Note id={noteId('familyName')} error={errorFor('familyName')} note={noteFor('familyName')} />
@@ -422,7 +435,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         {viewing ? <Shown label="Sex">{form.sex === 'FEMALE' ? 'Female' : form.sex === 'MALE' ? 'Male' : null}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Sex{mark}</legend>
+          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Sex{markOf('sex')}</legend>
           <div style={{ display: 'flex', gap: 8 }}>
             {(['FEMALE', 'MALE'] as const).map((v, i) => (
               <label key={v} style={CHOICE}>
@@ -438,7 +451,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
         {viewing ? <Shown label="Age">{form.ageMode === 'birthdate' ? (form.birthdate ? [form.birthdate, age].filter(Boolean).join(' · ') : null) : (form.estAge.trim() ? `About ${form.estAge.trim()} (estimated)` : null)}</Shown> : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age{mark}</legend>
+          <legend style={{ ...LABEL, padding: 0, marginBottom: 6 }}>Age{markOf('age')}</legend>
           <div role="group" aria-label="Enter age as" style={{ display: 'flex' }}>
             {/* Exact birthdate or estimated age only (owner, 2026-12-12): no estimated birth year. */}
             {([['birthdate', 'Birthdate'], ['age', 'Estimated age']] as const).map(([mode, text], i, all) => (
@@ -471,7 +484,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <Shown label="Neighborhood">{saved.homeNucleus?.name}</Shown>
         </> : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <label htmlFor={inputId('address')} style={LABEL}>Address</label>
+          <label htmlFor={inputId('address')} style={LABEL}>Address{needs?.includes('address') ? ' *' : ''}</label>
           {householdSize >= 2 && !viewing && (
             <div style={{ fontSize: 13, color: '#4a5568' }}>Household address: changes it for all {householdSize} people in this household.</div>
           )}
@@ -507,7 +520,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={Array.isArray(hoodChoices) ? hoodChoices : []} suggestion={shownSuggestion(suggestion, form.address)}
             alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
             oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setChosen(n); setHoodError(''); setJustSaved(false); }} onKeep={setKeepRoles}
-            required={needSrp || Boolean(only)} error={hoodError} localities={localities} />
+            required={needSrp || Boolean(only) || Boolean(needs?.includes('neighborhood'))} error={hoodError} localities={localities} />
         )}
 
         {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (

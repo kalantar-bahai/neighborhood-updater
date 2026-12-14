@@ -1,0 +1,66 @@
+import { describe, expect, test } from 'vitest';
+import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendBlocker, SrpSendPerson } from './clusterNotebook';
+import { canCancel, confirmSend, needsSettle, sendLines, sendStep } from './srpSend';
+
+const who = (id: string, first: string, family = 'Example'): PersonSummary => ({ id, firstName: first, familyName: family, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null } as PersonSummary);
+const ana = who('a', 'Ana'), ben = who('b', 'Ben'), cy = who('c', 'Cy');
+const block = (code: string, person: PersonSummary, people: PersonSummary[] = [], message = `${code} message`): SrpSendBlocker => ({ code, message, person, people });
+const one = (individual: PersonSummary, status: SrpSendPerson['status'], o: Partial<SrpSendPerson> = {}): SrpSendPerson =>
+  ({ individual, status, atContact: false, code: null, message: null, lookupsLeft: true, settledBy: null, mismatchedFields: [], ...o });
+const req = (status: SrpPersonSend['status'], people: SrpSendPerson[]): SrpPersonSend =>
+  ({ id: 's1', status, code: null, message: null, requestedAt: '2026-12-14T10:00:00Z', requestedBy: null, finishedAt: null, people });
+const p = (o: Partial<AdminPersonSend>): AdminPersonSend => ({ individual: ana, srpSendPeople: [ana], srpSendBlockers: [], srpSend: null, ...o });
+
+// Owner 2026-12-14 (cluster-notebook #478): Add to SRP from Admin → People not in SRP.
+describe('sendStep', () => {
+  test('nothing in the way: ready, everyone who goes (a family together)', () => {
+    expect(sendStep(p({ srpSendPeople: [ana, ben] }))).toEqual({ kind: 'ready', people: [ana, ben], before: null });
+    expect(confirmSend([ana])).toBe('Add Ana Example to SRP?');
+    expect(confirmSend([ana, ben, cy])).toBe('Add Ana Example, Ben Example and Cy Example to SRP?');
+  });
+  test('details missing: whose and which, each person once; the contact for a household place', () => {
+    const s = sendStep(p({ srpSendPeople: [ana, ben], srpSendBlockers: [
+      block('MISSING_SEX', ana), block('MISSING_BIRTHDATE', ana), block('MISSING_FAMILY_NAME', ben),
+      block('MISSING_LOCALITY', ben, [ana]), block('CONTACT_HAS_NO_ADDRESS', ben, [ana]),
+    ] }));
+    expect(s).toEqual({ kind: 'fix', fixes: [
+      { person: ana, needs: ['sex', 'age', 'neighborhood', 'address'], words: 'female or male, birthdate, neighborhood, address' },
+      { person: ben, needs: ['familyName'], words: 'family name' },
+    ], others: [] });
+  });
+  test('a possible duplicate: who is already in SRP, and stop', () => {
+    const inSrp = { ...who('d', 'Ana'), inSrp: true };
+    expect(sendStep(p({ srpSendBlockers: [block('MISSING_SEX', ana), block('POSSIBLE_DUPLICATE', ana, [inSrp])] }))).toEqual({ kind: 'duplicate', who: ana, inSrp: [inSrp] });
+  });
+  test('other reasons in their own words', () => {
+    expect(sendStep(p({ srpSendBlockers: [block('HOUSEHOLD_PROBLEM', ana, [], 'Their household has two contacts.')] }))).toEqual({ kind: 'blocked', reasons: ['Their household has two contacts.'] });
+  });
+  test('a request still open (waiting, being sent, or not known yet) shows its state', () => {
+    for (const st of ['WAITING', 'SENDING', 'OUTCOME_UNKNOWN'] as const) {
+      const send = req(st, [one(ana, st === 'OUTCOME_UNKNOWN' ? 'OUTCOME_UNKNOWN' : st)]);
+      expect(sendStep(p({ srpSend: send, srpSendBlockers: [block('MISSING_SEX', ana)] }))).toEqual({ kind: 'state', send });
+    }
+  });
+  test('stopped partway: ready again for whoever is still not in SRP, with what happened before', () => {
+    const send = req('STOPPED', [one(ana, 'CREATED'), one(ben, 'REFUSED', { message: 'SRP said no.' })]);
+    expect(sendStep(p({ srpSendPeople: [ben], srpSend: send }))).toEqual({ kind: 'ready', people: [ben], before: send });
+  });
+  test('in SRP: done', () => {
+    const send = req('CREATED', [one(ana, 'CREATED')]);
+    expect(sendStep(p({ srpSendPeople: [], srpSend: send }))).toEqual({ kind: 'done', send });
+  });
+});
+
+describe('the request in words', () => {
+  test('one line per person: who, and where they are', () => {
+    const send = req('STOPPED', [one(ana, 'CREATED'), one(ben, 'REFUSED', { message: 'SRP said no.' }), one(cy, 'NOT_SENT')]);
+    expect(sendLines(send)).toEqual(['Ana Example: in SRP', 'Ben Example: refused · SRP said no.', 'Cy Example: not sent']);
+  });
+  test('Cancel only while waiting; settle only an unknown outcome with no lookups left', () => {
+    expect(canCancel(req('WAITING', []))).toBe(true);
+    expect(canCancel(req('SENDING', []))).toBe(false);
+    expect(needsSettle(one(ana, 'OUTCOME_UNKNOWN', { lookupsLeft: false }))).toBe(true);
+    expect(needsSettle(one(ana, 'OUTCOME_UNKNOWN'))).toBe(false);
+    expect(needsSettle(one(ana, 'CREATED', { lookupsLeft: false }))).toBe(false);
+  });
+});

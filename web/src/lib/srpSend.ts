@@ -1,0 +1,76 @@
+import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendPerson, SrpSendPersonStatus } from './clusterNotebook';
+import type { SrpNeed } from './addPerson';
+import { individualDisplayName } from './personName';
+
+// Admin → People not in SRP, "Add to SRP" (owner 2026-12-14; cluster-notebook #478): what the tap shows next, from
+// one person's read (adminPerson): a request still open, a possible duplicate (stop), details to fill in (whose and
+// which), other reasons, or ready to send everyone who goes together.
+export type SendStep =
+  | { kind: 'state'; send: SrpPersonSend }
+  | { kind: 'done'; send: SrpPersonSend | null }
+  | { kind: 'duplicate'; who: PersonSummary; inSrp: PersonSummary[] }
+  | { kind: 'fix'; fixes: { person: PersonSummary; needs: SrpNeed[]; words: string }[]; others: string[] }
+  | { kind: 'blocked'; reasons: string[] }
+  | { kind: 'ready'; people: PersonSummary[]; before: SrpPersonSend | null };
+
+// A blocker the details editor can fix, and the field it marks. A household's place and address are the contact's.
+const NEEDS: Record<string, SrpNeed> = {
+  MISSING_FIRST_NAME: 'firstName', MISSING_FAMILY_NAME: 'familyName', MISSING_SEX: 'sex', MISSING_BIRTHDATE: 'age',
+  MISSING_LOCALITY: 'neighborhood', CONTACT_HAS_NO_ADDRESS: 'address',
+};
+const NEED_WORDS: Record<SrpNeed, string> = {
+  firstName: 'first name', familyName: 'family name', sex: 'female or male', age: 'birthdate', neighborhood: 'neighborhood', address: 'address',
+};
+const OPEN = ['WAITING', 'SENDING', 'OUTCOME_UNKNOWN'];
+
+export function sendStep(p: AdminPersonSend): SendStep {
+  if (p.srpSend && OPEN.includes(p.srpSend.status)) return { kind: 'state', send: p.srpSend };
+  if (p.srpSendPeople.length === 0) return { kind: 'done', send: p.srpSend };
+  const dup = p.srpSendBlockers.find(b => b.code === 'POSSIBLE_DUPLICATE');
+  if (dup) return { kind: 'duplicate', who: dup.person, inSrp: dup.people };
+  const fixes: { person: PersonSummary; needs: SrpNeed[] }[] = [];
+  const others: string[] = [];
+  for (const b of p.srpSendBlockers) {
+    const need = NEEDS[b.code];
+    if (!need) { others.push(b.message); continue; }
+    // MISSING_LOCALITY and CONTACT_HAS_NO_ADDRESS name the contact when it's the household's place or address.
+    const whom = (b.code === 'MISSING_LOCALITY' || b.code === 'CONTACT_HAS_NO_ADDRESS') && b.people[0] ? b.people[0] : b.person;
+    let fix = fixes.find(f => f.person.id === whom.id);
+    if (!fix) { fix = { person: whom, needs: [] }; fixes.push(fix); }
+    if (!fix.needs.includes(need)) fix.needs.push(need);
+  }
+  if (fixes.length > 0) return { kind: 'fix', fixes: fixes.map(f => ({ ...f, words: f.needs.map(n => NEED_WORDS[n]).join(', ') })), others };
+  if (others.length > 0) return { kind: 'blocked', reasons: others };
+  const before = p.srpSend && (p.srpSend.status === 'STOPPED' || p.srpSend.status === 'CANCELLED') ? p.srpSend : null;
+  return { kind: 'ready', people: p.srpSendPeople, before };
+}
+
+const names = (people: PersonSummary[]) => {
+  const n = people.map(individualDisplayName);
+  return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+};
+export const confirmSend = (people: PersonSummary[]) => `Add ${names(people)} to SRP?`;
+
+const STATUS_WORDS: Record<SrpSendPersonStatus, string> = {
+  WAITING: 'waiting', SENDING: 'being sent', CREATED: 'in SRP', REFUSED: 'refused', NOT_SENT: 'not sent',
+  OUTCOME_UNKNOWN: 'not known yet', NOT_CREATED: 'not in SRP', CANCELLED: 'cancelled',
+};
+// One line per person in the request: who, and where they are (with SRP's or the app's reason, if any).
+export function sendLines(send: SrpPersonSend): string[] {
+  return send.people.map(x => `${individualDisplayName(x.individual)}: ${STATUS_WORDS[x.status] ?? x.status}${x.message ? ` · ${x.message}` : ''}`);
+}
+export const canCancel = (send: SrpPersonSend) => send.status === 'WAITING';
+// An Administrator says they were not created, after looking in SRP.
+export const needsSettle = (x: SrpSendPerson) => x.status === 'OUTCOME_UNKNOWN' && !x.lookupsLeft;
+
+// A send, cancel or settle refused: our words where they help; anything else keeps cluster-notebook's message.
+export const SEND_REFUSALS: Partial<Record<string, string>> = {
+  NOT_YET_AVAILABLE: 'Not yet: only one family can be sent until the first has been checked in SRP.',
+  ALREADY_IN_SRP: 'Already in SRP.',
+  ALREADY_ASKED: 'Already on its way to SRP.',
+  PERSON_ARCHIVED: 'This person is archived.',
+  MERGE_OPEN: 'A merge for this person is still open.',
+  ARCHIVE_OPEN: 'An archive for this household is still open.',
+  NOT_WAITING: 'It is already being sent, so it can no longer be cancelled.',
+  NOT_UNKNOWN: 'That is already settled.',
+};
