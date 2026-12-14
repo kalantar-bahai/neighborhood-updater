@@ -37,16 +37,38 @@ describe('the list box while a person is open', () => {
   test('the header goes to the top of the box, the page moves only if needed, and closing goes back to where it was', () => {
     const list = src('./people/PeopleList.tsx');
     expect(list).toContain('el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top;');
-    expect(list).toContain("row.scrollIntoView?.({ block: 'nearest' });");
     expect(list).toContain('el.scrollTop = before.current;');
-    // Again as the panel grows with its details, until the user scrolls the box.
-    expect(list).toContain('const watch = new ResizeObserver(() => { if (el.scrollTop === set) align(); else watch.disconnect(); });');
+    // The page moves only if the person's header (not the whole row) is off screen.
+    expect(list).toContain("const header = row.querySelector<HTMLElement>('.pd-header') ?? row;");
+    expect(list).toContain("if (h.top < 0 || h.bottom > window.innerHeight) header.scrollIntoView?.({ block: 'nearest' });");
+  });
+  // Review of #450: only while the panel first opens. Opening Activities or typing a note moves neither box nor page.
+  test('aligning stops once their details are in, or at the first tap, key or scroll', () => {
+    const list = src('./people/PeopleList.tsx');
+    expect(list).toContain("const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;");
+    expect(list).toContain('for (const e of events) el.addEventListener(e, stop);');
+    expect(list).toContain('new ResizeObserver(() => { if (!live) return; if (el.scrollTop !== set) stop(); else align(); });');
+    expect(list).toContain("settle.current = () => { if (live) { align(); stop(); } };");
+    expect(list).toContain('useLayoutEffect(() => { if (openKey && openReady) settle.current?.(); }, [openKey, openReady]);');
+    expect(card).toContain("openReady={Boolean(editing && details?.personId === editing.id && details.status !== 'loading')}");
+    expect(src('./admin/RolesList.tsx')).toContain('openReady={Boolean(open?.ready)}');
+    expect(src('./admin/RolesCard.tsx')).toContain('ready: loadedSeq === person.seq');
   });
   test('the People card and Admin → Roles both mark the open row and pass who is open', () => {
-    expect(card).toContain('<PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}>');
+    expect(card).toContain('<PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}');
     expect(card).toContain("data-list-open={open ? '' : undefined}");
     const roles = src('./admin/RolesList.tsx');
     expect(roles).toContain('openKey={inPlace ? open.id : null}');
     expect(roles).toContain("data-list-open={inPlace && open.id === p.individual.id ? '' : undefined}");
+  });
+});
+
+// Review of #450: no "Add to a nucleus…" beside a Resident tick the user can use (one way to place them, not two).
+describe('+ Add screen: one way to place them', () => {
+  test('hidden where Resident can be ticked here; kept elsewhere (a Network, and every other screen)', () => {
+    expect(card).toContain('offerAdd={!(isHome && residentEnabled(e))}>');
+    const view = src('./PersonView.tsx');
+    expect(view).toContain('const canAdd = offerAdd && !person.nucleus && Boolean(d?.canMove) && cluster !== null;');
+    expect(view).toContain('offerAdd = true }');
   });
 });

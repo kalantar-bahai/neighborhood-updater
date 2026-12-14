@@ -22,9 +22,11 @@ const NEW_FORM: Form = { value: null, saving: false };
 // move, a hide, a delete, or they were just added), so the list is read again. onTrack: both, as they change, for the
 // card, which may close them some other way (another person tapped, a filter changed) and must still ask and re-read.
 export type PanelTrack = { changed: boolean; dirty: boolean };
-export default function AdminPersonPanel({ cluster, person, isNew = false, onClose, onTrack }: {
+export default function AdminPersonPanel({ cluster, person, isNew = false, onClose, onTrack, onLoaded }: {
   cluster: string; person: { individual: PersonSummary }; isNew?: boolean; onClose: (changed: boolean) => void;
   onTrack: (t: PanelTrack) => void;
+  // Their details are in (or failed): the list stops aligning them.
+  onLoaded?: () => void;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +52,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, onClo
   const read = () => adminRead(`/api/admin/person?id=${encodeURIComponent(id)}`, "Couldn't load this person").then(({ data, error }) => {
     if (!live.current) return;
     setLoading(false);
+    onLoaded?.();
     if (error) { setError(error); return; }
     setLoaded({ details: data.details, roles: data.roles });
   });

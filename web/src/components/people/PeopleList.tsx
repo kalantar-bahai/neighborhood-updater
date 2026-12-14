@@ -34,14 +34,18 @@ export function PeopleListBar({ filters, search, onSearch, action, searchLabel =
 // scrollRef: the caller's own hold on the box (Admin → Roles keeps its scroll through a re-read).
 // openKey: the person open in the list (their row marked data-list-open), or null. While someone is open the box may grow
 // to most of the screen, and their header is scrolled to its top, so their details and notes are in view (owner
-// 2026-12-14); the page itself moves only if that header would be off screen. Closing puts the box back to 360px, at
-// the place in the list it had before.
+// 2026-12-14). It is aligned only while the panel first opens: again as it grows, until openReady (their details are
+// in) or the user's first tap, key or scroll, whichever comes first; after that, opening Activities or typing a note
+// moves nothing. The page moves only if the header itself would be off screen. Closing puts the box back to 360px,
+// at the place in the list it had before.
 export const OPEN_MAX_HEIGHT = '85vh';
-export function PeopleListScroll({ children, scrollRef, openKey = null }: {
-  children: React.ReactNode; scrollRef?: (el: HTMLDivElement | null) => void; openKey?: string | null;
+export function PeopleListScroll({ children, scrollRef, openKey = null, openReady = false }: {
+  children: React.ReactNode; scrollRef?: (el: HTMLDivElement | null) => void; openKey?: string | null; openReady?: boolean;
 }) {
   const box = useRef<HTMLDivElement | null>(null);
   const before = useRef<number | null>(null);
+  // Aligns the open row once more, and stops all further aligning.
+  const settle = useRef<(() => void) | null>(null);
   const setBox = (el: HTMLDivElement | null) => {
     box.current = el;
     scrollRef?.(el);
@@ -49,27 +53,40 @@ export function PeopleListScroll({ children, scrollRef, openKey = null }: {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    if (openKey) {
-      if (before.current === null) before.current = el.scrollTop;
-      const row = el.querySelector<HTMLElement>('[data-list-open]');
-      if (!row) return;
-      // Again as the panel grows (its details arrive after it opens), until the user scrolls the box themselves.
-      let set = -1;
-      const align = () => {
-        el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top;
-        set = el.scrollTop;
-        row.scrollIntoView?.({ block: 'nearest' });
-      };
-      align();
-      if (typeof ResizeObserver === 'undefined') return;
-      const watch = new ResizeObserver(() => { if (el.scrollTop === set) align(); else watch.disconnect(); });
-      watch.observe(row);
-      return () => watch.disconnect();
-    } else if (before.current !== null) {
-      el.scrollTop = before.current;
-      before.current = null;
+    if (!openKey) {
+      if (before.current !== null) { el.scrollTop = before.current; before.current = null; }
+      return;
     }
+    if (before.current === null) before.current = el.scrollTop;
+    const row = el.querySelector<HTMLElement>('[data-list-open]');
+    if (!row) return;
+    const header = row.querySelector<HTMLElement>('.pd-header') ?? row;
+    let live = true;
+    let set = -1;
+    const align = () => {
+      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      set = el.scrollTop;
+      const h = header.getBoundingClientRect();
+      if (h.top < 0 || h.bottom > window.innerHeight) header.scrollIntoView?.({ block: 'nearest' });
+    };
+    const watch = typeof ResizeObserver === 'undefined' ? null
+      : new ResizeObserver(() => { if (!live) return; if (el.scrollTop !== set) stop(); else align(); });
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    function stop() {
+      if (!live) return;
+      live = false;
+      watch?.disconnect();
+      for (const e of events) el!.removeEventListener(e, stop);
+      settle.current = null;
+    }
+    align();
+    watch?.observe(row);
+    for (const e of events) el.addEventListener(e, stop);
+    settle.current = () => { if (live) { align(); stop(); } };
+    return stop;
   }, [openKey]);
+  // Their details are in and laid out: one last alignment, then nothing moves by itself.
+  useLayoutEffect(() => { if (openKey && openReady) settle.current?.(); }, [openKey, openReady]);
   return <div ref={setBox} style={{ maxHeight: openKey ? OPEN_MAX_HEIGHT : 360, overflowY: 'auto' }}>{children}</div>;
 }
 

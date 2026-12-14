@@ -339,7 +339,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       <PersonView person={person} details={detailsLoad(d)} editDisabled={saving}
         onOpenDetails={readOnly => d?.details && setDetailsFor({ id: e.id, nucleus: null, inSrp: d.details.individual.inSrp, householdSize: e.household?.size ?? 0, readOnly })}
         onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, p) => personChanged(e.id, p)}
-        onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}>
+        onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}
+        // Where they can be ticked Resident here, that is the way to place them; one way, not two (coordinator, #450).
+        offerAdd={!(isHome && residentEnabled(e))}>
         <div className="pd-section">
           <div className="pd-section-label">In this nucleus</div>
           {editor(e)}
@@ -430,7 +432,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       {rows.length === 0 ? (
         <div style={{ fontSize: 13, color: '#718096' }}>No one is connected to this nucleus yet.</div>
       ) : (
-        <PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}>
+        <PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}
+          openReady={Boolean(editing && details?.personId === editing.id && details.status !== 'loading')}>
           {(sortBy === 'address' ? groupByAddress(shown, book) : [{ key: 'all', title: '', rows: shown }] as AddressGroup<PersonRow>[]).map(g => (
             <div key={g.key}>
               {g.title && <div style={{ fontSize: 12, fontWeight: 700, color: '#4a5568', background: '#f7fafc', padding: '4px 6px', marginTop: 4 }}>{g.title}</div>}

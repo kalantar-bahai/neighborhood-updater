@@ -46,7 +46,7 @@ export const personFromDetails = (d: PersonDetails): PersonBasics => ({
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty }: {
+export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty, offerAdd = true }: {
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
@@ -60,6 +60,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   action?: React.ReactNode; nameExtra?: React.ReactNode; onHeaderClick?: () => void; children?: React.ReactNode;
   // A note typed and not saved (Q194): the screen asks before closing.
   onNotesDirty?: (dirty: boolean) => void;
+  // false: no "Add to a nucleus…" here, where the screen has its own way to place them (the People card's Resident tick).
+  offerAdd?: boolean;
 }) {
   const router = useRouter();
   const canMerge = useCanMerge();
@@ -81,7 +83,7 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
     canMove: Boolean(d?.canMove) && cluster !== null,
   });
   // Someone with no nucleus whom the user may place: "Add to a nucleus…" as a button of its own (Q191).
-  const canAdd = !person.nucleus && Boolean(d?.canMove) && cluster !== null;
+  const canAdd = offerAdd && !person.nucleus && Boolean(d?.canMove) && cluster !== null;
   // Who moves too: the rest of their household, first names only (the pictures: "Also moves: Ravi, Lena").
   const alsoMoves = (d?.individual.household?.members ?? []).filter(m => m.id !== person.id).map(m => m.firstName ?? individualDisplayName(m));
   // Hide and Unhide can come once per nucleus, so an item is picked by its place in the menu.
