@@ -36,3 +36,5 @@ export type {
 } from './clusterNotebook/merge';
 export { archivePerson, archivingInSrpOn, unarchivePerson } from './clusterNotebook/archive';
 export type { PersonArchive, ArchiveAction, ArchiveEffects, ArchiveStatus, ArchivedIn } from './clusterNotebook/archive';
+export { getAdminPersonSend, sendPersonToSrp, cancelSendPersonToSrp, settleSendPersonToSrp } from './clusterNotebook/srpSend';
+export type { AdminPersonSend, SrpPersonSend, SrpSendPerson, SrpSendBlocker, SrpSendBlockerCode, SrpSendStatus, SrpSendPersonStatus } from './clusterNotebook/srpSend';

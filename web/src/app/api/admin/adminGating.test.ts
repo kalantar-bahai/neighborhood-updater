@@ -25,6 +25,7 @@ import * as person from './person/route';
 import * as places from './places/route';
 import * as roles from './roles/route';
 import * as srpMissing from './srp-missing/route';
+import * as srpSend from './srp-send/route';
 
 const adminOf = (...names: string[]) =>
   vi.mocked(cn.getAdminClusters).mockResolvedValue(names.map(name => ({ name })) as never);
@@ -34,7 +35,7 @@ const signedOut = () => vi.mocked(auth).mockResolvedValue({ userId: null } as Aw
 const behind = () => [
   cn.getAccounts, cn.removeAccess, cn.getMe, cn.canMergePeople, cn.getMergePreview, cn.startMerge, cn.getPersonMerge, cn.getPersonMerges, cn.abandonMerge, cn.retryMerge, cn.recheckMerge, cn.getHiddenPeople, cn.unhideIndividual,
   cn.getInvitations, cn.inviteIndividual, cn.resendInvitation, cn.revokeInvitation, cn.getChangeLog,
-  cn.moveIndividuals, cn.getPeopleNotInSrp, cn.deletePerson, cn.searchPeople, cn.adminPeopleList,
+  cn.moveIndividuals, cn.getPeopleNotInSrp, cn.getAdminPersonSend, cn.sendPersonToSrp, cn.cancelSendPersonToSrp, cn.settleSendPersonToSrp, cn.deletePerson, cn.searchPeople, cn.adminPeopleList,
   cn.getPersonDetails, cn.getIndividualRoles, cn.getAdminPlaces, cn.getAssignableRolesAt, cn.grantRole, cn.endRole,
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
   cn.getLastReads, cn.getSrpReadRequests, cn.requestSrpRead, cn.resumeSrpRead, cn.abandonSrpRead, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
@@ -70,6 +71,8 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'move POST', clusterScoped: true, call: () => move.POST(send('admin/move', 'POST', { cluster, individualId: 'i1', locationId: 'l1' })) },
   { name: 'not-in-srp GET', clusterScoped: true, call: () => notInSrp.GET(get('admin/not-in-srp', `?cluster=${cluster}`)) },
   { name: 'not-in-srp DELETE', clusterScoped: true, call: () => notInSrp.DELETE(send('admin/not-in-srp', 'DELETE', { cluster, individualId: 'i1' })) },
+  { name: 'srp-send GET', clusterScoped: true, call: () => srpSend.GET(get('admin/srp-send', `?cluster=${cluster}&individualId=i1`)) },
+  { name: 'srp-send POST', clusterScoped: true, call: () => srpSend.POST(send('admin/srp-send', 'POST', { cluster, individualId: 'i1', action: 'send' })) },
   { name: 'people GET', clusterScoped: true, call: () => people.GET(get('admin/people', `?cluster=${cluster}&q=Test`)) },
   { name: 'people-list GET', clusterScoped: true, call: () => peopleList.GET(get('admin/people-list', `?cluster=${cluster}`)) },
   { name: 'person GET', clusterScoped: false, call: () => person.GET(get('admin/person', '?id=i1')) },

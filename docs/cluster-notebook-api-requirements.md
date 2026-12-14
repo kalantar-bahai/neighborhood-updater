@@ -1356,3 +1356,30 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   that allows it, the role's nucleus and every one under it. It means "in scope"; only a Neighborhood is a place.
   The app reads it with `nuclei { name nucleusType cluster { name } myPermissions { createableEntityTypes } }` and
   offers Add person on such a nucleus, with only those Neighborhoods to choose from and a place required.
+
+## Add to SRP from Admin → People not in SRP, confirmed with cluster-notebook 2026-12-14 (their #478)
+
+- `adminPerson(individualId)`: FORBIDDEN unless the caller administers the person's cluster; null for an unknown id.
+  Read for one person, on the tap: `srpSendPeople` (who a send would include now: the person alone, or everyone in their
+  household not in SRP, contact first; empty once in SRP) and `srpSendBlockers` (one entry per problem per person:
+  `code`, `message`, `person`, `people`). Several queries each, so never on a list.
+- Blocker codes: MISSING_FIRST_NAME, MISSING_FAMILY_NAME, MISSING_SEX (F or M), MISSING_BIRTHDATE (an estimated one
+  will do), MISSING_LOCALITY (`people` = the contact when it's the contact's place; moving into a locality or any
+  neighbourhood fixes it), POSSIBLE_DUPLICATE (`people` = the person in SRP), CONTACT_HAS_NO_ADDRESS (`people` = the
+  contact), HOUSEHOLD_PROBLEM. Any blocker: nobody is sent.
+- `AdminPerson.srpSend`: the latest request that includes them (null if none): `id status code message requestedAt
+  requestedBy finishedAt people { individual status atContact code message lookupsLeft settledBy mismatchedFields }`.
+  Request status WAITING, SENDING, CREATED, STOPPED, OUTCOME_UNKNOWN, CANCELLED; per person WAITING, SENDING,
+  CREATED, REFUSED, NOT_SENT, OUTCOME_UNKNOWN, NOT_CREATED, CANCELLED. OUTCOME_UNKNOWN with `lookupsLeft: false`:
+  an Administrator settles it.
+- Mutations, each by `individualId`, returning the request: `sendPersonToSrp` (one request for the whole household;
+  refusals NOT_FOUND, FORBIDDEN, ALREADY_IN_SRP, ALREADY_ASKED, PERSON_ARCHIVED, MERGE_OPEN, ARCHIVE_OPEN,
+  NOT_YET_AVAILABLE, or the first blocker's code; after STOPPED it sends whoever is still not in SRP),
+  `cancelSendPersonToSrp` (only while WAITING, else NOT_WAITING), `settleSendPersonToSrp(notCreated: true)`
+  (Administrator, per person; NOT_UNKNOWN, POSSIBLE_DUPLICATE, FORBIDDEN, BAD_INPUT). While a request is open the
+  household mutations are refused with SEND_OPEN.
+- The gate at first: only an Administrator, and one household per cluster until the owner has checked the first in
+  SRP; anything else is NOT_YET_AVAILABLE.
+- `peopleNotInSrp` keeps listing someone while WAITING, SENDING or OUTCOME_UNKNOWN (srpStatus SCHEDULED, with
+  ON_ITS_WAY_TO_SRP or MAY_BE_IN_SRP), and drops them once linked. NOT_GOING after a refusal, stop or cancel.
+- Middle names go to SRP joined to the first name (owner).

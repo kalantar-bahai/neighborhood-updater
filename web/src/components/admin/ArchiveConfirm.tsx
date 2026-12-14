@@ -7,7 +7,7 @@ import { adminWrite } from '@/lib/apiClient';
 import { archiveConfirm, archiveDoneNote, newContactChoices } from '@/lib/archive';
 import { revealOnOpen } from '@/lib/reveal';
 import { NewContactPicker } from '../NewContactPicker';
-import { ROW_BTN } from './styles';
+import { ROW_BTN, SMALL_ACTION, SMALL_DANGER } from './styles';
 
 const DANGER: React.CSSProperties = { ...ROW_BTN, background: '#c53030', color: 'white', border: '1px solid #c53030' };
 
@@ -16,8 +16,10 @@ const DANGER: React.CSSProperties = { ...ROW_BTN, background: '#c53030', color: 
 // onDone gets a note worth showing after the row is gone (a login Clerk kept), or null.
 // Someone in SRP (#362; the Hidden people rows): the confirm says what happens at once, only what applies (effects),
 // and what follows; the request runs in steps, so onStarted re-reads the list to show it instead of onDone.
-export default function ArchiveConfirm({ individualId, name, household, inSrp = false, effects = null, onDone, onStarted, onCancel }: {
+export default function ArchiveConfirm({ individualId, name, household, inSrp = false, effects = null, onDone, onStarted, onCancel, compact = false }: {
   individualId: string; name: string; household: ContactHousehold | null | undefined;
+  // Small buttons (People not in SRP, owner 2026-12-14); Hidden people keeps its own.
+  compact?: boolean;
   inSrp?: boolean; effects?: ArchiveEffects | null;
   onDone: (note: string | null) => void; onStarted?: () => void; onCancel: () => void;
 }) {
@@ -50,8 +52,8 @@ export default function ArchiveConfirm({ individualId, name, household, inSrp = 
       {choices && <NewContactPicker name={name} choices={choices} value={newContact} disabled={busy} onChange={setNewContact} />}
       {failure && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{failure}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="button" disabled={busy} onClick={onCancel} style={ROW_BTN}>Cancel</button>
-        <button type="button" disabled={busy || !ready} onClick={() => void send()} style={{ ...DANGER, opacity: busy || !ready ? 0.5 : 1 }}>{busy ? 'Archiving…' : 'Archive'}</button>
+        <button type="button" disabled={busy} onClick={onCancel} style={compact ? SMALL_ACTION : ROW_BTN}>Cancel</button>
+        <button type="button" disabled={busy || !ready} onClick={() => void send()} style={{ ...(compact ? SMALL_DANGER : DANGER), opacity: busy || !ready ? 0.5 : 1 }}>{busy ? 'Archiving…' : 'Archive'}</button>
       </div>
     </div>
   );
