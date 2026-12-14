@@ -15,7 +15,7 @@ export type SendStep =
 
 // A blocker the details editor can fix, and the field it marks. A household's place and address are the contact's.
 const NEEDS: Record<string, SrpNeed> = {
-  MISSING_FIRST_NAME: 'firstName', MISSING_FAMILY_NAME: 'familyName', MISSING_SEX: 'sex', MISSING_BIRTHDATE: 'age',
+  MISSING_FIRST_NAME: 'firstName', MISSING_SEX: 'sex', MISSING_BIRTHDATE: 'age',
   MISSING_LOCALITY: 'neighborhood', CONTACT_HAS_NO_ADDRESS: 'address',
 };
 const NEED_WORDS: Record<SrpNeed, string> = {
@@ -50,6 +50,8 @@ const names = (people: PersonSummary[]) => {
   return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
 };
 export const confirmSend = (people: PersonSummary[]) => `Add ${names(people)} to SRP?`;
+// Anyone going without a family name (allowed, owner 2026-12-14): the confirm says so, so it's a choice, not a slip.
+export const noFamilyName = (people: PersonSummary[]) => people.some(p => !p.familyName?.trim());
 
 const STATUS_WORDS: Record<SrpSendPersonStatus, string> = {
   WAITING: 'waiting', SENDING: 'being sent', CREATED: 'in SRP', REFUSED: 'refused', NOT_SENT: 'not sent',

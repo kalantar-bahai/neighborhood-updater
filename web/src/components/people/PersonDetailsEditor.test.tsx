@@ -77,3 +77,13 @@ describe('Add person, allowed only by neighborhood (Q201)', () => {
     expect(select(render('srp'))).not.toContain('Localities');
   });
 });
+
+// Owner 2026-12-14: only a first name, age, sex and a place are required for SRP; never a family name.
+describe('PersonDetailsEditor: no family name required', () => {
+  test('Family name is never starred for SRP, unless asked for by name', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./PersonDetailsEditor.tsx', import.meta.url), 'utf8');
+    expect(src).toContain("const markOf = (n: SrpNeed) => (needs?.includes(n) || (needSrp && n !== 'familyName') ? ' *' : '');");
+    expect(src).not.toContain('found.familyName ??=');
+  });
+});

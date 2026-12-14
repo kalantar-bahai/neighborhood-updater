@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPersonSend, PersonDetails, PersonSummary, SrpPersonSend } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { canCancel, confirmSend, needsSettle, sendLines, sendStep, settleWords, stillGoing } from '@/lib/srpSend';
+import { canCancel, confirmSend, noFamilyName, needsSettle, sendLines, sendStep, settleWords, stillGoing } from '@/lib/srpSend';
 import type { SrpNeed } from '@/lib/addPerson';
 import { individualDisplayName } from '@/lib/personName';
 import { revealOnOpen } from '@/lib/reveal';
@@ -163,6 +163,7 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
         <>
           {progress}
           <div style={{ fontWeight: 600 }}>{confirmSend(step.people)}</div>
+          {noFamilyName(step.people) && <div style={GREY}>No family name.</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" disabled={busy} onClick={onClose} style={SMALL_ACTION}>Cancel</button>
             <button type="button" disabled={busy} onClick={() => void act('send')} style={{ ...SMALL_ACTION, ...BLUE, opacity: busy ? 0.5 : 1 }}>{busy ? 'Sending…' : 'Add to SRP'}</button>

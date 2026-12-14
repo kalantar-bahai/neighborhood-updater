@@ -111,7 +111,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [recheck, setRecheck] = useState(0);
   // Fields SRP needs (create.require 'srp'): marked with *, and checked before Save.
   const needSrp = create?.require === 'srp';
-  const markOf = (n: SrpNeed) => (needSrp || needs?.includes(n) ? ' *' : '');
+  // A family name is never required (owner 2026-12-14).
+  const markOf = (n: SrpNeed) => (needs?.includes(n) || (needSrp && n !== 'familyName') ? ' *' : '');
   const [hoodError, setHoodError] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
   const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
@@ -286,7 +287,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     const found = validateForm(form, baseline, { inSrp, today: localToday() });
     if (needSrp) {
       const miss = srpMissing(form, hood.value);
-      if (miss.familyName) found.familyName ??= miss.familyName;
       if (miss.sex) found.sex ??= miss.sex;
       if (miss.age) found[AGE_FIELD[form.ageMode]] ??= miss.age;
       setHoodError(miss.neighborhood ?? '');
@@ -294,7 +294,6 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     } else if (needs?.length) {
       // Add to SRP: only what SRP said is missing.
       const miss = srpMissing(form, hood.value);
-      if (needs.includes('familyName') && miss.familyName) found.familyName ??= miss.familyName;
       if (needs.includes('sex') && miss.sex) found.sex ??= miss.sex;
       if (needs.includes('age') && miss.age) found[AGE_FIELD[form.ageMode]] ??= miss.age;
       if (needs.includes('address') && !form.address.trim()) found.address ??= 'Enter an address';

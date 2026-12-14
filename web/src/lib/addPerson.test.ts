@@ -12,13 +12,14 @@ describe('splitStartName', () => {
 
 // Classes, groups and study circles still need what SRP needs: family name, sex, a birthdate or an age, and a place.
 describe('srpMissing', () => {
-  const full = { familyName: 'Lopez', sex: 'FEMALE' as const, ageMode: 'age' as const, birthdate: '', estAge: '9' };
+  const full = { sex: 'FEMALE' as const, ageMode: 'age' as const, birthdate: '', estAge: '9' };
   test('nothing missing', () => {
     expect(srpMissing(full, 'Cedar Walk')).toEqual({});
   });
   test('each missing one in words', () => {
-    expect(srpMissing({ ...full, familyName: ' ', sex: '', estAge: '' }, '')).toEqual({
-      familyName: 'Enter a family name', sex: 'Choose one', age: 'Enter a birthdate or an age', neighborhood: 'Choose a neighborhood',
+    // Owner 2026-12-14: no family name needed (only a first name, age, sex and a place).
+    expect(srpMissing({ ...full, sex: '', estAge: '' }, '')).toEqual({
+      sex: 'Choose one', age: 'Enter a birthdate or an age', neighborhood: 'Choose a neighborhood',
     });
     expect(srpMissing({ ...full, ageMode: 'birthdate', birthdate: '2017-03-04', estAge: '' }, 'Cedar Walk')).toEqual({});
   });

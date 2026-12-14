@@ -209,6 +209,11 @@ describe('toPersonRow', () => {
     const r = toPersonRow({ individual: ind, roles: [], isResident: false, ageCategory: null, devotionalHost: null, participates: true, inSpaces: true, facilitates: true, participation, hidden: false, hide: null, address: null });
     expect([r.participates, r.inSpaces, r.facilitates, r.participation]).toEqual([true, true, true, participation]);
   });
+  test('a blank family name sorts and reads as the given name alone (owner 2026-12-14)', () => {
+    const r = toPersonRow({ individual: { id: '8', firstName: 'Ana', middleNames: null, familyName: ' ', nickname: null, place: null, placeSync: null, inSrp: false },
+      roles: [], isResident: false, ageCategory: null, devotionalHost: null, ...noActivity, ...noHide, ...noAddr });
+    expect([r.name, r.familyFirst]).toEqual(['Ana', 'Ana']);
+  });
   test('uses the display name and keeps roles and residency', () => {
     const r = toPersonRow({
       individual: { id: '7', firstName: 'Ana', middleNames: null, familyName: 'Lopez', nickname: 'Annie', place: null, placeSync: null, inSrp: true },

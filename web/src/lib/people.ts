@@ -186,9 +186,10 @@ export function nextRoleIds(current: string[], personId: string, on: boolean, si
 
 export function toPersonRow(p: NucleusPerson): PersonRow {
   const ind = p.individual;
-  const given = [ind.firstName, ind.middleNames].filter(Boolean).join(' ');
-  const familyFirst = ind.familyName
-    ? (given ? `${ind.familyName}, ${given}` : ind.familyName) + (ind.nickname ? ` (${ind.nickname})` : '')
+  const given = [ind.firstName, ind.middleNames].map(p => p?.trim()).filter(Boolean).join(' ');
+  const family = ind.familyName?.trim();
+  const familyFirst = family
+    ? (given ? `${family}, ${given}` : family) + (ind.nickname ? ` (${ind.nickname})` : '')
     : individualDisplayName(ind);
   return {
     id: ind.id, name: individualDisplayName(ind), familyFirst, roles: p.roles, isResident: p.isResident,

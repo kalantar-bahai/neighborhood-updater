@@ -24,7 +24,7 @@ export function familyTitle(h: Household): string {
   // A one-person family is titled by that person: the contact, or the one member left when the contact is
   // hidden here (cluster-notebook 2026-11-28: hidden people leave size and members, a hidden contact is null).
   if (h.size === 1 && (h.contact || h.members.length === 1)) return individualDisplayName(h.contact ?? h.members[0]);
-  const familyName = h.contact?.familyName || h.members[0]?.familyName;
+  const familyName = h.contact?.familyName?.trim() || h.members[0]?.familyName?.trim();
   return familyName ? `${familyName} household` : 'Household';
 }
 
