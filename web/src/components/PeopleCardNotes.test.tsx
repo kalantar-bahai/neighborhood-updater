@@ -70,6 +70,6 @@ describe('+ Add screen: one way to place them', () => {
     expect(card).toContain('offerAdd={!(isHome && residentEnabled(e))}>');
     const view = src('./PersonView.tsx');
     expect(view).toContain('const canAdd = offerAdd && !person.nucleus && Boolean(d?.canMove) && cluster !== null;');
-    expect(view).toContain('offerAdd = true }');
+    expect(view).toContain('offerAdd = true');
   });
 });

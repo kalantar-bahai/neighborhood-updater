@@ -22,7 +22,7 @@ describe('People not in SRP', () => {
     expect(card.indexOf('label={`Archive ${name}`}')).toBeLessThan(card.indexOf('label={`Delete ${name}`}'));
     expect(card).toContain("tip={p.deleteRefusal ? deleteRefusalText(p.deleteRefusal) : 'Delete'}");
     expect(card).toContain('{p.deleteRefusal && <div style={{ fontSize: 13, color: \'#718096\' }}>{deleteRefusalText(p.deleteRefusal)}</div>}');
-    expect(card).toContain('opened.panel(about(p))');
+    expect(card).toContain('opened.panel(about(p), statusDot(p))');
   });
   test('the confirm steps are kept: Delete asks inline, Archive uses ArchiveConfirm', () => {
     expect(card).toContain('deletePersonConfirm(name)');
@@ -102,4 +102,14 @@ describe('People not in SRP: Add to SRP', () => {
   test('a send that has finished by the first read still says who was added', () => {
     expect(src('./SrpSendPanel.tsx')).toContain("if (!error && action === 'send') wasGoing.current = true;");
   });
+  // Owner 2026-12-14: "we have green/red and yellow indicators. we don't need additional text."
+  test('the opened person has no SRP status line; the header shows the row\'s own dot, yellow included', () => {
+    const about = card.slice(card.indexOf('const about = (p: AdminPerson) => {'), card.indexOf('const row = (p: AdminPerson) => {'));
+    expect(about).not.toContain('srpStatusLabel');
+    expect(card).toContain('opened.panel(about(p), statusDot(p))');
+    expect(src('./useOpenPerson.tsx')).toContain('dot={dot}');
+    expect(src('./AdminPersonPanel.tsx')).toContain('dot={dot}');
+    expect(src('../PersonView.tsx')).toContain('dot={dot}');
+  });
 });
+

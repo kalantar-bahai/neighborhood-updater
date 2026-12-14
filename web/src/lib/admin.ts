@@ -233,7 +233,8 @@ export function mergeLogPages(have: LogEntry[], page: LogEntry[]): LogEntry[] {
 // The words behind each dot (hover or long-press).
 export function srpStatusLabel(status: SrpPersonStatus, reason: string | null | undefined): string {
   if (status === 'IN_SRP') return 'In SRP';
-  if (status === 'NOT_GOING') return 'Not going to SRP';
+  // Owner 2026-12-14: "Not going to SRP" read as a decision.
+  if (status === 'NOT_GOING') return 'Not in SRP';
   if (reason === 'ON_ITS_WAY_TO_SRP') return 'Scheduled for SRP: on its way';
   if (reason === 'MAY_BE_IN_SRP') return 'Scheduled for SRP: may already be in SRP';
   return 'Scheduled for SRP';
