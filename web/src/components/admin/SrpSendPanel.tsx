@@ -69,6 +69,8 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
     const { error } = await adminWrite('/api/admin/srp-send', 'POST', { cluster, individualId: id, action }, "Couldn't do that");
     setBusy(false);
     setRefused(error);
+    // Sent: its end is news even if it has already finished by the next read (review of #454).
+    if (!error && action === 'send') wasGoing.current = true;
     reread();
     onChanged();
   };

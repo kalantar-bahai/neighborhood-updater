@@ -87,8 +87,11 @@ export const stillGoing = (send: SrpPersonSend | null) => send !== null && (send
 
 // The line above the list once someone was created (they leave the list, so nothing else would say it worked), and
 // what SRP shows differently for each, so it can be checked against SRP.
+// mismatchedFields carries srp-client's own names (coordinator, review of #454).
 const FIELD_WORDS: Record<string, string> = {
-  firstName: 'first name', familyName: 'family name', middleNames: 'middle names', sex: 'sex', birthdate: 'birthdate', address: 'address',
+  first_names: 'first name', family_name: 'family name', sex: 'sex', birthdate: 'birthdate', is_estimated_birthdate: 'birthdate',
+  locality: 'locality', focus_neighbourhood: 'neighborhood', address: 'address', telephones: 'phone', emails: 'email',
+  devotional_host: 'devotional host',
 };
 export function addedNote(send: SrpPersonSend): { text: string; mismatches: { person: PersonSummary; text: string }[] } | null {
   const made = send.people.filter(x => x.status === 'CREATED');
@@ -96,6 +99,6 @@ export function addedNote(send: SrpPersonSend): { text: string; mismatches: { pe
   return {
     text: `Added ${names(made.map(x => x.individual))} to SRP.`,
     mismatches: made.filter(x => x.mismatchedFields.length > 0)
-      .map(x => ({ person: x.individual, text: `SRP shows a different: ${x.mismatchedFields.map(f => FIELD_WORDS[f] ?? f).join(', ')}` })),
+      .map(x => ({ person: x.individual, text: `SRP shows a different: ${[...new Set(x.mismatchedFields.map(f => FIELD_WORDS[f] ?? f))].join(', ')}` })),
   };
 }

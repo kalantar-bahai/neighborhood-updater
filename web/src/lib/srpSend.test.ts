@@ -92,7 +92,12 @@ describe('the line once it worked', () => {
     expect(addedNote(req('STOPPED', [one(ana, 'REFUSED')]))).toBeNull();
   });
   test('what SRP shows differently, by person, in plain words', () => {
-    const n = addedNote(req('CREATED', [one(ana, 'CREATED', { mismatchedFields: ['birthdate', 'address'] }), one(ben, 'CREATED')]));
+    const n = addedNote(req('CREATED', [one(ana, 'CREATED', { mismatchedFields: ['birthdate', 'is_estimated_birthdate', 'address'] }), one(ben, 'CREATED')]));
     expect(n!.mismatches).toEqual([{ person: ana, text: 'SRP shows a different: birthdate, address' }]);
+  });
+  test("srp-client's field names, in the app's words (birthdate once)", () => {
+    const all = ['first_names', 'family_name', 'sex', 'birthdate', 'is_estimated_birthdate', 'locality', 'focus_neighbourhood', 'address', 'telephones', 'emails', 'devotional_host'];
+    expect(addedNote(req('CREATED', [one(ana, 'CREATED', { mismatchedFields: all })]))!.mismatches[0].text)
+      .toBe('SRP shows a different: first name, family name, sex, birthdate, locality, neighborhood, address, phone, email, devotional host');
   });
 });

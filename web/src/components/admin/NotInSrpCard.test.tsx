@@ -99,5 +99,7 @@ describe('People not in SRP: Add to SRP', () => {
   test('a duplicate: merge instead', () => {
     expect(src('./SrpSendPanel.tsx')).toContain('If this is the same person, merge them instead.');
   });
+  test('a send that has finished by the first read still says who was added', () => {
+    expect(src('./SrpSendPanel.tsx')).toContain("if (!error && action === 'send') wasGoing.current = true;");
+  });
 });
-
