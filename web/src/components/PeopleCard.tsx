@@ -10,6 +10,7 @@ import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { childTag } from '@/lib/parentScope';
+import { afterAddPick } from '@/lib/addPick';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import {
@@ -129,12 +130,13 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   // Counts details requests, so only the newest answer is shown (closing and reopening a person asks again).
   const detailsRequest = useRef(0);
 
-  function startEdit(e: Editing) {
+  // pre: boxes ticked for them on opening (Q208), only where the user could tick them.
+  function startEdit(e: Editing, pre?: { resident: boolean; roles: string[] }) {
     if (saving) return;
     editingId.current = e.id;
     setEditing(e);
-    setTicked(e.roles);
-    setResident(e.isResident);
+    setTicked(pre ? [...e.roles, ...pre.roles.filter(r => !e.roles.includes(r))] : e.roles);
+    setResident(pre ? pre.resident : e.isResident);
     setPendingMove(null);
     setSaveError('');
     setCardError('');
@@ -155,6 +157,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
 
   function close() {
     editingId.current = null;
+    // Someone just made with Add person may live here already (Q208): read the list again, even after Cancel.
+    if (editing?.made) setReloads(n => n + 1);
     setEditing(null);
   }
   // Closing the open person by its name: a note typed and not saved asks first (Q194).
@@ -386,9 +390,20 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
             const existing = rows.find(r => r.id === p.id && (r.nucleus ?? nucleus) === nucleus);
             // Their row must be visible for its editor to show (a hidden person's only under Hidden).
             if (existing) { setFilter(existing.hidden ? 'hidden' : 'all'); setAge('all'); setSearch(''); }
-            startEdit(existing
-              ? { ...fromRow(existing), unhideFirst: existing.hidden, viaAdd: existing.hidden }
-              : { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: p.household, viaAdd: true });
+            if (existing) { startEdit({ ...fromRow(existing), unhideFirst: existing.hidden, viaAdd: existing.hidden }); return; }
+            // Not listed here: by where they really live (Q208), never a Resident box to tick for what is already so.
+            const fresh: Editing = { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: p.household, viaAdd: true, made: p.made };
+            const step = afterAddPick({ made: Boolean(p.made), homeNucleus: p.homeNucleus }, { nucleus, isHome },
+              { resident: residentEnabled(fresh), member: !isHome && canEditRole(permissions, 'member') });
+            if (step.kind === 'done') {
+              // Made here: a resident already. Read the list (they show, whatever the filters) and the page's counts.
+              reveal.current = p.id;
+              setAdding(false);
+              setReloads(n => n + 1);
+              onPeopleChanged();
+              return;
+            }
+            startEdit({ ...fresh, isResident: step.isResident }, { resident: step.resident, roles: step.roles });
           }}
         />
       )}
