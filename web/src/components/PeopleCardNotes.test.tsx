@@ -52,7 +52,8 @@ describe('the list box while a person is open', () => {
     expect(list).toContain('useLayoutEffect(() => { if (openKey && openReady) settle.current?.(); }, [openKey, openReady]);');
     expect(card).toContain("openReady={Boolean(editing && details?.personId === editing.id && details.status !== 'loading')}");
     expect(src('./admin/RolesList.tsx')).toContain('openReady={Boolean(open?.ready)}');
-    expect(src('./admin/RolesCard.tsx')).toContain('ready: loadedSeq === person.seq');
+    expect(src('./admin/RolesCard.tsx')).toContain('ready: opened_.ready');
+    expect(src('./admin/useOpenPerson.tsx')).toContain('ready: Boolean(person) && loadedSeq === person?.seq');
   });
   test('the People card and Admin → Roles both mark the open row and pass who is open', () => {
     expect(card).toContain('<PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}');

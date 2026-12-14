@@ -155,11 +155,12 @@ export function canResendOrCancel(status: InvitationStatus): boolean {
   return status === 'PENDING' || status === 'EXPIRED';
 }
 
-// A person list's search (People not in SRP): every word must appear in the name or the place path (ignoring case).
-// Input order is kept (cluster-notebook sends family-name order); at most `limit` rows are shown.
-export function findPeople(people: AdminPerson[], search: string, limit = 20): { shown: AdminPerson[]; matched: number } {
+// People not in SRP: everyone whose name or place path has every word of the search (ignoring case). By name keeps
+// cluster-notebook's family-name order; Newest first puts the most recently added on top (no date: last).
+export function findPeople(people: AdminPerson[], search: string, sort: 'name' | 'newest' = 'name'): AdminPerson[] {
   const hits = people.filter(p => matchesWords(`${individualDisplayName(p.individual)} ${p.placePath.join(' ')}`, search));
-  return { shown: hits.slice(0, limit), matched: hits.length };
+  if (sort === 'name') return hits;
+  return [...hits].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
 }
 
 // Every word of the search must appear in the text, ignoring case; a blank search matches everything.

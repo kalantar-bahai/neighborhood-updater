@@ -22,11 +22,13 @@ const NEW_FORM: Form = { value: null, saving: false };
 // move, a hide, a delete, or they were just added), so the list is read again. onTrack: both, as they change, for the
 // card, which may close them some other way (another person tapped, a filter changed) and must still ask and re-read.
 export type PanelTrack = { changed: boolean; dirty: boolean };
-export default function AdminPersonPanel({ cluster, person, isNew = false, onClose, onTrack, onLoaded }: {
+export default function AdminPersonPanel({ cluster, person, isNew = false, onClose, onTrack, onLoaded, extra }: {
   cluster: string; person: { individual: PersonSummary }; isNew?: boolean; onClose: (changed: boolean) => void;
   onTrack: (t: PanelTrack) => void;
   // Their details are in (or failed): the list stops aligning them.
   onLoaded?: () => void;
+  // The list's own lines about them (People not in SRP: when added, tags, why not deletable), first in the panel.
+  extra?: React.ReactNode;
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,6 +118,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, onClo
         onChanged={what => { mark({ changed: true }); if (what === 'gone') { live.current = false; onClose(true); } else void read(); }}
         onNotesDirty={d => mark({ dirty: d })}
         onHeaderClick={close}>
+        {extra}
         {loaded && (
           <div className="pd-section" style={{ gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

@@ -224,15 +224,20 @@ describe('findPeople', () => {
     ({ individual: { ...summary(first, last), id: first }, ageCategory: null, placePath: place, hasAccess: false, pendingInvitation: null });
   test('every word must match the name or place path, ignoring case; keeps input order', () => {
     const list = [p('Ana', 'Lopez', ['Triangle', 'Elm St']), p('Ben', 'Okafor'), p('Cy', 'Adams', ['Triangle', 'Elm St'])];
-    expect(findPeople(list, 'elm').shown.map(x => x.individual.id)).toEqual(['Ana', 'Cy']);
-    expect(findPeople(list, 'ANA elm').shown.map(x => x.individual.id)).toEqual(['Ana']);
-    expect(findPeople(list, '  ').matched).toBe(3);
+    expect(findPeople(list, 'elm').map(x => x.individual.id)).toEqual(['Ana', 'Cy']);
+    expect(findPeople(list, 'ANA elm').map(x => x.individual.id)).toEqual(['Ana']);
+    expect(findPeople(list, '  ')).toHaveLength(3);
   });
-  test('caps at the limit and reports the match count', () => {
-    const many = Array.from({ length: 25 }, (_, n) => p(`P${n}`, 'Test'));
-    const r = findPeople(many, '');
-    expect(r.shown).toHaveLength(20);
-    expect(r.matched).toBe(25);
+  // Owner 2026-12-14: everyone, in a scrolling list (the 20-person cap hid the people being looked for).
+  test('no cap: everyone who matches', () => {
+    const many = Array.from({ length: 45 }, (_, n) => p(`P${n}`, 'Test'));
+    expect(findPeople(many, '')).toHaveLength(45);
+  });
+  test('Newest first: by created date, newest at the top, those with none last; By name keeps the order given', () => {
+    const at = (first: string, createdAt: string | null): AdminPerson => ({ ...p(first, 'Test'), createdAt });
+    const list = [at('Old', '2026-10-01T00:00:00Z'), at('None', null), at('New', '2026-12-14T09:00:00Z'), at('Mid', '2026-11-20T00:00:00Z')];
+    expect(findPeople(list, '', 'newest').map(x => x.individual.id)).toEqual(['New', 'Mid', 'Old', 'None']);
+    expect(findPeople(list, '', 'name').map(x => x.individual.id)).toEqual(['Old', 'None', 'New', 'Mid']);
   });
 });
 
