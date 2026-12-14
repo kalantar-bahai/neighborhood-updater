@@ -25,10 +25,21 @@ describe('People card: the starting filter', () => {
   test('with children, Resident and Member count each row by its own nucleus', () => {
     expect(card).toContain('filterPeople(rows, activeFilter, search, age, includeChildren)');
   });
-  test('someone added or given a role here is shown after the re-read, even if the filters would hide them', () => {
+  // Review of #446: only someone picked through + Add; an edit to someone in the list keeps the filters.
+  test('someone picked through + Add is shown after their save, even if the filters would hide them', () => {
     const finish = card.slice(card.indexOf('async function finish('), card.indexOf('function personChanged('));
-    expect(finish).toContain('reveal.current = target.id;');
+    expect(finish).toContain('reveal.current = target.viaAdd ? target.id : null;');
+    expect(card).toContain("if (r && hiddenByFilters(r, f, a, includeChildren)) {");
     expect(card).toContain("setChosen({ key: typeKey, value: 'all' }); setAge('all');");
+    // + Add marks them; a person opened from the list (fromRow) is never marked.
+    expect(card).toContain('unhideFirst: existing.hidden, viaAdd: existing.hidden }');
+    expect(card).toContain("unhideFirst: false, household: p.household, viaAdd: true });");
+    expect(card.slice(card.indexOf('const fromRow = '), card.indexOf('const fromRow = ') + 400)).not.toContain('viaAdd');
+  });
+  test('a failed or partial save, or a failed read, leaves nothing to reveal later', () => {
+    const finish = card.slice(card.indexOf('async function finish('), card.indexOf('function personChanged('));
+    expect(finish).toMatch(/catch \(e: unknown\) \{\n      reveal\.current = null;/);
+    expect(card).toContain('.catch((e: unknown) => { reveal.current = null;');
   });
 });
 

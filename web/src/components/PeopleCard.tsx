@@ -13,7 +13,7 @@ import { childTag } from '@/lib/parentScope';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import {
-  AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, isMoving, matchesFilter,
+  AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving,
   moreWithoutFilters, peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
   type PersonRow,
 } from '@/lib/people';
@@ -100,11 +100,11 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
         reveal.current = null;
         const r = id ? data.people.find((p: PersonRow) => p.id === id) : undefined;
         const { filter: f, age: a } = shownBy.current;
-        if (r && !r.hidden && (!matchesFilter(r, f, includeChildren) || (a !== 'all' && r.ageCategory !== a))) {
+        if (r && hiddenByFilters(r, f, a, includeChildren)) {
           setChosen({ key: typeKey, value: 'all' }); setAge('all');
         }
       })
-      .catch((e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
+      .catch((e: unknown) => { reveal.current = null; if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, [nucleus, includeChildren, refreshKey, reloads, isHome, startKey, typeKey, setChosen]);
 
@@ -264,10 +264,12 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
         await writeRole(nucleus, role, target.id, rolesHere.includes(role));
         written.push(role);
       }
-      reveal.current = target.id;
+      // Only someone picked through + Add; an edit to someone in the list never changes the filters (review of #446).
+      reveal.current = target.viaAdd ? target.id : null;
       close();
       setPendingMove(null);
     } catch (e: unknown) {
+      reveal.current = null;
       const message = e instanceof Error ? e.message : String(e);
       setPendingMove(null);
       if (moved) {
@@ -385,8 +387,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
             // Their row must be visible for its editor to show (a hidden person's only under Hidden).
             if (existing) { setFilter(existing.hidden ? 'hidden' : 'all'); setAge('all'); setSearch(''); }
             startEdit(existing
-              ? { ...fromRow(existing), unhideFirst: existing.hidden }
-              : { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: p.household });
+              ? { ...fromRow(existing), unhideFirst: existing.hidden, viaAdd: existing.hidden }
+              : { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: p.household, viaAdd: true });
           }}
         />
       )}

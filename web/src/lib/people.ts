@@ -155,6 +155,12 @@ export function defaultPeopleFilter(rows: PersonRow[], isHome: boolean, withChil
   return visible.length > 0 && !visible.some(r => matchesFilter(r, start, withChildren)) ? 'all' : start;
 }
 
+// Whether the filters leave someone out (a hidden person is under Hidden, not this). After someone picked through
+// + Add is saved, the People card switches to All and All ages if so (owner 2026-12-14).
+export function hiddenByFilters(r: PersonRow, filter: string, age: 'all' | AgeCategory, withChildren: boolean): boolean {
+  return !r.hidden && (!matchesFilter(r, filter, withChildren) || (age !== 'all' && r.ageCategory !== age));
+}
+
 // How many people match the search but are left out by the filters ("N more match without the filters", as on
 // Admin → Roles). Hidden people are not counted; none without a search or with nothing filtered.
 export function moreWithoutFilters(rows: PersonRow[], filter: string, age: 'all' | AgeCategory, search: string, withChildren: boolean): number {

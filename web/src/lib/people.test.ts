@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
@@ -758,5 +758,18 @@ describe('moreWithoutFilters', () => {
   });
   test('under Hidden, every visible name match counts', () => {
     expect(moreWithoutFilters(rows, 'hidden', 'all', 'ana', false)).toBe(3);
+  });
+});
+
+// Review of #446: after someone is picked through + Add and saved, switch to All only if the filters would hide them.
+describe('hiddenByFilters (someone just added through + Add)', () => {
+  test('added with a role under Resident: hidden by the filter, so the card switches to All', () => {
+    expect(hiddenByFilters(row('Zoe', ['promoter']), 'resident', 'all', false)).toBe(true);
+  });
+  test('shown already: nothing changes; hidden people and a matching age too', () => {
+    expect(hiddenByFilters(row('Zoe', [], true), 'resident', 'all', false)).toBe(false);
+    expect(hiddenByFilters({ ...row('Zoe', ['promoter']), ageCategory: 'YOUTH' }, 'all', 'YOUTH', false)).toBe(false);
+    expect(hiddenByFilters({ ...row('Zoe', ['promoter']), ageCategory: 'ADULT' }, 'all', 'YOUTH', false)).toBe(true);
+    expect(hiddenByFilters({ ...row('Zoe', ['promoter']), hidden: true }, 'resident', 'all', false)).toBe(false);
   });
 });

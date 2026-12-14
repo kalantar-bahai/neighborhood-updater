@@ -10,6 +10,9 @@ export type Editing = {
   // Picked while hidden here through "+ Add": Save unhides them first (picking says they belong here).
   unhideFirst: boolean;
   household?: Household | null;
+  // Picked through "+ Add" (new here, or hidden here): once saved they are shown, even if the filters would hide them.
+  // Never set for someone opened from the list, so an edit there never changes the filters.
+  viaAdd?: boolean;
 };
 // A move waiting for the person to confirm it.
 export type PendingMove = {
