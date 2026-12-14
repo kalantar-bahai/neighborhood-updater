@@ -315,7 +315,7 @@ describe('adminPeopleList', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ clusterName: 'Testville', search: 'ana', role: 'contact', placeId: 'L1', after: 'c2', limit: 25 });
     const q = (body.query as string).replace(/\s+/g, ' ');
-    expect(q).toContain('adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after) {');
+    expect(q).toContain('adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState) {');
     expect(q).toContain('people { individual {');
     expect(q).toContain('placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys');
   });
@@ -323,6 +323,15 @@ describe('adminPeopleList', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
     await adminPeopleList('Testville', { noRole: true });
     expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', noRole: true, limit: 25 });
+  });
+  // Test Roles (cluster-notebook #475, 2026-12-14).
+  test('involved and the account state', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    await adminPeopleList('Testville', { involved: true, accountState: 'INVITED' });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ clusterName: 'Testville', involved: true, accountState: 'INVITED', limit: 25 });
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('$involved: Boolean, $accountState: AccountState');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('involved: $involved, accountState: $accountState');
   });
   test('as many as were loaded, to read again', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));

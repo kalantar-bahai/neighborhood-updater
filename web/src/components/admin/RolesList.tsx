@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
-import { placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
+import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
 import { individualDisplayName } from '@/lib/personName';
 import { PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from '../people/PeopleList';
 import { AddPersonButton } from '../people/AddPersonButton';
@@ -22,18 +22,21 @@ const SEARCH_DELAY = 300;
 // plain row (Test Roles), given their roles line.
 // open: the person open in the list (Test Roles), shown in place of their row, or above the list when their row isn't
 // loaded (just added, on a later page, or no longer matching). leave: asked before a filter or the search changes while
-// someone is open; false keeps everything as it is.
+// someone is open; false keeps everything as it is. access (Test Roles): the account filter, email search, and with no
+// search only people with a role, an account or an invitation (listParams).
 export type ListRow = (p: AdminListPerson, ctx: { roles: React.ReactNode }) => React.ReactNode;
-export default function RolesList({ cluster, hidden, active, version, onPick, row, open, leave }: {
+export default function RolesList({ cluster, hidden, active, version, onPick, row, open, leave, access = false }: {
   cluster: string; hidden: boolean; active: boolean; version: number; onPick: (p: Picked, isNew: boolean) => void; row?: ListRow;
-  open?: { id: string; top: boolean; panel: React.ReactNode } | null; leave?: () => boolean;
+  open?: { id: string; top: boolean; panel: React.ReactNode } | null; leave?: () => boolean; access?: boolean;
 }) {
   const [role, setRoleNow] = useState('all');
   const [place, setPlaceNow] = useState('all');
+  const [account, setAccountNow] = useState('all');
   const [search, setSearchNow] = useState('');
   const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (!leave || leave()) set(v); };
   const setRole = guarded(setRoleNow);
   const setPlace = guarded(setPlaceNow);
+  const setAccount = guarded(setAccountNow);
   const setSearch = guarded(setSearchNow);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<{ key: string; page: AdminPeopleListPage } | null>(null);
@@ -61,14 +64,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
     return () => { live = false; };
   }, [cluster]);
 
-  const params = (after?: string | null) => {
-    const q = new URLSearchParams({ cluster });
-    if (query) q.set('search', query);
-    if (role === 'none') q.set('noRole', '1'); else if (role !== 'all') q.set('role', role);
-    if (place !== 'all') q.set('placeId', place);
-    if (after) q.set('after', after);
-    return q;
-  };
+  const params = (after?: string | null) => listParams({ cluster, query, role, place, account }, access, after);
   const key = params().toString();
   // How many are loaded, and the version last read, so a re-read after a change asks for as many (relist).
   const loaded = useRef(0);
@@ -146,15 +142,17 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
   };
   // The reason they match comes first in each row (review of #416).
   const first = { role: role !== 'all' && role !== 'none' ? role : undefined, places: place !== 'all' ? placesUnder(places, place) : undefined };
-  const filtered = role !== 'all' || place !== 'all';
+  // Only what the user chose: the involved default is not a filter, so it never alone makes "more match without the filters".
+  const filtered = role !== 'all' || place !== 'all' || (access && account !== 'all');
   const inPlace = !!open && !open.top && !!page?.people.some(p => p.individual.id === open.id);
   const hiddenByFilters = filtered && query ? page?.hiddenByFilters ?? 0 : 0;
   return (
     <div style={hidden ? { display: 'none' } : undefined}>
-      <PeopleListBar search={search} onSearch={setSearch}
+      <PeopleListBar search={search} onSearch={setSearch} searchLabel={access ? 'Search names or email' : undefined}
         filters={[
           { label: 'Filter by role', value: role, options: roleFilterOptions(roleKeys), onChange: setRole },
           { label: 'Filter by place', value: place, options: placeFilterOptions(places), onChange: setPlace },
+          ...(access ? [{ label: 'Filter by account', value: account, options: accountFilterOptions(), onChange: setAccount }] : []),
         ]} />
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
       {open && !inPlace && <div style={{ marginBottom: 8 }}>{open.panel}</div>}
@@ -179,7 +177,7 @@ export default function RolesList({ cluster, hidden, active, version, onPick, ro
       {hiddenByFilters > 0 ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 13, color: '#4a5568', marginTop: 6 }}>
           <span>{hiddenByFilters === 1 ? '1 more matches' : `${hiddenByFilters} more match`} without the filters.</span>
-          <button type="button" onClick={() => { if (!leave || leave()) { setRoleNow('all'); setPlaceNow('all'); } }}
+          <button type="button" onClick={() => { if (!leave || leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }}
             style={{ background: 'none', border: 'none', color: '#3182ce', fontSize: 13, cursor: 'pointer', minHeight: 40, padding: 0 }}>Clear filters</button>
         </div>
       ) : page && query && (

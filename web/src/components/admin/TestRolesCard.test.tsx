@@ -77,4 +77,29 @@ describe('Test Roles', () => {
     expect(h).toContain('OPEN PANEL');
     expect(h.indexOf('OPEN PANEL')).toBeLessThan(h.indexOf('overflow-y:auto'));
   });
+
+  // #436: the account filter, email search and the involved default (cluster-notebook #475); Roles keeps today's list.
+  test('Test Roles asks for the account filter and email search; Roles does not', () => {
+    expect(src('./TestRolesCard.tsx')).toContain('<RolesList access ');
+    expect(src('./RolesCard.tsx')).not.toMatch(/<RolesList[^>]*\baccess\b/);
+    const h = renderToStaticMarkup(<RolesList access cluster="Example" hidden={false} active={false} version={0} onPick={noop} />);
+    expect(h).toContain('aria-label="Filter by account"');
+    expect(h).toContain('placeholder="Search names or email…"');
+    const roles = renderToStaticMarkup(<RolesList cluster="Example" hidden={false} active={false} version={0} onPick={noop} />);
+    expect(roles).not.toContain('Filter by account');
+    expect(roles).toContain('placeholder="Search names…"');
+  });
+
+  test('Clear filters clears the account filter too; only chosen filters count as filters', () => {
+    const list = src('./RolesList.tsx');
+    expect(list).toContain("setRoleNow('all'); setPlaceNow('all'); setAccountNow('all');");
+    expect(list).toContain("const filtered = role !== 'all' || place !== 'all' || (access && account !== 'all');");
+  });
+
+  test('every action that can change who matches reads the list again', () => {
+    const t = src('./TestRolesCard.tsx');
+    expect(t).toContain('useInvitationActions(cluster, reloadInvitations, relist)');
+    expect(t).toContain('useRemoveAccess(cluster, async () => { await reloadAccounts(); relist(); })');
+    expect(t).toContain('void reloadInvitations(); relist();');
+  });
 });
