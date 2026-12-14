@@ -50,14 +50,15 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
     return () => clearTimeout(t);
   }, [search]);
 
-  // The places Admin already reads, for the Place filter.
+  // The places Admin already reads, for the Place filter (once the card has been opened).
   useEffect(() => {
+    if (!active) return;
     let live = true;
     void adminRead(`/api/admin/places?cluster=${encodeURIComponent(cluster)}`, "Couldn't load places").then(({ data }) => {
       if (live && data?.places) setPlaces(data.places);
     });
     return () => { live = false; };
-  }, [cluster]);
+  }, [cluster, active]);
 
   const params = (after?: string | null) => listParams({ cluster, query, role, place, account }, after);
   const key = params().toString();
