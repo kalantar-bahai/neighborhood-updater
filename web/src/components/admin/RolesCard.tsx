@@ -123,9 +123,11 @@ export default function RolesCard({ cluster, me }: { cluster: string; me: { id: 
     );
   };
 
+  // Which open person's details are in (by seq), so the list stops aligning them.
+  const [loadedSeq, setLoadedSeq] = useState<number | null>(null);
   const panel = person && (
     <AdminPersonPanel key={`${person.individual.id}:${person.seq}`} cluster={cluster} person={person} isNew={person.isNew}
-      onTrack={t => { track.current = t; }}
+      onTrack={t => { track.current = t; }} onLoaded={() => setLoadedSeq(person.seq)}
       onClose={changed => { track.current = { changed: false, dirty: false }; setPerson(null); if (changed) relist(); }} />
   );
 
@@ -133,7 +135,7 @@ export default function RolesCard({ cluster, me }: { cluster: string; me: { id: 
     <CollapsibleCard title="Roles" open={open} onToggle={() => { setOpen(o => !o); setOpened(true); }} keepBody>
       {(accountsError || invitationsError) && <div role="alert" style={{ color: '#c53030', fontSize: 13, marginBottom: 6 }}>{accountsError || invitationsError}</div>}
       <RolesList cluster={cluster} active={opened} version={listVersion}
-        open={person && { id: person.individual.id, top: person.top, panel }} leave={leave}
+        open={person && { id: person.individual.id, top: person.top, panel, ready: loadedSeq === person.seq }} leave={leave}
         // Add person: open them above the list, whether or not their row is loaded.
         onAdded={p => openPerson(p.individual, true)}
         row={(p, ctx) => row(p, ctx)} />
