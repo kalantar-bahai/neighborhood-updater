@@ -11,7 +11,9 @@ import { AddPerson, type Match } from './AddPerson';
 // Neighborhood, and after Save the person goes straight into what was being done (onPicked). Offered only where the
 // user may create a person in that cluster (createableEntityTypes has "individual"), or, by a role on this neighborhood,
 // into it and the others their role covers (Q201: only those). Someone tapped under "Already here?" is picked the same way.
-export type Picked = { id: string; name: string; inSrp: boolean; nucleus: string | null };
+// nucleus: the neighborhood they live in (null at the cluster or a locality). made: just made in the form, rather than
+// picked under "Already here?" (Q208: the People card treats them by where they live).
+export type Picked = { id: string; name: string; inSrp: boolean; nucleus: string | null; made: boolean };
 
 // Where adding is allowed (the cluster, and with a role on a neighborhood only, those neighborhoods), asked once per
 // nucleus or cluster and kept for the page's life (answers only).
@@ -44,8 +46,8 @@ export function useAddCluster(where: { nucleus?: string | null; cluster?: string
 }
 
 export const picked = {
-  made: (d: PersonDetails): Picked => ({ id: d.individual.id, name: individualDisplayName(d.individual), inSrp: d.individual.inSrp, nucleus: d.homeNucleus?.name ?? null }),
-  existing: (m: Match): Picked => ({ id: m.id, name: m.name, inSrp: m.inSrp, nucleus: m.nucleus ?? null }),
+  made: (d: PersonDetails): Picked => ({ id: d.individual.id, name: individualDisplayName(d.individual), inSrp: d.individual.inSrp, nucleus: d.homeNucleus?.name ?? null, made: true }),
+  existing: (m: Match): Picked => ({ id: m.id, name: m.name, inSrp: m.inSrp, nucleus: m.nucleus ?? null, made: false }),
 };
 
 // The form alone, for a caller that opens it itself (Enter on a name nobody matches, Q195).

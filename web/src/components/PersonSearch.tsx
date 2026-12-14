@@ -6,7 +6,8 @@ import type { Household } from '@/lib/clusterNotebook';
 import { AddPersonButton } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 
-type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null } & ChoiceFields;
+// made: just made with Add person (Q208); a search result or an "Already here?" pick is not.
+type Found = { id: string; name: string; place: string; homeNucleus: string | null; household?: Household | null; made?: boolean } & ChoiceFields;
 
 // Search everyone in the cluster (name and place path); someone not found is added with "Add “name”…" (Q195): the one
 // Add person form, with the typed name and this nucleus, after which they are picked. allowCreate false hides it;
@@ -60,7 +61,7 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
           {allowCreate && (
             <AddPersonButton name={query} nucleus={nucleus} require={require}
               // Their name stays in the box, so they're found: if the next step fails, a retry picks them, never a second add.
-              onPicked={p => { setInput(p.name); setResults([]); onPick({ id: p.id, name: p.name, place: p.nucleus ?? '', homeNucleus: p.nucleus, inSrp: p.inSrp }); }} />
+              onPicked={p => { setInput(p.name); setResults([]); onPick({ id: p.id, name: p.name, place: p.nucleus ?? '', homeNucleus: p.nucleus, inSrp: p.inSrp, made: p.made }); }} />
           )}
         </div>
       )}
