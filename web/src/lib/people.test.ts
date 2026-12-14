@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
@@ -710,5 +710,53 @@ describe('applyHide', () => {
   test('leaves the list alone when the person is not in it', () => {
     const rows = [row('Ada', [])];
     expect(applyHide(rows, { ...row('Zed', []), hidden: true, hide })).toEqual(rows);
+  });
+});
+
+// Owner 2026-12-14: the People card starts on Resident (a home nucleus) or Member (any other), as peopleFilters offers.
+describe('defaultPeopleFilter', () => {
+  const hidden = (r: PersonRow): PersonRow => ({ ...r, hidden: true });
+  test('Resident on a home nucleus, Member elsewhere', () => {
+    expect(defaultPeopleFilter([row('Ana', [], true), row('Ben', ['promoter'])], true, false)).toBe('resident');
+    expect(defaultPeopleFilter([row('Ana', ['member']), row('Ben', ['promoter'])], false, false)).toBe('member');
+  });
+  test('All when nobody matches but there are people; the hidden do not count', () => {
+    expect(defaultPeopleFilter([row('Ben', ['promoter'])], true, false)).toBe('all');
+    expect(defaultPeopleFilter([hidden(row('Ana', [], true)), row('Ben', ['promoter'])], true, false)).toBe('all');
+    expect(defaultPeopleFilter([], true, false)).toBe('resident');
+    expect(defaultPeopleFilter([hidden(row('Ana', [], true))], true, false)).toBe('resident');
+  });
+  test('with children: a resident of a child neighborhood or a member of a child network counts, on any page', () => {
+    const kids = [{ ...row('Cy', [], true), nucleus: 'Maple Annex' }, { ...row('Di', ['member']), nucleus: 'Book Club' }];
+    expect(defaultPeopleFilter(kids, false, true)).toBe('member');
+    expect(defaultPeopleFilter(kids, true, true)).toBe('resident');
+  });
+});
+
+describe('filterPeople: Resident or Member with children included', () => {
+  const rows = [row('Ana', [], true), { ...row('Cy', [], true), nucleus: 'Maple Annex' }, { ...row('Di', ['member']), nucleus: 'Book Club' }, row('Ed', ['promoter'])];
+  test('each row by the nucleus it belongs to: a resident there or a member there', () => {
+    expect(filterPeople(rows, 'member', '', 'all', true).map(r => r.name)).toEqual(['Ana', 'Cy', 'Di']);
+    expect(filterPeople(rows, 'resident', '', 'all', true).map(r => r.name)).toEqual(['Ana', 'Cy', 'Di']);
+  });
+  test('without children, each keeps its own meaning', () => {
+    expect(filterPeople(rows, 'member', '', 'all').map(r => r.name)).toEqual(['Di']);
+    expect(filterPeople(rows, 'resident', '', 'all').map(r => r.name)).toEqual(['Ana', 'Cy']);
+  });
+});
+
+// The same line as Admin → Roles: "N more match without the filters".
+describe('moreWithoutFilters', () => {
+  const rows = [row('Ana Lee', [], true), row('Ana Kim', ['promoter']), { ...row('Ana Roe', ['promoter']), hidden: true }, { ...row('Ana Fox', [], true), ageCategory: 'CHILD' as const }];
+  test('name matches the filters leave out; the hidden are not counted', () => {
+    expect(moreWithoutFilters(rows, 'resident', 'all', 'ana', false)).toBe(1);
+    expect(moreWithoutFilters(rows, 'resident', 'ADULT', 'ana', false)).toBe(3);
+  });
+  test('none without a search, or with nothing filtered', () => {
+    expect(moreWithoutFilters(rows, 'resident', 'all', '', false)).toBe(0);
+    expect(moreWithoutFilters(rows, 'all', 'all', 'ana', false)).toBe(0);
+  });
+  test('under Hidden, every visible name match counts', () => {
+    expect(moreWithoutFilters(rows, 'hidden', 'all', 'ana', false)).toBe(3);
   });
 });

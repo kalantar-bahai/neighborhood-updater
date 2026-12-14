@@ -32,6 +32,7 @@ import { areaText, sourceNote } from '@/lib/sourceNote';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
+import type { ChosenFilter } from './PeopleCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
 import ScopeSwitch from './detail/ScopeSwitch';
 import { breakdownRows, deviceStore, likelyChildCount, readScope, shownFigure, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
@@ -193,6 +194,8 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [overviewOpen, setOverviewOpen] = card('overview', false);
   // People opens by default; Additional Details starts closed (owner, 2026-11-27).
   const [peopleOpen, setPeopleOpen] = card('people', true);
+  // The People card's filter as the user chose it; kept here because the card remounts when children are switched.
+  const [peopleFilter, setPeopleFilter] = useState<ChosenFilter | null>(null);
   const [familiesOpen, setFamiliesOpen] = card('families', true);
   // The Families list's entry count, shown as "(C)" after Households Connected; undefined until it loads.
   const [familyCount, setFamilyCount] = useState<number | undefined>(undefined);
@@ -684,6 +687,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           permissions={permissions} includeChildren={including} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
           onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
+          chosenFilter={peopleFilter} onChooseFilter={setPeopleFilter}
         />
 
         <FamiliesCard key={including ? 'families-with-children' : 'families-own'}

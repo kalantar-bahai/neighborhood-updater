@@ -1,6 +1,6 @@
 'use client';
 
-import { PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from './people/PeopleList';
+import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from './people/PeopleList';
 import { useEffect, useRef, useState } from 'react';
 import { PersonView, detailsLoad } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
@@ -13,8 +13,8 @@ import { childTag } from '@/lib/parentScope';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import {
-  AGE_FILTERS, applyHide, editorRoleList, canEditRole, filterPeople, isMoving,
-  peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
+  AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, isMoving, matchesFilter,
+  moreWithoutFilters, peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
   type PersonRow,
 } from '@/lib/people';
 
@@ -42,15 +42,31 @@ interface Props {
   // Called after anything here that may change who the nucleus's members (or residents) are: a save, a hide or an
   // unhide, so the page can re-read its member count.
   onPeopleChanged: () => void;
+  // The filter the user chose, kept by the page: the card is remounted when children are switched on or off (#189),
+  // and the choice holds through that (owner 2026-12-14). key: the nucleus and its type, so another starts afresh.
+  chosenFilter: ChosenFilter | null;
+  onChooseFilter: (c: ChosenFilter) => void;
 }
+
+export type ChosenFilter = { key: string; value: string };
 
 const POLL_MS = 10_000;
 
-export default function PeopleCard({ nucleus, includeChildren = false, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged }: Props) {
+export default function PeopleCard({ nucleus, includeChildren = false, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged, chosenFilter: chosen, onChooseFilter: setChosen }: Props) {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
-  const [filter, setFilter] = useState('all');
+  // The first filter (owner 2026-12-14). It starts on Resident (home) or Member, decided once when the people first load
+  // for this nucleus, type and children choice (defaultPeopleFilter; All if that would show nobody); re-reads never
+  // change it. The user's own choice (chosen, kept by the page) holds on this nucleus and type, children on or off.
+  const typeKey = `${nucleus}|${isHome}`;
+  const startKey = `${typeKey}|${includeChildren}`;
+  const [start, setStart] = useState<{ key: string; value: string } | null>(null);
+  const filter = chosen?.key === typeKey ? chosen.value : start?.key === startKey ? start.value : isHome ? 'resident' : 'member';
+  const setFilter = (value: string) => setChosen({ key: typeKey, value });
+  // Someone just added or given a role here: when the list is read again, show them even if the filters would not.
+  const reveal = useRef<string | null>(null);
+  const shownBy = useRef({ filter, age: 'all' as 'all' | AgeCategory });
   const [age, setAge] = useState<'all' | AgeCategory>('all');
   const [search, setSearch] = useState('');
   // By name, or grouped by street and building (stage 4a).
@@ -77,11 +93,23 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     let live = true;
     fetchPeople(nucleus, includeChildren)
       .then(data => {
-        if (live) { setRows(data.people); setMoves(data.move ?? { here: null, out: null, srpAt: null }); setBook(data.addressBook ?? { streets: [], buildings: [] }); setLoadError(''); }
+        if (!live) return;
+        setRows(data.people); setMoves(data.move ?? { here: null, out: null, srpAt: null }); setBook(data.addressBook ?? { streets: [], buildings: [] }); setLoadError('');
+        setStart(s => (s?.key === startKey ? s : { key: startKey, value: defaultPeopleFilter(data.people, isHome, includeChildren) }));
+        const id = reveal.current;
+        reveal.current = null;
+        const r = id ? data.people.find((p: PersonRow) => p.id === id) : undefined;
+        const { filter: f, age: a } = shownBy.current;
+        if (r && !r.hidden && (!matchesFilter(r, f, includeChildren) || (a !== 'all' && r.ageCategory !== a))) {
+          setChosen({ key: typeKey, value: 'all' }); setAge('all');
+        }
       })
       .catch((e: unknown) => { if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
-  }, [nucleus, includeChildren, refreshKey, reloads]);
+  }, [nucleus, includeChildren, refreshKey, reloads, isHome, startKey, typeKey, setChosen]);
+
+  // What the list shows now, for the re-read after a save (reveal).
+  useEffect(() => { shownBy.current = { filter, age }; });
 
   // While a move is on its way to SRP, re-read every 10 s until it lands (or the card closes).
   const moving = rows ? isMoving(rows) : false;
@@ -182,7 +210,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       }
       // Show them as unhidden at once (and under All, so their open row stays in view), then re-read.
       setRows(rs => rs && rs.map(r => r.id === target.id ? { ...r, hidden: false, hide: null } : r));
-      setFilter(f => f === 'hidden' ? 'all' : f);
+      if (filter === 'hidden') setFilter('all');
       setReloads(n => n + 1);
       onPeopleChanged();
       if (target.roles.length > 0) onRolesChanged(target.roles);
@@ -236,6 +264,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
         await writeRole(nucleus, role, target.id, rolesHere.includes(role));
         written.push(role);
       }
+      reveal.current = target.id;
       close();
       setPendingMove(null);
     } catch (e: unknown) {
@@ -279,7 +308,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   const filters = peopleFilters(rows, isHome);
   const activeFilter = filters.some(f => f.key === filter) ? filter : 'all';
   // Sorting by first name until the owner decides what sort they want (2026-11-21).
-  const shown = sortPeople(filterPeople(rows, activeFilter, search, age), 'first');
+  const shown = sortPeople(filterPeople(rows, activeFilter, search, age, includeChildren), 'first');
+  const more = moreWithoutFilters(rows, activeFilter, age, search, includeChildren);
 
   const editor = (e: Editing) => (
     <PersonEditor e={e} isHome={isHome} permissions={permissions} roles={editorRoles(e)} residentEnabled={residentEnabled(e)}
@@ -401,6 +431,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
           {peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')}
         </PeopleListCount>
       )}
+      {/* Someone matching the search whom the filters leave out doesn't look missing (as on Admin → Roles). */}
+      {more > 0 && <MoreWithoutFilters count={more} onClear={() => { setFilter('all'); setAge('all'); }} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
         <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
