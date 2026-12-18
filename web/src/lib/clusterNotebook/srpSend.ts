@@ -13,9 +13,11 @@ export interface SrpSendBlocker { code: SrpSendBlockerCode | string; message: st
 export type SrpSendStatus = 'WAITING' | 'SENDING' | 'CREATED' | 'STOPPED' | 'OUTCOME_UNKNOWN' | 'CANCELLED';
 export type SrpSendPersonStatus = 'WAITING' | 'SENDING' | 'CREATED' | 'REFUSED' | 'NOT_SENT' | 'OUTCOME_UNKNOWN' | 'NOT_CREATED' | 'CANCELLED';
 // lookupsLeft false with OUTCOME_UNKNOWN: an Administrator has to settle it, after looking in SRP.
+// reason: SRP's own words when SRP refused the save, else null; message stays the raw text (confirmed with
+// cluster-notebook 2026-12-18, their #497). SRP's words may name the person: shown only, never logged or kept.
 export interface SrpSendPerson {
   individual: PersonSummary; status: SrpSendPersonStatus; atContact: boolean; code: string | null; message: string | null;
-  lookupsLeft: boolean; settledBy: PersonSummary | null; mismatchedFields: string[];
+  reason: string | null; lookupsLeft: boolean; settledBy: PersonSummary | null; mismatchedFields: string[];
 }
 export interface SrpPersonSend {
   id: string; status: SrpSendStatus; code: string | null; message: string | null; requestedAt: string;
@@ -28,7 +30,7 @@ export interface AdminPersonSend {
 }
 
 const P = `{ ${PERSON_SUMMARY_SELECTION} }`;
-const SEND_SELECTION = `id status code message requestedAt requestedBy ${P} finishedAt people { individual ${P} status atContact code message lookupsLeft settledBy ${P} mismatchedFields }`;
+const SEND_SELECTION = `id status code message requestedAt requestedBy ${P} finishedAt people { individual ${P} status atContact code message reason lookupsLeft settledBy ${P} mismatchedFields }`;
 
 // Null for an unknown id; FORBIDDEN unless the caller administers the person's cluster.
 export async function getAdminPersonSend(individualId: string): Promise<AdminPersonSend | null> {

@@ -1368,10 +1368,13 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
   neighbourhood fixes it), POSSIBLE_DUPLICATE (`people` = the person in SRP), CONTACT_HAS_NO_ADDRESS (`people` = the
   contact), HOUSEHOLD_PROBLEM. Any blocker: nobody is sent.
 - `AdminPerson.srpSend`: the latest request that includes them (null if none): `id status code message requestedAt
-  requestedBy finishedAt people { individual status atContact code message lookupsLeft settledBy mismatchedFields }`.
+  requestedBy finishedAt people { individual status atContact code message reason lookupsLeft settledBy mismatchedFields }`.
   Request status WAITING, SENDING, CREATED, STOPPED, OUTCOME_UNKNOWN, CANCELLED; per person WAITING, SENDING,
   CREATED, REFUSED, NOT_SENT, OUTCOME_UNKNOWN, NOT_CREATED, CANCELLED. OUTCOME_UNKNOWN with `lookupsLeft: false`:
   an Administrator settles it.
+- `reason` (confirmed 2026-12-18, their #497): on REFUSED, SRP's own words with no wrapper, id or code; null when SRP
+  gave none, when it was refused before anything was sent (a blocker code, OUTSIDE_WRITABLE_SCOPE, …), and for every
+  other status. `message` stays the raw text. SRP's words may name the person: show them, never log or keep them.
 - Mutations, each by `individualId`, returning the request: `sendPersonToSrp` (one request for the whole household;
   refusals NOT_FOUND, FORBIDDEN, ALREADY_IN_SRP, ALREADY_ASKED, PERSON_ARCHIVED, MERGE_OPEN, ARCHIVE_OPEN,
   NOT_YET_AVAILABLE, or the first blocker's code; after STOPPED it sends whoever is still not in SRP),
