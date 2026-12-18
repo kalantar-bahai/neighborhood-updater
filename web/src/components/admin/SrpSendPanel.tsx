@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPersonSend, PersonDetails, PersonSummary, SrpPersonSend } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { canCancel, confirmSend, noFamilyName, needsSettle, sendLines, sendStep, settleWords, stillGoing } from '@/lib/srpSend';
+import { canCancel, confirmSend, noFamilyName, needsSettle, readAgainIn, sendLines, sendStep, settleWords } from '@/lib/srpSend';
 import type { SrpNeed } from '@/lib/addPerson';
 import { individualDisplayName } from '@/lib/personName';
 import { revealOnOpen } from '@/lib/reveal';
@@ -14,13 +14,13 @@ import { BLUE, CLOSE_X, SMALL_ACTION } from './styles';
 
 const BOX: React.CSSProperties = { position: 'relative', marginTop: 4, padding: '10px 36px 10px 10px', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f7fafc', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 };
 const GREY: React.CSSProperties = { fontSize: 13, color: '#4a5568' };
+const RAW: React.CSSProperties = { fontSize: 11, color: '#718096', overflowWrap: 'anywhere' };
 
 // Add to SRP for one person (owner 2026-12-14; cluster-notebook #478). step: under their row after the icon's tap: what
 // stands in the way (details to fill in, a possible duplicate, other reasons) or a short confirm naming everyone who
 // goes, then the request's progress. state: in their opened panel, the latest request only (nothing when there's none).
 // onChanged: the list is read again (the dot follows the request). onFinished: a request seen on its way has finished
-// (the card says who was added). While on its way it is read again every few seconds, until it finishes or closes.
-const POLL_MS = 3000;
+// (the card says who was added). While on its way it is read again (readAgainIn), until it finishes or closes.
 export default function SrpSendPanel({ cluster, individualId, mode, onChanged, onClose, onFinished }: {
   cluster: string; individualId: string; mode: 'step' | 'state'; onChanged: () => void; onClose?: () => void;
   onFinished?: (send: SrpPersonSend) => void;
@@ -38,6 +38,7 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
   const [settling, setSettling] = useState<string | null>(null);
   // The request was seen on its way: its end is news (onFinished).
   const wasGoing = useRef(false);
+  const lastStatus = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     let live = true;
@@ -47,21 +48,25 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
         if (error) { setError(error); return; }
         setError(''); setPerson(data.person);
         const send: SrpPersonSend | null = data.person.srpSend;
-        if (wasGoing.current && !stillGoing(send)) { if (send) onFinished?.(send); onChanged(); }
-        wasGoing.current = stillGoing(send);
+        const going = readAgainIn(send) !== null;
+        if (wasGoing.current && !going) { if (send) onFinished?.(send); onChanged(); }
+        else if (send?.status !== lastStatus.current) onChanged();
+        wasGoing.current = going;
+        lastStatus.current = send?.status;
       });
     return () => { live = false; };
     // onChanged and onFinished are read when the answer comes; a new one must not read again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cluster, individualId, reads]);
   const reread = () => setReads(n => n + 1);
-  // On its way: read again every few seconds, until it finishes or the panel closes.
-  const going = stillGoing(person?.srpSend ?? null);
+  // On its way: read again (every few seconds, or every 30 s while SRP's search may still find someone), until it
+  // finishes or the panel closes.
+  const wait = readAgainIn(person?.srpSend ?? null);
   useEffect(() => {
-    if (!going) return;
-    const t = setTimeout(() => setReads(n => n + 1), POLL_MS);
+    if (wait === null) return;
+    const t = setTimeout(() => setReads(n => n + 1), wait);
     return () => clearTimeout(t);
-  }, [going, reads]);
+  }, [wait, reads]);
 
   const act = async (action: 'send' | 'cancel' | 'settle', id = individualId) => {
     if (busy) return;
@@ -92,12 +97,13 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
   // The request, one line per person, with Cancel while it waits and, after an unknown outcome, "Not in SRP" per person.
   const progress = send && (
     <>
-      {sendLines(send).map((l, i) => {
+      {sendLines(send).map(({ text, raw }, i) => {
         const x = send.people[i];
         const words = x && needsSettle(x) ? settleWords(x.individual) : null;
         return (
-          <div key={l} style={{ ...GREY, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span>{l}</span>
+          <div key={x?.individual.id ?? i} style={{ ...GREY, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span>{text}</span>
+            {mode === 'state' && raw && <span style={RAW}>{raw}</span>}
             {/* An unknown outcome: what to do first, then once more before settling (a stray tap could mean a duplicate). */}
             {words && x && (settling === x.individual.id ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

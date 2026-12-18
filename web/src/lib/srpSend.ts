@@ -57,10 +57,26 @@ const STATUS_WORDS: Record<SrpSendPersonStatus, string> = {
   WAITING: 'waiting', SENDING: 'being sent', CREATED: 'in SRP', REFUSED: 'refused', NOT_SENT: 'not sent',
   OUTCOME_UNKNOWN: 'not known yet', NOT_CREATED: 'not in SRP', CANCELLED: 'cancelled',
 };
-// One line per person in the request: who, and where they are (with SRP's or the app's reason, if any).
+// SRP's own reason in a refusal: srp-client wraps it as "write failed for id=…: <reason> (code=…)". Only that exact
+// shape is unwrapped; anything else gives null, and the line says only that SRP refused (coordinator 2026-12-17).
+const WRAPPED = /^write failed for id=[^:]*:\s*([\s\S]+?)\s*\(code=[^)]*\)\s*$/;
+export function srpReason(message: string | null): string | null {
+  const m = message ? WRAPPED.exec(message) : null;
+  return m?.[1].trim() || null;
+}
+
+// One line per person in the request: who, and where they are (with SRP's or the app's reason, if any). raw: a
+// refusal's whole text, for the opened person's SRP section.
 // An unknown outcome is in our words only: the server's message for it names an error type.
-export function sendLines(send: SrpPersonSend): string[] {
-  return send.people.map(x => `${individualDisplayName(x.individual)}: ${STATUS_WORDS[x.status] ?? x.status}${x.message && x.status !== 'OUTCOME_UNKNOWN' ? ` · ${x.message}` : ''}`);
+export function sendLines(send: SrpPersonSend): { text: string; raw: string | null }[] {
+  return send.people.map(x => {
+    const who = individualDisplayName(x.individual);
+    if (x.status === 'REFUSED') {
+      const reason = srpReason(x.message);
+      return { text: `${who}: SRP refused this.${reason ? ` ${reason}` : ''}`, raw: x.message || null };
+    }
+    return { text: `${who}: ${STATUS_WORDS[x.status] ?? x.status}${x.message && x.status !== 'OUTCOME_UNKNOWN' ? ` · ${x.message}` : ''}`, raw: null };
+  });
 }
 export const canCancel = (send: SrpPersonSend) => send.status === 'WAITING';
 // An Administrator says they were not created, after looking in SRP.
@@ -84,8 +100,13 @@ export const settleWords = (who: PersonSummary) => ({
   ask: 'Not in SRP? They can then be sent again.',
 });
 
-// While a request is waiting or being sent, it is read again every few seconds (until it finishes or closes).
-export const stillGoing = (send: SrpPersonSend | null) => send !== null && (send.status === 'WAITING' || send.status === 'SENDING');
+// When to read the request again: every few seconds while it waits or is being sent, every 30 s while SRP's search may
+// still find someone whose outcome is unknown (coordinator 2026-12-17), otherwise never (null).
+export function readAgainIn(send: SrpPersonSend | null): number | null {
+  if (!send) return null;
+  if (send.status === 'WAITING' || send.status === 'SENDING') return 3000;
+  return send.people.some(x => x.status === 'OUTCOME_UNKNOWN' && x.lookupsLeft) ? 30_000 : null;
+}
 
 // The line above the list once someone was created (they leave the list, so nothing else would say it worked), and
 // what SRP shows differently for each, so it can be checked against SRP.

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendBlocker, SrpSendPerson } from './clusterNotebook';
-import { addedNote, canCancel, confirmSend, noFamilyName, needsSettle, sendLines, sendStep, settleWords, stillGoing } from './srpSend';
+import { addedNote, canCancel, confirmSend, noFamilyName, needsSettle, readAgainIn, sendLines, sendStep, settleWords, srpReason } from './srpSend';
 
 const who = (id: string, first: string, family = 'Example'): PersonSummary => ({ id, firstName: first, familyName: family, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null } as PersonSummary);
 const ana = who('a', 'Ana'), ben = who('b', 'Ben'), cy = who('c', 'Cy');
@@ -53,8 +53,26 @@ describe('sendStep', () => {
 
 describe('the request in words', () => {
   test('one line per person: who, and where they are', () => {
-    const send = req('STOPPED', [one(ana, 'CREATED'), one(ben, 'REFUSED', { message: 'SRP said no.' }), one(cy, 'NOT_SENT')]);
-    expect(sendLines(send)).toEqual(['Ana Example: in SRP', 'Ben Example: refused · SRP said no.', 'Cy Example: not sent']);
+    const send = req('STOPPED', [one(ana, 'CREATED'), one(ben, 'NOT_SENT', { message: 'Ben was not sent.' }), one(cy, 'NOT_SENT')]);
+    expect(sendLines(send)).toEqual([
+      { text: 'Ana Example: in SRP', raw: null }, { text: 'Ben Example: not sent · Ben was not sent.', raw: null }, { text: 'Cy Example: not sent', raw: null },
+    ]);
+  });
+  // Coordinator 2026-12-17: "SRP refused this." and SRP's own reason, without srp-client's wrapper or code; the raw
+  // text kept for the opened person's SRP section.
+  const RAW = 'write failed for id=None: The stand-in SRP refuses this person (family name Refused). (code=FAKE_REFUSED)';
+  test("refused: SRP's own reason, without the wrapper or the code", () => {
+    expect(srpReason(RAW)).toBe('The stand-in SRP refuses this person (family name Refused).');
+    expect(srpReason('write failed for id=4711: No such locality (code=BAD_LOCALITY)')).toBe('No such locality');
+    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: RAW })]))).toEqual([
+      { text: 'Ben Example: SRP refused this. The stand-in SRP refuses this person (family name Refused).', raw: RAW },
+    ]);
+  });
+  test("refused, with a reason that can't be told apart cleanly: just that SRP refused, and the raw text", () => {
+    for (const m of ['Something else went wrong', 'write failed for id=None: (code=X)', 'write failed for id=None: no code here']) expect(srpReason(m)).toBeNull();
+    expect(srpReason(null)).toBeNull();
+    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: 'Something else went wrong' })]))).toEqual([{ text: 'Ben Example: SRP refused this.', raw: 'Something else went wrong' }]);
+    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED')]))).toEqual([{ text: 'Ben Example: SRP refused this.', raw: null }]);
   });
   test('Cancel only while waiting; settle only an unknown outcome with no lookups left', () => {
     expect(canCancel(req('WAITING', []))).toBe(true);
@@ -72,16 +90,25 @@ describe('settling an unknown outcome', () => {
   });
   test('our own words for an unknown outcome, never the server\'s message', () => {
     const send = req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN', { message: 'SrpTimeout: read timed out' })]);
-    expect(sendLines(send)).toEqual(['Ana Example: not known yet']);
+    expect(sendLines(send)).toEqual([{ text: 'Ana Example: not known yet', raw: null }]);
   });
 });
 
 describe('progress: read again while it is on its way', () => {
-  test('waiting or being sent: keep reading; anything else: stop', () => {
-    expect(stillGoing(req('WAITING', []))).toBe(true);
-    expect(stillGoing(req('SENDING', []))).toBe(true);
-    for (const st of ['CREATED', 'STOPPED', 'OUTCOME_UNKNOWN', 'CANCELLED'] as const) expect(stillGoing(req(st, []))).toBe(false);
-    expect(stillGoing(null)).toBe(false);
+  test('waiting or being sent: every few seconds', () => {
+    expect(readAgainIn(req('WAITING', [one(ana, 'WAITING')]))).toBe(3000);
+    expect(readAgainIn(req('SENDING', [one(ana, 'SENDING')]))).toBe(3000);
+  });
+  // Coordinator 2026-12-17: SRP's search may still find them, so keep reading while lookups are left.
+  test('an unknown outcome with lookups left: every 30 seconds', () => {
+    expect(readAgainIn(req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN')]))).toBe(30_000);
+    expect(readAgainIn(req('STOPPED', [one(ana, 'CREATED'), one(ben, 'OUTCOME_UNKNOWN')]))).toBe(30_000);
+  });
+  test('otherwise: stop', () => {
+    expect(readAgainIn(req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN', { lookupsLeft: false })]))).toBeNull();
+    for (const st of ['CREATED', 'STOPPED', 'CANCELLED'] as const) expect(readAgainIn(req(st, [one(ana, 'CREATED', { lookupsLeft: false })]))).toBeNull();
+    expect(readAgainIn(req('STOPPED', [one(ana, 'REFUSED')]))).toBeNull();
+    expect(readAgainIn(null)).toBeNull();
   });
 });
 

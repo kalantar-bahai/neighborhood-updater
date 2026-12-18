@@ -89,12 +89,21 @@ describe('People not in SRP: Add to SRP', () => {
   });
   test('on its way: read again every few seconds until it finishes or closes; then the list, and who was added', () => {
     const panel = src('./SrpSendPanel.tsx');
-    expect(panel).toContain('const t = setTimeout(() => setReads(n => n + 1), POLL_MS);');
+    expect(panel).toContain('const t = setTimeout(() => setReads(n => n + 1), wait);');
     expect(panel).toContain('return () => clearTimeout(t);');
-    expect(panel).toContain('if (wasGoing.current && !stillGoing(send)) { if (send) onFinished?.(send); onChanged(); }');
+    expect(panel).toContain('const wait = readAgainIn(person?.srpSend ?? null);');
+    expect(panel).toContain('if (wasGoing.current && !going) { if (send) onFinished?.(send); onChanged(); }');
+    // Still on its way, but it moved on (e.g. to an unknown outcome): the list's dot follows.
+    expect(panel).toContain('else if (send?.status !== lastStatus.current) onChanged();');
     expect(card).toContain('const finished = (send: SrpPersonSend) => { const n = addedNote(send); if (n) setAdded(n); };');
     expect(card).toContain('{added.text}');
     expect(card).toContain('onClick={() => setLooking(m.person)}');
+  });
+  // Coordinator 2026-12-17: the raw text of a refusal, small and grey, only in the opened person's SRP section.
+  test("a refusal's raw text only in the opened person's SRP section", () => {
+    const panel = src('./SrpSendPanel.tsx');
+    expect(panel).toContain("{mode === 'state' && raw && <span style={RAW}>{raw}</span>}");
+    expect(panel).toContain("const RAW: React.CSSProperties = { fontSize: 11, color: '#718096'");
   });
   test('a duplicate: merge instead', () => {
     expect(src('./SrpSendPanel.tsx')).toContain('If this is the same person, merge them instead.');
