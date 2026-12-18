@@ -95,6 +95,11 @@ describe('progress: read again while it is on its way', () => {
     expect(readAgainIn(req('WAITING', [one(ana, 'WAITING')]))).toBe(3000);
     expect(readAgainIn(req('SENDING', [one(ana, 'SENDING')]))).toBe(3000);
   });
+  // Found in the browser: the request had finished while one person still read "being sent", and the step stayed so.
+  test('the request finished but someone is still waiting or being sent: every few seconds too', () => {
+    expect(readAgainIn(req('STOPPED', [one(ana, 'SENDING')]))).toBe(3000);
+    expect(readAgainIn(req('STOPPED', [one(ana, 'REFUSED'), one(ben, 'WAITING')]))).toBe(3000);
+  });
   // Coordinator 2026-12-17: SRP's search may still find them, so keep reading while lookups are left.
   test('an unknown outcome with lookups left: every 30 seconds', () => {
     expect(readAgainIn(req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN')]))).toBe(30_000);

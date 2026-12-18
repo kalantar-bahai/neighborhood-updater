@@ -92,11 +92,12 @@ export const settleWords = (who: PersonSummary) => ({
   ask: 'Not in SRP? They can then be sent again.',
 });
 
-// When to read the request again: every few seconds while it waits or is being sent, every 30 s while SRP's search may
+// When to read the request again: every few seconds while it, or anyone in it, waits or is being sent, every 30 s while SRP's search may
 // still find someone whose outcome is unknown (coordinator 2026-12-17), otherwise never (null).
 export function readAgainIn(send: SrpPersonSend | null): number | null {
   if (!send) return null;
-  if (send.status === 'WAITING' || send.status === 'SENDING') return 3000;
+  const going = (st: string) => st === 'WAITING' || st === 'SENDING';
+  if (going(send.status) || send.people.some(x => going(x.status))) return 3000;
   return send.people.some(x => x.status === 'OUTCOME_UNKNOWN' && x.lookupsLeft) ? 30_000 : null;
 }
 
