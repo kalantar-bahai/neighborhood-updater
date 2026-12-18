@@ -22,7 +22,7 @@ describe('Add to SRP client', () => {
     expect(q).toContain('srpSendBlockers { code message person {');
     expect(q).toContain('srpSend { id status code message requestedAt requestedBy {');
     expect(q).toContain('people { individual {');
-    expect(q).toContain('status atContact code message lookupsLeft settledBy {');
+    expect(q).toContain('status atContact code message reason lookupsLeft settledBy {');
     expect(q).toContain('mismatchedFields');
   });
   test('send, cancel and settle (notCreated: true), each by the person', async () => {

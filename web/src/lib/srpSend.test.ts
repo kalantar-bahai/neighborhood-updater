@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendBlocker, SrpSendPerson } from './clusterNotebook';
-import { addedNote, canCancel, confirmSend, noFamilyName, needsSettle, readAgainIn, sendLines, sendStep, settleWords, srpReason } from './srpSend';
+import { addedNote, canCancel, confirmSend, noFamilyName, needsSettle, readAgainIn, sendLines, sendStep, settleWords } from './srpSend';
 
 const who = (id: string, first: string, family = 'Example'): PersonSummary => ({ id, firstName: first, familyName: family, middleNames: null, nickname: null, inSrp: false, place: null, placeSync: null } as PersonSummary);
 const ana = who('a', 'Ana'), ben = who('b', 'Ben'), cy = who('c', 'Cy');
 const block = (code: string, person: PersonSummary, people: PersonSummary[] = [], message = `${code} message`): SrpSendBlocker => ({ code, message, person, people });
 const one = (individual: PersonSummary, status: SrpSendPerson['status'], o: Partial<SrpSendPerson> = {}): SrpSendPerson =>
-  ({ individual, status, atContact: false, code: null, message: null, lookupsLeft: true, settledBy: null, mismatchedFields: [], ...o });
+  ({ individual, status, atContact: false, code: null, message: null, reason: null, lookupsLeft: true, settledBy: null, mismatchedFields: [], ...o });
 const req = (status: SrpPersonSend['status'], people: SrpSendPerson[]): SrpPersonSend =>
   ({ id: 's1', status, code: null, message: null, requestedAt: '2026-12-14T10:00:00Z', requestedBy: null, finishedAt: null, people });
 const p = (o: Partial<AdminPersonSend>): AdminPersonSend => ({ individual: ana, srpSendPeople: [ana], srpSendBlockers: [], srpSend: null, ...o });
@@ -58,20 +58,16 @@ describe('the request in words', () => {
       { text: 'Ana Example: in SRP', raw: null }, { text: 'Ben Example: not sent · Ben was not sent.', raw: null }, { text: 'Cy Example: not sent', raw: null },
     ]);
   });
-  // Coordinator 2026-12-17: "SRP refused this." and SRP's own reason, without srp-client's wrapper or code; the raw
-  // text kept for the opened person's SRP section.
+  // Coordinator 2026-12-18 (cluster-notebook #497): "SRP refused this." and SRP's own words (reason); the raw text
+  // (message) kept for the opened person's SRP section.
   const RAW = 'write failed for id=None: The stand-in SRP refuses this person (family name Refused). (code=FAKE_REFUSED)';
-  test("refused: SRP's own reason, without the wrapper or the code", () => {
-    expect(srpReason(RAW)).toBe('The stand-in SRP refuses this person (family name Refused).');
-    expect(srpReason('write failed for id=4711: No such locality (code=BAD_LOCALITY)')).toBe('No such locality');
-    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: RAW })]))).toEqual([
+  test("refused: SRP's own words when SRP gave them", () => {
+    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: RAW, reason: 'The stand-in SRP refuses this person (family name Refused).' })]))).toEqual([
       { text: 'Ben Example: SRP refused this. The stand-in SRP refuses this person (family name Refused).', raw: RAW },
     ]);
   });
-  test("refused, with a reason that can't be told apart cleanly: just that SRP refused, and the raw text", () => {
-    for (const m of ['Something else went wrong', 'write failed for id=None: (code=X)', 'write failed for id=None: no code here']) expect(srpReason(m)).toBeNull();
-    expect(srpReason(null)).toBeNull();
-    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: 'Something else went wrong' })]))).toEqual([{ text: 'Ben Example: SRP refused this.', raw: 'Something else went wrong' }]);
+  test('refused without SRP\'s words (refused before sending, or no words): just that, and the raw text', () => {
+    expect(sendLines(req('STOPPED', [one(ben, 'REFUSED', { message: RAW })]))).toEqual([{ text: 'Ben Example: SRP refused this.', raw: RAW }]);
     expect(sendLines(req('STOPPED', [one(ben, 'REFUSED')]))).toEqual([{ text: 'Ben Example: SRP refused this.', raw: null }]);
   });
   test('Cancel only while waiting; settle only an unknown outcome with no lookups left', () => {
