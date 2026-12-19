@@ -1386,3 +1386,24 @@ The app archives and unarchives from Edit details (`ArchiveField`), for those wi
 - `peopleNotInSrp` keeps listing someone while WAITING, SENDING or OUTCOME_UNKNOWN (srpStatus SCHEDULED, with
   ON_ITS_WAY_TO_SRP or MAY_BE_IN_SRP), and drops them once linked. NOT_GOING after a refusal, stop or cancel.
 - Middle names go to SRP joined to the first name (owner).
+
+## Reads of SRP for every locality, confirmed with cluster-notebook 2026-12-18 (their #499 and #500, for #468)
+
+Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutations.
+
+- `srpReadLocalities(cluster)`: every locality held. `readable` (a read may be asked for), `firstReadDone`
+  (neighbourhoods, people and activities have each been read), `handMadePlaces` (not empty: every read is refused, a
+  count is not), `openRequest` (pending, running or paused; check its `kind`), `lastCount { requestId
+  focusNeighbourhoods (names) people untaggedPeople childrensClasses juniorYouthGroups studyCircles }`.
+- `requestSrpRead(locality, what)`: EVERYTHING, NEIGHBOURHOODS, NEIGHBOURHOODS_AND_PEOPLE, ACTIVITIES (with rosters),
+  ROSTERS. New refusals: EARLIER_PART_NEVER_READ (ACTIVITIES needs neighbourhoods and people read before; ROSTERS needs
+  activities too) and HAND_MADE_PLACES. `fullRosters` is left out (false): rosters of activities SRP shows as modified
+  since the last roster read, or all of a type never read there. The schedule does a full one weekly.
+- `requestSrpCount(locality)`: writes nothing; any locality held. The result is that locality's `lastCount`.
+- `SrpReadRequest` gains `kind` (READ, COUNT, LOCALITY_IMPORT, SCOPED; a count or import has no `parts`), `what` (null
+  unless a READ whose parts are one of the choices) and `firstRead`: such a read pauses on purpose, with what to check
+  in SRP as its `pausedReason`, until it is resumed.
+- `lastReads` has no row for a locality never asked for, and an import's row has a label as its locality: the app uses
+  it only for the last-read line, by name, and `openRequest` for anything open.
+- All localities: one `requestSrpRead` per locality, in order; no bulk call. The app leaves out those with an open
+  request, hand-made places, or no finished first read (a first read pauses for a person several times).

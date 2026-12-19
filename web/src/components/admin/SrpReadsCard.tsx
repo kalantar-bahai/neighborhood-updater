@@ -1,30 +1,42 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { LocalityRead, SrpReadRequest } from '@/lib/clusterNotebook';
+import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { readBlocker, readRow, requestRow, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, canAsk, HAND_MADE_TEXT, lastReadLine, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
-import { BLUE, ROW_BTN } from './styles';
+import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 const ERROR: React.CSSProperties = { color: '#c53030', fontSize: 13 };
+const FIELD: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
+const LABEL: React.CSSProperties = { width: 64, flexShrink: 0, fontSize: 13, color: '#4a5568' };
+const MENU: React.CSSProperties = { ...INPUT, flex: 1, minWidth: 0, maxWidth: 320 };
 // While a read is open and the card is open, read again this often to follow it.
 const FOLLOW_MS = 15_000;
 
-type Action = { action: 'request'; locality: string; fullRosters: boolean } | { action: 'resume' | 'abandon'; id: string };
+// The Locality menu's last choice (not a name: those are never empty).
+const ALL = '';
+// The message under Start belongs to it, as a request id does to its own row.
+const START = 'start';
 
-// How current our copy of SRP is in one cluster (#264): per locality, the last good read and the last full read of the
-// activity rosters, and any read open now. A paused read is shown first and in red: it blocks that locality's reads
-// until it is resumed or abandoned; the closed card's title says so. Since #311 (a stopgap before timed reads, Q77)
-// an Administrator can ask for a read here, resume or abandon a paused one, and follow the newest requests.
-// cluster-notebook refuses these to anyone else. Read on load and on each open; keyed by cluster in AdminClient.
+type Action = { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon'; id: string };
+
+// Reads of SRP in one cluster (#264, #311; menus since #468, owner 2026-12-18): paused reads first, in red (they block
+// that locality's reads until resumed or abandoned; the closed card's title says so), or calm when a first read waits for
+// a check; then which locality (or all, one after another) and what to read, when it was last read, and Start; then the
+// newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
+// by cluster in AdminClient.
 export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(false);
   const [reads, setReads] = useState<LocalityRead[] | null>(null);
   const [requests, setRequests] = useState<SrpReadRequest[]>([]);
   const [loadError, setLoadError] = useState('');
-  const [fullRosters, setFullRosters] = useState<Record<string, boolean>>({});
+  const [localities, setLocalities] = useState<SrpReadLocality[]>([]);
+  // null: not chosen yet, so the first that can be read.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [what, setWhat] = useState<ReadChoice>('EVERYTHING');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
@@ -35,13 +47,13 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     const { data, error } = await adminRead(`/api/admin/reads?cluster=${encodeURIComponent(cluster)}`, "Couldn't load the SRP reads");
     if (seq !== readSeq.current) return;
     setLoadError(error);
-    if (!error) { setReads(data.reads); setRequests(data.requests ?? []); }
+    if (!error) { setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []); }
   };
   // Read once at the start too, so a paused read shows on the closed card's title. (From a promise callback: load
   // changes state only once its answer is in.)
   useEffect(() => { void Promise.resolve().then(load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const following = open && (reads ?? []).some(r => r.openStatus === 'pending' || r.openStatus === 'running');
+  const following = open && localities.some(l => l.openRequest?.status === 'pending' || l.openRequest?.status === 'running');
   useEffect(() => {
     if (!following) return;
     const timer = setInterval(() => { void load(); }, FOLLOW_MS);
@@ -54,27 +66,49 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     if (next) void load();
   };
 
-  // key: which row the result belongs to (a locality, or a request id), for the error next to it.
+  // key: what the result belongs to (Start, or a request id), for the error next to it.
   async function act(key: string, body: Action) {
     setBusy(key);
     setActionError(null);
+    setNote('');
     setConfirmAbandon('');
-    const { error } = await adminWrite('/api/admin/reads', 'POST', { cluster, ...body }, "Couldn't reach the server");
+    const { data, error } = await adminWrite('/api/admin/reads', 'POST', { cluster, ...body }, "Couldn't reach the server");
     setBusy('');
     if (error) setActionError({ key, text: error });
+    const refused: { locality: string; error: string }[] = data?.refused ?? [];
+    if (refused.length) setActionError({ key, text: refused.map(x => `${x.locality}: ${x.error}`).join(' ') });
+    if (data?.asked?.length) setNote(`Asked for: ${data.asked.join(', ')}.`);
     await load();
   }
 
   const now = new Date();
   // What any waiting read is behind: the worker runs one read at a time.
   const blocker = readBlocker(reads ?? [], requests);
-  const sendingSince = (id: string | null) => requests.find(q => q.id === id)?.sendingChangesSince ?? null;
-  const rows = (reads ?? []).map(r => ({ ...readRow(r, now, blocker, sendingSince(r.openRequestId)), read: r }));
-  const ordered = [...rows.filter(r => r.tone === 'paused'), ...rows.filter(r => r.tone !== 'paused')];
-  const paused = rows.filter(r => r.tone === 'paused').length;
-  const recent = requests.map(r => requestRow(r, now, blocker));
-  // A paused read's Resume and Abandon sit on its locality above; the list offers them only for others (e.g. a failed one).
-  const shownAbove = new Set((reads ?? []).map(r => r.openRequestId).filter(Boolean));
+  const rowOf = (l: SrpReadLocality) => readRow(openRead(l, reads ?? []), now, blocker, l.openRequest?.sendingChangesSince ?? null, l.openRequest?.firstRead);
+  const held = localities.filter(l => l.openRequest?.status === 'paused').map(l => ({ ...rowOf(l), id: l.openRequest!.id }));
+  const ordered = [...held.filter(r => r.tone === 'paused'), ...held.filter(r => r.tone !== 'paused')];
+  const paused = held.filter(r => r.tone === 'paused').length;
+  const recent = requests.map(r => requestRow(r, now, blocker, localities.find(l => l.locality === r.locality)?.lastCount));
+  // A paused read's Resume and Abandon sit in its box above; the list offers them only for others (e.g. a failed one).
+  const shownAbove = new Set(held.map(r => r.id));
+
+  // The menus. A locality that can't be read can only be counted.
+  const options = localities.filter(l => canAsk(l, what));
+  const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? options[0]?.locality;
+  const one = options.find(l => l.locality === pick);
+  const all = allLocalities(localities, what);
+  // Why Start is off, or what All leaves out.
+  const oneRow = one?.openRequest ? rowOf(one) : null;
+  const why = one
+    ? oneRow ? oneRow.tone === 'paused' || oneRow.tone === 'check' ? 'Resume or abandon its read first.' : oneRow.note
+      : what !== 'COUNT' && one.handMadePlaces.length > 0 ? HAND_MADE_TEXT : null
+    : all.ask.length === 0 ? 'Nothing to start.' : null;
+  const skipped = one ? [] : [
+    all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
+    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.join(', ')}.`,
+    all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
+  ].filter(Boolean);
+  const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
   // Resume and Abandon, for a paused read (and Resume for a failed one).
@@ -101,37 +135,45 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
         </div>
       )}
       {!reads && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
-      {reads && reads.length === 0 && <div style={MUTED}>No reads of SRP recorded for this cluster yet.</div>}
-      {ordered.map(r => {
-        const openRead = r.read.openStatus !== null;
-        return (
-          <div key={r.locality} style={{
-            padding: '8px 10px', margin: '6px 0', borderRadius: 6, fontSize: 14,
-            ...(r.tone === 'paused' ? { background: '#fff5f5', border: '1px solid #feb2b2' } : { borderTop: '1px solid #edf2f7' }),
-          }}>
-            <div style={{ fontWeight: 600, color: '#2d3748' }}>{r.locality}</div>
-            <div style={MUTED}>Last read: {r.lastRead} · Rosters read: {r.rostersRead} · in full: {r.rosters}</div>
-            {r.rostersHint && <div style={{ ...MUTED, marginTop: 2 }}>{r.rostersHint}</div>}
-            {r.note && <div role={r.tone === 'paused' ? 'alert' : undefined} style={{ fontSize: 13, marginTop: 4, color: r.tone === 'ok' ? '#2a4365' : '#9b2c2c' }}>{r.note}</div>}
-            {r.read.openStatus === 'paused' && r.read.openRequestId && resumeAbandon(r.read.openRequestId, true, true)}
-            {r.read.openStatus === 'paused' && r.read.openRequestId && errorFor(r.read.openRequestId)}
-            {!openRead && (
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
-                <button type="button" style={{ ...ROW_BTN, ...BLUE }} disabled={busy !== ''}
-                  onClick={() => void act(r.locality, { action: 'request', locality: r.locality, fullRosters: fullRosters[r.locality] === true })}>
-                  {busy === r.locality ? 'Asking…' : 'Read from SRP'}
-                </button>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: '#4a5568', minHeight: 44 }}>
-                  <input type="checkbox" checked={fullRosters[r.locality] === true}
-                    onChange={e => setFullRosters(f => ({ ...f, [r.locality]: e.target.checked }))} />
-                  Full rosters
-                </label>
-              </div>
-            )}
-            {errorFor(r.locality)}
-          </div>
-        );
-      })}
+      {reads && localities.length === 0 && <div style={MUTED}>No localities.</div>}
+      {ordered.map(r => (
+        <div key={r.id} style={{
+          padding: '8px 10px', margin: '6px 0', borderRadius: 6, fontSize: 14,
+          ...(r.tone === 'paused' ? { background: '#fff5f5', border: '1px solid #feb2b2' } : { background: '#f7fafc', border: '1px solid #e2e8f0' }),
+        }}>
+          <div style={{ fontWeight: 600, color: '#2d3748' }}>{r.locality}</div>
+          <div role={r.tone === 'paused' ? 'alert' : undefined} style={{ fontSize: 13, marginTop: 4, color: r.tone === 'paused' ? '#9b2c2c' : '#2a4365' }}>{r.note}</div>
+          {resumeAbandon(r.id, true, true)}
+          {errorFor(r.id)}
+        </div>
+      ))}
+      {reads && pick !== undefined && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 0' }}>
+          <label style={FIELD}>
+            <span style={LABEL}>Locality</span>
+            <select value={pick} disabled={busy !== ''} onChange={e => { const v = e.target.value; choose(() => setChosen(v)); }} style={MENU}>
+              {options.map(l => <option key={l.locality} value={l.locality}>{l.locality}</option>)}
+              {options.length > 1 && <option value={ALL}>All localities</option>}
+            </select>
+          </label>
+          <label style={FIELD}>
+            <span style={LABEL}>Read</span>
+            <select value={what} disabled={busy !== ''} onChange={e => { const v = e.target.value as ReadChoice; choose(() => setWhat(v)); }} style={MENU}>
+              {READ_CHOICES.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+          </label>
+          <div style={MUTED}>{lastReadLine(reads, one ? one.locality : null, now)}</div>
+          {/* Once asked, the note says it; the reasons come back with the next choice. */}
+          {!note && why && <div style={MUTED}>{why}</div>}
+          {!note && skipped.map(line => <div key={String(line)} style={MUTED}>{line}</div>)}
+          <button type="button" disabled={busy !== '' || why !== null} style={{ ...SMALL_ACTION, ...BLUE, alignSelf: 'flex-start', opacity: busy !== '' || why !== null ? 0.5 : 1 }}
+            onClick={() => void act(START, { action: 'request', what, ...(one ? { locality: one.locality } : { all: true }) })}>
+            {busy === START ? 'Asking…' : 'Start'}
+          </button>
+          {note && <div role="status" style={{ fontSize: 13, color: '#276749' }}>{note}</div>}
+          {errorFor(START)}
+        </div>
+      )}
       {recent.length > 0 && (
         <>
           <div style={{ fontWeight: 600, fontSize: 13, color: '#4a5568', marginTop: 14 }}>Recent requests</div>
@@ -143,7 +185,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
 }
 
 function RequestLine({ q, actions, error }: { q: RequestRow; actions: React.ReactNode; error: React.ReactNode }) {
-  const color = q.tone === 'paused' ? '#c53030' : q.tone === 'warn' ? '#9b2c2c' : '#2d3748';
+  const color = q.tone === 'paused' ? '#c53030' : q.tone === 'warn' ? '#9b2c2c' : q.tone === 'check' ? '#2a4365' : '#2d3748';
   return (
     <div style={{ padding: '6px 0', borderTop: '1px solid #edf2f7', fontSize: 13 }}>
       <div><span style={{ fontWeight: 600, color }}>{q.status}</span> · {q.locality} · {q.what}</div>
@@ -152,7 +194,7 @@ function RequestLine({ q, actions, error }: { q: RequestRow; actions: React.Reac
           <div style={{ width: `${Math.round(q.progress * 100)}%`, height: '100%', background: '#3182ce' }} />
         </div>
       )}
-      {q.detail && <div style={{ color: q.tone === 'ok' ? '#4a5568' : '#9b2c2c' }}>{q.detail}</div>}
+      {q.detail && <div style={{ color: q.tone === 'ok' || q.tone === 'check' ? '#4a5568' : '#9b2c2c' }}>{q.detail}</div>}
       <div style={MUTED}>Asked for {q.when}{q.by ? ` by ${q.by}` : ''}</div>
       {actions}
       {error}
