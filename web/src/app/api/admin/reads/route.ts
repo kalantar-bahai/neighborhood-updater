@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   } catch (e: unknown) {
     if (body.action === 'cancel') return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { NOT_PAUSED: 'Too late to cancel: it has already started.' } });
     return body.action === 'cluster'
-      ? clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { READ_OPEN: 'The list of localities is already being updated.' } })
+      ? clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { READ_OPEN: 'The cluster and locality details are already being updated.' } })
       : refusal(e, body.what);
   }
 }
