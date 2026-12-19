@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, asksFirst, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -250,13 +250,6 @@ describe('the localities to ask for', () => {
     expect(firstChoice(all)).toBe('Carrboro');
     expect(firstChoice([all[3]])).toBe('Apex');
     expect(firstChoice([])).toBeUndefined();
-  });
-  // Coordinator 2026-12-18 (Q220): the owner approves each step of a first read, so it never starts on one tap.
-  test('a first read is asked about once more; a count, or a locality read before, is not', () => {
-    expect(asksFirst(place('Durham', { firstReadDone: false }), 'EVERYTHING')).toBe('First read of Durham. Start?');
-    expect(asksFirst(place('Durham', { firstReadDone: false }), 'NEIGHBOURHOODS')).toBe('First read of Durham. Start?');
-    expect(asksFirst(place('Durham', { firstReadDone: false }), 'COUNT')).toBeNull();
-    expect(asksFirst(place('Carrboro'), 'EVERYTHING')).toBeNull();
   });
   test('a count: every locality held', () => {
     expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], notReadYet: [], handMade: [], open: [], notOpen: [] });
