@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, askText, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -12,12 +12,16 @@ const ERROR: React.CSSProperties = { color: '#c53030', fontSize: 13 };
 const FIELD: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8 };
 const LABEL: React.CSSProperties = { width: 64, flexShrink: 0, fontSize: 13, color: '#4a5568' };
 const MENU: React.CSSProperties = { ...INPUT, flex: 1, minWidth: 0, maxWidth: 320 };
+// The button under the menus names its locality, so a long name wraps.
+const ASK: React.CSSProperties = { ...SMALL_ACTION, ...BLUE, height: 'auto', minHeight: 32, padding: '5px 10px', whiteSpace: 'normal', textAlign: 'left', maxWidth: '100%', alignSelf: 'flex-start' };
+// Apart from it and quiet, so it isn't taken for the menus' button (#480).
+const TEXT_ACTION: React.CSSProperties = { border: 'none', background: 'none', padding: 0, minHeight: 32, fontSize: 13, color: '#2b6cb0', textDecoration: 'underline', cursor: 'pointer' };
 // While a read is open and the card is open, read again this often to follow it.
 const FOLLOW_MS = 15_000;
 
 // The Locality menu's last choice (not a name: those are never empty).
 const ALL = '';
-// The message under Start belongs to it, as a request id does to its own row.
+// The message under the menus' button belongs to it, as a request id does to its own row.
 const START = 'start';
 const CLUSTER = 'cluster';
 
@@ -26,8 +30,8 @@ const isOpen = (status: string) => status === 'pending' || status === 'running';
 type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon'; id: string };
 
 // Reads of SRP in one cluster (#264, #311; menus since #468, owner 2026-12-18): paused reads first, in red (they block
-// that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and Start; then the
-// newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
+// that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and the button;
+// then, apart, the update of the list of localities; then the newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
 // by cluster in AdminClient.
 export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(false);
@@ -68,7 +72,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     if (next) void load();
   };
 
-  // key: what the result belongs to (Start, or a request id), for the error next to it.
+  // key: what the result belongs to (START, CLUSTER, or a request id), for the error next to it.
   async function act(key: string, body: Action) {
     setBusy(key);
     setActionError(null);
@@ -97,13 +101,13 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? firstChoice(localities);
   const one = options.find(l => l.locality === pick);
   const all = allLocalities(localities, what);
-  // Why Start is off, or what All leaves out.
+  // Why the button is off, or what All leaves out.
   const oneRow = one?.openRequest ? rowOf(one) : null;
   const why = one
     ? oneRow ? oneRow.tone === 'paused' ? 'Resume or abandon its read first.' : oneRow.note
       : !canAsk(one, what) ? NOT_OPEN_TEXT
       : what !== 'COUNT' && one.handMadePlaces.length > 0 ? HAND_MADE_TEXT : null
-    : all.ask.length === 0 ? 'Nothing to start.' : null;
+    : all.ask.length === 0 ? 'Nothing to ask for.' : null;
   const skipped = one ? [] : [
     all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
     all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
@@ -111,12 +115,6 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   ].filter(Boolean);
   // Asks SRP for the cluster's localities and what changed (owner 2026-12-18); new ones show once it is done.
   const clusterOpen = requests.some(r => r.kind === 'LOCALITY_IMPORT' && (isOpen(r.status) || r.status === 'paused'));
-  const readCluster = (
-    <button type="button" disabled={busy !== '' || clusterOpen} onClick={() => void act(CLUSTER, { action: 'cluster' })}
-      style={{ ...SMALL_ACTION, flexShrink: 0, opacity: busy !== '' || clusterOpen ? 0.5 : 1 }}>
-      Read cluster
-    </button>
-  );
   const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
@@ -156,21 +154,15 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
           {errorFor(r.id)}
         </div>
       ))}
-      {reads && pick === undefined && readCluster}
-      {reads && pick === undefined && errorFor(CLUSTER)}
       {reads && pick !== undefined && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 0' }}>
-          <div style={FIELD}>
-            <label style={{ ...FIELD, flex: 1, minWidth: 0, maxWidth: 392 }}>
+          <label style={FIELD}>
             <span style={LABEL}>Locality</span>
             <select value={pick} disabled={busy !== ''} onChange={e => { const v = e.target.value; choose(() => setChosen(v)); }} style={MENU}>
               {options.map(l => <option key={l.locality} value={l.locality}>{l.locality}</option>)}
               {options.length > 1 && <option value={ALL}>All localities</option>}
             </select>
           </label>
-          {readCluster}
-          </div>
-          {errorFor(CLUSTER)}
           <label style={FIELD}>
             <span style={LABEL}>Read</span>
             <select value={what} disabled={busy !== ''} onChange={e => { const v = e.target.value as ReadChoice; choose(() => setWhat(v)); }} style={MENU}>
@@ -181,12 +173,21 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
           {/* Once asked, the note says it; the reasons come back with the next choice. */}
           {!note && why && <div style={MUTED}>{why}</div>}
           {!note && skipped.map(line => <div key={String(line)} style={MUTED}>{line}</div>)}
-          <button type="button" disabled={busy !== '' || why !== null} style={{ ...SMALL_ACTION, ...BLUE, alignSelf: 'flex-start', opacity: busy !== '' || why !== null ? 0.5 : 1 }}
+          <button type="button" disabled={busy !== '' || why !== null} style={{ ...ASK, opacity: busy !== '' || why !== null ? 0.5 : 1 }}
             onClick={() => void act(START, { action: 'request', what, ...(one ? { locality: one.locality } : { all: true }) })}>
-            {busy === START ? 'Asking…' : 'Start'}
+            {busy === START ? 'Asking…' : askText(one ? one.locality : null, what)}
           </button>
           {note && <div role="status" style={{ fontSize: 13, color: '#276749' }}>{note}</div>}
           {errorFor(START)}
+        </div>
+      )}
+      {reads && (
+        <div style={{ borderTop: '1px solid #e2e8f0', marginTop: 8, paddingTop: 4 }}>
+          <button type="button" disabled={busy !== '' || clusterOpen} onClick={() => void act(CLUSTER, { action: 'cluster' })}
+            style={{ ...TEXT_ACTION, ...(busy !== '' || clusterOpen ? { color: '#a0aec0', cursor: 'default' } : {}) }}>
+            Update list of localities
+          </button>
+          {errorFor(CLUSTER)}
         </div>
       )}
       {recent.length > 0 && (

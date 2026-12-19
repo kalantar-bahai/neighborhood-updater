@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
   } catch (e: unknown) {
     return body.action === 'cluster'
-      ? clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { READ_OPEN: 'The cluster is already being read.' } })
+      ? clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { READ_OPEN: 'The list of localities is already being updated.' } })
       : refusal(e, body.what);
   }
 }

@@ -66,14 +66,14 @@ describe('admin reads POST (#311)', () => {
     expect(cn.requestSrpRead).not.toHaveBeenCalled();
   });
 
-  // Owner 2026-12-18: Read cluster, always the cluster the card is for.
+  // Owner 2026-12-18: an update of the list of localities, always of the cluster the card is for.
   it('reads the cluster itself, and words its refusals', async () => {
     vi.mocked(cn.requestSrpLocalities).mockResolvedValue({ id: 'r1' } as never);
     const read = () => reads.POST(send('admin/reads', 'POST', { cluster: 'South', action: 'cluster' }));
     expect((await read()).status).toBe(200);
     expect(cn.requestSrpLocalities).toHaveBeenCalledWith('South');
     const refusal = async (code: string) => { vi.mocked(cn.requestSrpLocalities).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'x')); return (await (await read()).json()).error; };
-    expect(await refusal('READ_OPEN')).toBe('The cluster is already being read.');
+    expect(await refusal('READ_OPEN')).toBe('The list of localities is already being updated.');
     expect(await refusal('CLUSTER_NOT_SERVED')).toBe("Reads of SRP aren't set up for this cluster yet.");
   });
 
