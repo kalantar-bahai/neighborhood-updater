@@ -11,15 +11,23 @@ export const READ_CHOICES: { key: ReadChoice; label: string }[] = [
   { key: 'NEIGHBOURHOODS_AND_PEOPLE', label: 'Neighborhoods + people' }, { key: 'ACTIVITIES', label: 'Activities' },
   { key: 'ROSTERS', label: 'Participants only' }, { key: 'COUNT', label: 'Count only' },
 ];
+export const NOT_OPEN_TEXT = 'Not open for reading yet. Count only works.';
+// The Locality menu: every locality held, whatever is to be read (owner 2026-12-18). Chosen at the start: the first
+// that can be read.
+export const byName = (all: SrpReadLocality[]) => [...all].sort((a, b) => a.locality.localeCompare(b.locality));
+export const firstChoice = (all: SrpReadLocality[]): string | undefined => {
+  const sorted = byName(all);
+  return (sorted.find(l => l.readable) ?? sorted[0])?.locality;
+};
 export const canAsk = (l: SrpReadLocality, what: ReadChoice) => what === 'COUNT' || l.readable;
 
-// All localities, one after another. A first read is started only by choosing that locality (the owner approves each of
-// its steps), hand-made neighborhoods have to be compared with SRP's first, and a locality takes one open request at a
-// time: those are skipped, and said.
-export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: string[]; notReadYet: string[]; handMade: string[]; open: string[] } {
-  const out = { ask: [] as string[], notReadYet: [] as string[], handMade: [] as string[], open: [] as string[] };
-  for (const l of all.filter(x => canAsk(x, what))) {
-    const to = l.openRequest ? out.open : what === 'COUNT' ? out.ask : l.handMadePlaces.length > 0 ? out.handMade : l.firstReadDone ? out.ask : out.notReadYet;
+// All localities, one after another. Skipped, and said: those not open for reading yet; those never read in full (a
+// first read is started only by choosing that locality: the owner approves each of its steps); those with hand-made
+// neighborhoods, to be compared with SRP's first; and those with a request open (one at a time).
+export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: string[]; notReadYet: string[]; handMade: string[]; open: string[]; notOpen: string[] } {
+  const out = { ask: [] as string[], notReadYet: [] as string[], handMade: [] as string[], open: [] as string[], notOpen: [] as string[] };
+  for (const l of byName(all)) {
+    const to = !canAsk(l, what) ? out.notOpen : l.openRequest ? out.open : what === 'COUNT' ? out.ask : l.handMadePlaces.length > 0 ? out.handMade : l.firstReadDone ? out.ask : out.notReadYet;
     to.push(l.locality);
   }
   return out;

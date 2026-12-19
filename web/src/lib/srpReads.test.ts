@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -228,12 +228,12 @@ describe('the localities to ask for', () => {
   const all = [place('Carrboro'), place('Durham', { firstReadDone: false }), place('Hillsborough', { handMadePlaces: ['Oak Glen'] }), place('Apex', { readable: false, firstReadDone: false })];
 
   test('all localities: not the ones never read, nor those with hand-made neighborhoods', () => {
-    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro'], notReadYet: ['Durham'], handMade: ['Hillsborough'], open: [] });
+    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro'], notReadYet: ['Durham'], handMade: ['Hillsborough'], open: [], notOpen: ['Apex'] });
   });
   test('all localities: not the ones with a request open, for a count too', () => {
     const open = [place('Carrboro', { openRequest: request({}) as never }), place('Chapel Hill')];
-    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'] });
-    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'] });
+    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'], notOpen: [] });
+    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'], notOpen: [] });
   });
   // cluster-notebook #500: what was asked for; null when only the worker's command could have asked for it.
   test('a request says what was asked for', () => {
@@ -244,8 +244,15 @@ describe('the localities to ask for', () => {
     expect(what({ what: null })).toBe('Read');
     expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Add localities');
   });
+  // Owner 2026-12-18: every locality held can be chosen, alphabetical, whatever is to be read.
+  test('the menu: every locality, by name; the first that can be read is chosen at the start', () => {
+    expect(byName(all).map(l => l.locality)).toEqual(['Apex', 'Carrboro', 'Durham', 'Hillsborough']);
+    expect(firstChoice(all)).toBe('Carrboro');
+    expect(firstChoice([all[3]])).toBe('Apex');
+    expect(firstChoice([])).toBeUndefined();
+  });
   test('a count: every locality held', () => {
-    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Carrboro', 'Durham', 'Hillsborough', 'Apex'], notReadYet: [], handMade: [], open: [] });
+    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], notReadYet: [], handMade: [], open: [], notOpen: [] });
     expect(canAsk(all[3], 'COUNT')).toBe(true);
     expect(canAsk(all[3], 'ROSTERS')).toBe(false);
   });
