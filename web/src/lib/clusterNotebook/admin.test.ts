@@ -264,7 +264,7 @@ describe('people possibly deleted in SRP (#319, cluster-notebook #310)', () => {
 });
 
 describe('SRP read requests (#311, cluster-notebook #289)', () => {
-  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
+  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
   const one = { id: 'r1', cluster: 'North', locality: 'Carrboro', status: 'pending' };
 
   // na #468 (cluster-notebook #499): what to read, a count that writes nothing, and the localities held.

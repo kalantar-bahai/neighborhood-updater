@@ -323,7 +323,9 @@ export async function getLastReads(): Promise<LocalityRead[]> {
 // Confirmed with cluster-notebook 2026-12-06 (their #302, for #317): sendingChangesSince is set on the read the worker
 // steps next while it sends queued changes first, from login until that read's step starts (or the pass ends). Null
 // unless pending or running; a running read gets it at the start of each later pass.
-export interface SrpReadPart { name: string; done: boolean }
+// leftOut: records this part left out, each once; null for the rosters part and for reads made before it was counted
+// (cluster-notebook #520, confirmed 2026-12-19).
+export interface SrpReadPart { name: string; done: boolean; leftOut?: number | null }
 // Localities by name. updated: held already, with a name or SRP values that changed (clusterUpdated: the cluster's own,
 // not counted there). notInSrp: held, but no longer listed by SRP; nothing is done to them. skipped: left
 // alone for a person to look at (a name clash, listed twice, or renamed in a way that can't be followed).
@@ -342,7 +344,7 @@ export interface SrpReadRequest {
   // What a read of the cluster changed; null until it is done, and for every other kind.
   clusterRead?: ClusterRead | null;
 }
-const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
 
 // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468), Administrator only (an empty list for anyone else):
 // every locality held in a cluster. readable: a read may be asked for. firstReadDone: neighbourhoods, people and
@@ -430,6 +432,22 @@ export async function getItemTagsToFix(clusterName: string): Promise<ItemTagToFi
 // whose read missed them; place their Setting or Locality; nucleus that Setting's home nucleus. reason is
 // NOT_FOUND_IN_CLUSTER today. missingSince is the first read that missed them, lastSeenAt the start of the last read
 // that still listed them (null if none). roles are "role at place". refusal is APP_USER or null: Delete only when null.
+// Confirmed with cluster-notebook 2026-12-19 (their #520, for #488): records reads of SRP left out that are still open, for
+// an Administrator (any cluster) or a CSO (their clusters); empty for anyone else. Sorted by locality, kind, name.
+// reason: a full sentence, ready to show, that depends only on the code. name: null for an activity. alike: how many
+// records in SRP look the same (one entry here). possibleDuplicate: the person here with the same name.
+export interface SrpLeftOut {
+  id: string; locality: string; kind: 'PERSON' | 'NEIGHBOURHOOD' | 'CHILDRENS_CLASS' | 'JUNIOR_YOUTH_GROUP' | 'STUDY_CIRCLE';
+  name: string | null; neighbourhood: string | null; startDate: string | null; code: string; reason: string;
+  possibleDuplicate: PersonSummary | null; alike: number;
+}
+export async function getSrpLeftOut(cluster: string): Promise<SrpLeftOut[]> {
+  const query = `query SrpLeftOut($cluster: String) {
+    srpLeftOut(cluster: $cluster) { id locality kind name neighbourhood startDate code reason alike possibleDuplicate { ${PERSON_SUMMARY_SELECTION} } }
+  }`;
+  return (await request<{ srpLeftOut: SrpLeftOut[] }>(query, { cluster })).srpLeftOut;
+}
+
 export interface SrpPersonMissing {
   individualId: string; name: string; cluster: string; locality: string; place: string | null; nucleus: string | null;
   reason: string; missingSince: string; lastSeenAt: string | null; readId: string | null;

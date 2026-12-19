@@ -2,15 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import AppHeader from '../AppHeader';
-import RolesCard from './RolesCard';
-import HiddenCard from './HiddenCard';
-import NotInSrpCard from './NotInSrpCard';
-import SrpMissingCard from './SrpMissingCard';
-import SrpReadsCard from './SrpReadsCard';
-import LogCard from './LogCard';
-import AddressesCard from './AddressesCard';
-import ItemsCard from './ItemsCard';
-import ActivityLinksCard from './ActivityLinksCard';
+import ClusterCards from './ClusterCards';
 
 interface AdminCluster { id: string; name: string }
 
@@ -91,18 +83,10 @@ export default function AdminClient() {
                 <span className="cluster-name">{c.name}</span>
               </div>
             </div>
-            {/* Cards are keyed by cluster, so each cluster has its own. */}
             {isOpen && (
               <div className="cluster-rows open" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6, marginBottom: 16 }}>
-                <RolesCard key={`roles:${c.name}`} cluster={c.name} me={state.me} />
-                <ItemsCard key={`items:${c.name}`} cluster={c.name} />
-                <AddressesCard key={`addresses:${c.name}`} cluster={c.name} />
-                <HiddenCard key={`hidden:${c.name}`} cluster={c.name} />
-                <NotInSrpCard key={`notinsrp:${c.name}`} cluster={c.name} />
-                <SrpMissingCard key={`srpmissing:${c.name}`} cluster={c.name} />
-                <ActivityLinksCard key={`activitylinks:${c.name}`} cluster={c.name} />
-                <SrpReadsCard key={`srpreads:${c.name}`} cluster={c.name} />
-                <LogCard key={`log:${c.name}`} cluster={c.name} />
+                {/* Merging is for Administrators only, so it says who is one. */}
+                <ClusterCards key={c.name} cluster={c.name} me={state.me} isAdministrator={state.canMerge} />
               </div>
             )}
           </div>
