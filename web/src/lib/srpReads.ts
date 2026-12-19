@@ -33,6 +33,10 @@ export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: 
   return out;
 }
 
+// A locality's first read is asked about once more: the owner approves each of its steps (coordinator 2026-12-18, Q220).
+export const asksFirst = (l: SrpReadLocality, what: ReadChoice): string | null =>
+  what !== 'COUNT' && !l.firstReadDone ? `First read of ${l.locality}. Start?` : null;
+
 export const HAND_MADE_TEXT = 'It has hand-made neighborhoods. Compare them with SRP first.';
 export const earlierPartText = (what: ReadChoice) =>
   what === 'ROSTERS' ? 'Read neighborhoods, people and activities first.' : 'Read neighborhoods and people first.';

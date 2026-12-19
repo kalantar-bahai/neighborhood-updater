@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, asksFirst, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -37,6 +37,8 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [what, setWhat] = useState<ReadChoice>('EVERYTHING');
   const [note, setNote] = useState('');
+  // A first read: Start was tapped, and is asked about once more.
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
@@ -106,11 +108,13 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     : all.ask.length === 0 ? 'Nothing to start.' : null;
   const skipped = one ? [] : [
     all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
-    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.join(', ')}.`,
+    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.length}.`,
     all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
     all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
   ].filter(Boolean);
-  const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
+  const choose = (change: () => void) => { change(); setAsking(false); setNote(''); setActionError(null); };
+  const question = one ? asksFirst(one, what) : null;
+  const start = () => { setAsking(false); void act(START, { action: 'request', what, ...(one ? { locality: one.locality } : { all: true }) }); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
   // Resume and Abandon, for a paused read (and Resume for a failed one).
@@ -168,10 +172,18 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
           {/* Once asked, the note says it; the reasons come back with the next choice. */}
           {!note && why && <div style={MUTED}>{why}</div>}
           {!note && skipped.map(line => <div key={String(line)} style={MUTED}>{line}</div>)}
-          <button type="button" disabled={busy !== '' || why !== null} style={{ ...SMALL_ACTION, ...BLUE, alignSelf: 'flex-start', opacity: busy !== '' || why !== null ? 0.5 : 1 }}
-            onClick={() => void act(START, { action: 'request', what, ...(one ? { locality: one.locality } : { all: true }) })}>
-            {busy === START ? 'Asking…' : 'Start'}
-          </button>
+          {asking && question && why === null ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 14 }}>{question}</span>
+              <button type="button" disabled={busy !== ''} onClick={() => setAsking(false)} style={SMALL_ACTION}>Cancel</button>
+              <button type="button" disabled={busy !== ''} onClick={start} style={{ ...SMALL_ACTION, ...BLUE }}>Start</button>
+            </div>
+          ) : (
+            <button type="button" disabled={busy !== '' || why !== null} style={{ ...SMALL_ACTION, ...BLUE, alignSelf: 'flex-start', opacity: busy !== '' || why !== null ? 0.5 : 1 }}
+              onClick={() => question ? setAsking(true) : start()}>
+              {busy === START ? 'Asking…' : 'Start'}
+            </button>
+          )}
           {note && <div role="status" style={{ fontSize: 13, color: '#276749' }}>{note}</div>}
           {errorFor(START)}
         </div>
