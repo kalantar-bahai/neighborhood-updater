@@ -84,7 +84,7 @@ describe('requestRow', () => {
   test('a finished read', () => {
     expect(requestRow(req(), now)).toEqual({
       id: 'r1', locality: 'Carrboro', what: 'Read', when: '1 hours ago'.replace('1 hours', '1 hour'), by: 'Ada Example',
-      status: 'Done', detail: null, tone: 'ok', canResume: false, canAbandon: false,
+      status: 'Done', detail: null, tone: 'ok', canResume: false, canAbandon: false, canCancel: false,
     });
   });
 
@@ -111,6 +111,22 @@ describe('requestRow', () => {
       .toEqual(expect.objectContaining({ status: 'Waiting', detail: null, tone: 'ok' }));
     expect(requestRow(req({ status: 'pending', requestedAt: '2026-12-03T19:15:00Z', startedAt: null, finishedAt: null }), now))
       .toEqual(expect.objectContaining({ status: 'Waiting 45 min', detail: 'The worker may be busy sending changes, or suspended.', tone: 'ok' }));
+  });
+
+  // #481: pending always means never started (cluster-notebook #511), whatever it is waiting for.
+  test('a waiting request can be cancelled, and nothing else', () => {
+    const can = (o: object, blocker: Parameters<typeof requestRow>[2] = null) => requestRow(req({ startedAt: null, finishedAt: null, ...o }), now, blocker);
+    const yes = expect.objectContaining({ canCancel: true, canAbandon: false, canResume: false });
+    expect(can({ status: 'pending' })).toEqual(yes);
+    expect(can({ status: 'pending', kind: 'COUNT' })).toEqual(yes);
+    expect(can({ status: 'pending', kind: 'LOCALITY_IMPORT' })).toEqual(yes);
+    expect(can({ status: 'pending', sendingChangesSince: '2026-12-03T19:59:00Z' })).toEqual(yes);
+    expect(can({ status: 'pending' }, { kind: 'running', locality: 'Durham' })).toEqual(yes);
+    for (const status of ['running', 'paused', 'failed', 'done', 'abandoned']) expect(can({ status }).canCancel).toBe(false);
+  });
+  test('abandoned before it started reads Cancelled', () => {
+    expect(requestRow(req({ status: 'abandoned', startedAt: null }), now).status).toBe('Cancelled');
+    expect(requestRow(req({ status: 'abandoned' }), now).status).toBe('Abandoned');
   });
 
   test('who asked: the schedule and the worker command read as words', () => {

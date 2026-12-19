@@ -1071,7 +1071,7 @@ type NucleusBoundary { kind: String! source: String! name: String! key: String g
 
 A stopgap before timed reads (Q77). Administrator only: a CSO gets FORBIDDEN on the mutations and an empty list.
 - `requestSrpRead(locality: String!, fullRosters: Boolean! = false): SrpReadRequest!`. The locality is the name, as in `lastReads`, and the cluster is the worker's own. Refusals: `READ_OPEN` (a read of that locality is already pending, running or paused) and `UNKNOWN_LOCALITY`.
-- `resumeSrpRead(id)` resumes a paused or failed read; `abandonSrpRead(id)` abandons a paused one. Both refuse with `NOT_PAUSED` otherwise, and `NOT_FOUND` for an unknown id.
+- `resumeSrpRead(id)` resumes a paused or failed read; `abandonSrpRead(id)` abandons a paused one, or one still pending (their #511; pending always means never started, `startedAt` null). Both refuse with `NOT_PAUSED` otherwise, and `NOT_FOUND` for an unknown id.
 - `srpReadRequests(limit: Int! = 20, cluster: String = null)`, newest first. Each request has id, cluster, locality, fullRosters and status (pending, running, paused, done, failed or abandoned), plus pausedReason, error, requestedAt, startedAt, finishedAt and requestedBy ("schedule", "worker-cli" or a name). It also has currentPart and parts (name, done), in order.
 - `lastReads` gains `openRequestId`, `openRequestedAt` and `openStartedAt`. `openStartedAt` stays null while the worker hasn't taken the request up, which is how we tell when it may be suspended.
 - The app shows progress as the parts done over all of them, labelled with the current part. A pending read shows how long it has waited. After 30 minutes it adds that the worker may be busy sending changes, or suspended, since sending queued changes first can hold a read up for a while.

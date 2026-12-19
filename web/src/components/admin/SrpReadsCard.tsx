@@ -27,7 +27,7 @@ const CLUSTER = 'cluster';
 
 const isOpen = (status: string) => status === 'pending' || status === 'running';
 
-type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon'; id: string };
+type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon' | 'cancel'; id: string };
 
 // Reads of SRP in one cluster (#264, #311; menus since #468, owner 2026-12-18): paused reads first, in red (they block
 // that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and the button;
@@ -118,6 +118,13 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
+  // For a waiting request: one tap, as nothing has started and it can be asked for again (#481).
+  const cancel = (q: RequestRow) => (
+    <button type="button" aria-label={`Cancel: ${[q.locality, q.what].filter(Boolean).join(' · ')}`} disabled={busy !== ''}
+      onClick={() => void act(q.id, { action: 'cancel', id: q.id })} style={{ ...SMALL_ACTION, marginTop: 4, opacity: busy !== '' ? 0.5 : 1 }}>
+      Cancel
+    </button>
+  );
   // Resume and Abandon, for a paused read (and Resume for a failed one).
   const resumeAbandon = (id: string, canResume: boolean, canAbandon: boolean) => (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
@@ -193,7 +200,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
       {recent.length > 0 && (
         <>
           <div style={{ fontWeight: 600, fontSize: 13, color: '#4a5568', marginTop: 14 }}>Recent requests</div>
-          {recent.map(q => <RequestLine key={q.id} q={q} actions={(q.canResume || q.canAbandon) && !shownAbove.has(q.id) ? resumeAbandon(q.id, q.canResume, q.canAbandon) : null} error={shownAbove.has(q.id) ? null : errorFor(q.id)} />)}
+          {recent.map(q => <RequestLine key={q.id} q={q} actions={q.canCancel ? cancel(q) : (q.canResume || q.canAbandon) && !shownAbove.has(q.id) ? resumeAbandon(q.id, q.canResume, q.canAbandon) : null} error={shownAbove.has(q.id) ? null : errorFor(q.id)} />)}
         </>
       )}
     </CollapsibleCard>

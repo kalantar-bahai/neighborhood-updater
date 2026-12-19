@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
 }
 
 // Ask for a read or a count of one locality or of all of them (#468), or a read of the cluster itself, or resume or
-// abandon a paused one (#311). Always the cluster the card is for.
+// abandon a paused one (#311), or cancel a waiting one (#481). Always the cluster the card is for.
 // cluster-notebook allows these to Administrators only; anyone else gets its FORBIDDEN as a 403.
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as { cluster?: string; action?: string; locality?: string; all?: boolean; what?: string; id?: string };
@@ -47,8 +47,11 @@ export async function POST(req: NextRequest) {
       const request = body.action === 'resume' ? await resumeSrpRead(body.id) : await abandonSrpRead(body.id);
       return NextResponse.json({ request });
     }
+    // A waiting request: the same call as abandon, but its own words when it is too late (#481).
+    if (body.action === 'cancel' && body.id) return NextResponse.json({ request: await abandonSrpRead(body.id) });
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });
   } catch (e: unknown) {
+    if (body.action === 'cancel') return clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { NOT_PAUSED: 'Too late to cancel: it has already started.' } });
     return body.action === 'cluster'
       ? clusterNotebookErrorResponse(e, { forbidden: FORBIDDEN, messages: { READ_OPEN: 'The list of localities is already being updated.' } })
       : refusal(e, body.what);
