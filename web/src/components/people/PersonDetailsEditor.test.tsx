@@ -87,3 +87,19 @@ describe('PersonDetailsEditor: no family name required', () => {
     expect(src).not.toContain('found.familyName ??=');
   });
 });
+
+// #486: an unchanged birthdate can be sent again, only for someone SRP holds two birthdates for.
+describe('send this date again', () => {
+  const render = (over: object, props: object = {}) => renderToStaticMarkup(
+    <PersonDetailsEditor nucleus={null} details={{ ...details, ...over } as PersonDetails} inSrp householdSize={2} onSaved={() => {}} onClose={() => {}} {...props} />);
+  const OFFER = 'This date is right: send it again';
+  const refused = { fieldSync: [{ field: 'PHONES', status: 'REFUSED', code: 'BIRTHDATE_MISMATCH', requestedAt: 'x' }] };
+  test('offered with the code, or when opened to fix it; not otherwise', () => {
+    expect(render(refused)).toContain(OFFER);
+    expect(render({}, { fixBirthdate: true })).toContain(OFFER);
+    expect(render({})).not.toContain(OFFER);
+    expect(render({ ...refused, birthdate: '1990-01-01', birthdateIsEstimated: true })).toContain('This age is right: send it again');
+    expect(render({ ...refused, birthdate: null, birthdateIsEstimated: null })).not.toContain('send it again');
+    expect(render(refused, { readOnly: true })).not.toContain(OFFER);
+  });
+});

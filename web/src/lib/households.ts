@@ -157,6 +157,12 @@ const SRP_PROBLEM_TEXT: Record<string, string> = {
   OUTCOME_UNKNOWN: "SRP didn't answer, so this family may or may not be in SRP. Check SRP before trying again.",
 };
 
+// cluster-notebook #515 (#486): what is wrong, and what to do for those who may. Which member isn't known.
+const BIRTHDATE_TEXT: Record<string, [string, string]> = {
+  BIRTHDATE_MISMATCH: ['SRP holds two different birthdates for someone here.', 'Check the birthdates and enter them again, then send again.'],
+  BIRTHDATE_DISPLAY_MISSING: ["SRP shows no birthdate for a member of this family we don't have here.", 'Enter it in SRP, then send again.'],
+};
+
 // Why SRP can't take the family yet, as the next step someone here can take (cluster-notebook #241/#242;
 // coordinator 2026-12-03, #280). Nothing for PERSON_CREATE_OFF: adding people to SRP is a switch nobody here can turn.
 const WAITING_TEXT: Record<string, string> = {
@@ -189,6 +195,7 @@ export function householdNote(
 
 export function srpProblemText(problem: string | null | undefined, canAct: boolean): string | null {
   if (problem == null) return null;
+  if (Object.hasOwn(BIRTHDATE_TEXT, problem)) return BIRTHDATE_TEXT[problem].slice(0, canAct ? 2 : 1).join(' ');
   if (!canAct && (problem === 'STATE_CHANGED' || problem === 'NOT_CONVERGED')) return "Sending to SRP didn't finish.";
   if (Object.hasOwn(SRP_PROBLEM_TEXT, problem)) return SRP_PROBLEM_TEXT[problem];
   return canAct ? `SRP couldn't save this family (code ${problem}). Try again later.` : `SRP couldn't save this family (code ${problem}).`;

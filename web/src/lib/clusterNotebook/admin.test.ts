@@ -91,7 +91,7 @@ describe('admin client', () => {
       expect(q).toContain('$before: DateTime');
       expect(q).toContain('$beforeId: String');
       expect(q).toContain('id occurredAt actor {');
-      expect(q).toMatch(/actor \{ [^}]*\} placeSync \{ status code \} archivedAt \}/);
+      expect(q).toMatch(/actor \{ [^}]*\} placeSync \{ status code birthdatePerson \{ [^}]*\} \} archivedAt \}/);
       expect(q).toContain('mutation entityType entityId changeType changes entityName reason names');
     });
     test('a page sends before and beforeId', async () => {

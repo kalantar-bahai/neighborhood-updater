@@ -240,6 +240,8 @@ const REFUSALS: Record<string, string> = {
   OUT_OF_SCOPE: "SRP doesn't let us change this person",
   NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
   HOUSEHOLD_MOVES_TOGETHER: 'Households move together',
+  // cluster-notebook #515 (#486): SRP saves nothing for someone it holds two birthdates for until it is entered again.
+  BIRTHDATE_MISMATCH: 'SRP holds two different birthdates for them or their family contact',
 };
 
 // The reason words for a refused move, without the "undone" ending.
@@ -267,6 +269,10 @@ export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text
     case 'in_flight':
       return { tone: 'wait', text: 'On its way to SRP' };
     case 'refused':
+      if (sync.code === 'BIRTHDATE_MISMATCH') {
+        const why = sync.birthdatePerson ? `SRP holds two different birthdates for ${individualDisplayName(sync.birthdatePerson)}` : REFUSALS.BIRTHDATE_MISMATCH;
+        return { tone: 'error', text: `${why}. The move was undone. Check the birthdate and enter it again, then move them again.` };
+      }
       return { tone: 'error', text: `${REFUSALS[sync.code ?? ''] ?? `SRP refused the move (${sync.code ?? 'no reason given'})`}. The move was undone.` };
     case 'failed':
       return { tone: 'error', text: `Couldn't reach SRP: ${sync.code ?? 'unknown error'}` };

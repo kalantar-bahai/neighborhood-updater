@@ -139,7 +139,8 @@ function age(f: PersonForm, today: string): { birthdate: string } | { year: stri
 
 const ERROR_FIELD = { birthdate: 'birthdate', age: 'estAge' } as const;
 
-export function diffForm(before: PersonForm, after: PersonForm, today: string = localToday(new Date())): PersonDetailsPatch {
+// sendBirth: the age goes even when unchanged (birthdateAgain).
+export function diffForm(before: PersonForm, after: PersonForm, today: string = localToday(new Date()), sendBirth = false): PersonDetailsPatch {
   const patch: PersonDetailsPatch = {};
   const first = after.firstName.trim();
   if (first !== before.firstName.trim()) patch.firstName = first;
@@ -148,7 +149,7 @@ export function diffForm(before: PersonForm, after: PersonForm, today: string = 
   if (after.sex !== before.sex && after.sex !== '') patch.sex = after.sex;
 
   const a = age(after, today), b = age(before, today);
-  if (a && !('badAge' in a) && JSON.stringify(a) !== JSON.stringify(b)) {
+  if (a && !('badAge' in a) && (sendBirth || JSON.stringify(a) !== JSON.stringify(b))) {
     if ('birthdate' in a) patch.birthdate = a.birthdate;
     else patch.estimatedBirthYear = Number(a.year);
   }
@@ -287,9 +288,18 @@ const FIELD_REFUSALS: Record<string, string> = {
   INVALID_VALUE: "SRP won't accept this value",
   OUTSIDE_WRITABLE_SCOPE: "SRP doesn't let us change this person",
   NOT_IN_SRP_RECORDS: "SRP doesn't have this person",
+  // Their #515 (#486): nothing else of theirs is saved until the birthdate is entered again.
+  BIRTHDATE_MISMATCH: 'SRP holds two different birthdates for them. Check the birthdate and enter it again, then make this change again.',
   // Confirmed with cluster-notebook 2026-12-02 (their #188), on an ITEM row.
   COMMENTS_LAYOUT: "SRP's comment needs tidying in SRP before this item can be sent",
 };
+
+// Whether SRP holds two birthdates for this person (cluster-notebook #515): entering the date again corrects it, even the
+// same date, so the editor offers to send it unchanged. A refused move names whose birthdate it is, perhaps not theirs.
+export function birthdateAgain(person: { id: string; placeSync: { code: string | null; birthdatePerson?: { id: string } | null } | null }, sync: PersonFieldSync[]): boolean {
+  const move = person.placeSync;
+  return sync.some(s => s.code === 'BIRTHDATE_MISMATCH') || (move?.code === 'BIRTHDATE_MISMATCH' && move.birthdatePerson?.id === person.id);
+}
 
 // The note under a field. `srpHas` is srpText of the field, used for a conflict.
 export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | null): FieldNote | null {
@@ -361,8 +371,8 @@ export function saveAnswerError(status: number, data: { details?: unknown; error
 
 // Whether there is anything to save, counting an emptied sex or age, or a bad estimated age: diffForm sends nothing for those, but
 // Save must still be offered so validation can say they are needed.
-export function hasChanges(before: PersonForm, after: PersonForm, today: string = localToday(new Date())): boolean {
-  if (Object.keys(diffForm(before, after, today)).length > 0) return true;
+export function hasChanges(before: PersonForm, after: PersonForm, today: string = localToday(new Date()), sendBirth = false): boolean {
+  if (Object.keys(diffForm(before, after, today, sendBirth)).length > 0) return true;
   const a = age(after, today);
   if (a !== null && 'badAge' in a) return true;
   return (before.sex !== '' && after.sex === '') || (age(before, today) !== null && a === null);

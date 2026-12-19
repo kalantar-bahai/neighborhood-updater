@@ -6,10 +6,12 @@ import { PersonView, detailsLoad, personBeforeDetails, personFromDetails } from 
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
+import { BirthdateFix } from './people/BirthdateFix';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { childTag } from '@/lib/parentScope';
+import { individualDisplayName } from '@/lib/personName';
 import { afterAddPick } from '@/lib/addPick';
 import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
 import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
@@ -447,6 +449,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
                         onPick={!saving ? () => startEdit(fromRow(r)) : undefined} />
                     )}
                     {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
+                    {r.placeSync?.status === 'refused' && r.placeSync.birthdatePerson && (
+                      <BirthdateFix id={r.placeSync.birthdatePerson.id} name={individualDisplayName(r.placeSync.birthdatePerson)} onSaved={() => setReloads(n => n + 1)} />
+                    )}
                     {note?.tone === 'held' && !open && <div style={{ fontSize: 12, color: '#744210' }}>{note.text}</div>}
                     {open && panel(open, r)}
                   </div>

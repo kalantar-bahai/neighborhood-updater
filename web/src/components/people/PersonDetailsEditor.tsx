@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Links, Shown, telHref } from './Shown';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
+  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, birthdateAgain, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -52,7 +52,7 @@ const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-de
 
 
 // readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
-export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create, needs }: {
+export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create, needs, fixBirthdate = false }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
   // The neighbourhood's streets and buildings, for suggestions under Address (stage 4a).
@@ -66,6 +66,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // Add to SRP (Admin → People not in SRP): the details SRP still needs from this person, marked with * and checked
   // before Save, so they're filled in here and the send can go on.
   needs?: SrpNeed[];
+  // Opened to enter the birthdate again (BirthdateFix), when the person's own details can't say it is needed.
+  fixBirthdate?: boolean;
   // Add person (coordinator 2026-12-12): the same form for someone not made yet. details is cluster-notebook's
   // newPersonTemplate; Save makes them (createPerson), then onMade. start: the name already typed elsewhere. top: above
   // the fields (the Cluster). belowName: under the name, given the name as typed (people it may already be).
@@ -156,7 +158,12 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     return () => clearInterval(timer);
   }, [waiting, nucleus, details.individual.id]);
 
-  const patch = diffForm(baseline, form, localToday());
+  // SRP holds two birthdates for them (#486): the date shown, once checked, can be sent again unchanged.
+  const [resend, setResend] = useState(false);
+  const ageUnchanged = form.ageMode === baseline.ageMode && form.birthdate === baseline.birthdate && form.estAge === baseline.estAge;
+  const offerResend = (fixBirthdate || birthdateAgain(saved.individual, saved.fieldSync)) && ageUnchanged && (form.ageMode === 'birthdate' ? form.birthdate : form.estAge) !== '';
+  const sendBirth = offerResend && resend;
+  const patch = diffForm(baseline, form, localToday(), sendBirth);
   const age = ageText(form, localToday());
   // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. chosen is the user's pick, null until
   // they pick; what's shown otherwise follows where they are (saved), so a re-read never makes a move by itself
@@ -202,7 +209,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     }, 400);
     return () => { live = false; clearTimeout(t); };
   }, [ask, typed, details.individual.id, askCluster]);
-  const dirty = hasChanges(baseline, form, localToday()) || moving;
+  const dirty = hasChanges(baseline, form, localToday(), sendBirth) || moving;
   // Add person: tell the caller what has been entered (a Cluster change or "Already here?" asks before dropping it).
   const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving);
   const onEntered = create?.onEntered;
@@ -347,6 +354,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       const nextForm = toForm(next);
       setBaseline(nextForm);
       setForm(nextForm);
+      setResend(false);
       onSaved(next);
       unconfirmed.current = false;
       setJustSaved(true);
@@ -475,6 +483,12 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
             {age && <span style={{ fontSize: 14, color: '#718096', whiteSpace: 'nowrap' }}>{age}</span>}
           </div>
           <Note id={noteId(AGE_FIELD[form.ageMode])} error={errorFor(AGE_FIELD[form.ageMode])} note={noteFor('birthdate')} />
+          {offerResend && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: '#2d3748', cursor: 'pointer' }}>
+              <input type="checkbox" checked={resend} disabled={saving} onChange={ev => { setResend(ev.target.checked); setJustSaved(false); }} />
+              This {form.ageMode === 'birthdate' ? 'date' : 'age'} is right: send it again
+            </label>
+          )}
         </fieldset>
         )}
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { birthdateAgain } from './personEdit';
 import { HELD_TEXT } from './people';
 import {
   CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, goAheadWithCreate, splitName, srpText, toForm, validateForm,
@@ -29,6 +30,38 @@ describe('toForm', () => {
   it('shows 1 January as a full date when it is not known to be estimated', () => {
     expect(toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: false }))).toMatchObject({ ageMode: 'birthdate', birthdate: '1990-01-01' });
     expect(toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: null }))).toMatchObject({ ageMode: 'birthdate', birthdate: '1990-01-01' });
+  });
+});
+
+// #486: SRP holds two birthdates for the person; sending the date again, even the same one, is the correction.
+describe('sending the birthdate again', () => {
+  const REFUSED = [{ field: 'PHONES', status: 'REFUSED', code: 'BIRTHDATE_MISMATCH', requestedAt: 'x' }] as PersonFieldSync[];
+  const refusedMove = (who: string | null) => ({ status: 'refused' as const, code: 'BIRTHDATE_MISMATCH', birthdatePerson: who ? { id: who } : null });
+  it('an unchanged date goes only when asked to', () => {
+    expect(diffForm(form(), form(), TODAY, true)).toEqual({ birthdate: '1990-04-02' });
+    expect(diffForm(form(), form({ address: '5 Elm St' }), TODAY, true)).toEqual({ birthdate: '1990-04-02', address: '5 Elm St' });
+    expect(diffForm(form(), form(), TODAY)).toEqual({});
+    expect(hasChanges(form(), form(), TODAY, true)).toBe(true);
+    expect(hasChanges(form(), form(), TODAY)).toBe(false);
+  });
+  // Confirmed with cluster-notebook 2026-12-19: the same estimated year is a correction too.
+  it('an unchanged estimated age goes as its year', () => {
+    const about = toForm(source({ birthdate: '1990-01-01', birthdateIsEstimated: true }), TODAY);
+    expect(diffForm(about, about, TODAY, true)).toEqual({ estimatedBirthYear: 1990 });
+  });
+  it('a changed date goes as changed, and none is never sent', () => {
+    expect(diffForm(form(), form({ birthdate: '1991-04-02' }), TODAY, true)).toEqual({ birthdate: '1991-04-02' });
+    expect(diffForm(form({ birthdate: '' }), form({ birthdate: '' }), TODAY, true)).toEqual({});
+  });
+  it('is offered to the person with the problem only', () => {
+    expect(birthdateAgain({ id: 'p1', placeSync: null }, REFUSED)).toBe(true);
+    expect(birthdateAgain({ id: 'p1', placeSync: refusedMove('p1') }, [])).toBe(true);
+    expect(birthdateAgain({ id: 'p1', placeSync: refusedMove('p2') }, [])).toBe(false);
+    expect(birthdateAgain({ id: 'p1', placeSync: refusedMove(null) }, [])).toBe(false);
+    expect(birthdateAgain({ id: 'p1', placeSync: null }, [{ ...REFUSED[0], code: 'INVALID_VALUE' }])).toBe(false);
+  });
+  it('the refused field says what to do', () => {
+    expect(fieldSyncNote(REFUSED[0], null)).toEqual({ tone: 'error', text: 'SRP holds two different birthdates for them. Check the birthdate and enter it again, then make this change again.' });
   });
 });
 

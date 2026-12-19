@@ -53,12 +53,12 @@ describe('searchIndividuals', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     // Drop the household sub-selection first (it nests), then the one-level place selections.
     const selection = (body.query as string).match(/individuals\([^)]*\)\s*\{([\s\S]*)\}\s*\}/)![1]
-      .replace(/household \{[^{}]*(\{[^{}]*\}[^{}]*)*\}/, '').replace(/\{[^}]*\}/g, '').trim().split(/\s+/).sort();
+      .replace(/(?:household|birthdatePerson) \{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '').replace(/\{[^}]*\}/g, '').trim().split(/\s+/).sort();
     // ageCategory and address (#201; cluster-notebook #163): address is null unless the caller may edit that person.
     expect(selection).toEqual(['address', 'ageCategory', 'familyName', 'firstName', 'id', 'inSrp', 'middleNames', 'nickname', 'place', 'placeSync']);
     expect(body.query).toMatch(/household \{ id size address srpState srpProblem srpWaitingReason srpWaitingPerson \{ individualId name birthYear \} srpWaitingMatch \{ individualId name birthYear \} contact \{[^}]*\} members \{[^}]*\} \}/);
     expect(body.query).toContain('place { id name type locality cluster localityId homeNucleus }');
-    expect(body.query).toContain('placeSync { status code }');
+    expect(body.query).toContain('placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } }');
   });
 
   test('sends null search when omitted', async () => {
@@ -101,7 +101,7 @@ describe('getNucleusPeople', () => {
     expect(result).toEqual([person]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } household { id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address addressParts { number street streetKey building buildingKey unit } cautionWarning roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code } } } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } household { id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address addressParts { number street streetKey building buildingKey unit } cautionWarning roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } } } }');
   });
 
   test('returns null when the nucleus is not found', async () => {

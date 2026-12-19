@@ -37,6 +37,9 @@ export interface PlaceSummary {
 export interface PlaceSync {
   status: 'pending' | 'in_flight' | 'synced' | 'refused' | 'failed' | 'not_in_srp';
   code: string | null;
+  // Confirmed with cluster-notebook 2026-12-19 (their #515): with BIRTHDATE_MISMATCH, whose birthdate to enter again (in
+  // a household its contact, so perhaps not the person moved); null otherwise, or if the caller may not read them.
+  birthdatePerson?: PersonName | null;
 }
 // Confirmed with cluster-notebook 2026-11-19 (PR #45): inSrp is true if SRP has given us this person, false if
 // they exist only here (Add person never creates anyone in SRP). False doesn't prove SRP lacks them: someone
@@ -45,4 +48,4 @@ export interface PersonSummary extends PersonName { place: PlaceSummary | null; 
 
 export const PLACE_SELECTION = 'id name type locality cluster localityId homeNucleus';
 
-export const PERSON_SUMMARY_SELECTION = `${PERSON_NAME_SELECTION} inSrp place { ${PLACE_SELECTION} } placeSync { status code }`;
+export const PERSON_SUMMARY_SELECTION = `${PERSON_NAME_SELECTION} inSrp place { ${PLACE_SELECTION} } placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } }`;

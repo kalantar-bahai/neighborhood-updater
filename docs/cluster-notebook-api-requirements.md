@@ -1413,3 +1413,17 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   it only for the last-read line, by name, and `openRequest` for anything open.
 - All localities: one `requestSrpRead` per locality, in order; no bulk call. The app leaves out those with an open
   request or hand-made places. First reads no longer pause for a person (owner 2026-12-18).
+
+## Two birthdates in SRP, confirmed with cluster-notebook 2026-12-19 (their #515 and #518, for #486)
+
+- `BIRTHDATE_MISMATCH`: SRP holds two different birthdates for a person and saves nothing else of theirs until it is
+  entered again. Nothing was sent, and it is not retried by itself. Seen on `fieldSync` (REFUSED, the field back to SRP's
+  value), `placeSync` (refused, the move undone), `Household.srpProblem` (kept but held; which member isn't known) and a
+  merge (FAILED; its message says which of the two when known).
+- `placeSync.birthdatePerson`: whose birthdate to enter. In a household that is the contact, perhaps not the person moved.
+  Null when the caller may not read them.
+- The correction is `birthdate` or `estimatedBirthYear` in the patch, even unchanged; alone or with the edit to make again.
+  It is harmless for someone without the problem. BIRTHDATE is ON_ITS_WAY, then its row goes; the old REFUSED on another
+  field stays until that field is edited again. After a household or merge: `retryHouseholdSrp`, `retryMerge`.
+- `BIRTHDATE_DISPLAY_MISSING` (household only): SRP shows no birthdate for a member not linked here. Entered in SRP.
+- People a read left out for this have no list in the API yet (their #520, waiting for the owner).
