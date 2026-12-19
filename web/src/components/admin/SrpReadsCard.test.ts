@@ -13,7 +13,7 @@ describe('the Locality menu', () => {
   test('Read changes only what to read', () => {
     expect(card).toContain('choose(() => setWhat(v))');
   });
-  test("one that can't be read: selectable, Start off, and why", () => {
+  test("one that can't be read: selectable, its button off, and why", () => {
     expect(card).toContain(': !canAsk(one, what) ? NOT_OPEN_TEXT');
   });
   // Most are closed at first, so a number; the other skipped lines give names (coordinator 2026-12-18).
@@ -22,12 +22,20 @@ describe('the Locality menu', () => {
   });
 });
 
-// Owner 2026-12-18: Read cluster, beside the Locality menu.
-describe('Read cluster', () => {
-  test('one tap, off while a cluster read is open; there for a cluster with no localities too', () => {
+// #480 (owner 2026-12-19): the two actions can't be taken for each other.
+describe('the two actions', () => {
+  test("the menus' button says what it will do", () => {
+    expect(card).toContain("{busy === START ? 'Asking…' : askText(one ? one.locality : null, what)}");
+  });
+  test('Update list of localities: below a divider, after that button and before Recent requests, with its error', () => {
+    const at = ['askText(one', '{errorFor(START)}', "borderTop: '1px solid #e2e8f0'", 'Update list of localities', '{errorFor(CLUSTER)}', '>Recent requests<'].map(t => card.indexOf(t));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((x, y) => x - y));
+  });
+  test('one tap, off while one is open; there for a cluster with no localities too', () => {
     expect(card).toContain("onClick={() => void act(CLUSTER, { action: 'cluster' })}");
     expect(card).toContain("disabled={busy !== '' || clusterOpen}");
-    expect(card).toContain('{reads && pick === undefined && readCluster}');
+    expect(card).not.toContain('pick === undefined');
   });
   test('the list is read again while any request is open, so new localities show without a reload', () => {
     expect(card).toContain('requests.some(r => isOpen(r.status))');

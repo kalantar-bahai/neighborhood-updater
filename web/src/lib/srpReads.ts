@@ -32,6 +32,11 @@ export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: 
   return out;
 }
 
+// The button under the menus says what it will do (#480). locality: null for all of them.
+export function askText(locality: string | null, what: ReadChoice): string {
+  return `${what === 'COUNT' ? 'Count' : 'Read'} ${locality ?? 'all localities'}`;
+}
+
 // What was refused when several localities were asked for: each reason once, with its localities.
 export function refusalLines(refused: { locality: string; error: string }[]): string[] {
   return [...new Set(refused.map(r => r.error))].map(e => `${refused.filter(r => r.error === e).map(r => r.locality).join(', ')}: ${e}`);
@@ -55,7 +60,8 @@ export type ReadBlocker = { kind: 'running' | 'tagging'; locality: string } | nu
 const isTaggingStopped = (reason: string | null) => !!reason?.trim().toLowerCase().startsWith('tagging stopped');
 
 // A request's place in words: a read of the cluster itself has a label as its locality.
-const placeOf = (r: SrpReadRequest) => r.kind === 'LOCALITY_IMPORT' ? 'cluster' : r.locality;
+const LIST = 'List of localities';
+const placeOf = (r: SrpReadRequest) => r.kind === 'LOCALITY_IMPORT' ? LIST : r.locality;
 
 export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): ReadBlocker {
   // A pending read the worker has taken up (sending changes first, #317) is next, like a running one.
@@ -67,7 +73,7 @@ export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): 
   return tagging ? { kind: 'tagging', locality: tagging } : null;
 }
 
-const queuedText = (locality: string) => `starts after the ${locality} read finishes.`;
+const queuedText = (locality: string) => locality === LIST ? 'starts after the list of localities is updated.' : `starts after the ${locality} read finishes.`;
 const taggingText = (locality: string) => `the ${locality} read is paused (tagging stopped) and must be resumed or abandoned first.`;
 // The worker is sending queued changes before this read (#317), for how long so far.
 const sendingText = (since: string, now: Date) => {
@@ -180,7 +186,7 @@ const countText = (c: SrpCount) => [
 
 function askedFor(r: SrpReadRequest): string {
   if (r.kind === 'COUNT') return 'Count';
-  if (r.kind === 'LOCALITY_IMPORT') return 'Cluster';
+  if (r.kind === 'LOCALITY_IMPORT') return LIST;
   const what = READ_CHOICES.find(c => c.key === r.what)?.label ?? 'Read';
   return r.fullRosters ? `${what}, with full rosters` : what;
 }
@@ -206,7 +212,7 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
     // cluster-notebook resumes a paused or a failed read, and abandons only a paused one.
     canResume: r.status === 'paused' || r.status === 'failed', canAbandon: r.status === 'paused',
   };
-  if (r.status === 'done' && r.clusterRead) return { ...row, status: 'Cluster', what: clusterText(r.clusterRead) };
+  if (r.status === 'done' && r.clusterRead) return { ...row, status: LIST, what: clusterText(r.clusterRead) };
   if (r.kind === 'COUNT' && r.status === 'done' && count?.requestId === r.id) return { ...row, status: 'Count', what: countText(count) };
   if (r.status === 'running' && r.parts.length === 0) return row;
   if (r.status === 'running') {

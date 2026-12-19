@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, refusalLines, requestRow, sinceText } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -217,7 +217,7 @@ describe('the worker sending queued changes before a read (#317)', () => {
   });
 });
 
-// na #468 (owner 2026-12-18): a Locality menu, a Read menu and one Start.
+// na #468 (owner 2026-12-18): a Locality menu, a Read menu and one button.
 describe('the localities to ask for', () => {
   const place = (locality: string, o: Partial<SrpReadLocality> = {}): SrpReadLocality =>
     ({ locality, readable: true, firstReadDone: true, handMadePlaces: [], openRequest: null, lastCount: null, ...o });
@@ -242,7 +242,7 @@ describe('the localities to ask for', () => {
     expect(what({ what: 'ROSTERS' })).toBe('Participants only');
     expect(what({ what: 'EVERYTHING', fullRosters: true })).toBe('Everything, with full rosters');
     expect(what({ what: null })).toBe('Read');
-    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Cluster');
+    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('List of localities');
   });
   // Owner 2026-12-18: every locality held can be chosen, alphabetical, whatever is to be read.
   test('the menu: every locality, by name; the first that can be read is chosen at the start', () => {
@@ -275,15 +275,23 @@ describe('the localities to ask for', () => {
   test('a cluster read: what changed, without zeros; names only for what needs a look', () => {
     const none = { added: [], updated: [], clusterUpdated: false, notInSrp: [], skipped: [] };
     const line = (o: object) => requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: every one not held', status: 'done', pausedReason: null, clusterRead: { ...none, ...o } }) as never, now);
-    expect(line({})).toMatchObject({ status: 'Cluster', locality: null, what: 'no changes' });
+    expect(line({})).toMatchObject({ status: 'List of localities', locality: null, what: 'no changes' });
     expect(line({ added: ['Apex', 'Cary'], updated: ['Durham'] }).what).toBe('2 added · 1 updated');
     expect(line({ clusterUpdated: true }).what).toBe('cluster details updated');
     expect(line({ notInSrp: ['Elm Court'], skipped: ['Apex', 'Cary'] }).what).toBe('1 no longer in SRP: Elm Court · 2 skipped: Apex, Cary');
-    expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'Cluster' });
+    expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'List of localities' });
   });
-  test('a read waiting behind a cluster read says so', () => {
+  test('a read waiting behind an update of the list of localities says so', () => {
     const running = request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null });
-    expect(requestRow(request({ status: 'pending', startedAt: null }) as never, now, readBlocker([], [running as never])).detail).toBe('Starts after the cluster read finishes.');
+    expect(requestRow(request({ status: 'pending', startedAt: null }) as never, now, readBlocker([], [running as never])).detail).toBe('Starts after the list of localities is updated.');
+  });
+  // #480: the button says what it will do; null: all localities.
+  test('the button names what it asks for', () => {
+    expect(askText('Cary', 'EVERYTHING')).toBe('Read Cary');
+    expect(askText('Cary', 'ROSTERS')).toBe('Read Cary');
+    expect(askText('Cary', 'COUNT')).toBe('Count Cary');
+    expect(askText(null, 'ACTIVITIES')).toBe('Read all localities');
+    expect(askText(null, 'COUNT')).toBe('Count all localities');
   });
   test('refusals for several localities: each reason once, with its localities', () => {
     expect(refusalLines([{ locality: 'Apex', error: 'Read it first.' }, { locality: 'Cary', error: 'Other.' }, { locality: 'Durham', error: 'Read it first.' }]))
