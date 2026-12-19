@@ -1426,7 +1426,7 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   It is harmless for someone without the problem. BIRTHDATE is ON_ITS_WAY, then its row goes; the old REFUSED on another
   field stays until that field is edited again. After a household or merge: `retryHouseholdSrp`, `retryMerge`.
 - `BIRTHDATE_DISPLAY_MISSING` (household only): SRP shows no birthdate for a member not linked here. Entered in SRP.
-- People a read left out for this have no list in the API yet (their #520, waiting for the owner).
+- People a read left out for this are in `srpLeftOut` (below).
 
 ## Leaving a household SRP hasn't taken, confirmed with cluster-notebook 2026-12-19 (their #519, for #489)
 
@@ -1438,3 +1438,15 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `retryLeftHouseholdSrp(individualId)`: same permission as taking them out; null when nothing is waiting. Ours wins over a
   conflict. SRP takes a household as a whole, so anything else refused for it is sent too; `retryHouseholdSrp` on the
   family likewise sends the leaving (checked with the stand-in SRP).
+
+## Records SRP reads left out, confirmed with cluster-notebook 2026-12-19 (their #520, for #488; owner's Q226)
+
+- `srpLeftOut(cluster, locality)`: `id cluster locality kind name neighbourhood startDate code reason possibleDuplicate
+  alike firstSeenAt lastSeenAt`, only those still left out, sorted by locality, kind, name. An Administrator: every
+  cluster; a CSO: the clusters they serve; anyone else: empty.
+- `name` is null for an activity. `reason` is a full sentence that depends only on `code`. `alike`: how many records in SRP
+  look the same, shown as one entry. `possibleDuplicate`: the person here with the same name.
+- `possible_duplicate` for the same person can't be put right from the app yet (their #524): sending the one here would make
+  a second record in SRP, so no Send button beside it.
+- `SrpReadRequest.parts[].leftOut`: records that part left out, each once, look-alikes counted separately (so add up `alike`
+  to compare). Null for the rosters part and for reads made before this: unknown, not 0. `refused` can count one twice.

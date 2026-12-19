@@ -33,7 +33,10 @@ type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; loc
 // that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and the button;
 // then, apart, the update of the cluster and locality details; then the newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
 // by cluster in AdminClient.
-export default function SrpReadsCard({ cluster }: { cluster: string }) {
+// leftOutAt: the localities with records left out still open, which a finished read's "3 left out" opens (#488).
+export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onReadDone }: {
+  cluster: string; leftOutAt: string[]; onShowLeftOut: (locality: string) => void; onReadDone: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [reads, setReads] = useState<LocalityRead[] | null>(null);
   const [requests, setRequests] = useState<SrpReadRequest[]>([]);
@@ -47,13 +50,21 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
   const readSeq = useRef(0);
+  // The finished requests at the last load: a new one may have left records out, or brought some in.
+  const doneIds = useRef<string | null>(null);
 
   const load = async () => {
     const seq = ++readSeq.current;
     const { data, error } = await adminRead(`/api/admin/reads?cluster=${encodeURIComponent(cluster)}`, "Couldn't load the SRP reads");
     if (seq !== readSeq.current) return;
     setLoadError(error);
-    if (!error) { setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []); setChosen(c => c ?? firstChoice(data.localities ?? []) ?? null); }
+    if (!error) {
+      const done = ((data.requests ?? []) as SrpReadRequest[]).filter(r => r.status === 'done').map(r => r.id).join();
+      if (doneIds.current !== null && done !== doneIds.current) onReadDone();
+      doneIds.current = done;
+      setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []);
+      setChosen(c => c ?? firstChoice(data.localities ?? []) ?? null);
+    }
   };
   // Read once at the start too, so a paused read shows on the closed card's title. (From a promise callback: load
   // changes state only once its answer is in.)
@@ -200,14 +211,14 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
       {recent.length > 0 && (
         <>
           <div style={{ fontWeight: 600, fontSize: 13, color: '#4a5568', marginTop: 14 }}>Recent requests</div>
-          {recent.map(q => <RequestLine key={q.id} q={q} actions={q.canCancel ? cancel(q) : (q.canResume || q.canAbandon) && !shownAbove.has(q.id) ? resumeAbandon(q.id, q.canResume, q.canAbandon) : null} error={shownAbove.has(q.id) ? null : errorFor(q.id)} />)}
+          {recent.map(q => <RequestLine key={q.id} q={q} onLeftOut={q.locality && leftOutAt.includes(q.locality) ? () => onShowLeftOut(q.locality!) : undefined} actions={q.canCancel ? cancel(q) : (q.canResume || q.canAbandon) && !shownAbove.has(q.id) ? resumeAbandon(q.id, q.canResume, q.canAbandon) : null} error={shownAbove.has(q.id) ? null : errorFor(q.id)} />)}
         </>
       )}
     </CollapsibleCard>
   );
 }
 
-function RequestLine({ q, actions, error }: { q: RequestRow; actions: React.ReactNode; error: React.ReactNode }) {
+function RequestLine({ q, onLeftOut, actions, error }: { q: RequestRow; onLeftOut?: () => void; actions: React.ReactNode; error: React.ReactNode }) {
   const color = q.tone === 'paused' ? '#c53030' : q.tone === 'warn' ? '#9b2c2c' : '#2d3748';
   return (
     <div style={{ padding: '6px 0', borderTop: '1px solid #edf2f7', fontSize: 13 }}>
@@ -218,6 +229,9 @@ function RequestLine({ q, actions, error }: { q: RequestRow; actions: React.Reac
         </div>
       )}
       {q.detail && <div style={{ color: q.tone === 'ok' ? '#4a5568' : '#9b2c2c' }}>{q.detail}</div>}
+      {q.leftOut && (onLeftOut
+        ? <button type="button" onClick={onLeftOut} style={TEXT_ACTION}>{q.leftOut} left out</button>
+        : <div style={{ color: '#4a5568' }}>{q.leftOut} left out</div>)}
       <div style={MUTED}>Asked for {q.when}{q.by ? ` by ${q.by}` : ''}</div>
       {actions}
       {error}

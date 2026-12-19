@@ -21,7 +21,7 @@ describe('Roles', () => {
   });
 
   test('first in each cluster, and the old Invite, No account yet and Accounts cards are gone (Q207)', () => {
-    const a = src('./AdminClient.tsx');
+    const a = src('./ClusterCards.tsx');
     expect(a.indexOf('<RolesCard')).toBeLessThan(a.indexOf('<ItemsCard'));
     expect(a).not.toMatch(/InviteCard|NoAccountCard|AccountsCard|TestRolesCard/);
   });

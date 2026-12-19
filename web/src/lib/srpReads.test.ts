@@ -81,6 +81,15 @@ describe('requestRow', () => {
     requestedBy: 'Ada Example', currentPart: null, parts: PARTS.map(name => ({ name, done: true })), ...over,
   });
 
+  // #488: only for a read that is done; 0 and unknown say nothing.
+  test('how many records a finished read left out', () => {
+    const left = (leftOut: number | null, over: object = {}) => requestRow(req({ parts: [{ name: 'a', done: true, leftOut }, { name: 'b', done: true, leftOut: null }], ...over }), now).leftOut;
+    expect(left(3)).toBe(3);
+    expect(left(0)).toBeUndefined();
+    expect(left(null)).toBeUndefined();
+    expect(left(3, { status: 'running' })).toBeUndefined();
+  });
+
   test('a finished read', () => {
     expect(requestRow(req(), now)).toEqual({
       id: 'r1', locality: 'Carrboro', what: 'Read', when: '1 hours ago'.replace('1 hours', '1 hour'), by: 'Ada Example',

@@ -2,6 +2,7 @@
 // open now. A paused read blocks every read of its locality until it is resumed or abandoned, so it stands out. Since
 // #311 an Administrator can ask for a read, and resume or abandon a paused one, from the card.
 import type { ClusterRead, LocalityRead, SrpCount, SrpReadLocality, SrpReadRequest, SrpReadWhat } from './clusterNotebook/admin';
+import { leftOutCount } from './srpLeftOut';
 
 // What can be asked for (#468, owner 2026-12-18): Everything first (the default); a count writes nothing, so it can be
 // asked of any locality held.
@@ -172,6 +173,8 @@ export type RequestRow = {
   // Parts read over all of them, while running.
   progress?: number;
   canResume: boolean; canAbandon: boolean; canCancel: boolean;
+  // Records a finished read left out, when known and not 0 (#488).
+  leftOut?: number;
 };
 
 const STATUS: Record<string, string> = { pending: 'Waiting', running: 'Running', paused: 'Paused', done: 'Done', failed: 'Failed', abandoned: 'Abandoned' };
@@ -215,6 +218,8 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
   };
   if (r.status === 'done' && r.clusterRead) return { ...row, status: CLUSTER_READ, what: clusterText(r.clusterRead) };
   if (r.kind === 'COUNT' && r.status === 'done' && count?.requestId === r.id) return { ...row, status: 'Count', what: countText(count) };
+  const leftOut = r.status === 'done' ? leftOutCount(r.parts) : null;
+  if (leftOut) return { ...row, leftOut };
   if (r.status === 'running' && r.parts.length === 0) return row;
   if (r.status === 'running') {
     const done = r.parts.filter(p => p.done).length;
