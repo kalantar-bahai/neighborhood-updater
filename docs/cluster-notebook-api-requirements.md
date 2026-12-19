@@ -1395,15 +1395,21 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   (neighbourhoods, people and activities have each been read), `handMadePlaces` (not empty: every read is refused, a
   count is not), `openRequest` (pending, running or paused; check its `kind`), `lastCount { requestId
   focusNeighbourhoods (names) people untaggedPeople childrensClasses juniorYouthGroups studyCircles }`.
-- `requestSrpRead(locality, what)`: EVERYTHING, NEIGHBOURHOODS, NEIGHBOURHOODS_AND_PEOPLE, ACTIVITIES (with rosters),
+- `requestSrpRead(cluster, locality, what)`: EVERYTHING, NEIGHBOURHOODS, NEIGHBOURHOODS_AND_PEOPLE, ACTIVITIES (with rosters),
   ROSTERS. New refusals: EARLIER_PART_NEVER_READ (ACTIVITIES needs neighbourhoods and people read before; ROSTERS needs
   activities too) and HAND_MADE_PLACES. `fullRosters` is left out (false): rosters of activities SRP shows as modified
   since the last roster read, or all of a type never read there. The schedule does a full one weekly.
-- `requestSrpCount(locality)`: writes nothing; any locality held. The result is that locality's `lastCount`.
-- `SrpReadRequest` gains `kind` (READ, COUNT, LOCALITY_IMPORT, SCOPED; a count or import has no `parts`), `what` (null
-  unless a READ whose parts are one of the choices) and `firstRead`: such a read pauses on purpose, with what to check
-  in SRP as its `pausedReason`, until it is resumed.
+- `requestSrpCount(cluster, locality)`: writes nothing; any locality held. The result is that locality's `lastCount`.
+- `requestSrpLocalities(cluster)`: a read of the cluster itself. Brings in the localities SRP lists that aren't held, and
+  updates what changed. Refusals: FORBIDDEN, READ_OPEN (one is open for that cluster; an open locality read doesn't
+  refuse it). It can pause, like a read. Each of the three takes the cluster by name, and one the worker doesn't serve
+  is CLUSTER_NOT_SERVED.
+- `SrpReadRequest` gains `kind` (READ, COUNT, LOCALITY_IMPORT for a read of the cluster, SCOPED; a count or import has
+  no `parts`, and an import's `locality` is a label), `what` (null unless a READ whose parts are one of the choices) and
+  `clusterRead { added updated clusterUpdated notInSrp skipped }` (null until a read of the cluster is done; names of
+  localities; `skipped`: left alone for a person to
+  look at, e.g. a name clash).
 - `lastReads` has no row for a locality never asked for, and an import's row has a label as its locality: the app uses
   it only for the last-read line, by name, and `openRequest` for anything open.
 - All localities: one `requestSrpRead` per locality, in order; no bulk call. The app leaves out those with an open
-  request, hand-made places, or no finished first read (a first read pauses for a person several times).
+  request or hand-made places. First reads no longer pause for a person (owner 2026-12-18).

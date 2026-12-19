@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpCount, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -264,22 +264,30 @@ describe('people possibly deleted in SRP (#319, cluster-notebook #310)', () => {
 });
 
 describe('SRP read requests (#311, cluster-notebook #289)', () => {
-  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind firstRead what';
+  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
   const one = { id: 'r1', cluster: 'North', locality: 'Carrboro', status: 'pending' };
 
   // na #468 (cluster-notebook #499): what to read, a count that writes nothing, and the localities held.
   test('requestSrpRead asks for one locality and what to read', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpRead: one } }));
-    expect(await requestSrpRead('Carrboro', 'ACTIVITIES')).toEqual(one);
+    expect(await requestSrpRead('North', 'Carrboro', 'ACTIVITIES')).toEqual(one);
     const { vars, q } = (() => { const b = JSON.parse(mockFetch.mock.calls[0][1].body as string); return { vars: b.variables, q: (b.query as string).replace(/\s+/g, ' ') }; })();
-    expect(vars).toEqual({ locality: 'Carrboro', what: 'ACTIVITIES' });
-    expect(q).toContain(`requestSrpRead(locality: $locality, what: $what) { ${REQ} }`);
+    expect(vars).toEqual({ cluster: 'North', locality: 'Carrboro', what: 'ACTIVITIES' });
+    expect(q).toContain(`requestSrpRead(cluster: $cluster, locality: $locality, what: $what) { ${REQ} }`);
   });
 
   test('requestSrpCount asks for a count of one locality', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpCount: one } }));
-    expect(await requestSrpCount('Carrboro')).toEqual(one);
-    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ locality: 'Carrboro' });
+    expect(await requestSrpCount('North', 'Carrboro')).toEqual(one);
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ cluster: 'North', locality: 'Carrboro' });
+  });
+
+  test('requestSrpLocalities reads one cluster: its localities and what changed', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpLocalities: one } }));
+    expect(await requestSrpLocalities('North')).toEqual(one);
+    const b = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(b.variables).toEqual({ cluster: 'North' });
+    expect(b.query.replace(/\s+/g, ' ')).toContain('requestSrpLocalities(cluster: $cluster) {');
   });
 
   test("getSrpReadLocalities lists one cluster's localities", async () => {

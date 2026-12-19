@@ -67,6 +67,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468). The reads route names the earlier part.
   EARLIER_PART_NEVER_READ: { status: 409, message: null },
   HAND_MADE_PLACES: { status: 409, message: HAND_MADE_TEXT },
+  // Confirmed with cluster-notebook 2026-12-18 (their #504, for #476): not a cluster the worker reads.
+  CLUSTER_NOT_SERVED: { status: 409, message: "Reads of SRP aren't set up for this cluster yet." },
   NOT_PAUSED: { status: 409, message: "This read isn't paused any more. The list has been refreshed." },
   // Confirmed with cluster-notebook 2026-12-06 (their #310, for #319): resolveSrpPersonMissing's refusals.
   NOT_MISSING: { status: 409, message: "A newer SRP read found this person, so they weren't removed. The list has been refreshed." },

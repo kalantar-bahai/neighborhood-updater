@@ -17,8 +17,19 @@ describe('the Locality menu', () => {
     expect(card).toContain(': !canAsk(one, what) ? NOT_OPEN_TEXT');
   });
   // Most are closed at first, so a number; the other skipped lines give names (coordinator 2026-12-18).
-  test('All says how many are not open for reading, or not read, yet', () => {
-    expect(card).toContain('`Skipped, not read yet: ${all.notReadYet.length}.`');
+  test('All says how many are not open for reading yet', () => {
     expect(card).toContain('`Skipped, not open for reading yet: ${all.notOpen.length}.`');
+  });
+});
+
+// Owner 2026-12-18: Read cluster, beside the Locality menu.
+describe('Read cluster', () => {
+  test('one tap, off while a cluster read is open; there for a cluster with no localities too', () => {
+    expect(card).toContain("onClick={() => void act(CLUSTER, { action: 'cluster' })}");
+    expect(card).toContain("disabled={busy !== '' || clusterOpen}");
+    expect(card).toContain('{reads && pick === undefined && readCluster}');
+  });
+  test('the list is read again while any request is open, so new localities show without a reload', () => {
+    expect(card).toContain('requests.some(r => isOpen(r.status))');
   });
 });

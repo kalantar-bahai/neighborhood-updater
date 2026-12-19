@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, refusalLines, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -227,13 +227,13 @@ describe('the localities to ask for', () => {
   });
   const all = [place('Carrboro'), place('Durham', { firstReadDone: false }), place('Hillsborough', { handMadePlaces: ['Oak Glen'] }), place('Apex', { readable: false, firstReadDone: false })];
 
-  test('all localities: not the ones never read, nor those with hand-made neighborhoods', () => {
-    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro'], notReadYet: ['Durham'], handMade: ['Hillsborough'], open: [], notOpen: ['Apex'] });
+  test('all localities: those never read too, but not those with hand-made neighborhoods', () => {
+    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro', 'Durham'], handMade: ['Hillsborough'], open: [], notOpen: ['Apex'] });
   });
   test('all localities: not the ones with a request open, for a count too', () => {
     const open = [place('Carrboro', { openRequest: request({}) as never }), place('Chapel Hill')];
-    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'], notOpen: [] });
-    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'], notOpen: [] });
+    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], handMade: [], open: ['Carrboro'], notOpen: [] });
+    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], handMade: [], open: ['Carrboro'], notOpen: [] });
   });
   // cluster-notebook #500: what was asked for; null when only the worker's command could have asked for it.
   test('a request says what was asked for', () => {
@@ -242,7 +242,7 @@ describe('the localities to ask for', () => {
     expect(what({ what: 'ROSTERS' })).toBe('Participants only');
     expect(what({ what: 'EVERYTHING', fullRosters: true })).toBe('Everything, with full rosters');
     expect(what({ what: null })).toBe('Read');
-    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Add localities');
+    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Cluster');
   });
   // Owner 2026-12-18: every locality held can be chosen, alphabetical, whatever is to be read.
   test('the menu: every locality, by name; the first that can be read is chosen at the start', () => {
@@ -252,7 +252,7 @@ describe('the localities to ask for', () => {
     expect(firstChoice([])).toBeUndefined();
   });
   test('a count: every locality held', () => {
-    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], notReadYet: [], handMade: [], open: [], notOpen: [] });
+    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], handMade: [], open: [], notOpen: [] });
     expect(canAsk(all[3], 'COUNT')).toBe(true);
     expect(canAsk(all[3], 'ROSTERS')).toBe(false);
   });
@@ -272,12 +272,22 @@ describe('the localities to ask for', () => {
     expect(openRead(place('Carrboro'), [row({ lastDoneAt: 'x' })])).toMatchObject({ lastDoneAt: 'x', openStatus: null, openRequestId: null });
   });
 
-  test("a first read's pause is a check, not a fault; tagging stopped still is one", () => {
-    const check = request({ firstRead: true });
-    expect(requestRow(check as never, now)).toMatchObject({ status: 'Waiting for a check', tone: 'check', detail: 'Check the 12 neighborhoods', canResume: true, canAbandon: true });
-    expect(readRow(openRead(place('Durham', { openRequest: check as never }), []), now, null, null, true)).toMatchObject({ tone: 'check', note: 'Waiting for a check: Check the 12 neighborhoods' });
-    expect(requestRow(request({ firstRead: true, pausedReason: 'tagging stopped: 3' }) as never, now).tone).toBe('paused');
-    expect(requestRow(request({}) as never, now)).toMatchObject({ status: 'Paused', tone: 'paused' });
+  test('a cluster read: what changed, without zeros; names only for what needs a look', () => {
+    const none = { added: [], updated: [], clusterUpdated: false, notInSrp: [], skipped: [] };
+    const line = (o: object) => requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: every one not held', status: 'done', pausedReason: null, clusterRead: { ...none, ...o } }) as never, now);
+    expect(line({})).toMatchObject({ status: 'Cluster', locality: null, what: 'no changes' });
+    expect(line({ added: ['Apex', 'Cary'], updated: ['Durham'] }).what).toBe('2 added · 1 updated');
+    expect(line({ clusterUpdated: true }).what).toBe('cluster details updated');
+    expect(line({ notInSrp: ['Elm Court'], skipped: ['Apex', 'Cary'] }).what).toBe('1 no longer in SRP: Elm Court · 2 skipped: Apex, Cary');
+    expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'Cluster' });
+  });
+  test('a read waiting behind a cluster read says so', () => {
+    const running = request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null });
+    expect(requestRow(request({ status: 'pending', startedAt: null }) as never, now, readBlocker([], [running as never])).detail).toBe('Starts after the cluster read finishes.');
+  });
+  test('refusals for several localities: each reason once, with its localities', () => {
+    expect(refusalLines([{ locality: 'Apex', error: 'Read it first.' }, { locality: 'Cary', error: 'Other.' }, { locality: 'Durham', error: 'Read it first.' }]))
+      .toEqual(['Apex, Durham: Read it first.', 'Cary: Other.']);
   });
 
   test('a count: its result on one line, with no names; before it is done, what it is', () => {
