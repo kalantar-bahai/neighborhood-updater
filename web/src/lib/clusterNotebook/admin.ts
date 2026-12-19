@@ -317,7 +317,9 @@ export async function getLastReads(): Promise<LocalityRead[]> {
 // name. parts are in order (focus-neighbourhoods ... individuals, then activity-rosters or activity-rosters-full);
 // progress is the parts done over all of them, currentPart the one being read (null when all done).
 // Refusals: READ_OPEN (a read of the locality is already pending, running or paused), UNKNOWN_LOCALITY,
-// NOT_PAUSED (resume: unless paused or failed; abandon: unless paused), NOT_FOUND.
+// NOT_PAUSED (resume: unless paused or failed; abandon: unless paused or pending), NOT_FOUND.
+// Confirmed with cluster-notebook 2026-12-19 (their #511): pending always means never started, startedAt null; a resumed
+// read goes straight back to running. Abandoned with startedAt null: cancelled before it started.
 // Confirmed with cluster-notebook 2026-12-06 (their #302, for #317): sendingChangesSince is set on the read the worker
 // steps next while it sends queued changes first, from login until that read's step starts (or the pass ends). Null
 // unless pending or running; a running read gets it at the start of each later pass.

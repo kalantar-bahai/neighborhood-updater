@@ -86,6 +86,18 @@ describe('admin reads POST (#311)', () => {
     expect(cn.abandonSrpRead).toHaveBeenCalledWith('r1');
   });
 
+  // #481: cluster-notebook's abandon also takes a waiting request (their #511).
+  it('cancels a waiting request; too late is said so', async () => {
+    const cancel = () => reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'cancel', id: 'r1' }));
+    vi.mocked(cn.abandonSrpRead).mockResolvedValue({ id: 'r1' } as never);
+    expect((await cancel()).status).toBe(200);
+    expect(cn.abandonSrpRead).toHaveBeenCalledWith('r1');
+    vi.mocked(cn.abandonSrpRead).mockRejectedValue(new ClusterNotebookCodedError('x', 'NOT_PAUSED', 'x'));
+    const late = await cancel();
+    expect(late.status).toBe(409);
+    expect((await late.json()).error).toBe('Too late to cancel: it has already started.');
+  });
+
   it('refuses an unknown action', async () => {
     const res = await reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'delete', id: 'r1' }));
     expect(res.status).toBe(400);

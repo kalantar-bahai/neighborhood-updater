@@ -171,7 +171,7 @@ export type RequestRow = {
   status: string; detail: string | null; tone: 'ok' | 'warn' | 'paused';
   // Parts read over all of them, while running.
   progress?: number;
-  canResume: boolean; canAbandon: boolean;
+  canResume: boolean; canAbandon: boolean; canCancel: boolean;
 };
 
 const STATUS: Record<string, string> = { pending: 'Waiting', running: 'Running', paused: 'Paused', done: 'Done', failed: 'Failed', abandoned: 'Abandoned' };
@@ -208,9 +208,10 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
   const by = r.requestedBy === 'schedule' ? 'the schedule' : r.requestedBy === 'worker-cli' ? 'the worker' : r.requestedBy || null;
   const row: RequestRow = {
     id: r.id, locality: r.kind === 'LOCALITY_IMPORT' ? null : r.locality, what: askedFor(r), when: agoText(r.requestedAt, now), by,
-    status: STATUS[r.status] ?? r.status, detail: null, tone: 'ok',
-    // cluster-notebook resumes a paused or a failed read, and abandons only a paused one.
-    canResume: r.status === 'paused' || r.status === 'failed', canAbandon: r.status === 'paused',
+    status: r.status === 'abandoned' && !r.startedAt ? 'Cancelled' : STATUS[r.status] ?? r.status, detail: null, tone: 'ok',
+    // cluster-notebook resumes a paused or a failed read, and abandons a paused one or one still pending. Pending always
+    // means never started (a resumed read goes back to running), so that is a Cancel here (#481).
+    canResume: r.status === 'paused' || r.status === 'failed', canAbandon: r.status === 'paused', canCancel: r.status === 'pending',
   };
   if (r.status === 'done' && r.clusterRead) return { ...row, status: LIST, what: clusterText(r.clusterRead) };
   if (r.kind === 'COUNT' && r.status === 'done' && count?.requestId === r.id) return { ...row, status: 'Count', what: countText(count) };

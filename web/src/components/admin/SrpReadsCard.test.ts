@@ -41,3 +41,9 @@ describe('the two actions', () => {
     expect(card).toContain('requests.some(r => isOpen(r.status))');
   });
 });
+
+// #481: one tap, as nothing has started and it can be asked for again.
+test('Cancel on a waiting request asks no question and says which request', () => {
+  expect(card).toContain("onClick={() => void act(q.id, { action: 'cancel', id: q.id })}");
+  expect(card).toContain('aria-label={`Cancel: ${[q.locality, q.what].filter(Boolean).join(\' · \')}`}');
+});
