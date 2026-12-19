@@ -1,4 +1,4 @@
-import type { AgeCategory, Household, HouseholdMember, HouseholdSrpState, NucleusPerson } from './clusterNotebook';
+import type { AgeCategory, Household, HouseholdMember, HouseholdSrpState, LeavingHousehold, NucleusPerson } from './clusterNotebook';
 import type { WaitingPerson } from './clusterNotebook/households';
 import { individualDisplayName } from './personName';
 
@@ -16,6 +16,7 @@ export type FamilyEntry = {
   srpProblem: string | null; // why SRP didn't take the change; null for a one-person entry
   srpWaitingReason: string | null; // what the family needs before SRP can take it (#280); null for a one-person entry
   srpWaitingPerson: WaitingPerson | null; srpWaitingMatch: WaitingPerson | null; // who it's about (#282)
+  leaving?: LeavingHousehold[]; // who left it, or this person leaving theirs, until SRP has that (#489)
   nucleus?: string; // the nucleus the entry belongs to on a parent page (#189); edits use it
 };
 export type FamilySort = 'name' | 'address';
@@ -55,6 +56,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
     hidden: h.size - h.members.length,
     familyName: (h.contact ?? h.members[0])?.familyName ?? '',
     firstName: (h.contact ?? h.members[0])?.firstName ?? '',
+    ...(h.leaving?.length ? { leaving: h.leaving } : {}),
     ...(h.nucleus ? { nucleus: h.nucleus.name } : {}),
   }));
   // Families are residents only (owner, 2026-11-27): a role holder who lives elsewhere, such as a contact, gets no entry.
@@ -64,6 +66,7 @@ export function familyEntries(households: (Household & { nucleus?: { name: strin
     const m = toMember(p.individual, false, p.ageCategory);
     entries.push({ key: `person:${p.individual.id}`, title: m.name, address: p.address?.trim() || null, size: 1, members: [m], hidden: 0, householdId: null, srpState: null, srpProblem: null, srpWaitingReason: null, srpWaitingPerson: null, srpWaitingMatch: null,
       familyName: p.individual.familyName ?? '', firstName: p.individual.firstName ?? '',
+      ...(p.leavingHousehold ? { leaving: [p.leavingHousehold] } : {}),
       ...(p.nucleus ? { nucleus: p.nucleus.name } : {}),
     });
   }

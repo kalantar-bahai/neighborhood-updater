@@ -1427,3 +1427,14 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   field stays until that field is edited again. After a household or merge: `retryHouseholdSrp`, `retryMerge`.
 - `BIRTHDATE_DISPLAY_MISSING` (household only): SRP shows no birthdate for a member not linked here. Entered in SRP.
 - People a read left out for this have no list in the API yet (their #520, waiting for the owner).
+
+## Leaving a household SRP hasn't taken, confirmed with cluster-notebook 2026-12-19 (their #519, for #489)
+
+- `LeavingHousehold { individual status code householdContact }`: someone left a household here and SRP doesn't have that
+  yet. `WAITING`, or `REFUSED` with `srpProblem`'s codes; null once SRP has it, they join another household or are put back.
+- `PersonDetails.leavingHousehold` and `NucleusPerson.leavingHousehold` (the one who left); `Household.leaving` (the family
+  they left, while it exists; those the caller may read).
+- `householdContact` is the contact in SRP: null when it is the person themselves or the caller may not read them.
+- `retryLeftHouseholdSrp(individualId)`: same permission as taking them out; null when nothing is waiting. Ours wins over a
+  conflict. SRP takes a household as a whole, so anything else refused for it is sent too; `retryHouseholdSrp` on the
+  family likewise sends the leaving (checked with the stand-in SRP).

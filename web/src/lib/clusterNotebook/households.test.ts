@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { addHouseholdMember, createHousehold, getNucleusHouseholds, removeHouseholdMember, retryHouseholdSrp, setHouseholdContact, takeSrpHousehold } from './households';
+import { addHouseholdMember, createHousehold, getNucleusHouseholds, removeHouseholdMember, retryLeftHouseholdSrp, retryHouseholdSrp, setHouseholdContact, takeSrpHousehold } from './households';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -103,4 +103,13 @@ describe('household mutations', () => {
     expect(out).toBeNull();
     expect(vars).toEqual({ householdId: 'h1' });
   });
+});
+
+// #489 (cluster-notebook #519).
+test('retryLeftHouseholdSrp sends one person leaving again; null when nothing waits', async () => {
+  mockFetch.mockResolvedValue(jsonResponse({ data: { retryLeftHouseholdSrp: null } }));
+  expect(await retryLeftHouseholdSrp('p1')).toBeNull();
+  const b = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+  expect(b.variables).toEqual({ individualId: 'p1' });
+  expect(b.query.replace(/\s+/g, ' ')).toContain('retryLeftHouseholdSrp(individualId: $individualId) { individual { id firstName familyName middleNames nickname } status code householdContact {');
 });

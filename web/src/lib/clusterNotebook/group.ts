@@ -1,5 +1,5 @@
 import { request } from './request';
-import { HOUSEHOLD_FIELDS, type Household } from './households';
+import { NAMED_HOUSEHOLD_FIELDS, type Household } from './households';
 import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, type ActivityTotals, type NamedCounts } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
 import type { AddressBook } from '../addressGroups';
@@ -42,7 +42,7 @@ export async function getNucleusGroup(
   const selection = [
     'childCount nuclei { id name }',
     parts.people ? `people(includeHidden: true) { ${NUCLEUS_PERSON_SELECTION} ${REF} }` : '',
-    parts.households ? `households { ${HOUSEHOLD_FIELDS} ${REF} }` : '',
+    parts.households ? `households { ${NAMED_HOUSEHOLD_FIELDS} ${REF} }` : '',
     parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } }` : '',
     parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } } }` : '',
     parts.named ? NAMED_COUNTS_SELECTION : '',

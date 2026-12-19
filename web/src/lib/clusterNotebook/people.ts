@@ -2,7 +2,7 @@ import { request } from './request';
 import { ARCHIVE_EFFECTS_SELECTION, ARCHIVE_SELECTION, type ArchiveEffects, type ArchivedIn, type PersonArchive } from './archive';
 import { INDIVIDUAL_SELECTION, PERSON_SUMMARY_SELECTION, PLACE_SELECTION } from './types';
 import type { Individual, PersonSummary, PlaceSummary } from './types';
-import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION } from './households';
+import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION, LEAVING_SELECTION, type LeavingHousehold } from './households';
 import type { ContactHousehold } from './households';
 import type { Household } from './households';
 import type { AddressParts } from '../addressGroups';
@@ -48,6 +48,7 @@ export interface NucleusPerson {
   addressParts?: AddressParts | null;
   // Confirmed with cluster-notebook 2026-12-02 (their #190): the caution's warning, for a ⚠ in lists; null when none.
   cautionWarning?: string | null;
+  leavingHousehold?: LeavingHousehold | null;
 }
 const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate';
 
@@ -72,7 +73,7 @@ export async function searchIndividuals(nucleusName: string, search?: string, li
   return data.individuals;
 }
 
-export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address addressParts { number street streetKey building buildingKey unit } cautionWarning roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
+export const NUCLEUS_PERSON_SELECTION = `individual { ${HOUSEHOLD_PERSON_SELECTION} } address addressParts { number street streetKey building buildingKey unit } cautionWarning leavingHousehold ${LEAVING_SELECTION} roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { ${PARTICIPATION_SELECTION} } hidden hide { hiddenAt reason hiddenBy { ${PERSON_SUMMARY_SELECTION} } }`;
 
 // Everyone connected to the nucleus: role holders here, plus residents on a home nucleus.
 // Includes hidden people (flagged `hidden`); `hide` is only filled for callers who can edit.
@@ -139,12 +140,15 @@ export interface PersonDetails extends PersonValues {
   // Confirmed with cluster-notebook 2026-12-12 (#367): their saved activities, built by the same code as
   // NucleusPerson.participation (same entries, order and read dates), so the popup shows what the People card shows.
   participation?: Participation[];
+  // They left a household here and SRP doesn't have that yet (#489).
+  leavingHousehold?: LeavingHousehold | null;
 }
 const PERSON_VALUES_SELECTION = 'firstName familyName sex birthdate birthdateIsEstimated address phones emails devotionalHost';
 const PERSON_DETAILS_SELECTION = `
         individual { ${PERSON_SUMMARY_SELECTION} ageCategory ${CONTACT_HOUSEHOLD_SELECTION} } estimatedAge isRegistered registrationDate srpComments
         checks { backgroundCheckExpiration motorVehicleClearance }
         ${PERSON_VALUES_SELECTION} canEdit srp { ${PERSON_VALUES_SELECTION} } fieldSync { field definitionId status code requestedAt }
+        leavingHousehold ${LEAVING_SELECTION}
         addressParts { number street streetKey building buildingKey unit } location { lat lng accuracy recordedAt }
         items { definitionId name kind value values options { key label } canEdit entries { year program name session ageCategory } display }
         contacts { id relationship name phone email } canEditContacts

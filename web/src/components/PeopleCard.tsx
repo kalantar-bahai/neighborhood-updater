@@ -340,7 +340,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     return (
       <PersonView person={person} details={detailsLoad(d)} editDisabled={saving}
         onOpenDetails={readOnly => d?.details && setDetailsFor({ id: e.id, nucleus: null, inSrp: d.details.individual.inSrp, householdSize: e.household?.size ?? 0, readOnly })}
-        onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, p) => personChanged(e.id, p)}
+        onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(what, p) => (what === 'sent' ? onPeopleChanged() : personChanged(e.id, p))}
         onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}
         // Where they can be ticked Resident here, that is the way to place them; one way, not two (coordinator, #450).
         offerAdd={!(isHome && residentEnabled(e))}>
@@ -356,7 +356,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
-      onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(_what, person) => personChanged(r.id, person)}
+      onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(what, person) => (what === 'sent' ? onPeopleChanged() : personChanged(r.id, person))}
       nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? askClose : undefined} onNotesDirty={d => { notesDirty.current = d; }}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
