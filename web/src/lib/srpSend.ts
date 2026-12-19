@@ -60,14 +60,15 @@ const STATUS_WORDS: Record<SrpSendPersonStatus, string> = {
 // One line per person in the request: who, and where they are (with SRP's or the app's reason, if any). raw: a
 // refusal's whole text, for the opened person's SRP section. A refusal reads "SRP refused this." and SRP's own words when
 // it gave them (reason, cluster-notebook #497; coordinator 2026-12-18).
-// An unknown outcome is in our words only: the server's message for it names an error type.
+// An unknown outcome, and one settled as not in SRP, are in our words only: the server's message names an error type.
+const OUR_WORDS_ONLY = ['OUTCOME_UNKNOWN', 'NOT_CREATED'];
 export function sendLines(send: SrpPersonSend): { text: string; raw: string | null }[] {
   return send.people.map(x => {
     const who = individualDisplayName(x.individual);
     if (x.status === 'REFUSED') {
       return { text: `${who}: SRP refused this.${x.reason ? ` ${x.reason}` : ''}`, raw: x.message || null };
     }
-    return { text: `${who}: ${STATUS_WORDS[x.status] ?? x.status}${x.message && x.status !== 'OUTCOME_UNKNOWN' ? ` · ${x.message}` : ''}`, raw: null };
+    return { text: `${who}: ${STATUS_WORDS[x.status] ?? x.status}${x.message && !OUR_WORDS_ONLY.includes(x.status) ? ` · ${x.message}` : ''}`, raw: null };
   });
 }
 export const canCancel = (send: SrpPersonSend) => send.status === 'WAITING';

@@ -88,6 +88,11 @@ describe('settling an unknown outcome', () => {
     const send = req('OUTCOME_UNKNOWN', [one(ana, 'OUTCOME_UNKNOWN', { message: 'SrpTimeout: read timed out' })]);
     expect(sendLines(send)).toEqual([{ text: 'Ana Example: not known yet', raw: null }]);
   });
+  // Found in the Lost rerun (coordinator 2026-12-18): once settled, the server's message names an error type too.
+  test('settled as not in SRP: our words only', () => {
+    const send = req('STOPPED', [one(ana, 'NOT_CREATED', { message: 'SRP may or may not have added them (WriteOutcomeUnknownError).' })]);
+    expect(sendLines(send)).toEqual([{ text: 'Ana Example: not in SRP', raw: null }]);
+  });
 });
 
 describe('progress: read again while it is on its way', () => {
