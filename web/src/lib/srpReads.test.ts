@@ -278,7 +278,7 @@ describe('the localities to ask for', () => {
     expect(line({})).toMatchObject({ status: 'Cluster', locality: null, what: 'no changes' });
     expect(line({ added: ['Apex', 'Cary'], updated: ['Durham'] }).what).toBe('2 added · 1 updated');
     expect(line({ clusterUpdated: true }).what).toBe('cluster details updated');
-    expect(line({ notInSrp: ['Elm Court'], skipped: ['Apex', 'Cary'] }).what).toBe('1 no longer in SRP: Elm Court · 2 skipped, name clash: Apex, Cary');
+    expect(line({ notInSrp: ['Elm Court'], skipped: ['Apex', 'Cary'] }).what).toBe('1 no longer in SRP: Elm Court · 2 skipped: Apex, Cary');
     expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'Cluster' });
   });
   test('a read waiting behind a cluster read says so', () => {

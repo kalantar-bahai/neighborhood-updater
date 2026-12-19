@@ -323,8 +323,8 @@ export async function getLastReads(): Promise<LocalityRead[]> {
 // unless pending or running; a running read gets it at the start of each later pass.
 export interface SrpReadPart { name: string; done: boolean }
 // Localities by name. updated: held already, with a name or SRP values that changed (clusterUpdated: the cluster's own,
-// not counted there). notInSrp: held, but no longer listed by SRP; nothing is done to them. skipped: not brought in, as
-// the name clashes with one held or SRP lists it twice.
+// not counted there). notInSrp: held, but no longer listed by SRP; nothing is done to them. skipped: left
+// alone for a person to look at (a name clash, listed twice, or renamed in a way that can't be followed).
 export interface ClusterRead { added: string[]; updated: string[]; clusterUpdated: boolean; notInSrp: string[]; skipped: string[] }
 export interface SrpReadRequest {
   id: string; cluster: string; locality: string; fullRosters: boolean; status: string;

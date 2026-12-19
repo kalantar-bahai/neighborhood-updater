@@ -192,7 +192,7 @@ function clusterText(c: ClusterRead): string {
     c.updated.length > 0 && `${c.updated.length} updated`,
     c.clusterUpdated && 'cluster details updated',
     c.notInSrp.length > 0 && `${c.notInSrp.length} no longer in SRP: ${c.notInSrp.join(', ')}`,
-    c.skipped.length > 0 && `${c.skipped.length} skipped, name clash: ${c.skipped.join(', ')}`,
+    c.skipped.length > 0 && `${c.skipped.length} skipped: ${c.skipped.join(', ')}`,
   ].filter(Boolean);
   return parts.length ? parts.join(' · ') : 'no changes';
 }

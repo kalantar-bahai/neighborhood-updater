@@ -1407,7 +1407,8 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `SrpReadRequest` gains `kind` (READ, COUNT, LOCALITY_IMPORT for a read of the cluster, SCOPED; a count or import has
   no `parts`, and an import's `locality` is a label), `what` (null unless a READ whose parts are one of the choices) and
   `clusterRead { added updated clusterUpdated notInSrp skipped }` (null until a read of the cluster is done; names of
-  localities; `skipped`: not brought in, a name clash).
+  localities; `skipped`: left alone for a person to
+  look at, e.g. a name clash).
 - `lastReads` has no row for a locality never asked for, and an import's row has a label as its locality: the app uses
   it only for the last-read line, by name, and `openRequest` for anything open.
 - All localities: one `requestSrpRead` per locality, in order; no bulk call. The app leaves out those with an open
