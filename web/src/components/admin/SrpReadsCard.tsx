@@ -106,7 +106,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     : all.ask.length === 0 ? 'Nothing to start.' : null;
   const skipped = one ? [] : [
     all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
-    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.join(', ')}.`,
+    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.length}.`,
     all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
     all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
   ].filter(Boolean);

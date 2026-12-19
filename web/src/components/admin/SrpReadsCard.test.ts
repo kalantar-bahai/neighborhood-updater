@@ -17,7 +17,8 @@ describe('the Locality menu', () => {
     expect(card).toContain(': !canAsk(one, what) ? NOT_OPEN_TEXT');
   });
   // Most are closed at first, so a number; the other skipped lines give names (coordinator 2026-12-18).
-  test('All says how many are not open for reading yet', () => {
+  test('All says how many are not open for reading, or not read, yet', () => {
+    expect(card).toContain('`Skipped, not read yet: ${all.notReadYet.length}.`');
     expect(card).toContain('`Skipped, not open for reading yet: ${all.notOpen.length}.`');
   });
 });
