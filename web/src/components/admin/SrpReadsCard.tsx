@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, canAsk, HAND_MADE_TEXT, lastReadLine, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -33,7 +33,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [requests, setRequests] = useState<SrpReadRequest[]>([]);
   const [loadError, setLoadError] = useState('');
   const [localities, setLocalities] = useState<SrpReadLocality[]>([]);
-  // null: not chosen yet, so the first that can be read.
+  // null: not chosen yet (firstChoice).
   const [chosen, setChosen] = useState<string | null>(null);
   const [what, setWhat] = useState<ReadChoice>('EVERYTHING');
   const [note, setNote] = useState('');
@@ -92,20 +92,22 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   // A paused read's Resume and Abandon sit in its box above; the list offers them only for others (e.g. a failed one).
   const shownAbove = new Set(held.map(r => r.id));
 
-  // The menus. A locality that can't be read can only be counted.
-  const options = localities.filter(l => canAsk(l, what));
-  const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? options[0]?.locality;
+  // The menus: every locality, whatever is to be read. One that can't be read can only be counted.
+  const options = byName(localities);
+  const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? firstChoice(localities);
   const one = options.find(l => l.locality === pick);
   const all = allLocalities(localities, what);
   // Why Start is off, or what All leaves out.
   const oneRow = one?.openRequest ? rowOf(one) : null;
   const why = one
     ? oneRow ? oneRow.tone === 'paused' || oneRow.tone === 'check' ? 'Resume or abandon its read first.' : oneRow.note
+      : !canAsk(one, what) ? NOT_OPEN_TEXT
       : what !== 'COUNT' && one.handMadePlaces.length > 0 ? HAND_MADE_TEXT : null
     : all.ask.length === 0 ? 'Nothing to start.' : null;
   const skipped = one ? [] : [
     all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
     all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.join(', ')}.`,
+    all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
     all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
   ].filter(Boolean);
   const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
