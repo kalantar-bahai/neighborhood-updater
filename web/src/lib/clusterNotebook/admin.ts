@@ -322,20 +322,25 @@ export async function getLastReads(): Promise<LocalityRead[]> {
 // steps next while it sends queued changes first, from login until that read's step starts (or the pass ends). Null
 // unless pending or running; a running read gets it at the start of each later pass.
 export interface SrpReadPart { name: string; done: boolean }
+// Localities by name. updated: held already, with a name or SRP values that changed (clusterUpdated: the cluster's own,
+// not counted there). notInSrp: held, but no longer listed by SRP; nothing is done to them. skipped: not brought in, as
+// the name clashes with one held or SRP lists it twice.
+export interface ClusterRead { added: string[]; updated: string[]; clusterUpdated: boolean; notInSrp: string[]; skipped: string[] }
 export interface SrpReadRequest {
   id: string; cluster: string; locality: string; fullRosters: boolean; status: string;
   pausedReason: string | null; error: string | null;
   requestedAt: string; startedAt: string | null; finishedAt: string | null; requestedBy: string | null;
   currentPart: string | null; parts: SrpReadPart[];
   sendingChangesSince?: string | null;
-  // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468): what kind of request it is (a COUNT or a
-  // LOCALITY_IMPORT has no parts), and firstRead: it reads a kind of record never read there, so it pauses on purpose,
-  // with what to check in SRP as its pausedReason, until it is resumed.
+  // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468): what kind of request it is. A COUNT and a
+  // LOCALITY_IMPORT (a read of the cluster itself; its locality is a label, not a place) have no parts.
   // what (their #500): what was asked for; null unless a READ whose parts are one of the choices. fullRosters: every
   // roster, not only those SRP shows as modified since the last time (the schedule does it weekly).
-  kind?: 'READ' | 'COUNT' | 'LOCALITY_IMPORT' | 'SCOPED'; firstRead?: boolean; what?: SrpReadWhat | null;
+  kind?: 'READ' | 'COUNT' | 'LOCALITY_IMPORT' | 'SCOPED'; what?: SrpReadWhat | null;
+  // What a read of the cluster changed; null until it is done, and for every other kind.
+  clusterRead?: ClusterRead | null;
 }
-const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind firstRead what';
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
 
 // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468), Administrator only (an empty list for anyone else):
 // every locality held in a cluster. readable: a read may be asked for. firstReadDone: neighbourhoods, people and
@@ -363,16 +368,26 @@ export async function getSrpReadLocalities(cluster: string): Promise<SrpReadLoca
   return (await request<{ srpReadLocalities: SrpReadLocality[] }>(query, { cluster })).srpReadLocalities;
 }
 
-export async function requestSrpRead(locality: string, what: SrpReadWhat): Promise<SrpReadRequest> {
-  const query = `mutation RequestSrpRead($locality: String!, $what: SrpReadWhat!) {
-    requestSrpRead(locality: $locality, what: $what) { ${SRP_READ_REQUEST} }
+// Each takes the cluster by name (the one the card sits under); one the worker doesn't serve is CLUSTER_NOT_SERVED.
+export async function requestSrpRead(cluster: string, locality: string, what: SrpReadWhat): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpRead($cluster: String!, $locality: String!, $what: SrpReadWhat!) {
+    requestSrpRead(cluster: $cluster, locality: $locality, what: $what) { ${SRP_READ_REQUEST} }
   }`;
-  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { locality, what })).requestSrpRead;
+  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { cluster, locality, what })).requestSrpRead;
 }
 
-export async function requestSrpCount(locality: string): Promise<SrpReadRequest> {
-  const query = `mutation RequestSrpCount($locality: String!) { requestSrpCount(locality: $locality) { ${SRP_READ_REQUEST} } }`;
-  return (await request<{ requestSrpCount: SrpReadRequest }>(query, { locality })).requestSrpCount;
+export async function requestSrpCount(cluster: string, locality: string): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpCount($cluster: String!, $locality: String!) {
+    requestSrpCount(cluster: $cluster, locality: $locality) { ${SRP_READ_REQUEST} }
+  }`;
+  return (await request<{ requestSrpCount: SrpReadRequest }>(query, { cluster, locality })).requestSrpCount;
+}
+
+// A read of the cluster itself: brings in the localities SRP lists that aren't held yet, and updates what changed. Also
+// refused with READ_OPEN while one is open; an open read of a locality doesn't refuse it.
+export async function requestSrpLocalities(cluster: string): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpLocalities($cluster: String!) { requestSrpLocalities(cluster: $cluster) { ${SRP_READ_REQUEST} } }`;
+  return (await request<{ requestSrpLocalities: SrpReadRequest }>(query, { cluster })).requestSrpLocalities;
 }
 
 export async function resumeSrpRead(id: string): Promise<SrpReadRequest> {

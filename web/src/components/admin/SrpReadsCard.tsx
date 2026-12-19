@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -19,12 +19,14 @@ const FOLLOW_MS = 15_000;
 const ALL = '';
 // The message under Start belongs to it, as a request id does to its own row.
 const START = 'start';
+const CLUSTER = 'cluster';
 
-type Action = { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon'; id: string };
+const isOpen = (status: string) => status === 'pending' || status === 'running';
+
+type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; locality?: string; all?: boolean } | { action: 'resume' | 'abandon'; id: string };
 
 // Reads of SRP in one cluster (#264, #311; menus since #468, owner 2026-12-18): paused reads first, in red (they block
-// that locality's reads until resumed or abandoned; the closed card's title says so), or calm when a first read waits for
-// a check; then which locality (or all, one after another) and what to read, when it was last read, and Start; then the
+// that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and Start; then the
 // newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
 // by cluster in AdminClient.
 export default function SrpReadsCard({ cluster }: { cluster: string }) {
@@ -47,13 +49,13 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     const { data, error } = await adminRead(`/api/admin/reads?cluster=${encodeURIComponent(cluster)}`, "Couldn't load the SRP reads");
     if (seq !== readSeq.current) return;
     setLoadError(error);
-    if (!error) { setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []); }
+    if (!error) { setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []); setChosen(c => c ?? firstChoice(data.localities ?? []) ?? null); }
   };
   // Read once at the start too, so a paused read shows on the closed card's title. (From a promise callback: load
   // changes state only once its answer is in.)
   useEffect(() => { void Promise.resolve().then(load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const following = open && localities.some(l => l.openRequest?.status === 'pending' || l.openRequest?.status === 'running');
+  const following = open && (requests.some(r => isOpen(r.status)) || localities.some(l => l.openRequest && isOpen(l.openRequest.status)));
   useEffect(() => {
     if (!following) return;
     const timer = setInterval(() => { void load(); }, FOLLOW_MS);
@@ -76,7 +78,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
     setBusy('');
     if (error) setActionError({ key, text: error });
     const refused: { locality: string; error: string }[] = data?.refused ?? [];
-    if (refused.length) setActionError({ key, text: refused.map(x => `${x.locality}: ${x.error}`).join(' ') });
+    if (refused.length) setActionError({ key, text: refusalLines(refused).join(' ') });
     if (data?.asked?.length) setNote(`Asked for: ${data.asked.join(', ')}.`);
     await load();
   }
@@ -84,10 +86,8 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const now = new Date();
   // What any waiting read is behind: the worker runs one read at a time.
   const blocker = readBlocker(reads ?? [], requests);
-  const rowOf = (l: SrpReadLocality) => readRow(openRead(l, reads ?? []), now, blocker, l.openRequest?.sendingChangesSince ?? null, l.openRequest?.firstRead);
+  const rowOf = (l: SrpReadLocality) => readRow(openRead(l, reads ?? []), now, blocker, l.openRequest?.sendingChangesSince ?? null);
   const held = localities.filter(l => l.openRequest?.status === 'paused').map(l => ({ ...rowOf(l), id: l.openRequest!.id }));
-  const ordered = [...held.filter(r => r.tone === 'paused'), ...held.filter(r => r.tone !== 'paused')];
-  const paused = held.filter(r => r.tone === 'paused').length;
   const recent = requests.map(r => requestRow(r, now, blocker, localities.find(l => l.locality === r.locality)?.lastCount));
   // A paused read's Resume and Abandon sit in its box above; the list offers them only for others (e.g. a failed one).
   const shownAbove = new Set(held.map(r => r.id));
@@ -100,16 +100,23 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   // Why Start is off, or what All leaves out.
   const oneRow = one?.openRequest ? rowOf(one) : null;
   const why = one
-    ? oneRow ? oneRow.tone === 'paused' || oneRow.tone === 'check' ? 'Resume or abandon its read first.' : oneRow.note
+    ? oneRow ? oneRow.tone === 'paused' ? 'Resume or abandon its read first.' : oneRow.note
       : !canAsk(one, what) ? NOT_OPEN_TEXT
       : what !== 'COUNT' && one.handMadePlaces.length > 0 ? HAND_MADE_TEXT : null
     : all.ask.length === 0 ? 'Nothing to start.' : null;
   const skipped = one ? [] : [
     all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
-    all.notReadYet.length > 0 && `Skipped, not read yet: ${all.notReadYet.length}.`,
     all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
     all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
   ].filter(Boolean);
+  // Asks SRP for the cluster's localities and what changed (owner 2026-12-18); new ones show once it is done.
+  const clusterOpen = requests.some(r => r.kind === 'LOCALITY_IMPORT' && (isOpen(r.status) || r.status === 'paused'));
+  const readCluster = (
+    <button type="button" disabled={busy !== '' || clusterOpen} onClick={() => void act(CLUSTER, { action: 'cluster' })}
+      style={{ ...SMALL_ACTION, flexShrink: 0, opacity: busy !== '' || clusterOpen ? 0.5 : 1 }}>
+      Read cluster
+    </button>
+  );
   const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
@@ -128,8 +135,8 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
   );
 
   return (
-    <CollapsibleCard title={paused ? `SRP reads (${paused} paused)` : 'SRP reads'} open={open} onToggle={toggle}
-      titleStyle={paused ? { color: '#c53030' } : undefined}>
+    <CollapsibleCard title={held.length ? `SRP reads (${held.length} paused)` : 'SRP reads'} open={open} onToggle={toggle}
+      titleStyle={held.length ? { color: '#c53030' } : undefined}>
       {loadError && (
         <div style={{ ...ERROR, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span>{loadError}</span>
@@ -138,26 +145,32 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
       )}
       {!reads && !loadError && <div style={{ fontSize: 12, color: '#718096' }}>Loading…</div>}
       {reads && localities.length === 0 && <div style={MUTED}>No localities.</div>}
-      {ordered.map(r => (
+      {held.map(r => (
         <div key={r.id} style={{
           padding: '8px 10px', margin: '6px 0', borderRadius: 6, fontSize: 14,
-          ...(r.tone === 'paused' ? { background: '#fff5f5', border: '1px solid #feb2b2' } : { background: '#f7fafc', border: '1px solid #e2e8f0' }),
+          background: '#fff5f5', border: '1px solid #feb2b2',
         }}>
           <div style={{ fontWeight: 600, color: '#2d3748' }}>{r.locality}</div>
-          <div role={r.tone === 'paused' ? 'alert' : undefined} style={{ fontSize: 13, marginTop: 4, color: r.tone === 'paused' ? '#9b2c2c' : '#2a4365' }}>{r.note}</div>
+          <div role="alert" style={{ fontSize: 13, marginTop: 4, color: '#9b2c2c' }}>{r.note}</div>
           {resumeAbandon(r.id, true, true)}
           {errorFor(r.id)}
         </div>
       ))}
+      {reads && pick === undefined && readCluster}
+      {reads && pick === undefined && errorFor(CLUSTER)}
       {reads && pick !== undefined && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '6px 0' }}>
-          <label style={FIELD}>
+          <div style={FIELD}>
+            <label style={{ ...FIELD, flex: 1, minWidth: 0, maxWidth: 392 }}>
             <span style={LABEL}>Locality</span>
             <select value={pick} disabled={busy !== ''} onChange={e => { const v = e.target.value; choose(() => setChosen(v)); }} style={MENU}>
               {options.map(l => <option key={l.locality} value={l.locality}>{l.locality}</option>)}
               {options.length > 1 && <option value={ALL}>All localities</option>}
             </select>
           </label>
+          {readCluster}
+          </div>
+          {errorFor(CLUSTER)}
           <label style={FIELD}>
             <span style={LABEL}>Read</span>
             <select value={what} disabled={busy !== ''} onChange={e => { const v = e.target.value as ReadChoice; choose(() => setWhat(v)); }} style={MENU}>
@@ -187,16 +200,16 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
 }
 
 function RequestLine({ q, actions, error }: { q: RequestRow; actions: React.ReactNode; error: React.ReactNode }) {
-  const color = q.tone === 'paused' ? '#c53030' : q.tone === 'warn' ? '#9b2c2c' : q.tone === 'check' ? '#2a4365' : '#2d3748';
+  const color = q.tone === 'paused' ? '#c53030' : q.tone === 'warn' ? '#9b2c2c' : '#2d3748';
   return (
     <div style={{ padding: '6px 0', borderTop: '1px solid #edf2f7', fontSize: 13 }}>
-      <div><span style={{ fontWeight: 600, color }}>{q.status}</span> · {q.locality} · {q.what}</div>
+      <div><span style={{ fontWeight: 600, color }}>{q.status}</span>{q.locality && ` · ${q.locality}`} · {q.what}</div>
       {q.progress !== undefined && (
         <div aria-hidden style={{ height: 6, background: '#edf2f7', borderRadius: 3, margin: '4px 0', overflow: 'hidden' }}>
           <div style={{ width: `${Math.round(q.progress * 100)}%`, height: '100%', background: '#3182ce' }} />
         </div>
       )}
-      {q.detail && <div style={{ color: q.tone === 'ok' || q.tone === 'check' ? '#4a5568' : '#9b2c2c' }}>{q.detail}</div>}
+      {q.detail && <div style={{ color: q.tone === 'ok' ? '#4a5568' : '#9b2c2c' }}>{q.detail}</div>}
       <div style={MUTED}>Asked for {q.when}{q.by ? ` by ${q.by}` : ''}</div>
       {actions}
       {error}
