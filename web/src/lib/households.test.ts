@@ -238,6 +238,13 @@ describe('matchesCandidate', () => {
 });
 
 describe('srpProblemText', () => {
+  // #486: SRP doesn't say which member.
+  it('two birthdates, or none, for a member', () => {
+    expect(srpProblemText('BIRTHDATE_MISMATCH', true)).toBe('SRP holds two different birthdates for someone here. Check the birthdates and enter them again, then send again.');
+    expect(srpProblemText('BIRTHDATE_MISMATCH', false)).toBe('SRP holds two different birthdates for someone here.');
+    expect(srpProblemText('BIRTHDATE_DISPLAY_MISSING', true)).toBe("SRP shows no birthdate for a member of this family we don't have here. Enter it in SRP, then send again.");
+    expect(srpProblemText('BIRTHDATE_DISPLAY_MISSING', false)).toBe("SRP shows no birthdate for a member of this family we don't have here.");
+  });
   it('words each known code', () => {
     expect(srpProblemText('SRP_CONFLICT', true)).toBe('Changed in SRP since we last looked.');
     expect(srpProblemText('OTHER_HOUSEHOLD_CONTACT', true)).toBe('SRP refused: someone here is the contact of another SRP household.');

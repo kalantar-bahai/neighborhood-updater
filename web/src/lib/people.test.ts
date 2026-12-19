@@ -348,6 +348,14 @@ describe('member role', () => {
 });
 
 describe('syncNote', () => {
+  // #486: the birthdate may be the household contact's, so it names them when cluster-notebook says who.
+  test('a move refused for two birthdates', () => {
+    const sync = { status: 'refused' as const, code: 'BIRTHDATE_MISMATCH' };
+    const lou = { id: 'p2', firstName: 'Lou', familyName: 'Example', middleNames: null, nickname: null };
+    expect(syncNote({ ...sync, birthdatePerson: lou })).toEqual({ tone: 'error', text: 'SRP holds two different birthdates for Lou Example. The move was undone. Check the birthdate and enter it again, then move them again.' });
+    expect(syncNote({ ...sync, birthdatePerson: null })?.text).toBe('SRP holds two different birthdates for them or their family contact. The move was undone. Check the birthdate and enter it again, then move them again.');
+    expect(refusalText('BIRTHDATE_MISMATCH')).toBe('SRP holds two different birthdates for them or their family contact');
+  });
   test('on its way', () => {
     expect(syncNote({ status: 'pending', code: null })).toEqual({ tone: 'wait', text: 'On its way to SRP' });
     expect(syncNote({ status: 'in_flight', code: null })).toEqual({ tone: 'wait', text: 'On its way to SRP' });

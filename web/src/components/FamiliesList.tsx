@@ -6,6 +6,7 @@ import { PersonName } from './PersonName';
 import type { PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
+import { BirthdateFix } from './people/BirthdateFix';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { fetchDetails } from './people/api';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
@@ -161,6 +162,12 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                       onClick={() => setPicker({ entry: f, mode: isHousehold ? 'add' : 'start' })}>
                       {isHousehold ? 'Add someone…' : 'Start a family with…'}
                     </button>
+                  )}
+                  {/* SRP doesn't say whose birthdate it is (#486), so each member SRP has, the contact first: family changes are saved through them. */}
+                  {canEdit && f.srpProblem === 'BIRTHDATE_MISMATCH' && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+                      {f.members.filter(m => m.inSrp).sort((a, b) => Number(b.isContact) - Number(a.isContact)).map(m => <BirthdateFix key={m.id} id={m.id} name={m.name} nucleus={entryNucleus(f.key)} />)}
+                    </div>
                   )}
                   {canEdit && isHousehold && f.srpProblem && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>

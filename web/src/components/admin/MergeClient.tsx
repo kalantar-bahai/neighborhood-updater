@@ -9,6 +9,7 @@ import { localToday } from '@/lib/activityEdit';
 import { mergeKeepPerson } from '@/lib/personActions';
 import AppHeader from '../AppHeader';
 import PersonChoice from '../PersonChoice';
+import { BirthdateFix } from '../people/BirthdateFix';
 import PersonFinder from './PersonFinder';
 import { BLUE, BTN, INPUT, TAG, TALL_BTN } from './styles';
 
@@ -245,6 +246,12 @@ function MergeView({ merge, onChange, onBack }: { merge: PersonMerge; onChange: 
     <div className="card" style={{ padding: 12 }}>
       <div style={{ ...SECTION, marginTop: 0 }}>Merging {merge.removeName} into {merge.keepName}</div>
       <div style={{ fontSize: 14 }}>{mergeStatusText(merge)}</div>
+      {canRetry(merge) && merge.code === 'BIRTHDATE_MISMATCH' && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <BirthdateFix id={merge.keepId} name={merge.keepName} />
+          <BirthdateFix id={merge.removeId} name={merge.removeName} />
+        </div>
+      )}
       {merge.steps.length > 0 && (
         <div style={{ marginTop: 8 }}>
           {merge.steps.map((st, i) => (
