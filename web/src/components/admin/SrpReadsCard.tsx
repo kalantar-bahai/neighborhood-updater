@@ -31,7 +31,7 @@ type Action = { action: 'cluster' } | { action: 'request'; what: ReadChoice; loc
 
 // Reads of SRP in one cluster (#264, #311; menus since #468, owner 2026-12-18): paused reads first, in red (they block
 // that locality's reads until resumed or abandoned; the closed card's title says so); then which locality (or all, one after another) and what to read, when it was last read, and the button;
-// then, apart, the update of the list of localities; then the newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
+// then, apart, the update of the cluster and locality details; then the newest requests. cluster-notebook refuses reads to anyone but an Administrator. Read on load and on each open; keyed
 // by cluster in AdminClient.
 export default function SrpReadsCard({ cluster }: { cluster: string }) {
   const [open, setOpen] = useState(false);
@@ -192,7 +192,7 @@ export default function SrpReadsCard({ cluster }: { cluster: string }) {
         <div style={{ borderTop: '1px solid #e2e8f0', marginTop: 8, paddingTop: 4 }}>
           <button type="button" disabled={busy !== '' || clusterOpen} onClick={() => void act(CLUSTER, { action: 'cluster' })}
             style={{ ...TEXT_ACTION, ...(busy !== '' || clusterOpen ? { color: '#a0aec0', cursor: 'default' } : {}) }}>
-            Update list of localities
+            Update cluster and locality details
           </button>
           {errorFor(CLUSTER)}
         </div>

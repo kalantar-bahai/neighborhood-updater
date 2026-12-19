@@ -60,8 +60,8 @@ export type ReadBlocker = { kind: 'running' | 'tagging'; locality: string } | nu
 const isTaggingStopped = (reason: string | null) => !!reason?.trim().toLowerCase().startsWith('tagging stopped');
 
 // A request's place in words: a read of the cluster itself has a label as its locality.
-const LIST = 'List of localities';
-const placeOf = (r: SrpReadRequest) => r.kind === 'LOCALITY_IMPORT' ? LIST : r.locality;
+const CLUSTER_READ = 'Cluster and localities';
+const placeOf = (r: SrpReadRequest) => r.kind === 'LOCALITY_IMPORT' ? CLUSTER_READ : r.locality;
 
 export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): ReadBlocker {
   // A pending read the worker has taken up (sending changes first, #317) is next, like a running one.
@@ -73,7 +73,7 @@ export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): 
   return tagging ? { kind: 'tagging', locality: tagging } : null;
 }
 
-const queuedText = (locality: string) => locality === LIST ? 'starts after the list of localities is updated.' : `starts after the ${locality} read finishes.`;
+const queuedText = (locality: string) => locality === CLUSTER_READ ? 'starts after the cluster and locality details are updated.' : `starts after the ${locality} read finishes.`;
 const taggingText = (locality: string) => `the ${locality} read is paused (tagging stopped) and must be resumed or abandoned first.`;
 // The worker is sending queued changes before this read (#317), for how long so far.
 const sendingText = (since: string, now: Date) => {
@@ -186,7 +186,7 @@ const countText = (c: SrpCount) => [
 
 function askedFor(r: SrpReadRequest): string {
   if (r.kind === 'COUNT') return 'Count';
-  if (r.kind === 'LOCALITY_IMPORT') return LIST;
+  if (r.kind === 'LOCALITY_IMPORT') return CLUSTER_READ;
   const what = READ_CHOICES.find(c => c.key === r.what)?.label ?? 'Read';
   return r.fullRosters ? `${what}, with full rosters` : what;
 }
@@ -213,7 +213,7 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
     // means never started (a resumed read goes back to running), so that is a Cancel here (#481).
     canResume: r.status === 'paused' || r.status === 'failed', canAbandon: r.status === 'paused', canCancel: r.status === 'pending',
   };
-  if (r.status === 'done' && r.clusterRead) return { ...row, status: LIST, what: clusterText(r.clusterRead) };
+  if (r.status === 'done' && r.clusterRead) return { ...row, status: CLUSTER_READ, what: clusterText(r.clusterRead) };
   if (r.kind === 'COUNT' && r.status === 'done' && count?.requestId === r.id) return { ...row, status: 'Count', what: countText(count) };
   if (r.status === 'running' && r.parts.length === 0) return row;
   if (r.status === 'running') {

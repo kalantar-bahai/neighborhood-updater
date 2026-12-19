@@ -258,7 +258,7 @@ describe('the localities to ask for', () => {
     expect(what({ what: 'ROSTERS' })).toBe('Participants only');
     expect(what({ what: 'EVERYTHING', fullRosters: true })).toBe('Everything, with full rosters');
     expect(what({ what: null })).toBe('Read');
-    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('List of localities');
+    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Cluster and localities');
   });
   // Owner 2026-12-18: every locality held can be chosen, alphabetical, whatever is to be read.
   test('the menu: every locality, by name; the first that can be read is chosen at the start', () => {
@@ -291,15 +291,15 @@ describe('the localities to ask for', () => {
   test('a cluster read: what changed, without zeros; names only for what needs a look', () => {
     const none = { added: [], updated: [], clusterUpdated: false, notInSrp: [], skipped: [] };
     const line = (o: object) => requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: every one not held', status: 'done', pausedReason: null, clusterRead: { ...none, ...o } }) as never, now);
-    expect(line({})).toMatchObject({ status: 'List of localities', locality: null, what: 'no changes' });
+    expect(line({})).toMatchObject({ status: 'Cluster and localities', locality: null, what: 'no changes' });
     expect(line({ added: ['Apex', 'Cary'], updated: ['Durham'] }).what).toBe('2 added · 1 updated');
     expect(line({ clusterUpdated: true }).what).toBe('cluster details updated');
     expect(line({ notInSrp: ['Elm Court'], skipped: ['Apex', 'Cary'] }).what).toBe('1 no longer in SRP: Elm Court · 2 skipped: Apex, Cary');
-    expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'List of localities' });
+    expect(requestRow(request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null }) as never, now)).toMatchObject({ status: 'Running', locality: null, what: 'Cluster and localities' });
   });
-  test('a read waiting behind an update of the list of localities says so', () => {
+  test('a read waiting behind an update of the cluster and locality details says so', () => {
     const running = request({ kind: 'LOCALITY_IMPORT', locality: 'localities: x', status: 'running', pausedReason: null });
-    expect(requestRow(request({ status: 'pending', startedAt: null }) as never, now, readBlocker([], [running as never])).detail).toBe('Starts after the list of localities is updated.');
+    expect(requestRow(request({ status: 'pending', startedAt: null }) as never, now, readBlocker([], [running as never])).detail).toBe('Starts after the cluster and locality details are updated.');
   });
   // #480: the button says what it will do; null: all localities.
   test('the button names what it asks for', () => {

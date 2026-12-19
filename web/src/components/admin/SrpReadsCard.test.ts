@@ -27,8 +27,8 @@ describe('the two actions', () => {
   test("the menus' button says what it will do", () => {
     expect(card).toContain("{busy === START ? 'Asking…' : askText(one ? one.locality : null, what)}");
   });
-  test('Update list of localities: below a divider, after that button and before Recent requests, with its error', () => {
-    const at = ['askText(one', '{errorFor(START)}', "borderTop: '1px solid #e2e8f0'", 'Update list of localities', '{errorFor(CLUSTER)}', '>Recent requests<'].map(t => card.indexOf(t));
+  test('Update cluster and locality details: below a divider, after that button and before Recent requests, with its error', () => {
+    const at = ['askText(one', '{errorFor(START)}', "borderTop: '1px solid #e2e8f0'", 'Update cluster and locality details', '{errorFor(CLUSTER)}', '>Recent requests<'].map(t => card.indexOf(t));
     expect(at).not.toContain(-1);
     expect(at).toEqual([...at].sort((x, y) => x - y));
   });
