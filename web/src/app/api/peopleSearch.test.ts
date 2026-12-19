@@ -10,6 +10,7 @@ import { GET } from './people-search/route';
 import { GET as getDetails, PATCH as patchDetails } from './person-details/route';
 import { POST as postLocation } from './person-location/route';
 import * as personCaution from './person-caution/route';
+import * as leavingHousehold from './leaving-household/route';
 import { send } from './routeTestSupport';
 
 beforeEach(() => {
@@ -92,6 +93,19 @@ describe('saving without a nucleus (#220)', () => {
     expect(res.status).toBe(200);
     expect(cn.recordLocation).toHaveBeenCalledWith('p1', 1, 2, 3);
   });
+  // #489: no nucleus, as the person may be open from anywhere; cluster-notebook checks who may.
+  it('leaving-household sends the leaving to SRP again', async () => {
+    const post = (body: object) => leavingHousehold.POST(send('leaving-household', 'POST', body));
+    vi.mocked(cn.retryLeftHouseholdSrp).mockResolvedValue(null);
+    expect((await post({ individualId: 'p1' })).status).toBe(200);
+    expect(cn.retryLeftHouseholdSrp).toHaveBeenCalledWith('p1');
+    expect((await post({})).status).toBe(400);
+    vi.mocked(cn.retryLeftHouseholdSrp).mockRejectedValue(new cn.ClusterNotebookForbiddenError('no'));
+    const refused = await post({ individualId: 'p1' });
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error).toBe("You can't change this family.");
+  });
+
   it('person-caution sets and clears with no nucleus; the server checks Administrator/CSO', async () => {
     vi.mocked(cn.setCaution).mockResolvedValue({ warning: 'Call first', reason: null, setAt: 't', canEdit: true });
     const res = await personCaution.POST(send('person-caution', 'POST', { individualId: 'p1', warning: ' Call first ', reason: '' }));

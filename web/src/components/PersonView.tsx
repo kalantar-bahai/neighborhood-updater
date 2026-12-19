@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
+import type { LeavingHousehold, Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { hideRolesLine, syncNote, type PersonRow } from '@/lib/people';
 import { hideLines, mergeWithUrl, personMenu, rolesHeldAt, type PersonMenuItem } from '@/lib/personActions';
 import { archiveView } from '@/lib/archiveInSrp';
+import { leavingText } from '@/lib/leaving';
 import Modal from './Modal';
 import { ArchiveDialog } from './people/ArchiveField';
+import { LeavingFix } from './people/LeavingFix';
 import { postHide } from './people/api';
 import { DeleteDialog, HideDialog, MoveDialog } from './PersonDialogs';
 import { PersonPanel, personDetailsView, type DetailsState } from './PersonPanel';
@@ -23,7 +25,7 @@ import { useCanMerge } from './useCanMerge';
 // - name with the SRP dot and Archived tag;
 // - age and Registered, checks, contact;
 // - Neighborhood under Address (their home nucleus);
-// - the held-move note;
+// - the held-move note, and someone's leaving a family while SRP doesn't have it (#489);
 // - one row of actions (Q191): Inspect (eye), Edit (pencil, when the server says canEdit), and "⋯" with Open <nucleus>,
 //   Hide from / Unhide from, Merge with…, Archive… and Delete…, each only when the server says the user may (#431);
 // - ACTIVITIES.
@@ -50,9 +52,10 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
-  // After a menu action: 'details' changed (read them, and the list, again), or 'gone' (deleted: close).
+  // After a menu action: 'details' changed (read them, and the list, again), or 'gone' (deleted: close). 'sent': a
+  // leaving was sent to SRP again (#489), already shown here; the person stays open, with anything ticked in it.
   // person: after a hide or unhide, the person as they now are there (the People card updates its list at once).
-  onChanged: (what: 'details' | 'gone', person?: PersonRow) => void;
+  onChanged: (what: 'details' | 'gone' | 'sent', person?: PersonRow) => void;
   // Where a nucleus can be opened (not on the Admin page): Open <nucleus> in the menu.
   onOpenNucleus?: (name: string) => void;
   // The nucleus whose page this is (the People card): no Open for it.
@@ -76,6 +79,9 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   const canInspect = details?.status === 'ready';
   const canEdit = canInspect && details.details.canEdit;
   const d = canInspect ? details.details : null;
+  // Sent to SRP again here: cluster-notebook's answer, until the details are next read.
+  const [resent, setResent] = useState<{ of: PersonDetails | null; now: LeavingHousehold | null } | null>(null);
+  const leaving = resent && resent.of === d ? resent.now : d?.leavingHousehold ?? null;
   const cluster = d?.individual.place?.cluster ?? null;
   const menu = personMenu({
     nucleus: person.nucleus, canOpenNucleus: Boolean(onOpenNucleus), canMerge, here,
@@ -102,6 +108,13 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   return (
     <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} neighborhood={person.nucleus} nameExtra={nameExtra}
       details={state} action={action} onHeaderClick={onHeaderClick} dot={dot}>
+      {leaving && (leaving.status === 'WAITING'
+        ? <div style={{ fontSize: 13, color: '#4a5568' }}>⏳ {leavingText(leaving, person.name, false)}</div>
+        : <div>
+            <div style={{ fontSize: 13, color: '#c53030' }}>{leavingText(leaving, person.name, canEdit)}</div>
+            {canEdit && <LeavingFix leaving={leaving} person={{ id: person.id, name: person.name }}
+              onSent={now => { setResent({ of: d, now }); onChanged('sent'); }} />}
+          </div>)}
       {held?.tone === 'held' && <div style={{ fontSize: 13, color: '#744210' }}>{held.detail}</div>}
       {/* Who hid them, when and why: what tells you whether to unhide (coordinator, #392). */}
       {/* From PersonDetails (cluster-notebook #435), so the card, the popup and Roles say the same. */}

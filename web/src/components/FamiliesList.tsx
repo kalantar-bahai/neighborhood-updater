@@ -3,10 +3,13 @@
 import { useEffect, useState } from 'react';
 import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { PersonName } from './PersonName';
-import type { PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
+import type { LeavingHousehold, PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
 import FamilyPicker from './FamilyPicker';
 import { BirthdateFix } from './people/BirthdateFix';
+import { LeavingFix } from './people/LeavingFix';
+import { leavingText } from '@/lib/leaving';
+import { individualDisplayName } from '@/lib/personName';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { fetchDetails } from './people/api';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
@@ -25,6 +28,12 @@ const smallBtn = (disabled: boolean) => ({ minHeight: 44, padding: '4px 12px', b
 
 // includeChildren: a parent page's "including" view (#189), each entry saying which nucleus it belongs to.
 // allPermissions: every nucleus's permissions, so a child's entry is edited with that child's rights (#189).
+// Who SRP refused to take out of a family (#489): on the family they left, and on their own row.
+const refusedLeaving = (f: FamilyEntry) => (f.leaving ?? []).flatMap(l =>
+  l.status === 'REFUSED' && l.individual ? [{ leaving: l, person: { id: l.individual.id, name: individualDisplayName(l.individual) } }] : []);
+
+const sameProblem = (f: FamilyEntry, l: LeavingHousehold) => !!l.code && l.code === f.srpProblem;
+
 export default function FamiliesList({ nucleus, includeChildren = false, allPermissions, refreshKey, canEdit: canEditHere, onChanged, onCount }: { nucleus: string; includeChildren?: boolean; allPermissions?: Record<string, PermissionSet>; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
   const [families, setFamilies] = useState<FamilyEntry[] | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -129,7 +138,15 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                       ? <span style={{ display: 'block', fontSize: 12, color: '#c53030' }}>{note.text}{canEdit && !open ? ' Open the family to fix it.' : ''}</span>
                       : <span style={{ display: 'block', fontSize: 12, color: '#4a5568' }}>{note.text}</span>;
                   })()}
+                  {refusedLeaving(f).map(l => (
+                    <span key={l.person.id} style={{ display: 'block', fontSize: 12, color: '#c53030' }}>{leavingText(l.leaving, l.person.name, canEdit, isHousehold ? { problem: f.srpProblem } : undefined)}{canEdit && !open && !sameProblem(f, l.leaving) ? (isHousehold ? ' Open the family to fix it.' : ' Open to fix it.') : ''}</span>
+                  ))}
                 </span>
+                {/* On the person's own row only: their family shows its own badge. */}
+                {!isHousehold && f.leaving?.filter(l => l.status === 'WAITING').map(l => {
+                  const text = leavingText(l, f.title, false);
+                  return <span key="leaving" role="img" aria-label={text} title={text}>⏳</span>;
+                })}
                 {badge && <span style={{ fontSize: 11, color: '#744210', background: '#fefcbf', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' }}>{badge}</span>}
                 <span style={{ fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px', whiteSpace: 'nowrap' }}>{sizeText(f.size)}</span>
               </button>
@@ -163,6 +180,10 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
                       {isHousehold ? 'Add someone…' : 'Start a family with…'}
                     </button>
                   )}
+                  {/* The family's own buttons below cover a leaving refused for the same reason: SRP takes the family as a whole. */}
+                  {canEdit && refusedLeaving(f).filter(l => !sameProblem(f, l.leaving)).map(l => (
+                    <LeavingFix key={l.person.id} leaving={l.leaving} person={l.person} others={isHousehold ? f.members.filter(m => m.inSrp) : undefined} nucleus={entryNucleus(f.key)} onSent={onChanged} />
+                  ))}
                   {/* SRP doesn't say whose birthdate it is (#486), so each member SRP has, the contact first: family changes are saved through them. */}
                   {canEdit && f.srpProblem === 'BIRTHDATE_MISMATCH' && (
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>

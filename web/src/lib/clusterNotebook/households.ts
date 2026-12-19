@@ -21,7 +21,15 @@ export interface Household {
   // that person, or for other reasons.
   srpWaitingPerson: WaitingPerson | null;
   srpWaitingMatch: WaitingPerson | null;
+  // Who left it and SRP doesn't have that yet, those the caller may read; read with a nucleus's named households only.
+  leaving?: LeavingHousehold[];
 }
+// Confirmed with cluster-notebook 2026-12-19 (their #519, for #489): someone left a household here and SRP doesn't have
+// that yet. WAITING until SRP takes it (then null) or says no: REFUSED, with srpProblem's codes. It clears by itself when
+// they join another household or are put back. The contact is the one in SRP, null when it is the person themselves or
+// the caller may not read them; individual is null when the caller may not read them.
+export interface LeavingHousehold { individual: PersonName | null; status: 'WAITING' | 'REFUSED'; code: string | null; householdContact: PersonName | null }
+export const LEAVING_SELECTION = `{ individual { ${PERSON_NAME_SELECTION} } status code householdContact { ${PERSON_NAME_SELECTION} } }`;
 const HOUSEHOLD_MEMBER_SELECTION = `${PERSON_NAME_SELECTION} inSrp`;
 export type WaitingPerson = { individualId: string; name: string; birthYear: number | null };
 
@@ -32,13 +40,15 @@ export const CONTACT_HOUSEHOLD_SELECTION = `household { id contact { id } member
 
 export const HOUSEHOLD_FIELDS = `id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { ${HOUSEHOLD_MEMBER_SELECTION} } members { ${HOUSEHOLD_MEMBER_SELECTION} }`;
 
+export const NAMED_HOUSEHOLD_FIELDS = `${HOUSEHOLD_FIELDS} leaving ${LEAVING_SELECTION}`;
+
 // A person's households are read together with the person; only id size contact members are used there.
 export const HOUSEHOLD_PERSON_SELECTION = `${PERSON_SUMMARY_SELECTION} household { ${HOUSEHOLD_FIELDS} }`;
 // The nucleus's named households. null when the nucleus isn't found.
 export async function getNucleusHouseholds(nucleusName: string): Promise<Household[] | null> {
   const query = `
     query GetNucleusHouseholds($name: String!) {
-      nucleus(name: $name) { namedHouseholds { ${HOUSEHOLD_FIELDS} } }
+      nucleus(name: $name) { namedHouseholds { ${NAMED_HOUSEHOLD_FIELDS} } }
     }
   `;
   const data = await request<{ nucleus: { namedHouseholds: Household[] } | null }>(query, { name: nucleusName });
@@ -104,4 +114,14 @@ export async function takeSrpHousehold(householdId: string): Promise<Household |
     }`;
   const data = await request<{ takeSrpHousehold: Household | null }>(mutation, { householdId });
   return data.takeSrpHousehold;
+}
+
+// Send someone's leaving to SRP again; ours wins over a conflict. SRP takes a household as a whole, so whatever else it
+// refused for that household goes too. Same permission as taking them out. Null when nothing is waiting.
+export async function retryLeftHouseholdSrp(individualId: string): Promise<LeavingHousehold | null> {
+  const mutation = `
+    mutation RetryLeftHouseholdSrp($individualId: String!) {
+      retryLeftHouseholdSrp(individualId: $individualId) ${LEAVING_SELECTION}
+    }`;
+  return (await request<{ retryLeftHouseholdSrp: LeavingHousehold | null }>(mutation, { individualId })).retryLeftHouseholdSrp;
 }
