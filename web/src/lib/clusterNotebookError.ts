@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clusterNotebook';
+import { HAND_MADE_TEXT } from './srpReads';
 
 // Every route that calls into cluster-notebook (via clusterNotebook.ts's request())
 // needs to catch its thrown errors and turn them into a clean JSON response --
@@ -63,6 +64,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-05 (#289): reads of SRP asked for from the Admin page (#311).
   READ_OPEN: { status: 409, message: 'A read of this locality is already waiting, running or paused.' },
   UNKNOWN_LOCALITY: { status: 400, message: "The worker doesn't read this locality." },
+  // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468). The reads route names the earlier part.
+  EARLIER_PART_NEVER_READ: { status: 409, message: null },
+  HAND_MADE_PLACES: { status: 409, message: HAND_MADE_TEXT },
   NOT_PAUSED: { status: 409, message: "This read isn't paused any more. The list has been refreshed." },
   // Confirmed with cluster-notebook 2026-12-06 (their #310, for #319): resolveSrpPersonMissing's refusals.
   NOT_MISSING: { status: 409, message: "A newer SRP read found this person, so they weren't removed. The list has been refreshed." },

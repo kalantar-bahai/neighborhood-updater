@@ -328,14 +328,51 @@ export interface SrpReadRequest {
   requestedAt: string; startedAt: string | null; finishedAt: string | null; requestedBy: string | null;
   currentPart: string | null; parts: SrpReadPart[];
   sendingChangesSince?: string | null;
+  // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468): what kind of request it is (a COUNT or a
+  // LOCALITY_IMPORT has no parts), and firstRead: it reads a kind of record never read there, so it pauses on purpose,
+  // with what to check in SRP as its pausedReason, until it is resumed.
+  // what (their #500): what was asked for; null unless a READ whose parts are one of the choices. fullRosters: every
+  // roster, not only those SRP shows as modified since the last time (the schedule does it weekly).
+  kind?: 'READ' | 'COUNT' | 'LOCALITY_IMPORT' | 'SCOPED'; firstRead?: boolean; what?: SrpReadWhat | null;
 }
-const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince';
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done } sendingChangesSince kind firstRead what';
 
-export async function requestSrpRead(locality: string, fullRosters: boolean): Promise<SrpReadRequest> {
-  const query = `mutation RequestSrpRead($locality: String!, $fullRosters: Boolean!) {
-    requestSrpRead(locality: $locality, fullRosters: $fullRosters) { ${SRP_READ_REQUEST} }
+// Confirmed with cluster-notebook 2026-12-18 (their #499, for #468), Administrator only (an empty list for anyone else):
+// every locality held in a cluster. readable: a read may be asked for. firstReadDone: neighbourhoods, people and
+// activities have each been read. handMadePlaces: not empty refuses every read. lastCount: null if never counted.
+// requestSrpRead also refuses EARLIER_PART_NEVER_READ (ACTIVITIES needs neighbourhoods and people read before; ROSTERS
+// needs activities too) and HAND_MADE_PLACES. requestSrpCount writes nothing and takes any locality held; its result
+// is the locality's lastCount (requestId).
+export type SrpReadWhat = 'EVERYTHING' | 'NEIGHBOURHOODS' | 'NEIGHBOURHOODS_AND_PEOPLE' | 'ACTIVITIES' | 'ROSTERS';
+export interface SrpCount {
+  requestId: string; focusNeighbourhoods: string[]; people: number; untaggedPeople: number;
+  childrensClasses: number; juniorYouthGroups: number; studyCircles: number;
+}
+export interface SrpReadLocality {
+  locality: string; readable: boolean; firstReadDone: boolean; handMadePlaces: string[];
+  openRequest: SrpReadRequest | null; lastCount: SrpCount | null;
+}
+
+export async function getSrpReadLocalities(cluster: string): Promise<SrpReadLocality[]> {
+  const query = `query SrpReadLocalities($cluster: String) {
+    srpReadLocalities(cluster: $cluster) {
+      locality readable firstReadDone handMadePlaces openRequest { ${SRP_READ_REQUEST} }
+      lastCount { requestId focusNeighbourhoods people untaggedPeople childrensClasses juniorYouthGroups studyCircles }
+    }
   }`;
-  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { locality, fullRosters })).requestSrpRead;
+  return (await request<{ srpReadLocalities: SrpReadLocality[] }>(query, { cluster })).srpReadLocalities;
+}
+
+export async function requestSrpRead(locality: string, what: SrpReadWhat): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpRead($locality: String!, $what: SrpReadWhat!) {
+    requestSrpRead(locality: $locality, what: $what) { ${SRP_READ_REQUEST} }
+  }`;
+  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { locality, what })).requestSrpRead;
+}
+
+export async function requestSrpCount(locality: string): Promise<SrpReadRequest> {
+  const query = `mutation RequestSrpCount($locality: String!) { requestSrpCount(locality: $locality) { ${SRP_READ_REQUEST} } }`;
+  return (await request<{ requestSrpCount: SrpReadRequest }>(query, { locality })).requestSrpCount;
 }
 
 export async function resumeSrpRead(id: string): Promise<SrpReadRequest> {

@@ -14,6 +14,8 @@ beforeEach(() => {
   vi.mocked(auth).mockResolvedValue({ userId: 'u1' } as Awaited<ReturnType<typeof auth>>);
   vi.mocked(cn.getAdminClusters).mockResolvedValue([{ id: 'c1', name: 'North' }, { id: 'c2', name: 'South' }]);
 });
+const place = (locality: string, o: object = {}) => ({ locality, readable: true, firstReadDone: true, handMadePlaces: [], openRequest: null, lastCount: null, ...o });
+const ask = (o: object) => reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'request', ...o }));
 
 describe('admin reads GET', () => {
   it("lists only the named cluster's localities", async () => {
@@ -25,25 +27,42 @@ describe('admin reads GET', () => {
   it("also lists the cluster's ten newest read requests (#311)", async () => {
     vi.mocked(cn.getLastReads).mockResolvedValue([] as never);
     vi.mocked(cn.getSrpReadRequests).mockResolvedValue([{ id: 'r1' }] as never);
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([{ locality: 'A' }] as never);
     const res = await reads.GET(get('admin/reads', '?cluster=North'));
-    expect(await res.json()).toEqual({ reads: [], requests: [{ id: 'r1' }] });
+    expect(await res.json()).toEqual({ reads: [], requests: [{ id: 'r1' }], localities: [{ locality: 'A' }] });
+    expect(cn.getSrpReadLocalities).toHaveBeenCalledWith('North');
     expect(cn.getSrpReadRequests).toHaveBeenCalledWith('North', 10);
   });
 });
 
 describe('admin reads POST (#311)', () => {
-  it('asks for a read of a locality in the cluster', async () => {
-    vi.mocked(cn.getLastReads).mockResolvedValue([{ cluster: 'North', locality: 'A' }] as never);
-    vi.mocked(cn.requestSrpRead).mockResolvedValue({ id: 'r1' } as never);
-    const res = await reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'request', locality: 'A', fullRosters: true }));
+  // na #468: one locality or all of them, and what to read.
+  it('asks for one locality, and what to read', async () => {
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([place('A')] as never);
+    const res = await ask({ locality: 'A', what: 'ACTIVITIES' });
     expect(res.status).toBe(200);
-    expect(cn.requestSrpRead).toHaveBeenCalledWith('A', true);
+    expect(await res.json()).toEqual({ asked: ['A'], refused: [] });
+    expect(cn.requestSrpRead).toHaveBeenCalledWith('A', 'ACTIVITIES');
   });
 
-  it("refuses a locality that isn't in the named cluster", async () => {
-    vi.mocked(cn.getLastReads).mockResolvedValue([{ cluster: 'South', locality: 'B' }] as never);
-    const res = await reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'request', locality: 'B' }));
-    expect(res.status).toBe(400);
+  it('a count goes to any locality held, readable or not, with hand-made neighborhoods or not', async () => {
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([place('A', { readable: false, firstReadDone: false, handMadePlaces: ['X'] })] as never);
+    expect((await ask({ locality: 'A', what: 'COUNT' })).status).toBe(200);
+    expect(cn.requestSrpCount).toHaveBeenCalledWith('A');
+    expect(cn.requestSrpRead).not.toHaveBeenCalled();
+  });
+
+  it('all localities: one after another, without those not read yet; a refusal is said per locality', async () => {
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([place('A'), place('B', { firstReadDone: false }), place('C'), place('D', { readable: false })] as never);
+    vi.mocked(cn.requestSrpRead).mockImplementation(async l => { if (l === 'A') throw new ClusterNotebookCodedError('x', 'READ_OPEN', 'x'); return {} as never; });
+    const res = await ask({ all: true, what: 'EVERYTHING' });
+    expect(await res.json()).toEqual({ asked: ['C'], refused: [{ locality: 'A', error: 'A read of this locality is already waiting, running or paused.' }] });
+    expect(vi.mocked(cn.requestSrpRead).mock.calls).toEqual([['A', 'EVERYTHING'], ['C', 'EVERYTHING']]);
+  });
+
+  it("refuses a locality not in the cluster, one not readable, and an unknown choice", async () => {
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([place('A'), place('D', { readable: false })] as never);
+    for (const o of [{ locality: 'B', what: 'EVERYTHING' }, { locality: 'D', what: 'EVERYTHING' }, { locality: 'A', what: 'BOGUS' }, { locality: 'A' }]) expect((await ask(o)).status).toBe(400);
     expect(cn.requestSrpRead).not.toHaveBeenCalled();
   });
 
@@ -62,10 +81,16 @@ describe('admin reads POST (#311)', () => {
   });
 
   it("words cluster-notebook's refusals", async () => {
-    vi.mocked(cn.getLastReads).mockResolvedValue([{ cluster: 'North', locality: 'A' }] as never);
-    vi.mocked(cn.requestSrpRead).mockRejectedValue(new ClusterNotebookCodedError('x', 'READ_OPEN', 'x'));
-    const res = await reads.POST(send('admin/reads', 'POST', { cluster: 'North', action: 'request', locality: 'A' }));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe('A read of this locality is already waiting, running or paused.');
+    vi.mocked(cn.getSrpReadLocalities).mockResolvedValue([place('A')] as never);
+    const refusal = async (code: string, what = 'ACTIVITIES') => {
+      vi.mocked(cn.requestSrpRead).mockRejectedValue(new ClusterNotebookCodedError('x', code, 'x'));
+      const res = await ask({ locality: 'A', what });
+      expect(res.status).toBe(409);
+      return (await res.json()).error;
+    };
+    expect(await refusal('READ_OPEN')).toBe('A read of this locality is already waiting, running or paused.');
+    expect(await refusal('EARLIER_PART_NEVER_READ')).toBe('Read neighborhoods and people first.');
+    expect(await refusal('EARLIER_PART_NEVER_READ', 'ROSTERS')).toBe('Read neighborhoods, people and activities first.');
+    expect(await refusal('HAND_MADE_PLACES')).toBe('It has hand-made neighborhoods. Compare them with SRP first.');
   });
 });

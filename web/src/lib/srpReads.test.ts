@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { agoText, readBlocker, readRow, requestRow, sinceText } from './srpReads';
+import type { SrpReadLocality } from './clusterNotebook/admin';
+import { agoText, allLocalities, canAsk, lastReadLine, openRead, readBlocker, readRow, requestRow, sinceText } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -19,13 +20,8 @@ describe('sinceText', () => {
 });
 
 describe('readRow', () => {
-  test('the last good read and the last full roster read', () => {
-    expect(readRow(row({ lastDoneAt: '2026-12-02T19:00:00Z', lastFullRostersAt: '2026-11-20T20:00:00Z', lastStatus: 'done', lastFinishedAt: '2026-12-02T19:00:00Z' }), now))
-      .toEqual({ locality: 'Carrboro', lastRead: '1 day ago', rosters: '13 days ago', rostersRead: 'never', rostersHint: 'Rosters have never been read, so activity lists are empty or out of date.', note: null, tone: 'ok' });
-  });
-
-  test('never read', () => {
-    expect(readRow(row(), now)).toEqual({ locality: 'Carrboro', lastRead: 'never', rosters: 'never', rostersRead: 'never', rostersHint: null, note: null, tone: 'ok' });
+  test('nothing to say without an open read', () => {
+    expect(readRow(row({ lastDoneAt: '2026-12-02T19:00:00Z', lastStatus: 'done' }), now)).toEqual({ locality: 'Carrboro', note: null, tone: 'ok' });
   });
 
   test('a read under way or waiting', () => {
@@ -35,7 +31,7 @@ describe('readRow', () => {
 
   test('a paused read stands out, with its reason, and blocks reads', () => {
     expect(readRow(row({ openStatus: 'paused', pausedReason: 'SRP refused: example' }), now)).toEqual({
-      locality: 'Carrboro', lastRead: 'never', rosters: 'never', rostersRead: 'never', rostersHint: null, tone: 'paused',
+      locality: 'Carrboro', tone: 'paused',
       note: 'A read is paused: SRP refused: example. No reads of this locality run until it is resumed or abandoned.',
     });
   });
@@ -95,7 +91,7 @@ describe('requestRow', () => {
   test('a running read shows its progress in parts', () => {
     const parts = PARTS.map((name, i) => ({ name, done: i < 3 }));
     expect(requestRow(req({ status: 'running', finishedAt: null, currentPart: 'junior-youth-groups', parts, fullRosters: true }), now))
-      .toEqual(expect.objectContaining({ what: 'Read with full rosters', status: 'Running', detail: '3 of 7 parts · junior youth groups', progress: 3 / 7 }));
+      .toEqual(expect.objectContaining({ what: 'Read, with full rosters', status: 'Running', detail: '3 of 7 parts · junior youth groups', progress: 3 / 7 }));
   });
 
   test('a paused read gives its reason, and can be resumed or abandoned', () => {
@@ -221,23 +217,68 @@ describe('the worker sending queued changes before a read (#317)', () => {
   });
 });
 
-describe('readRow rosters', () => {
-  const now = new Date('2026-12-06T20:00:00Z');
-  test('shows when the rosters were last read', () => {
-    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastRostersReadAt: '2026-12-06T10:00:00Z', lastStatus: 'done' }), now);
-    expect(r.rostersRead).toBe('10 hours ago');
-    expect(r.rostersHint).toBeNull();
+// na #468 (owner 2026-12-18): a Locality menu, a Read menu and one Start.
+describe('the localities to ask for', () => {
+  const place = (locality: string, o: Partial<SrpReadLocality> = {}): SrpReadLocality =>
+    ({ locality, readable: true, firstReadDone: true, handMadePlaces: [], openRequest: null, lastCount: null, ...o });
+  const request = (o: object) => ({
+    id: 'r1', cluster: 'North', locality: 'Durham', fullRosters: false, status: 'paused', pausedReason: 'Check the 12 neighborhoods', error: null,
+    requestedAt: '2026-12-03T19:00:00Z', startedAt: '2026-12-03T19:05:00Z', finishedAt: null, requestedBy: 'Ada Example', currentPart: null, parts: [], ...o,
   });
-  test('hints when later reads skipped the rosters', () => {
-    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastRostersReadAt: '2026-12-03T10:00:00Z', lastStatus: 'done' }), now);
-    expect(r.rostersHint).toBe('Later reads skipped the rosters, so activity lists are as of 3 days ago.');
+  const all = [place('Carrboro'), place('Durham', { firstReadDone: false }), place('Hillsborough', { handMadePlaces: ['Oak Glen'] }), place('Apex', { readable: false, firstReadDone: false })];
+
+  test('all localities: not the ones never read, nor those with hand-made neighborhoods', () => {
+    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro'], notReadYet: ['Durham'], handMade: ['Hillsborough'], open: [] });
   });
-  test('hints when the rosters were never read', () => {
-    const r = readRow(row({ lastDoneAt: '2026-12-06T10:00:00Z', lastStatus: 'done' }), now);
-    expect(r.rostersRead).toBe('never');
-    expect(r.rostersHint).toBe('Rosters have never been read, so activity lists are empty or out of date.');
+  test('all localities: not the ones with a request open, for a count too', () => {
+    const open = [place('Carrboro', { openRequest: request({}) as never }), place('Chapel Hill')];
+    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'] });
+    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], notReadYet: [], handMade: [], open: ['Carrboro'] });
   });
-  test('gives no hint before any read', () => {
-    expect(readRow(row({}), now).rostersHint).toBeNull();
+  // cluster-notebook #500: what was asked for; null when only the worker's command could have asked for it.
+  test('a request says what was asked for', () => {
+    const what = (o: object) => requestRow(request({ status: 'done', kind: 'READ', ...o }) as never, now).what;
+    expect(what({ what: 'NEIGHBOURHOODS' })).toBe('Neighborhoods');
+    expect(what({ what: 'ROSTERS' })).toBe('Participants only');
+    expect(what({ what: 'EVERYTHING', fullRosters: true })).toBe('Everything, with full rosters');
+    expect(what({ what: null })).toBe('Read');
+    expect(what({ kind: 'LOCALITY_IMPORT' })).toBe('Add localities');
+  });
+  test('a count: every locality held', () => {
+    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Carrboro', 'Durham', 'Hillsborough', 'Apex'], notReadYet: [], handMade: [], open: [] });
+    expect(canAsk(all[3], 'COUNT')).toBe(true);
+    expect(canAsk(all[3], 'ROSTERS')).toBe(false);
+  });
+
+  test('the last-read line: one locality, never read, or the oldest of all', () => {
+    const reads = [row({ locality: 'Carrboro', lastDoneAt: '2026-12-02T19:00:00Z', lastRostersReadAt: '2026-11-20T20:00:00Z' }), row({ locality: 'Hillsborough', lastDoneAt: '2026-11-30T19:00:00Z' })];
+    expect(lastReadLine(reads, 'Carrboro', now)).toBe('Last read: 1 day ago · Participants: 13 days ago');
+    expect(lastReadLine(reads, 'Hillsborough', now)).toBe('Last read: 3 days ago · Participants: never');
+    expect(lastReadLine(reads, 'Durham', now)).toBe('Never read');
+    expect(lastReadLine(reads, null, now)).toBe('Oldest: Hillsborough, 3 days ago');
+    expect(lastReadLine([], null, now)).toBe('Never read');
+  });
+
+  test('the open read of a locality never read before: from its request', () => {
+    const r = openRead(place('Durham', { openRequest: request({}) as never }), []);
+    expect(r).toMatchObject({ locality: 'Durham', openStatus: 'paused', openRequestId: 'r1', pausedReason: 'Check the 12 neighborhoods', lastDoneAt: null });
+    expect(openRead(place('Carrboro'), [row({ lastDoneAt: 'x' })])).toMatchObject({ lastDoneAt: 'x', openStatus: null, openRequestId: null });
+  });
+
+  test("a first read's pause is a check, not a fault; tagging stopped still is one", () => {
+    const check = request({ firstRead: true });
+    expect(requestRow(check as never, now)).toMatchObject({ status: 'Waiting for a check', tone: 'check', detail: 'Check the 12 neighborhoods', canResume: true, canAbandon: true });
+    expect(readRow(openRead(place('Durham', { openRequest: check as never }), []), now, null, null, true)).toMatchObject({ tone: 'check', note: 'Waiting for a check: Check the 12 neighborhoods' });
+    expect(requestRow(request({ firstRead: true, pausedReason: 'tagging stopped: 3' }) as never, now).tone).toBe('paused');
+    expect(requestRow(request({}) as never, now)).toMatchObject({ status: 'Paused', tone: 'paused' });
+  });
+
+  test('a count: its result on one line, with no names; before it is done, what it is', () => {
+    const count = { requestId: 'r1', focusNeighbourhoods: ['Oak Glen', 'Elm Court'], people: 340, untaggedPeople: 12, childrensClasses: 3, juniorYouthGroups: 2, studyCircles: 4 };
+    const done = request({ kind: 'COUNT', status: 'done', pausedReason: null });
+    expect(requestRow(done as never, now, null, count)).toMatchObject({ status: 'Count', what: '2 neighborhoods · 340 people (12 not tagged) · 9 activities', tone: 'ok' });
+    // A later count replaced this one's result.
+    expect(requestRow(done as never, now, null, { ...count, requestId: 'r9' })).toMatchObject({ status: 'Done', what: 'Count' });
+    expect(requestRow(request({ kind: 'COUNT', status: 'running' }) as never, now)).toMatchObject({ status: 'Running', what: 'Count', detail: null });
   });
 });

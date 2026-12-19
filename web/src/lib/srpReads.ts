@@ -1,7 +1,33 @@
 // The Admin page's "SRP reads" card (#264): per locality, when SRP was last read in full and its rosters, and any read
 // open now. A paused read blocks every read of its locality until it is resumed or abandoned, so it stands out. Since
 // #311 an Administrator can ask for a read, and resume or abandon a paused one, from the card.
-import type { LocalityRead, SrpReadRequest } from './clusterNotebook/admin';
+import type { LocalityRead, SrpCount, SrpReadLocality, SrpReadRequest, SrpReadWhat } from './clusterNotebook/admin';
+
+// What can be asked for (#468, owner 2026-12-18): Everything first (the default); a count writes nothing, so it can be
+// asked of any locality held.
+export type ReadChoice = SrpReadWhat | 'COUNT';
+export const READ_CHOICES: { key: ReadChoice; label: string }[] = [
+  { key: 'EVERYTHING', label: 'Everything' }, { key: 'NEIGHBOURHOODS', label: 'Neighborhoods' },
+  { key: 'NEIGHBOURHOODS_AND_PEOPLE', label: 'Neighborhoods + people' }, { key: 'ACTIVITIES', label: 'Activities' },
+  { key: 'ROSTERS', label: 'Participants only' }, { key: 'COUNT', label: 'Count only' },
+];
+export const canAsk = (l: SrpReadLocality, what: ReadChoice) => what === 'COUNT' || l.readable;
+
+// All localities, one after another. A first read is started only by choosing that locality (the owner approves each of
+// its steps), hand-made neighborhoods have to be compared with SRP's first, and a locality takes one open request at a
+// time: those are skipped, and said.
+export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: string[]; notReadYet: string[]; handMade: string[]; open: string[] } {
+  const out = { ask: [] as string[], notReadYet: [] as string[], handMade: [] as string[], open: [] as string[] };
+  for (const l of all.filter(x => canAsk(x, what))) {
+    const to = l.openRequest ? out.open : what === 'COUNT' ? out.ask : l.handMadePlaces.length > 0 ? out.handMade : l.firstReadDone ? out.ask : out.notReadYet;
+    to.push(l.locality);
+  }
+  return out;
+}
+
+export const HAND_MADE_TEXT = 'It has hand-made neighborhoods. Compare them with SRP first.';
+export const earlierPartText = (what: ReadChoice) =>
+  what === 'ROSTERS' ? 'Read neighborhoods, people and activities first.' : 'Read neighborhoods and people first.';
 
 // A read the worker hasn't taken up after this long gets a hint why (#315). Before it, sending queued changes (e.g. 120
 // entries) can hold a read up for a good while, so a shorter wait is shown only as the time waited. The hint is plain,
@@ -56,27 +82,40 @@ export function sinceText(iso: string | null, now: Date): string {
   return days === 1 ? '1 day ago' : `${days} days ago`;
 }
 
-export type ReadRow = {
-  locality: string; lastRead: string; rosters: string;
-  // When rosters (activity lists) were last read, and a hint when they are older than the last read (#321).
-  rostersRead: string; rostersHint: string | null;
-  note: string | null; tone: 'ok' | 'warn' | 'paused';
-};
-
-// A read that skipped rosters leaves activity lists older than the last read; say so when it's by an hour or more.
-function rostersHint(r: LocalityRead, now: Date): string | null {
-  if (!r.lastDoneAt) return null;
-  if (!r.lastRostersReadAt) return 'Rosters have never been read, so activity lists are empty or out of date.';
-  const behind = new Date(r.lastDoneAt).getTime() - new Date(r.lastRostersReadAt).getTime();
-  return behind >= 3_600_000 ? `Later reads skipped the rosters, so activity lists are as of ${sinceText(r.lastRostersReadAt, now)}.` : null;
+// The last-read line under the menus: the chosen locality's, or for all localities (null) the one read longest ago.
+export function lastReadLine(reads: LocalityRead[], locality: string | null, now: Date): string {
+  if (locality === null) {
+    const read = reads.filter(r => r.lastDoneAt).sort((a, b) => a.lastDoneAt!.localeCompare(b.lastDoneAt!));
+    return read.length ? `Oldest: ${read[0].locality}, ${sinceText(read[0].lastDoneAt, now)}` : 'Never read';
+  }
+  const r = reads.find(x => x.locality === locality);
+  return r?.lastDoneAt ? `Last read: ${sinceText(r.lastDoneAt, now)} · Participants: ${sinceText(r.lastRostersReadAt, now)}` : 'Never read';
 }
 
-// sendingSince: the open request's sendingChangesSince, when the worker is sending queued changes before it.
-export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null, sendingSince: string | null = null): ReadRow {
-  const base = {
-    locality: r.locality, lastRead: sinceText(r.lastDoneAt, now), rosters: sinceText(r.lastFullRostersAt, now),
-    rostersRead: sinceText(r.lastRostersReadAt, now), rostersHint: rostersHint(r, now),
+// A locality's last read with its open request, also for one never read (lastReads may not list it).
+export function openRead(l: SrpReadLocality, reads: LocalityRead[]): LocalityRead {
+  const open = l.openRequest;
+  const last = reads.find(r => r.locality === l.locality) ?? {
+    cluster: '', locality: l.locality, lastFinishedAt: null, lastStatus: null, lastDoneAt: null, lastFullRostersAt: null, lastRequestedBy: null, lastRostersReadAt: null,
   };
+  return {
+    ...last, openStatus: open?.status ?? null, pausedReason: open?.pausedReason ?? null, openRequestId: open?.id ?? null,
+    openRequestedAt: open?.requestedAt ?? null, openStartedAt: open?.startedAt ?? null,
+  };
+}
+
+// A first read pauses on purpose, with something to check in SRP before it goes on (#468): not a fault. A pause for
+// "tagging stopped" is one, in a first read too.
+const isCheck = (firstRead: boolean | undefined, reason: string | null) => firstRead === true && !isTaggingStopped(reason);
+
+export type ReadRow = { locality: string; note: string | null; tone: 'ok' | 'warn' | 'paused' | 'check' };
+
+// sendingSince: the open request's sendingChangesSince, when the worker is sending queued changes before it.
+export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null, sendingSince: string | null = null, firstRead = false): ReadRow {
+  const base = { locality: r.locality };
+  if (r.openStatus === 'paused' && isCheck(firstRead, r.pausedReason)) {
+    return { ...base, tone: 'check', note: `Waiting for a check${r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '.'}` };
+  }
   if (r.openStatus === 'paused') {
     const why = r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '';
     const held = isTaggingStopped(r.pausedReason) ? 'No reads run, of any locality,' : 'No reads of this locality run';
@@ -114,7 +153,7 @@ export function agoText(iso: string, now: Date): string {
 
 export type RequestRow = {
   id: string; locality: string; what: string; when: string; by: string | null;
-  status: string; detail: string | null; tone: 'ok' | 'warn' | 'paused';
+  status: string; detail: string | null; tone: 'ok' | 'warn' | 'paused' | 'check';
   // Parts read over all of them, while running.
   progress?: number;
   canResume: boolean; canAbandon: boolean;
@@ -122,20 +161,38 @@ export type RequestRow = {
 
 const STATUS: Record<string, string> = { pending: 'Waiting', running: 'Running', paused: 'Paused', done: 'Done', failed: 'Failed', abandoned: 'Abandoned' };
 
-// One line of the card's recent requests.
-export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = null): RequestRow {
+// What a count found, on one line and without names (coordinator 2026-12-18).
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+const countText = (c: SrpCount) => [
+  many(c.focusNeighbourhoods.length, 'neighborhood', 'neighborhoods'),
+  `${many(c.people, 'person', 'people')} (${c.untaggedPeople} not tagged)`,
+  many(c.childrensClasses + c.juniorYouthGroups + c.studyCircles, 'activity', 'activities'),
+].join(' · ');
+
+function askedFor(r: SrpReadRequest): string {
+  if (r.kind === 'COUNT') return 'Count';
+  if (r.kind === 'LOCALITY_IMPORT') return 'Add localities';
+  const what = READ_CHOICES.find(c => c.key === r.what)?.label ?? 'Read';
+  return r.fullRosters ? `${what}, with full rosters` : what;
+}
+
+// One line of the card's recent requests. count: the locality's last count, shown on the request it came from.
+export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = null, count: SrpCount | null = null): RequestRow {
   const by = r.requestedBy === 'schedule' ? 'the schedule' : r.requestedBy === 'worker-cli' ? 'the worker' : r.requestedBy || null;
   const row: RequestRow = {
-    id: r.id, locality: r.locality, what: r.fullRosters ? 'Read with full rosters' : 'Read', when: agoText(r.requestedAt, now), by,
+    id: r.id, locality: r.locality, what: askedFor(r), when: agoText(r.requestedAt, now), by,
     status: STATUS[r.status] ?? r.status, detail: null, tone: 'ok',
     // cluster-notebook resumes a paused or a failed read, and abandons only a paused one.
     canResume: r.status === 'paused' || r.status === 'failed', canAbandon: r.status === 'paused',
   };
+  if (r.kind === 'COUNT' && r.status === 'done' && count?.requestId === r.id) return { ...row, status: 'Count', what: countText(count) };
+  if (r.status === 'running' && r.parts.length === 0) return row;
   if (r.status === 'running') {
     const done = r.parts.filter(p => p.done).length;
     const part = r.sendingChangesSince ? ' · sending queued changes first' : r.currentPart ? ` · ${r.currentPart.replaceAll('-', ' ')}` : '';
-    return { ...row, detail: `${done} of ${r.parts.length} parts${part}`, progress: r.parts.length ? done / r.parts.length : 0 };
+    return { ...row, detail: `${done} of ${r.parts.length} parts${part}`, progress: done / r.parts.length };
   }
+  if (r.status === 'paused' && isCheck(r.firstRead, r.pausedReason)) return { ...row, status: 'Waiting for a check', tone: 'check', detail: r.pausedReason?.trim() || null };
   if (r.status === 'paused') return { ...row, tone: 'paused', detail: r.pausedReason?.trim() || null };
   if (r.status === 'failed') return { ...row, tone: 'warn', detail: r.error?.trim() || null };
   // The worker has taken this read up, so it is next whatever else is open.
