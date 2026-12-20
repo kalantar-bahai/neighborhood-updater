@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { OFFICES, officeHolder, officesFrom, officesText, ownTitles, type Assembly, type HeldOffice, type Office } from '@/lib/assembly';
+import { assemblyDot, OFFICES, officeHolder, officesFrom, officesText, ownTitles, type Assembly, type HeldOffice, type Office } from '@/lib/assembly';
 import type { PlacePerson } from '@/lib/placeLists';
 import Modal, { closeGuard } from '../Modal';
 import { btn } from '../people/shared';
 import { ICON, PencilIcon } from '../PersonMenu';
 import { PersonName } from '../PersonName';
+import { ColorDot } from '../SrpBadge';
 import PlaceList, { LIST_ROW, ListControls, MUTED } from './PlaceList';
 import type { OpenPerson } from './lists';
 
@@ -34,7 +35,8 @@ export default function AssemblyCard({ placeId, placeName, assembly, onChanged, 
         {assembly.members.length === 0 && <div style={MUTED}>No members recorded.</div>}
         {assembly.members.map(m => {
           const offices = officesText(m.offices);
-          const body = <><PersonName name={m.name} inSrp={m.inSrp} />{offices && <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{offices}</span>}</>;
+          // The dot is their Assembly tag's in SRP (#535), in place of the person's own: red covers not in SRP too.
+          const body = <>{m.name}<ColorDot dot={assemblyDot(m)} />{offices && <span style={{ display: 'block', fontSize: 12, color: '#718096' }}>{offices}</span>}</>;
           return (
             <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 8, borderBottom: '1px solid #edf2f7' }}>
               {m.canOpen
@@ -85,12 +87,13 @@ function MemberDialog({ person, placeName, assembly, send, onClose }: {
 }) {
   const member = assembly.members.find(m => m.id === person.id);
   const held: HeldOffice[] = member?.offices ?? [];
-  const before = held.flatMap(o => (o.office ? [o.office] : []));
-  const [ticked, setTicked] = useState<Office[]>(before);
+  // One of the five at most: SRP keeps one tag a person (#535).
+  const before = held.find(o => o.office)?.office ?? null;
+  const [picked, setPicked] = useState<Office | null>(before);
   const [own, setOwn] = useState(ownTitles(held));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const dirty = own !== ownTitles(held) || [...ticked].sort().join() !== [...before].sort().join();
+  const dirty = own !== ownTitles(held) || picked !== before;
   const close = closeGuard(onClose, dirty);
 
   async function run(body: object) {
@@ -103,24 +106,24 @@ function MemberDialog({ person, placeName, assembly, send, onClose }: {
 
   return (
     <Modal as="form" portal dirty={dirty} onBackdropClick={onClose} onEscape={onClose} role="dialog" aria-modal="true" aria-label={person.name} style={PANEL}
-      onSubmit={e => { e.preventDefault(); void run({ action: 'member', offices: officesFrom(ticked, own) }); }}>
+      onSubmit={e => { e.preventDefault(); void run({ action: 'member', offices: officesFrom(picked ? [picked] : [], own) }); }}>
       <strong>{person.name}</strong>
       {/* Joining gives access, so it says so before Add. */}
       {!member && <div style={{ fontSize: 13, color: '#4a5568' }}>As a member they can open {placeName}&apos;s page and see the contact details of people who live there.</div>}
-      <div role="group" aria-label="Offices">
-        {OFFICES.map(([key, label]) => {
-          const holder = officeHolder(assembly, key, person.id);
+      <div role="radiogroup" aria-label="Office">
+        {[[null, 'No office'] as const, ...OFFICES].map(([key, label]) => {
+          const holder = key && officeHolder(assembly, key, person.id);
           return (
-            <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 15, color: holder ? '#718096' : '#2d3748' }}>
-              <input type="checkbox" disabled={busy || !!holder} checked={ticked.includes(key)} style={{ width: 18, height: 18 }}
-                onChange={e => setTicked(t => (e.target.checked ? [...t, key] : t.filter(k => k !== key)))} />
+            <label key={key ?? 'none'} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, fontSize: 15, color: holder ? '#718096' : '#2d3748' }}>
+              <input type="radio" name="office" disabled={busy || !!holder} checked={picked === key} style={{ width: 18, height: 18 }}
+                onChange={() => setPicked(key)} />
               {label}{holder && ` (${holder})`}
             </label>
           );
         })}
       </div>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: '#4a5568' }}>Other offices
-        <input value={own} disabled={busy} placeholder="Recording secretary, …" onChange={e => setOwn(e.target.value)} style={{ fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0' }} />
+        <input value={own} disabled={busy} placeholder="In the Assembly’s own words, …" onChange={e => setOwn(e.target.value)} style={{ fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0' }} />
       </label>
       {error && <div role="alert" style={ERROR}>{error}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

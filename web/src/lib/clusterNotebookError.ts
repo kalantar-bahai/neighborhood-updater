@@ -37,6 +37,9 @@ export function signInServiceText(reason: string): string {
 // A null message means "use the upstream message".
 // `message` may also be a function of the upstream extensions (for text that needs a count) and the upstream message.
 const CODED_ERRORS: Record<string, { status: number; message: string | null | ((extensions: Record<string, unknown>, upstreamMessage: string) => string) }> = {
+  // An Assembly change (#535; its COMMENT_TOO_LONG is the item one below; confirmed with cluster-notebook 2026-12-20, their #562).
+  ONE_OFFICE: { status: 409, message: 'Only one of the five offices a person.' },
+  SRP_TAG_UNCLEAR: { status: 409, message: "Their SRP comment has an Assembly tag we can't read. Correct it in SRP first." },
   NAME_TAKEN: { status: 409, message: 'That name is already used by another nucleus.' },
   SRP_NAME_CLASH: { status: 409, message: 'That name is already used in this locality (in SRP or here).' },
   SRP_ACTION_PENDING: { status: 409, message: 'An SRP change for this nucleus is still pending. Try again once it finishes.' },
