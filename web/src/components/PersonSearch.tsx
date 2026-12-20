@@ -3,6 +3,7 @@ import PersonChoice, { type ChoiceFields } from './PersonChoice';
 
 import { useState } from 'react';
 import type { Household } from '@/lib/clusterNotebook';
+import type { OwnerShown } from '@/lib/participation';
 import { AddPersonButton } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 
@@ -14,16 +15,18 @@ type Found = { id: string; name: string; place: string; homeNucleus: string | nu
 // require 'srp' (classes, groups, study circles) asks for what SRP needs.
 // With onCancel, Esc and a Cancel button close it (owner, 2026-12-01, #205); closing unmounts it, so what was typed
 // is gone.
-export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true, require }: {
-  nucleus: string; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean;
+export default function PersonSearch({ at, hiddenIds, onPick, onCancel, placeholder = 'Find a person in this cluster…', allowCreate = true, require }: {
+  // A nucleus's name, or the place they came to (#496).
+  at: string | OwnerShown; hiddenIds: string[]; onPick: (p: Found) => void; onCancel?: () => void; placeholder?: string; allowCreate?: boolean;
   require?: 'srp';
 }) {
+  const owner: OwnerShown = typeof at === 'string' ? { nucleus: at } : at;
   const [input, setInput] = useState('');
   const [results, setResults] = useState<Found[]>([]);
   const [more, setMore] = useState(false);
   const [error, setError] = useState('');
 
-  useDebouncedSearch<Found>(input, nucleus, {
+  useDebouncedSearch<Found>(input, owner, {
     found: (people, more) => { setResults(people); setMore(more); setError(''); },
     failed: setError,
   });
@@ -59,7 +62,7 @@ export default function PersonSearch({ nucleus, hiddenIds, onPick, onCancel, pla
           ))}
           {more && <div style={{ fontSize: 12, color: '#718096', padding: '2px' }}>Keep typing to narrow the list.</div>}
           {allowCreate && (
-            <AddPersonButton name={query} nucleus={nucleus} require={require}
+            <AddPersonButton name={query} {...('nucleus' in owner ? { nucleus: owner.nucleus } : { cluster: owner.cluster })} require={require}
               // Their name stays in the box, so they're found: if the next step fails, a retry picks them, never a second add.
               onPicked={p => { setInput(p.name); setResults([]); onPick({ id: p.id, name: p.name, place: p.nucleus ?? '', homeNucleus: p.nucleus, inSrp: p.inSrp, made: p.made }); }} />
           )}

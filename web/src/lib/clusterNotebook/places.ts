@@ -11,7 +11,7 @@ import { PERSON_NAME_SELECTION } from './types';
 export async function getPlace(id: string): Promise<PlaceData | null> {
   const data = await request<{ place: PlaceAnswer | null }>(`query Place($id: String!) { place(id: $id) {
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
-    roles { role holders { person { ${PERSON_NAME_SELECTION} } } }
+    roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
     localities { id name nucleiCount }
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster

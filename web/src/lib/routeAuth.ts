@@ -1,3 +1,4 @@
+import type { SpaceOwner } from './participation';
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { getNucleusPermissions, type PermissionSet } from './access';
@@ -24,6 +25,22 @@ export type Requirement = keyof typeof GRANTS;
 
 // Runs `handler` only when the caller holds `required` on the named entity; otherwise 403. Failures from
 // the permission lookup and from the handler both go through clusterNotebookErrorResponse with `errors`.
+// The same for something of a nucleus or of a place (#496). Who may do what at a place is cluster-notebook's own rule,
+// which canRead and canWrite don't tell, so its answer or refusal decides.
+export async function withOwnerPermission(
+  owner: SpaceOwner,
+  required: Requirement,
+  handler: () => Promise<NextResponse>,
+  options: { errors?: Parameters<typeof clusterNotebookErrorResponse>[1] } = {},
+): Promise<NextResponse> {
+  if ('nucleus' in owner) return withPermission(owner.nucleus, required, handler, options);
+  try {
+    return await handler();
+  } catch (e: unknown) {
+    return clusterNotebookErrorResponse(e, options.errors);
+  }
+}
+
 export async function withPermission(
   entityName: string,
   required: Requirement,

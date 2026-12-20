@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { placeData, type PlaceAnswer } from './placeAnswer';
 
-const person = (id: string, firstName: string) => ({ person: { id, firstName, familyName: 'Example', middleNames: null, nickname: null } });
+const person = (id: string, firstName: string) => ({ roleId: `r${id}`, person: { id, firstName, familyName: 'Example', middleNames: null, nickname: null, inSrp: true } });
 const locality: PlaceAnswer = {
   id: 'l1', name: 'Sampleton', type: 'LOCALITY', cluster: { id: 'c1', name: 'NC-1 Example' }, groupOfClusters: null,
   population: null, populationSource: null, households: null, householdsSource: null, roles: [], nuclei: [], localities: [], clusterSrp: null, localitySrp: null,
@@ -28,9 +28,11 @@ describe('placeData', () => {
   });
   it('lists a role held at the locality and at its cluster once, each person once', () => {
     const p = placeData({ ...locality, roles: [
-      { role: 'abm-assistant', holders: [person('1', 'Lou'), person('2', 'Max')] }, { role: 'abm-assistant', holders: [person('1', 'Lou')] }, { role: 'ABM', holders: [person('3', 'Cy')] },
+      { role: 'abm-assistant', heldAt: { id: 'c1' }, holders: [person('1', 'Lou'), person('2', 'Max')] }, { role: 'abm-assistant', heldAt: { id: 'l1' }, holders: [person('1', 'Lou')] }, { role: 'ABM', heldAt: { id: 'c1' }, holders: [person('3', 'Cy')] },
     ] });
     expect(p.roles).toEqual({ 'abm-assistant': ['Lou Example', 'Max Example'], abm: ['Cy Example'] });
+    // Each holding apart, with where it is held, for changing it.
+    expect(p.holders?.map(h => [h.role, h.at, h.name, h.roleId])).toEqual([['abm-assistant', 'c1', 'Lou Example', 'r1'], ['abm-assistant', 'c1', 'Max Example', 'r2'], ['abm-assistant', 'l1', 'Lou Example', 'r1'], ['abm', 'c1', 'Cy Example', 'r3']]);
   });
   it('tells No and 0 from what SRP did not give', () => {
     expect(facts({ ...locality, type: 'CLUSTER', clusterSrp })).toEqual({

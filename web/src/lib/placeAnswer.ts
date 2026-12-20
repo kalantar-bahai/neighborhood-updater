@@ -1,7 +1,7 @@
 import type { PersonName } from './clusterNotebook/types';
 import { formatDate } from './people';
 import { individualDisplayName } from './personName';
-import type { PlaceData, PlaceFact } from './place';
+import type { PlaceData, PlaceFact, PlaceRole } from './place';
 import { sourceNote } from './sourceNote';
 
 // cluster-notebook's place and its SRP values, as /api/place gives them to the page. Confirmed with cluster-notebook
@@ -29,7 +29,7 @@ export type PlaceAnswer = {
   population: number | null; populationSource: string | null;
   households: number | null; householdsSource: string | null;
   // A role nobody holds is left out; one role can come twice, held at the locality and at its cluster.
-  roles: { role: string; holders: { person: PersonName }[] }[];
+  roles: { role: string; heldAt: { id: string }; holders: { roleId: string; person: PersonName & { inSrp: boolean } }[] }[];
   nuclei: { id: string }[];
   localities: { id: string; name: string; nucleiCount: number }[];
   clusterSrp: ClusterSrp | null;
@@ -74,6 +74,9 @@ export function placeData(a: PlaceAnswer): PlaceData {
     households: a.households,
     householdsNote: sourceNote(a.householdsSource),
     roles: Object.fromEntries(Object.entries(people).map(([role, names]) => [role, [...names.values()]])),
+    holders: a.roles.flatMap(r => r.holders.map(h => ({
+      role: r.role.toLowerCase() as PlaceRole, at: r.heldAt.id, roleId: h.roleId, id: h.person.id, name: individualDisplayName(h.person), inSrp: h.person.inSrp,
+    }))),
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
     srp: srp && {

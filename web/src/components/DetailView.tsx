@@ -700,7 +700,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <WorkerListModal
           title="Accompanying"
           role="accompanier"
-          nucleus={row.nucleus}
+          at={row.nucleus}
           workers={accompanierNames}
           onChange={workers => { setAccompanierNames(workers); setPeopleRefresh(n => n + 1); refreshCounts(); }}
           onClose={() => setShowAccompaniersModal(false)}
@@ -711,7 +711,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <WorkerListModal
           title="Helping Others"
           role="protagonist"
-          nucleus={row.nucleus}
+          at={row.nucleus}
           workers={protagonistNames}
           importWorkers={accompanierNames}
           onChange={workers => { setProtagonistNames(workers); setPeopleRefresh(n => n + 1); refreshCounts(); }}
@@ -723,7 +723,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <WorkerListModal
           title="ABm Assistant"
           role="abm-assistant"
-          nucleus={row.nucleus}
+          at={row.nucleus}
           workers={abmAssistantNames}
           onChange={workers => { setAbmAssistantNames(workers); setPeopleRefresh(n => n + 1); refreshCounts(); }}
           onClose={() => setShowAbmAssistantModal(false)}
@@ -734,7 +734,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <WorkerListModal
           title="Contact"
           role="contact"
-          nucleus={row.nucleus}
+          at={row.nucleus}
           workers={contactNames}
           single
           onChange={workers => { setContactNames(workers); setPeopleRefresh(n => n + 1); refreshCounts(); }}
@@ -746,7 +746,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <WorkerListModal
           title="Promoters"
           role="promoter"
-          nucleus={row.nucleus}
+          at={row.nucleus}
           workers={promoterNames}
           onChange={workers => { setPromoterNames(workers); setPeopleRefresh(n => n + 1); refreshCounts(); }}
           onClose={() => setShowPromotersModal(false)}

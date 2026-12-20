@@ -7,6 +7,7 @@ import { createSaveGate, isSearchPending } from '@/lib/saveGate';
 import { workersWriteBody } from '@/lib/savePayloads';
 import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
+import type { OwnerShown } from '@/lib/participation';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import Modal from './Modal';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
@@ -14,7 +15,12 @@ import PersonChoice, { type ChoiceFields } from './PersonChoice';
 interface Props {
   title: string;
   role: string;
-  nucleus: string;
+  // A nucleus's name, or the place whose people are offered (#496).
+  at: string | OwnerShown;
+  // Shown under the title; the nucleus or place when left out.
+  where?: string;
+  // Saves the new list another way than as a nucleus's role, and answers with it as it now is. Without an order.
+  save?: (personIds: string[], before: Worker[]) => Promise<Worker[]>;
   workers: Worker[];
   importWorkers?: Worker[];
   // Single-valued role (e.g. contact): picking or creating someone replaces
@@ -48,7 +54,10 @@ function iconBtn(onClick: () => void, title: string, color: string, children: Re
 // updateNucleusWorkers takes the full ordered list each call (2026-09-13, confirmed
 // with the user: the old batch-everything design was a spreadsheet-write limitation,
 // not a real UX requirement).
-export default function WorkerListModal({ title, role, nucleus, workers, importWorkers, single, onChange, onClose }: Props) {
+export default function WorkerListModal({ title, role, at, where, save, workers, importWorkers, single, onChange, onClose }: Props) {
+  const owner: OwnerShown = typeof at === 'string' ? { nucleus: at } : at;
+  const nucleus = 'nucleus' in owner ? owner.nucleus : null;
+  const ordered = !single && !save;
   const [list, setList] = useState<Worker[]>(workers);
   const [input, setInput] = useState('');
   // place: the person's Cluster › Locality › Setting path, since names repeat across localities.
@@ -74,7 +83,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
   // input's onChange (handleInputChange below), not in an effect -- a useEffect body
   // should react to committed state, not synchronously set more state on
   // every render (react-hooks/set-state-in-effect).
-  useDebouncedSearch<Worker & ChoiceFields>(input, nucleus, {
+  useDebouncedSearch<Worker & ChoiceFields>(input, owner, {
     start: () => setSearching(true),
     found: (people, more) => { setSuggestions(people); setMore(more); setHighlighted(0); },
     failed: setError,
@@ -103,10 +112,10 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
       // A single-person role (contact) means "the contact is now X": authoritative for people hidden here
       // too, so a hidden former contact loses the role instead of staying alongside X. Lists keep the
       // default, which never drops hidden holders the modal can't see (cluster-notebook, 2026-11-23).
-      const res = await sendJson('/api/workers', 'POST', workersWriteBody(nucleus, role, personIds, !!single));
-      const data = await readJsonStrict(res, 'Save failed');
-      setList(data.workers);
-      onChange(data.workers);
+      const saved = save ? await save(personIds, list)
+        : (await readJsonStrict(await sendJson('/api/workers', 'POST', workersWriteBody(nucleus ?? '', role, personIds, !!single)), 'Save failed')).workers;
+      setList(saved);
+      onChange(saved);
       return true;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : String(e));
@@ -125,7 +134,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
 
   // Someone not found (Q195): the one Add person form, with what was typed and this nucleus; then into the list. If
   // that save fails they stay picked (their name in the box, them the one suggestion), so a retry adds them, never twice.
-  const addCluster = useAddCluster({ nucleus });
+  const addCluster = useAddCluster('nucleus' in owner ? { nucleus: owner.nucleus } : { cluster: owner.cluster });
   const [adding, setAdding] = useState<string | null>(null);
   async function addPicked(p: Picked) {
     setAdding(null);
@@ -200,7 +209,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
         <div style={{ fontWeight: 700, fontSize: 15, color: '#2d3748' }}>{title}</div>
         <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#718096', lineHeight: 1, padding: 0 }}>×</button>
       </div>
-      <div style={{ fontSize: 12, color: '#718096', marginBottom: 16 }}>{nucleus}</div>
+      <div style={{ fontSize: 12, color: '#718096', marginBottom: 16 }}>{where ?? ('nucleus' in owner ? owner.nucleus : owner.name)}</div>
 
       {importWorkers && importWorkers.length > 0 && (
         <button
@@ -221,7 +230,7 @@ export default function WorkerListModal({ title, role, nucleus, workers, importW
         )}
         {list.map((worker, i) => (
           <div key={worker.id} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid #f0f0f0' }}>
-            {!single && (
+            {ordered && (
               <>
                 <button onClick={() => moveUp(i)} disabled={i === 0 || saving}
                   style={{ background: 'none', border: 'none', cursor: i === 0 || saving ? 'not-allowed' : 'pointer', opacity: saving && i !== 0 ? 0.4 : 1, color: i === 0 ? '#cbd5e0' : '#718096', fontSize: 12, padding: '2px 4px' }}>↑</button>

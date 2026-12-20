@@ -1477,3 +1477,8 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   - `people`: `nucleus` is where they live, else a nucleus of the place where they hold a role, else null. `canOpenDetails` says whether `personDetails` (without a nucleus) answers for them: never for an ABM or ABM-Assistant, for some people only for an LSA. Rows without it aren't tappable.
   - `families`: a matching family comes with every member the caller may read; `size` can be larger. People in no household aren't listed. `openableMemberIds` (their #545) are the members that can be opened, by the same rule as `canOpenDetails`.
   - `activities(side, finished)`: running or finished, newest start first; doesn't follow `registered`. With no `nucleusId` it has no nucleus, and `placeName` is where SRP holds it.
+
+## Giving the ABM and ABM Assistant on a place's page (#496)
+
+- `Place.roles` says where each is held (`heldAt`) and each holder's `roleId`, for `endRole`. `assignableRolesAt(entityId)` says what the user may give: the role "ABM" is asked of, and given at, the cluster, from a locality's page too; "abm-assistant" at the place itself.
+- People are searched with `place(id: cluster).people(search:)`, since an ABM or assistant often lives elsewhere in the cluster.
