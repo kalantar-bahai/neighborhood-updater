@@ -141,6 +141,8 @@ export interface InitialData {
   clusterNames: string[];
   // Clusters where the user may add a person (Add person; createableEntityTypes has "individual").
   personClusterNames: string[];
+  // Clusters and localities whose page the user may open (#495).
+  openablePlaces: import('@/lib/homePlaces').OpenablePlace[];
   // True when the user may open /admin (adminClusters is non-empty).
   isAdmin: boolean;
 }

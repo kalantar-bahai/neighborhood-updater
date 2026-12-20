@@ -5,6 +5,7 @@ import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
 import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow, viewKey, type Shown } from '@/lib/nucleusUrl';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
+import { opensOneNucleus } from '@/lib/homePlaces';
 import { readViewState, writeViewState } from '@/lib/viewState';
 import Picker from './Picker';
 import DetailView from './DetailView';
@@ -123,7 +124,7 @@ export default function AppClient() {
           setUrlNote("That nucleus wasn't found. It may have been removed, or you may not have access to it.");
           window.history.replaceState(null, '', nucleusHref(null));
         }
-        if (data.rows.length === 1) { setAddress(data.rows[0].nucleus, data.rows, 'replace'); loadNucleus(data.rows[0].nucleus); }
+        if (opensOneNucleus(data.rows.length, data.openablePlaces.length)) { setAddress(data.rows[0].nucleus, data.rows, 'replace'); loadNucleus(data.rows[0].nucleus); }
       })
       .catch(() => setError('Failed to load. Please refresh.'));
   }
@@ -448,6 +449,8 @@ export default function AppClient() {
         rows={initialData.rows}
         email={initialData.email}
         onSelect={(name) => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
+        places={initialData.openablePlaces}
+        onOpenPlace={openPlace}
         openState={{ open: openByView[''] ?? {}, onOpenChange: (key, open) => setOpen('', key, open) }}
         onAdd={canCreateNucleus ? () => setCreating({}) : undefined}
         personClusters={initialData.personClusterNames ?? []}

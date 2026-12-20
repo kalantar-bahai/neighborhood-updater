@@ -1,3 +1,4 @@
+import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData } from '../place';
 import type { PlaceCountRow } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
@@ -28,4 +29,9 @@ export async function getPlaceCounts(id: string): Promise<PlaceCountRow[] | null
       educationalFacilitators helpingOthers accompanying }
   } }`, { id });
   return data.place && data.place.counts;
+}
+
+// The clusters and localities whose page the caller may open: clusters first, then localities, each by name.
+export async function getOpenablePlaces(): Promise<OpenablePlace[]> {
+  return (await request<{ openablePlaces: OpenablePlace[] }>('query OpenablePlaces { openablePlaces { id name type cluster { id name } } }', {})).openablePlaces;
 }

@@ -134,6 +134,19 @@ describe('initial-data GET', () => {
     expect(res.status).toBe(401);
     expect(cn.getAllNuclei).not.toHaveBeenCalled();
   });
+
+  // An LSA whose locality has no nucleus yet (#495) still gets Home, for the locality's page.
+  it('refuses someone with nothing to open or create, and lets in someone with only a place', async () => {
+    vi.mocked(cn.getAllNuclei).mockResolvedValue([]);
+    vi.mocked(cn.getClusters).mockResolvedValue([]);
+    vi.mocked(cn.getOpenablePlaces).mockResolvedValueOnce([]);
+    expect((await initialData.GET()).status).toBe(403);
+    const place = { id: 'l1', name: 'Sampleton', type: 'LOCALITY' as const, cluster: { id: 'c1', name: 'NC-1 Example' } };
+    vi.mocked(cn.getOpenablePlaces).mockResolvedValueOnce([place]);
+    const res = await initialData.GET();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ rows: [], openablePlaces: [place] });
+  });
 });
 
 describe('nucleus POST identity fields', () => {
