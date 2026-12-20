@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clusterNameParts, figureTyped, nucleiLabel, placeIdentity, placeTotal, showsTotals, srpCardTitle, srpReadLine, type PlaceData } from './place';
+import { clusterNameParts, figureTyped, hiddenMembersQuestion, nucleiLabel, placeIdentity, placePatch, placeTotal, showsTotals, srpCardTitle, srpReadLine, type PlaceData } from './place';
 
 const locality: PlaceData = {
   id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
@@ -12,13 +12,32 @@ const shown = (p: PlaceData) => Object.fromEntries(placeIdentity(p).map(f => [f.
 describe('placeIdentity', () => {
   it('is the locality, its cluster and role holders', () => {
     expect(shown(locality)).toEqual({
-      Locality: 'Sampleton', Cluster: 'NC-1 Example', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
+      Locality: 'Sampleton', Cluster: 'NC-1 Example', Organization: '', 'Contact Email': '', 'Contact Phone': '', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
     });
   });
   it('gives a cluster its code, grouping and cluster roles', () => {
     expect(shown(cluster)).toEqual({
       Cluster: 'Example', 'Cluster Code': 'NC-1', Grouping: 'North Carolina', ABM: '', 'ABM Assistant': '', CSO: 'Dee Example', CIC: '', ATC: '',
     });
+  });
+});
+
+describe('a locality’s organization and contact (#519)', () => {
+  it('are in its Identity, and not in a cluster’s', () => {
+    expect(shown({ ...locality, organization: 'REGISTERED_GROUP', contactPhone: '555-0142' })).toMatchObject({ Organization: 'Registered group', 'Contact Phone': '555-0142' });
+    expect(placeIdentity(cluster).some(f => f.edit)).toBe(false);
+  });
+  it('are sent as one change each, trimmed, blank meaning cleared; anything else is refused', () => {
+    expect(placePatch({ id: 'l1', organization: 'NONE' })?.patch).toEqual({ organization: 'NONE' });
+    expect(placePatch({ id: 'l1', organization: null })?.patch).toEqual({ organization: null });
+    expect(placePatch({ id: 'l1', contactEmail: ' lsa@example.org ' })?.patch).toEqual({ contactEmail: 'lsa@example.org' });
+    expect(placePatch({ id: 'l1', contactPhone: ' ' })?.patch).toEqual({ contactPhone: null });
+    for (const bad of [{ organization: 'CLUB' }, { organization: '' }, { contactEmail: 5 }, { contactPhone: {} }]) expect(placePatch({ id: 'l1', ...bad })).toBeNull();
+  });
+  it('asks first when the Assembly’s card would be hidden with members in it', () => {
+    expect([hiddenMembersQuestion('ASSEMBLY', 3), hiddenMembersQuestion('NONE', 0)]).toEqual([null, null]);
+    expect(hiddenMembersQuestion('NONE', 1)).toBe("The Assembly's 1 member stays recorded and keeps their access while its card is hidden. Continue?");
+    expect(hiddenMembersQuestion(null, 9)).toContain('9 members stay recorded and keep their access');
   });
 });
 

@@ -42,5 +42,10 @@ describe('placeData', () => {
     expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
       .toEqual({ 'Local Fund': 'Yes', 'Home visits': '', 'Homes visited': '25' });
   });
+  it('marks an organization or contact that is SRP’s, and not one entered here', () => {
+    const p = placeData({ ...locality, organization: 'ASSEMBLY', organizationSource: 'SRP', contactEmail: 'lsa@example.org', contactEmailSource: 'ENTERED', contactPhone: null, contactPhoneSource: null, canEditContact: true });
+    expect([p.organization, p.organizationNote?.text, p.contactEmail, p.contactEmailNote, p.contactPhone, p.contactPhoneNote]).toEqual(['ASSEMBLY', 'From SRP', 'lsa@example.org', null, null, null]);
+    expect([p.canEditOrganization, p.canEditContact]).toEqual([false, true]);
+  });
   it('has no SRP part until SRP has been read for the place', () => { expect(placeData(locality).srp).toBeNull(); });
 });

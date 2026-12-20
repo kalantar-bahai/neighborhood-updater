@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { figureTyped, placeTotal, type PlaceData, type PlacePatch, type PlaceTotalKey } from '@/lib/place';
-import { Field } from '../detail/fields';
+import { figureTyped, hiddenMembersQuestion, ORGANIZATIONS, organizationLabel, placeTotal, type Organization, type PlaceData, type PlacePatch, type PlaceTotalKey } from '@/lib/place';
+import { Field, SelectField, SourceNoteLine } from '../detail/fields';
+import { Links } from '../people/Shown';
+import { MUTED } from './PlaceList';
 
 // A place's own fields (#496), each saved on leaving it. Only that field is sent, and only that field is taken from the
 // answer, so a slow answer never undoes an edit made to another one meanwhile.
@@ -12,15 +14,18 @@ function useSave(id: string, shown: string, saved: (p: PlaceData) => void) {
   // What is typed and not saved yet; null shows what is saved.
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState('');
-  async function save(patch: PlacePatch) {
+  // sent: what was typed or chosen; whether it was saved.
+  async function save(patch: PlacePatch, sent: string | null = typed): Promise<boolean> {
     setError('');
     try {
       const { place } = await readJson(await sendJson('/api/place', 'PATCH', { id, ...patch }), "Couldn't save that change.") as { place: PlaceData };
       saved(place);
       // Something typed since stays.
-      setTyped(now => (now === typed ? null : now));
+      setTyped(now => (now === sent ? null : now));
+      return true;
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Couldn't save that change.");
+      return false;
     }
   }
   return { value: typed ?? shown, typed, setTyped, error, setError, save };
@@ -41,6 +46,55 @@ export function PlaceTotal({ place, field, label, onSaved }: { place: PlaceData;
   return (
     <div>
       <Field label={label} value={f.value} note={f.typed === null ? note : null} onChange={f.setTyped} onBlur={leave} />
+      {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
+    </div>
+  );
+}
+
+// A locality's organization, changed at once; a refused choice goes back to what is saved.
+export function PlaceOrganization({ place, label, onSaved }: { place: PlaceData; label: string; onSaved: Saved }) {
+  const f = useSave(place.id, place.organization ?? '', p => onSaved({ organization: p.organization, organizationNote: p.organizationNote }));
+  const note = f.typed === null ? place.organizationNote : null;
+  if (!place.canEditOrganization) return <Field label={label} value={organizationLabel(place.organization)} note={note} readonly />;
+  async function choose(next: string) {
+    const organization = (next || null) as Organization | null;
+    const question = hiddenMembersQuestion(organization, place.assembly?.members.length ?? 0);
+    if (question && !window.confirm(question)) return;
+    f.setTyped(next);
+    if (!await f.save({ organization }, next)) f.setTyped(now => (now === next ? null : now));
+  }
+  return (
+    <div>
+      <SelectField label={label} value={f.value} options={['', ...ORGANIZATIONS.map(([key]) => key)]} optionLabel={o => organizationLabel(o) || '—'} onChange={next => void choose(next)} />
+      <SourceNoteLine note={note} />
+      {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
+    </div>
+  );
+}
+
+// A locality's contact email or phone: a box where the user may change it, a link for others.
+export function PlaceContact({ place, field, label, onSaved }: { place: PlaceData; field: 'contactEmail' | 'contactPhone'; label: string; onSaved: Saved }) {
+  const email = field === 'contactEmail';
+  const value = place[field] ?? '';
+  const note = email ? place.contactEmailNote : place.contactPhoneNote;
+  const f = useSave(place.id, value, p => onSaved(email ? { contactEmail: p.contactEmail, contactEmailNote: p.contactEmailNote } : { contactPhone: p.contactPhone, contactPhoneNote: p.contactPhoneNote }));
+  if (!place.canEditContact) return (
+    <div className="field">
+      <label>{label}</label>
+      <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{value ? <Links values={[value]} kind={email ? 'mailto' : 'tel'} /> : <span style={MUTED}>Not recorded</span>}</div>
+      <SourceNoteLine note={note} />
+    </div>
+  );
+  function leave() {
+    if (f.typed === null) return;
+    const next = f.typed.trim();
+    // Back to what is saved: nothing to send, and the last refusal goes.
+    if (next === value) { f.setTyped(null); f.setError(''); return; }
+    void f.save({ [field]: next || null });
+  }
+  return (
+    <div>
+      <Field label={label} type={email ? 'email' : 'tel'} value={f.value} note={f.typed === null ? note : null} onChange={f.setTyped} onBlur={leave} />
       {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
     </div>
   );

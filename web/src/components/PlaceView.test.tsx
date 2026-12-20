@@ -9,7 +9,7 @@ import PlaceView from './PlaceView';
 const place: PlaceData = {
   id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
   population: 61960, populationNote: null, households: 25123, householdsNote: null, roles: {}, nucleusIds: [], localities: [], srp: null,
-  assembly: { email: null, phone: null, members: [], canEdit: false }, canEditFields: true, narrative: null,
+  organization: 'ASSEMBLY', assembly: { members: [], canEdit: false }, canEditFields: true, narrative: null,
 };
 const ALL: PlaceShow = { side: 'EVERYONE', registered: 'ALL' };
 const html = (show: PlaceShow = ALL, open: Record<string, boolean> = {}, p: Partial<PlaceData> = {}) => renderToStaticMarkup(
@@ -42,6 +42,20 @@ describe('a place’s page, as a nucleus’s', () => {
   });
   it.each<PlaceShow>([{ side: 'EVERYONE', registered: 'REGISTERED' }, { side: 'NOT_IN_NUCLEUS', registered: 'ALL' }])('shows neither beside part of the people: %o', show => {
     expect(html(show, { overview: true, identity: true })).not.toMatch(/Total (Population|Households)|Residing|61,960|25,123/);
+  });
+  it('shows the Assembly card only for an Assembly', () => {
+    for (const organization of ['REGISTERED_GROUP', 'NONE', null] as const) expect(cards(html(ALL, {}, { organization })).map(c => c.title)).not.toContain('Assembly');
+  });
+  it('has the organization and contact in Identity: each changed by those who may, shown to others', () => {
+    const identity = (p: Partial<PlaceData>) => body(html(ALL, { identity: true, assembly: true }, { contactEmail: 'lsa@example.org', contactEmailNote: { text: 'From SRP', title: 'From SRP' }, ...p }), 'Identity');
+    expect(identity({})).toContain('<a href="mailto:lsa@example.org"');
+    expect(identity({})).toContain('From SRP');
+    expect(identity({})).toContain('Not recorded');
+    expect(identity({})).not.toMatch(/<select|type="email"/);
+    // An Assembly's member: the contact, not the organization.
+    expect(identity({ canEditContact: true })).toMatch(/<input type="email"[^>]*value="lsa@example.org"/);
+    expect(identity({ canEditContact: true })).not.toContain('<select');
+    expect(identity({ canEditOrganization: true })).toMatch(/<option value="">—<\/option><option value="ASSEMBLY" selected="">Assembly<\/option><option value="REGISTERED_GROUP">Registered group<\/option><option value="NONE">None<\/option>/);
   });
   it('lets only those who may edit the two', () => {
     const total = (h: string) => /Total Households<\/label>.*?<input[^>]*>/.exec(h)![0];

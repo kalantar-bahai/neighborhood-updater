@@ -22,7 +22,7 @@ import { usePlaceRoles } from './place/PlaceRoles';
 import { averageText } from '@/lib/participation';
 import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
-import { PlaceNarrative, PlaceTotal } from './place/PlaceEdit';
+import { PlaceContact, PlaceNarrative, PlaceOrganization, PlaceTotal } from './place/PlaceEdit';
 import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
@@ -106,12 +106,14 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         {card('identity', 'Identity', (
           <div className="field-grid-4">
             {placeIdentity(place).map(f => (
-              <Field key={f.label} label={f.label} value={f.value} readonly
+              f.edit === 'organization' ? <PlaceOrganization key={f.label} place={place} label={f.label} onSaved={onSaved} />
+              : f.edit ? <PlaceContact key={f.label} place={place} field={f.edit} label={f.label} onSaved={onSaved} />
+              : <Field key={f.label} label={f.label} value={f.value} readonly
                 onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
         ))}
-        {everyone && assembly && card('assembly', 'Assembly', (
+        {everyone && assembly && place.organization === 'ASSEMBLY' && card('assembly', 'Assembly', (
           <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) onSaved({ assembly: a }); else window.location.assign('/'); }} onOpenPerson={setPerson} />
         ))}
         {/* About the whole place, so not shown beside only part of its people. */}

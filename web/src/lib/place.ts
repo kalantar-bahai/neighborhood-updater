@@ -32,6 +32,16 @@ export type PlaceData = {
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
+  // A locality's only (#519). A value of SRP's shows, with its note, until ours is entered.
+  organization?: Organization | null;
+  organizationNote?: SourceNote | null;
+  contactEmail?: string | null;
+  contactEmailNote?: SourceNote | null;
+  contactPhone?: string | null;
+  contactPhoneNote?: SourceNote | null;
+  // cluster-notebook's own rules, apart: an Assembly's member changes the contact but not the organization.
+  canEditOrganization?: boolean;
+  canEditContact?: boolean;
   // A locality's Assembly (#496); null or left out for a cluster.
   assembly?: Assembly | null;
   // Whether the user may add and record gatherings here (#496): cluster-notebook's own rule.
@@ -43,10 +53,27 @@ export type PlaceData = {
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };
 
-type IdentityField = { label: string; value: string; role?: PlaceRole };
+// What a locality is organized as (#519). Null until chosen here or given by SRP.
+export type Organization = 'ASSEMBLY' | 'REGISTERED_GROUP' | 'NONE';
+export const ORGANIZATIONS: [Organization, string][] = [['ASSEMBLY', 'Assembly'], ['REGISTERED_GROUP', 'Registered group'], ['NONE', 'None']];
+export function organizationLabel(o: string | null | undefined): string { return ORGANIZATIONS.find(([key]) => key === o)?.[1] ?? ''; }
 
-// The fields a place's page edits (#496): ours only, never sent to SRP. Left out is unchanged; null clears.
-export type PlacePatch = { population?: number | null; households?: number | null; narrative?: string | null };
+// Asked before saving an organization that hides the Assembly card while it has members; null when there is nothing to say.
+export function hiddenMembersQuestion(next: Organization | null, members: number): string | null {
+  if (next === 'ASSEMBLY' || members === 0) return null;
+  return `The Assembly's ${members === 1 ? '1 member stays recorded and keeps' : `${members} members stay recorded and keep`} their access while its card is hidden. Continue?`;
+}
+
+// The fields a locality's Identity card edits.
+export type IdentityEdit = 'organization' | 'contactEmail' | 'contactPhone';
+type IdentityField = { label: string; value: string; role?: PlaceRole; edit?: IdentityEdit };
+
+// The fields a place's page edits (#496, #519): ours only, never sent to SRP. Left out is unchanged; null clears ours, and
+// SRP's value, if any, shows again.
+export type PlacePatch = {
+  population?: number | null; households?: number | null; narrative?: string | null;
+  organization?: Organization | null; contactEmail?: string | null; contactPhone?: string | null;
+};
 
 // Null for anything that isn't clearly an edit.
 export function placePatch(body: unknown): { id: string; patch: PlacePatch } | null {
@@ -62,6 +89,17 @@ export function placePatch(body: unknown): { id: string; patch: PlacePatch } | n
   if (b.narrative !== undefined) {
     if (b.narrative !== null && typeof b.narrative !== 'string') return null;
     patch.narrative = b.narrative;
+  }
+  if (b.organization !== undefined) {
+    const known = ORGANIZATIONS.find(([key]) => key === b.organization)?.[0];
+    if (b.organization !== null && !known) return null;
+    patch.organization = known ?? null;
+  }
+  for (const key of ['contactEmail', 'contactPhone'] as const) {
+    const value = b[key];
+    if (value === undefined) continue;
+    if (value !== null && typeof value !== 'string') return null;
+    patch[key] = value?.trim() || null;
   }
   return Object.keys(patch).length ? { id: b.id, patch } : null;
 }
@@ -84,7 +122,6 @@ export function clusterNameParts(name: string): { code: string; name: string } {
 const ROLE_LABELS: [PlaceRole, string][] = [['abm', 'ABM'], ['abm-assistant', 'ABM Assistant'], ['cso', 'CSO'], ['cic', 'CIC'], ['atc', 'ATC']];
 const CLUSTER_ONLY: PlaceRole[] = ['cso', 'cic', 'atc'];
 
-// The Identity card's fields, in order.
 // The whole place's own figures, so shown only with everyone in it, not beside part of its people (#518).
 export type PlaceTotalKey = 'population' | 'households';
 export function showsTotals(show: PlaceShow): boolean { return show.side === 'EVERYONE' && show.registered === 'ALL'; }
@@ -92,13 +129,19 @@ export function placeTotal(p: PlaceData, key: PlaceTotalKey): { value: string; n
   return { value: figure(p[key]), note: key === 'population' ? p.populationNote : p.householdsNote };
 }
 
+// The Identity card's fields, in order.
 export function placeIdentity(p: PlaceData): IdentityField[] {
   const isCluster = p.type === 'CLUSTER';
   const parts = clusterNameParts(p.name);
   return [
     ...(isCluster
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
-      : [{ label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name }]),
+      : [
+        { label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name },
+        { label: 'Organization', value: organizationLabel(p.organization), edit: 'organization' as const },
+        { label: 'Contact Email', value: p.contactEmail ?? '', edit: 'contactEmail' as const },
+        { label: 'Contact Phone', value: p.contactPhone ?? '', edit: 'contactPhone' as const },
+      ]),
     ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, role, value: (p.roles[role] ?? []).join(', ') })),
   ];
 }

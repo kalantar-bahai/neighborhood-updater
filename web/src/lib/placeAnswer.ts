@@ -2,8 +2,8 @@ import { assemblyData, type AssemblyAnswer } from './assembly';
 import type { PersonName } from './clusterNotebook/types';
 import { formatDate } from './people';
 import { individualDisplayName } from './personName';
-import type { PlaceData, PlaceFact, PlaceRole } from './place';
-import { sourceNote } from './sourceNote';
+import type { Organization, PlaceData, PlaceFact, PlaceRole } from './place';
+import { FROM_SRP, sourceNote } from './sourceNote';
 
 // cluster-notebook's place and its SRP values, as /api/place gives them to the page. Confirmed with cluster-notebook
 // 2026-12-19: every SRP value but readAt can be null (SRP gave nothing), and shows empty.
@@ -22,6 +22,7 @@ type ClusterSrp = {
 };
 type LocalitySrp = { hasLocalFund: boolean | null; conductsHomeVisits: boolean | null; homesVisited: number | null; comments: string | null; readAt: string };
 
+type ValueSource = 'ENTERED' | 'SRP' | null;
 export type PlaceAnswer = {
   id: string; name: string; type: 'CLUSTER' | 'LOCALITY';
   cluster: { id: string; name: string };
@@ -33,6 +34,11 @@ export type PlaceAnswer = {
   roles: { role: string; heldAt: { id: string }; holders: { roleId: string; person: PersonName & { inSrp: boolean } }[] }[];
   nuclei: { id: string }[];
   localities: { id: string; name: string; nucleiCount: number }[];
+  // A locality's; null or false for a cluster. The value is the one to show, ours or else SRP's, and the source says which.
+  organization?: Organization | null; organizationSource?: ValueSource;
+  contactEmail?: string | null; contactEmailSource?: ValueSource;
+  contactPhone?: string | null; contactPhoneSource?: ValueSource;
+  canEditOrganization?: boolean; canEditContact?: boolean;
   // Null for a cluster.
   assembly?: AssemblyAnswer | null;
   canEditSpaces?: boolean;
@@ -42,6 +48,7 @@ export type PlaceAnswer = {
   localitySrp: LocalitySrp | null;
 };
 
+const srpNote = (s: ValueSource | undefined) => (s === 'SRP' ? FROM_SRP : null);
 const yesNo = (b: boolean | null) => (b === null ? '' : b ? 'Yes' : 'No');
 const figure = (n: number | null) => (n === null ? '' : n.toLocaleString('en-US'));
 const date = (d: string | null) => (d ? formatDate(d) : '');
@@ -76,7 +83,7 @@ export function placeData(a: PlaceAnswer): PlaceData {
   return {
     id: a.id, type: a.type, name: a.name, cluster: { id: a.cluster.id, name: a.cluster.name }, grouping: a.groupOfClusters,
     population: a.population ?? srpPopulation,
-    populationNote: fromSrp ? { text: 'From SRP', title: 'From SRP' } : sourceNote(a.populationSource),
+    populationNote: fromSrp ? FROM_SRP : sourceNote(a.populationSource),
     households: a.households,
     householdsNote: sourceNote(a.householdsSource),
     roles: Object.fromEntries(Object.entries(people).map(([role, names]) => [role, [...names.values()]])),
@@ -85,6 +92,10 @@ export function placeData(a: PlaceAnswer): PlaceData {
     }))),
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
+    organization: a.organization ?? null, organizationNote: srpNote(a.organizationSource),
+    contactEmail: a.contactEmail ?? null, contactEmailNote: srpNote(a.contactEmailSource),
+    contactPhone: a.contactPhone ?? null, contactPhoneNote: srpNote(a.contactPhoneSource),
+    canEditOrganization: a.canEditOrganization === true, canEditContact: a.canEditContact === true,
     assembly: a.assembly ? assemblyData(a.assembly) : null,
     canEditSpaces: a.canEditSpaces === true,
     canEditFields: a.canEditFields === true,
