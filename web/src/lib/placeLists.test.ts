@@ -30,9 +30,9 @@ describe('the rows', () => {
   });
   it('a family: the contact marked, and how many the user can’t see', () => {
     const ana = { ...name('1', 'Ana', 'Example'), inSrp: true }, bo = { ...name('2', 'Bo', 'Example'), inSrp: false };
-    const f: PlaceFamilyAnswer = { id: 'h1', contact: ana, members: [ana, bo], size: 4, address: ' ', nucleus: null };
+    const f: PlaceFamilyAnswer = { id: 'h1', contact: ana, members: [ana, bo], size: 4, address: ' ', nucleus: null, openableMemberIds: ['2'] };
     expect(familyRow(f)).toEqual({ id: 'h1', title: 'Example household', address: null, size: 4, hidden: 2, nucleus: null, members: [
-      { id: '1', name: 'Ana Example', inSrp: true, isContact: true, canOpen: false }, { id: '2', name: 'Bo Example', inSrp: false, isContact: false, canOpen: false }] });
+      { id: '1', name: 'Ana Example', inSrp: true, isContact: true, canOpen: false }, { id: '2', name: 'Bo Example', inSrp: false, isContact: false, canOpen: true }] });
   });
   it('an activity: its line, and its nucleus or that it has none', () => {
     const a: PlaceActivityAnswer = {
