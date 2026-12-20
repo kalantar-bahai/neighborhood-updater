@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { figureTyped, hiddenMembersQuestion, ORGANIZATIONS, organizationLabel, placeTotal, type Organization, type PlaceData, type PlacePatch, type PlaceTotalKey } from '@/lib/place';
+import { contactSyncNote, sendsAgain } from '@/lib/contactSync';
+import { Note } from '../people/FieldNote';
 import { Field, SelectField, SourceNoteLine } from '../detail/fields';
 import { Links } from '../people/Shown';
 import { MUTED } from './PlaceList';
@@ -77,24 +79,31 @@ export function PlaceContact({ place, field, label, onSaved }: { place: PlaceDat
   const email = field === 'contactEmail';
   const value = place[field] ?? '';
   const note = email ? place.contactEmailNote : place.contactPhoneNote;
-  const f = useSave(place.id, value, p => onSaved(email ? { contactEmail: p.contactEmail, contactEmailNote: p.contactEmailNote } : { contactPhone: p.contactPhone, contactPhoneNote: p.contactPhoneNote }));
+  const sync = email ? place.contactEmailSync : place.contactPhoneSync;
+  const ours = !!value && !note;
+  const f = useSave(place.id, value, p => onSaved(email ? { contactEmail: p.contactEmail, contactEmailNote: p.contactEmailNote, contactEmailSync: p.contactEmailSync }
+    : { contactPhone: p.contactPhone, contactPhoneNote: p.contactPhoneNote, contactPhoneSync: p.contactPhoneSync }));
+  // Not beside something typed and not saved yet: it is about the saved value.
+  const state = f.typed === null && <Note id={`${field}-sync`} note={contactSyncNote(sync, { value: value || null, ours })} />;
   if (!place.canEditContact) return (
     <div className="field">
       <label>{label}</label>
       <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{value ? <Links values={[value]} kind={email ? 'mailto' : 'tel'} /> : <span style={MUTED}>Not recorded</span>}</div>
       <SourceNoteLine note={note} />
+      {state}
     </div>
   );
   function leave() {
     if (f.typed === null) return;
     const next = f.typed.trim();
     // Back to what is saved: nothing to send, and the last refusal goes.
-    if (next === value) { f.setTyped(null); f.setError(''); return; }
+    if (next === value && !sendsAgain(sync, ours)) { f.setTyped(null); f.setError(''); return; }
     void f.save({ [field]: next || null });
   }
   return (
     <div>
       <Field label={label} type={email ? 'email' : 'tel'} value={f.value} note={f.typed === null ? note : null} onChange={f.setTyped} onBlur={leave} />
+      {state}
       {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
     </div>
   );

@@ -257,7 +257,8 @@ export type PersonFieldSyncStatus = 'NOT_IN_SRP' | 'NOT_SENT_YET' | 'ON_ITS_WAY'
 // The latest state per field; a field sent cleanly has none. After a CONFLICT the field holds SRP's kept value.
 // Confirmed with cluster-notebook 2026-12-02 (their #188): definitionId is set on ITEM rows only.
 export interface PersonFieldSync { field: PersonField; definitionId?: string | null; status: PersonFieldSyncStatus; code: string | null; requestedAt: string }
-export type FieldNote = { tone: 'wait' | 'error'; text: string };
+// plain: said quietly, nothing is wrong.
+export type FieldNote = { tone: 'wait' | 'error' | 'plain'; text: string };
 
 const SEX_LABEL: Record<Sex, string> = { FEMALE: 'Female', MALE: 'Male' };
 const NOTHING = 'nothing recorded';
@@ -301,8 +302,9 @@ export function birthdateAgain(person: { id: string; placeSync: { code: string |
   return sync.some(s => s.code === 'BIRTHDATE_MISMATCH') || (move?.code === 'BIRTHDATE_MISMATCH' && move.birthdatePerson?.id === person.id);
 }
 
-// The note under a field. `srpHas` is srpText of the field, used for a conflict.
-export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | null): FieldNote | null {
+// The note under a field. `srpHas` is srpText of the field, used for a conflict. A locality's contact uses it too, with its
+// own refusals (lib/contactSync).
+export function fieldSyncNote(s: Pick<PersonFieldSync, 'status' | 'code'> | undefined, srpHas: string | null, refusals = FIELD_REFUSALS): FieldNote | null {
   if (!s) return null;
   switch (s.status) {
     case 'NOT_IN_SRP': return null;
@@ -313,7 +315,7 @@ export function fieldSyncNote(s: PersonFieldSync | undefined, srpHas: string | n
       return { tone: 'wait', text: 'On its way to SRP' };
     case 'HELD': return { tone: 'error', text: HELD_TEXT };
     case 'CONFLICT': return { tone: 'error', text: `SRP has: ${srpHas ?? NOTHING}. Your change was not sent.` };
-    case 'REFUSED': return { tone: 'error', text: FIELD_REFUSALS[s.code ?? ''] ?? 'SRP refused this change' };
+    case 'REFUSED': return { tone: 'error', text: refusals[s.code ?? ''] ?? 'SRP refused this change' };
     // Confirmed with cluster-notebook 2026-11-29: FAILED means the worker gave up; a new edit queues it again.
     // OUTCOME_UNKNOWN: it was sent but not confirmed; the next read from SRP shows what took.
     case 'FAILED':

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
 import { includedNucleiTitle, opensAtFirst } from '@/lib/cards';
+import { contactWaiting } from '@/lib/contactSync';
 import { nucleiLabel, placeIdentity, showsTotals, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
@@ -78,6 +79,25 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
     apiFetch(`/api/place?id=${encodeURIComponent(place.id)}`).then(r => readJson(r, '')).then(
       ({ place: now }: { place: PlaceData }) => onSaved({ assembly: now.assembly, roles: now.roles, holders: now.holders }), () => {});
   }
+  // While a contact is on its way to SRP, read again every 10 seconds until it changes, as a person's details are, for five
+  // minutes at most: SRP may be busy for longer (cluster-notebook, 2026-12-20). Only what
+  // is read here is taken. A read begun before a save is dropped: the save changes when it was asked for.
+  const contactRead = useEffectEvent((now: PlaceData) => onSaved({
+    contactEmail: now.contactEmail, contactEmailNote: now.contactEmailNote, contactEmailSync: now.contactEmailSync,
+    contactPhone: now.contactPhone, contactPhoneNote: now.contactPhoneNote, contactPhoneSync: now.contactPhoneSync, srp: now.srp,
+  }));
+  const waiting = contactWaiting(place);
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    let reads = 0;
+    const timer = setInterval(() => {
+      if (++reads >= 30) clearInterval(timer);
+      apiFetch(`/api/place?id=${encodeURIComponent(place.id)}`).then(r => readJson(r, '')).then(
+        ({ place: now }: { place: PlaceData }) => { if (live) contactRead(now); }, () => {});
+    }, 10_000);
+    return () => { live = false; clearInterval(timer); };
+  }, [waiting, place.id, place.contactEmailSync?.requestedAt, place.contactPhoneSync?.requestedAt]);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const totals = showsTotals(show);
   const countsNote = countsError

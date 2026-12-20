@@ -1,3 +1,4 @@
+import type { ContactSync } from './contactSync';
 import { assemblyData, type AssemblyAnswer } from './assembly';
 import type { PersonName } from './clusterNotebook/types';
 import { formatDate } from './people';
@@ -36,8 +37,8 @@ export type PlaceAnswer = {
   localities: { id: string; name: string; nucleiCount: number }[];
   // A locality's; null or false for a cluster. The value is the one to show, ours or else SRP's, and the source says which.
   organization?: Organization | null; organizationSource?: ValueSource;
-  contactEmail?: string | null; contactEmailSource?: ValueSource;
-  contactPhone?: string | null; contactPhoneSource?: ValueSource;
+  contactEmail?: string | null; contactEmailSource?: ValueSource; contactEmailSync?: ContactSync | null;
+  contactPhone?: string | null; contactPhoneSource?: ValueSource; contactPhoneSync?: ContactSync | null;
   canEditOrganization?: boolean; canEditContact?: boolean;
   // Null for a cluster.
   assembly?: AssemblyAnswer | null;
@@ -93,8 +94,8 @@ export function placeData(a: PlaceAnswer): PlaceData {
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
     organization: a.organization ?? null, organizationNote: srpNote(a.organizationSource),
-    contactEmail: a.contactEmail ?? null, contactEmailNote: srpNote(a.contactEmailSource),
-    contactPhone: a.contactPhone ?? null, contactPhoneNote: srpNote(a.contactPhoneSource),
+    contactEmail: a.contactEmail ?? null, contactEmailNote: srpNote(a.contactEmailSource), contactEmailSync: a.contactEmailSync ?? null,
+    contactPhone: a.contactPhone ?? null, contactPhoneNote: srpNote(a.contactPhoneSource), contactPhoneSync: a.contactPhoneSync ?? null,
     canEditOrganization: a.canEditOrganization === true, canEditContact: a.canEditContact === true,
     assembly: a.assembly ? assemblyData(a.assembly) : null,
     canEditSpaces: a.canEditSpaces === true,
