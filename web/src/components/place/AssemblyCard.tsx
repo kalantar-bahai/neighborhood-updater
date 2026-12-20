@@ -123,7 +123,7 @@ function MemberDialog({ person, placeName, assembly, send, onClose }: {
         })}
       </div>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, color: '#4a5568' }}>Other offices
-        <input value={own} disabled={busy} placeholder="Recording secretary, …" onChange={e => setOwn(e.target.value)} style={{ fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0' }} />
+        <input value={own} disabled={busy} placeholder="In the Assembly’s own words, …" onChange={e => setOwn(e.target.value)} style={{ fontSize: 16, padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e0' }} />
       </label>
       {error && <div role="alert" style={ERROR}>{error}</div>}
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

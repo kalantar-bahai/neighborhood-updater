@@ -1,6 +1,6 @@
 import type { PersonName } from './clusterNotebook/types';
 import { individualDisplayName } from './personName';
-import { fieldSyncNote } from './personEdit';
+import { FIELD_REFUSALS, fieldSyncNote } from './personEdit';
 import type { SrpDotInfo } from './srp';
 
 // A locality's Assembly (#496): its members with their offices. A member is whoever holds the
@@ -23,6 +23,9 @@ const NOT_SENT: Record<string, string> = {
   TAG_DIFFERS: 'SRP says something else for them. Edit them here to send this.',
 };
 
+// A person comment save's refusals, in words about a tag rather than an item.
+const REFUSALS = { ...FIELD_REFUSALS, COMMENTS_LAYOUT: "SRP's comment needs tidying in SRP before this can be sent" };
+
 // A member's dot (#535), the Identity card's colours (#532): green SRP has their tag, yellow on its way, red here only or not taken.
 export function assemblyDot(m: AssemblyMember): SrpDotInfo {
   const s = m.sync;
@@ -30,7 +33,7 @@ export function assemblyDot(m: AssemblyMember): SrpDotInfo {
   if (s.status === 'ON_ITS_WAY') return { color: 'amber', label: 'On its way to SRP' };
   if (s.status === 'NOT_SENT') return { color: 'red', label: NOT_SENT[s.code ?? ''] ?? 'Here only, not sent to SRP' };
   if (s.status === 'CONFLICT') return { color: 'red', label: 'SRP has a different Assembly tag for them. Your change was not sent.' };
-  return { color: 'red', label: fieldSyncNote({ status: s.status, code: s.code }, null)?.text ?? 'SRP refused this change' };
+  return { color: 'red', label: fieldSyncNote({ status: s.status, code: s.code }, null, REFUSALS)?.text ?? 'SRP refused this change' };
 }
 
 // Whether to read the page again until a member's tag arrives.
