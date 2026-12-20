@@ -18,7 +18,7 @@ function arcPoint(r: number, angle: number): [number, number] {
   return [ACX + r * Math.cos(angle), ACY + r * Math.sin(angle)];
 }
 
-export default function AlignedConcentricDiagram({ rings, residing }: { rings: AlignedRingContent[]; residing: AlignedLabel }) {
+export default function AlignedConcentricDiagram({ rings, residing }: { rings: AlignedRingContent[]; residing?: AlignedLabel }) {
   const cx = ACX, cy = ACY;
   const outerMid = (ARINGS[0].r + ARINGS[1].r) / 2;
   const [oLeftX, oLeftY] = arcPoint(outerMid, ALEFT);
@@ -31,11 +31,11 @@ export default function AlignedConcentricDiagram({ rings, residing }: { rings: A
       {/* Dashed vertical line through the inner 3 rings only; stops before the outer "In conversation" ring. */}
       <line x1={cx} y1={cy - ARINGS[1].r} x2={cx} y2={cy + ARINGS[1].r} stroke="white" strokeWidth={1.5} strokeDasharray="6 5" />
 
-      {/* Residing — outside all circles */}
-      <text x={cx} y={28} textAnchor="middle" fontSize={13} fontWeight={400} fill="#2d3748"
+      {/* Residing — outside all circles; a place's page has none (#494) */}
+      {residing && <text x={cx} y={28} textAnchor="middle" fontSize={13} fontWeight={400} fill="#2d3748"
         onClick={residing.onClick} style={residing.onClick ? { cursor: 'pointer' } : undefined}>
         <tspan fontWeight={700}>{formatValue(residing)}</tspan> {residing.label}
-      </text>
+      </text>}
 
       <defs>
         <path id="aligned-arc-outer" fill="none" d={`M ${oLeftX},${oLeftY} A ${outerMid},${outerMid} 0 0,1 ${oRightX},${oRightY}`} />

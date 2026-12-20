@@ -11,7 +11,7 @@ import type { AddChild } from './NucleusGroup';
 import { childTree } from '@/lib/children';
 import { SrpDot } from './SrpBadge';
 import { canRenameNucleus, pendingIdentityLocks, nextNameAfterRename, pushToSrpMode, srpDetailMessage, srpOutOfStepMessage } from '@/lib/srp';
-import type { AlignedLabel } from './ConcentricRainbow';
+import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
 import { groupCountsNote } from '@/lib/people';
 import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
@@ -23,7 +23,6 @@ import ChildNucleiCard from './detail/ChildNucleiCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
-import type { AlignedRingContent } from './detail/diagrams/AlignedConcentricDiagram';
 import FamiliesCard from './detail/FamiliesCard';
 import AppHeader from './AppHeader';
 import IdentityCard from './detail/IdentityCard';
@@ -260,12 +259,6 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
   // Clicking a diagram label edits that estimate's number (owner, 2026-11-23); it used to open the
   // role's name list, which stays on the Overview card's labels.
-  const ESTIMATE_LABELS: Record<EstimateKey, string> = {
-    totalPop: 'Total Population', inConversation: 'In Conversation', inCommunityActivities: 'Participating',
-    protagonists: 'Promoting', devotionalHosts: 'Hosting Devotional Gatherings',
-    inEducationalActivities: 'In Educational Activity', educationalFacilitators: 'Facilitating Educational Activity',
-    helpingOthers: 'Helping Others', accompanying: 'Accompanying',
-  };
   const [estimateEdit, setEstimateEdit] = useState<EstimateEdit | null>(null);
   // In "including" (#189) the circle shows the group's totals, read only: a tap says how to change a figure.
   const showTotals = including && groupTotals !== null;
@@ -489,45 +482,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // silently disagree with what the Overview card now shows for the exact same
   // concept. Clicking a label edits that number (2026-11-23); the role name lists open from the
   // Overview card's labels.
-  const diagramData = [
-    { label: 'Residing',      value: est('totalPop'), onClick: editEstimate('totalPop') },
-    { label: 'Connected',     value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') },
-    { label: 'Participating', value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
-    { label: 'Helping Others', value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
-    { label: 'Accompanying',  value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
-  ];
-
-  const alignedResiding = { label: 'Residing', value: est('totalPop'), onClick: editEstimate('totalPop') };
-  const alignedRings: AlignedRingContent[] = [
-    { single: { label: 'In conversation', value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') } },
-    {
-      right: { label: 'In core activity', value: est('inEducationalActivities'), named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
-      left:  { label: 'Participating',    value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
-    },
-    {
-      right: { label: 'Facilitating', value: est('educationalFacilitators'), named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
-      left:  { label: 'Promoting',    value: est('protagonists'), named: nc('protagonists'), onClick: editEstimate('protagonists') },
-    },
-    {
-      right: { label: 'Accompanying', value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
-      left:  { label: 'Helping Others', value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
-    },
-  ];
-
-  // Innermost -> outermost, same values as the Aligned diagram's rings. Hosting
-  // Devotional Meetings/Gatherings has a real mapping now (devotionalHosts,
-  // 2026-10-07) -- was always blank before, no field existed for it yet.
-  const rainbowLabels: AlignedLabel[] = [
-    { label: 'Accompanying',                           value: est('accompanying'), named: nc('accompanying'), onClick: editEstimate('accompanying') },
-    { label: 'Helping Others',                          value: est('helpingOthers'), named: nc('helpingOthers'), onClick: editEstimate('helpingOthers') },
-    { label: 'Facilitating Ed. Act.',                   value: est('educationalFacilitators'), named: nc('educationalFacilitators'), onClick: editEstimate('educationalFacilitators') },
-    { label: 'Participating in Ed. Act.',               value: est('inEducationalActivities'), named: nc('inEducationalActivities'), onClick: editEstimate('inEducationalActivities') },
-    { label: 'Hosting Devotional Meetings/Gatherings',  value: est('devotionalHosts'), named: nc('devotionalHosts'), onClick: editEstimate('devotionalHosts') },
-    { label: 'Protagonists/Promoting',                  value: est('protagonists'), named: nc('protagonists'), onClick: editEstimate('protagonists') },
-    { label: 'Participating',                           value: est('inCommunityActivities'), onClick: editEstimate('inCommunityActivities') },
-    { label: 'In Conversation',                         value: est('inConversation'), named: nc('inConversation'), onClick: editEstimate('inConversation') },
-    { label: 'Population/Residing',                     value: est('totalPop'), onClick: editEstimate('totalPop') },
-  ];
+  const { diagramData, alignedRings, alignedResiding, rainbowLabels } = ringFigures({ value: est, named: nc, onClick: editEstimate });
 
   // Three cases, confirmed with cluster-notebook 2026-10-04 -- null means no audit
   // row exists at all (predates audit logging, 2026-09-25: no date to show, not an
@@ -677,8 +632,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           diagramCardOpen={diagramCardOpen} setDiagramCardOpen={setDiagramCardOpen} diagramType={diagramType}
           setDiagramType={setDiagramType} diagramData={diagramData} alignedRings={alignedRings}
           alignedResiding={alignedResiding} rainbowLabels={rainbowLabels} groupNoteLine={groupNoteLine} totalsNote={circleNote}
-          estimateEdit={estimateEdit} setEstimateEdit={setEstimateEdit} saveEstimate={saveEstimate}
-          ESTIMATE_LABELS={ESTIMATE_LABELS}
+          editing={{ estimateEdit, setEstimateEdit, saveEstimate }}
         />
 
         {/* Keyed by the switch: changing it closes any open person or family, so nothing stays on a stale list (#189). */}

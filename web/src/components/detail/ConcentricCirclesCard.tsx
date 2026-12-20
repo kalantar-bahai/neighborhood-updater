@@ -3,30 +3,30 @@ import ConcentricRainbow, { type AlignedLabel } from '../ConcentricRainbow';
 import ConcentricDiagram from './diagrams/ConcentricDiagram';
 import AlignedConcentricDiagram, { type AlignedRingContent } from './diagrams/AlignedConcentricDiagram';
 import { IcoDiagram, IcoDiagram2, IcoDiagram3 } from './icons';
-import type { EstimateEdit, EstimateKey, SetOpen } from './shared';
+import type { EstimateEdit, SetOpen } from './shared';
+import { ESTIMATE_LABELS } from '@/lib/ringFigures';
 import CollapsibleCard from '../CollapsibleCard';
 import Modal from '../Modal';
 
 // Concentric Circles -- one card showing any of the three diagram types,
 // switched via the small buttons below (moved here from the page header,
 // 2026-10-08, where each used to open its own full-screen modal instead).
-export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardOpen, diagramType, setDiagramType, diagramData, alignedRings, alignedResiding, rainbowLabels, groupNoteLine, totalsNote, estimateEdit, setEstimateEdit, saveEstimate, ESTIMATE_LABELS }: {
+export default function ConcentricCirclesCard({ diagramCardOpen, setDiagramCardOpen, diagramType, setDiagramType, diagramData, alignedRings, alignedResiding, rainbowLabels, groupNoteLine, totalsNote, editing }: {
   diagramCardOpen: boolean;
   setDiagramCardOpen: SetOpen;
   diagramType: 'simple' | 'aligned' | 'rainbow';
   setDiagramType: (type: 'simple' | 'aligned' | 'rainbow') => void;
   diagramData: ComponentProps<typeof ConcentricDiagram>['data'];
   alignedRings: AlignedRingContent[];
-  alignedResiding: AlignedLabel;
+  alignedResiding: AlignedLabel | undefined;
   rainbowLabels: AlignedLabel[];
-  groupNoteLine: ReactNode;
+  groupNoteLine?: ReactNode;
   // A parent page in "including" (#189): the totals' caption; the diagram shows totals, slightly greyed, read only.
   totalsNote?: ReactNode;
-  estimateEdit: EstimateEdit | null;
-  setEstimateEdit: (edit: EstimateEdit | null) => void;
-  saveEstimate: () => void;
-  ESTIMATE_LABELS: Record<EstimateKey, string>;
+  // Changing an estimate; none on a place's page (#494), whose figures are counts.
+  editing?: { estimateEdit: EstimateEdit | null; setEstimateEdit: (edit: EstimateEdit | null) => void; saveEstimate: () => void };
 }) {
+  const { estimateEdit, setEstimateEdit, saveEstimate } = editing ?? { estimateEdit: null, setEstimateEdit: () => {}, saveEstimate: () => {} };
   const diagram = <>
     {diagramType === 'simple' && <ConcentricDiagram data={diagramData} />}
     {diagramType === 'aligned' && <AlignedConcentricDiagram rings={alignedRings} residing={alignedResiding} />}

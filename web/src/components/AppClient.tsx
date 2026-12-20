@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
-import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, viewKey, type Shown } from '@/lib/nucleusUrl';
+import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow, viewKey, type Shown } from '@/lib/nucleusUrl';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
 import { readViewState, writeViewState } from '@/lib/viewState';
 import Picker from './Picker';
@@ -35,6 +35,7 @@ export default function AppClient() {
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
   // A locality's or cluster's page (#493): the place's id, then its data once loaded, or why it couldn't be.
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
+  const [placeShow, setPlaceShow] = useState<PlaceShow>(SHOW_ALL);
   const [placeLoad, setPlaceLoad] = useState<{ id: string; place: PlaceData | null; error: string } | null>(null);
   // Bumped on leaving a space, so the nucleus page's Participation and People cards re-read what a record saved
   // there changed (a space's last count, who is participating).
@@ -194,6 +195,8 @@ export default function AppClient() {
     setSelectedNucleus(null);
     setSelectedPage(null);
     setSelectedPlace(id);
+    // The address is set before a place is loaded, whichever way it was reached.
+    setPlaceShow(placeShowFromSearch(window.location.search));
     setPlaceLoad(null);
     // Only for the place still shown: a late answer must not replace another page.
     const still = () => shownRef.current.place === id;
@@ -218,6 +221,12 @@ export default function AppClient() {
   function openPlace(id: string) {
     setHref(placeHref(id), 'push');
     loadPlace(id);
+  }
+
+  // A place page's switches: the same page, so the same history entry, and what that entry knows is kept.
+  function showInPlace(id: string, show: PlaceShow) {
+    setPlaceShow(show);
+    window.history.replaceState(window.history.state, '', placeHref(id, show));
   }
 
   // In-place reload (Refresh, Push to SRP, Delete): no full-page "Loading..." flash.
@@ -323,6 +332,8 @@ export default function AppClient() {
         {load.place ? (
           <PlaceView
             place={load.place}
+            show={placeShow}
+            onShow={show => showInPlace(selectedPlace, show)}
             rows={initialData.rows}
             openState={{ open: openByView[view] ?? {}, onOpenChange: (key, open) => setOpen(view, key, open) }}
             addChild={addChild}

@@ -1,4 +1,5 @@
 import type { PlaceData } from '../place';
+import type { PlaceCountRow } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
@@ -17,4 +18,14 @@ export async function getPlace(id: string): Promise<PlaceData | null> {
     localitySrp { hasLocalFund conductsHomeVisits homesVisited comments readAt }
   } }`, { id });
   return data.place && placeData(data.place);
+}
+
+// Every combination of the two switches at once, so changing one asks for nothing. Confirmed with cluster-notebook
+// 2026-12-19: find a row by side and registered, not by its position; someone whose registration isn't known is in ALL only.
+export async function getPlaceCounts(id: string): Promise<PlaceCountRow[] | null> {
+  const data = await request<{ place: { counts: PlaceCountRow[] } | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
+    counts { side registered inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
+      educationalFacilitators helpingOthers accompanying }
+  } }`, { id });
+  return data.place && data.place.counts;
 }
