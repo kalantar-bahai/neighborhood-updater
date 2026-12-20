@@ -39,13 +39,17 @@ describe('placeData', () => {
       'Milestone passed': 'Intensive Program of Growth (IPG)', 'First milestone': 'Apr 21, 2016', 'Second milestone': '', 'Third milestone': '', 'Reservoir cluster': 'No',
       "Children's class coordinators": '0', 'Junior youth coordinators': '', 'Study circle coordinators': '2', 'Area Teaching Committee': 'ATC', Size: '1,200',
     });
-    expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
+    expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, electoralUnit: 'NC Example Unit', comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
       .toEqual({ 'Local Fund': 'Yes', 'Home visits': '', 'Homes visited': '25' });
   });
   it('marks an organization or contact that is SRP’s, and not one entered here', () => {
     const p = placeData({ ...locality, organization: 'ASSEMBLY', organizationSource: 'SRP', contactEmail: 'lsa@example.org', contactEmailSource: 'ENTERED', contactPhone: null, contactPhoneSource: null, canEditContact: true });
     expect([p.organization, p.organizationNote?.text, p.contactEmail, p.contactEmailNote, p.contactPhone, p.contactPhoneNote]).toEqual(['ASSEMBLY', 'From SRP', 'lsa@example.org', null, null, null]);
     expect([p.canEditOrganization, p.canEditContact]).toEqual([false, true]);
+  });
+  it('has the electoral unit from SRP, null when it gives none', () => {
+    const unit = (electoralUnit?: string | null) => placeData({ ...locality, localitySrp: { hasLocalFund: null, conductsHomeVisits: null, homesVisited: null, electoralUnit, comments: null, readAt: '2026-12-19T00:00:00Z' } }).electoralUnit;
+    expect([unit('NC Example Unit'), unit(null), placeData(locality).electoralUnit]).toEqual(['NC Example Unit', null, null]);
   });
   it('has no SRP part until SRP has been read for the place', () => { expect(placeData(locality).srp).toBeNull(); });
 });

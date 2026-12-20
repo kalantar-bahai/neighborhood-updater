@@ -21,7 +21,7 @@ type ClusterSrp = {
   comments: string | null;
   readAt: string;
 };
-type LocalitySrp = { hasLocalFund: boolean | null; conductsHomeVisits: boolean | null; homesVisited: number | null; comments: string | null; readAt: string };
+type LocalitySrp = { hasLocalFund: boolean | null; conductsHomeVisits: boolean | null; homesVisited: number | null; electoralUnit?: string | null; comments: string | null; readAt: string };
 
 type ValueSource = 'ENTERED' | 'SRP' | null;
 export type PlaceAnswer = {
@@ -93,6 +93,7 @@ export function placeData(a: PlaceAnswer): PlaceData {
     }))),
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
+    electoralUnit: a.localitySrp?.electoralUnit ?? null,
     organization: a.organization ?? null, organizationNote: srpNote(a.organizationSource),
     contactEmail: a.contactEmail ?? null, contactEmailNote: srpNote(a.contactEmailSource), contactEmailSync: a.contactEmailSync ?? null,
     contactPhone: a.contactPhone ?? null, contactPhoneNote: srpNote(a.contactPhoneSource), contactPhoneSync: a.contactPhoneSync ?? null,

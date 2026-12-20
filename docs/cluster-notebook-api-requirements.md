@@ -1508,7 +1508,7 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 
 - On `place(id)`, null or false for a cluster: `organization` (ASSEMBLY, REGISTERED_GROUP, NONE; null is not chosen), `contactEmail`, `contactPhone`, each with a `...Source` of ENTERED or SRP (null with no value).
 - `canEditOrganization` and `canEditContact` say who may change them: an Assembly's member may change the contact, not the organization. Go by these, never by role.
-- Changed with `updatePlace(id, input)`. Left out is unchanged; null clears ours, and SRP's value shows again, so use the answer. Rights are checked per field, and nothing is saved if one is refused (FORBIDDEN). BAD_INPUT: a malformed email, an email over 200 characters or a phone over 50.
+- Changed with `updatePlace(id, input)`. Left out is unchanged; null clears ours: SRP's organization then shows again, while a contact is cleared in SRP too, so use the answer. Rights are checked per field, and nothing is saved if one is refused (FORBIDDEN). BAD_INPUT: a malformed email, an email over 200 characters or a phone over 50.
 - Sent to SRP (their #556; issue #524): `contactEmailSync` and `contactPhoneSync { status code requestedAt }`, null with nothing to report. The value stays ours (ENTERED) until SRP has it, then shows as SRP's.
   - ON_ITS_WAY. NOT_SENT: entered before this existed, or OUTSIDE_WRITABLE_SCOPE (`requestedAt` null). CONFLICT: the value is already SRP's.
   - REFUSED: CUSTOM_FIELDS, LATIN_NAME, NO_ELECTORAL_UNIT, COMMENTS_LAYOUT, OUTSIDE_WRITABLE_SCOPE, NOT_IN_SRP_RECORDS, or SRP's own as SRP_<code>. Ours is kept; a refused clear shows SRP's value again.
