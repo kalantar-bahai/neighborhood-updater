@@ -10,14 +10,18 @@ export type Office = 'CHAIR' | 'VICE_CHAIR' | 'SECRETARY' | 'TREASURER' | 'ASSIS
 // One of the five, or the Assembly's own wording.
 export type HeldOffice = { office: Office; title: null } | { office: null; title: string };
 // How a member's tag stands with SRP, null when SRP has it and nothing is waiting (confirmed with cluster-notebook
-// 2026-12-20, their #562). NOT_SENT codes: NOT_IN_SRP, OTHER_LOCALITY (not the person's own locality), NO_TAG.
+// 2026-12-20, their #562). NOT_SENT codes: NOT_IN_SRP, OTHER_LOCALITY (not the person's own locality), NO_TAG, TAG_DIFFERS.
 export type AssemblySync = { status: 'ON_ITS_WAY' | 'NOT_SENT' | 'REFUSED' | 'FAILED' | 'CONFLICT'; code: string | null; requestedAt: string | null };
 export type AssemblyMember = { id: string; name: string; inSrp: boolean; canOpen: boolean; offices: HeldOffice[]; sync: AssemblySync | null };
 export type Assembly = { canEdit: boolean; members: AssemblyMember[] };
 
 export const OFFICES: [Office, string][] = [['CHAIR', 'Chair'], ['VICE_CHAIR', 'Vice-chair'], ['SECRETARY', 'Secretary'], ['TREASURER', 'Treasurer'], ['ASSISTANT_SECRETARY', 'Assistant secretary']];
 
-const NOT_SENT: Record<string, string> = { NOT_IN_SRP: 'Here only: not in SRP', OTHER_LOCALITY: 'Here only: SRP has them in another locality' };
+// TAG_DIFFERS: SRP's tag says something else and nothing was edited here since (cluster-notebook 2026-12-20).
+const NOT_SENT: Record<string, string> = {
+  NOT_IN_SRP: 'Here only: not in SRP', OTHER_LOCALITY: 'Here only: SRP has them in another locality',
+  TAG_DIFFERS: 'SRP says something else for them. Edit them here to send this.',
+};
 
 // A member's dot (#535), the Identity card's colours (#532): green SRP has their tag, yellow on its way, red here only or not taken.
 export function assemblyDot(m: AssemblyMember): SrpDotInfo {

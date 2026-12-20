@@ -67,6 +67,7 @@ describe('the assistant secretary and the tags in SRP (#535)', () => {
     expect(assemblyDot(sync('NOT_SENT', 'NOT_IN_SRP'))).toEqual({ color: 'red', label: 'Here only: not in SRP' });
     expect(assemblyDot(sync('NOT_SENT', 'OTHER_LOCALITY'))).toEqual({ color: 'red', label: 'Here only: SRP has them in another locality' });
     expect(assemblyDot(sync('NOT_SENT', 'NO_TAG'))).toEqual({ color: 'red', label: 'Here only, not sent to SRP' });
+    expect(assemblyDot(sync('NOT_SENT', 'TAG_DIFFERS'))).toEqual({ color: 'red', label: 'SRP says something else for them. Edit them here to send this.' });
     expect(assemblyDot(sync('REFUSED'))).toEqual({ color: 'red', label: 'SRP refused this change' });
     expect(assemblyDot(sync('FAILED'))?.color).toBe('red');
     expect(assemblyDot(sync('CONFLICT'))).toEqual({ color: 'red', label: 'SRP has a different Assembly tag for them. Your change was not sent.' });

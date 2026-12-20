@@ -198,3 +198,16 @@ describe('activity refusals from srp-client 0.8.2 (cluster-notebook #235)', () =
     }
   });
 });
+
+describe('an Assembly change SRP can’t take (#535; cluster-notebook #562)', () => {
+  test('says why in plain words', async () => {
+    for (const [code, text] of [
+      ['ONE_OFFICE', 'Only one of the five offices a person.'],
+      ['SRP_TAG_UNCLEAR', "Their SRP comment has an Assembly tag we can't read. Correct it in SRP first."],
+    ]) {
+      const r = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', code, 'u'));
+      expect(r.status).toBe(409);
+      expect((await r.json()).error).toBe(text);
+    }
+  });
+});
