@@ -1475,5 +1475,5 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `openablePlaces`: what Home offers to open; use it, never `canRead` (#495).
 - Lists, confirmed 2026-12-19 (their #536, for #495): `people`, `families` and `activities` on `place(id)`, each with `offset` and `limit` (at most 100) and a `total` that equals `counts` for the same filters.
   - `people`: `nucleus` is where they live, else a nucleus of the place where they hold a role, else null. `canOpenDetails` says whether `personDetails` (without a nucleus) answers for them: never for an ABM or ABM-Assistant, for some people only for an LSA. Rows without it aren't tappable.
-  - `families`: a matching family comes with every member the caller may read; `size` can be larger. People in no household aren't listed. Members don't say whether they can be opened yet (asked 2026-12-19), so their names aren't tappable.
+  - `families`: a matching family comes with every member the caller may read; `size` can be larger. People in no household aren't listed. `openableMemberIds` (their #545) are the members that can be opened, by the same rule as `canOpenDetails`.
   - `activities(side, finished)`: running or finished, newest start first; doesn't follow `registered`. With no `nucleusId` it has no nucleus, and `placeName` is where SRP holds it.

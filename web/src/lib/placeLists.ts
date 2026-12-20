@@ -52,8 +52,8 @@ export function personRow(p: PlacePersonAnswer): PlacePerson {
   };
 }
 
-type FamilyPerson = HouseholdMember & { canOpenDetails?: boolean | null };
-export type PlaceFamilyAnswer = { id: string; contact: FamilyPerson | null; members: FamilyPerson[]; size: number; address: string | null; nucleus: { name: string } | null };
+// openableMemberIds: the members personDetails answers for, by the same rule as canOpenDetails (their #545).
+export type PlaceFamilyAnswer = { id: string; contact: HouseholdMember | null; members: HouseholdMember[]; size: number; address: string | null; nucleus: { name: string } | null; openableMemberIds: string[] };
 export type PlaceFamily = {
   id: string; title: string; address: string | null; size: number; hidden: number; nucleus: string | null;
   members: { id: string; name: string; inSrp: boolean; isContact: boolean; canOpen: boolean }[];
@@ -62,7 +62,7 @@ export type PlaceFamily = {
 export function familyRow(h: PlaceFamilyAnswer): PlaceFamily {
   return {
     id: h.id, title: familyTitle(h), address: h.address?.trim() || null, size: h.size, hidden: h.size - h.members.length, nucleus: h.nucleus?.name ?? null,
-    members: h.members.map(m => ({ id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact: m.id === h.contact?.id, canOpen: m.canOpenDetails === true })),
+    members: h.members.map(m => ({ id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact: m.id === h.contact?.id, canOpen: h.openableMemberIds.includes(m.id) })),
   };
 }
 

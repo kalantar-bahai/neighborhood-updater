@@ -48,7 +48,7 @@ const LISTS = {
   },
   families: {
     args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, ',
-    rows: `families { id size address nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
+    rows: `families { id size address openableMemberIds nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
   },
   activities: {
     args: 'side: $side, finished: $finished, ', vars: '$finished: Boolean!, ',
