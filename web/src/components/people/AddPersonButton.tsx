@@ -5,6 +5,7 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import type { AddScope } from '@/lib/addPerson';
 import { AddPerson, type Match } from './AddPerson';
+import { apiFetch } from '@/lib/apiClient';
 
 // Q195 (owner: yes, 2026-12-12): one way to add someone who isn't found, wherever people are picked. Search first;
 // when they aren't there, "Add “name”…" opens Add person with the typed name and the page's nucleus as the starting
@@ -22,7 +23,7 @@ function addCluster(where: { nucleus?: string | null; cluster?: string | null })
   const q = where.cluster ? `cluster=${encodeURIComponent(where.cluster)}` : `nucleus=${encodeURIComponent(where.nucleus ?? '')}`;
   if (!asked.has(q)) {
     // Only a real answer is kept: a failed check is forgotten, so the next search asks again (review of #412).
-    const answer = fetch(`/api/person-new?can=1&${q}`).then(async r => {
+    const answer = apiFetch(`/api/person-new?can=1&${q}`).then(async r => {
       if (!r.ok) throw new Error(String(r.status));
       const a = (await r.json()) as { cluster: string | null; only?: string[] | null };
       return a.cluster ? { cluster: a.cluster, only: a.only ?? null } : null;

@@ -16,7 +16,7 @@ import { groupCountsNote } from '@/lib/people';
 import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
 import { activityKey, SaveQueue, type SaveJob, type SaveView } from '@/lib/autosave';
-import { readJsonStrict, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment, renameFragment, typeFragment, typeWithMembersFragment } from '@/lib/savePayloads';
 import ActivitiesCard from './detail/ActivitiesCard';
 import ChildNucleiCard from './detail/ChildNucleiCard';
@@ -150,7 +150,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // until the next change or a reload.
   const readCounts = useCallback((side: 'with' | 'own' | null) => {
     const seq = ++countsSeq.current;
-    fetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${side === 'with' ? '&includeChildren=1' : side === 'own' ? '&includeChildren=0' : ''}`)
+    apiFetch(`/api/nucleus/counts?name=${encodeURIComponent(row.nucleus)}${side === 'with' ? '&includeChildren=1' : side === 'own' ? '&includeChildren=0' : ''}`)
       .then(res => (res.ok && seq === countsSeq.current ? res.json() : null))
       .then(data => {
         if (!data || seq !== countsSeq.current) return;
@@ -459,7 +459,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     setDeleting(true);
     setDeleteError(null);
     try {
-      const res = await fetch(`/api/nucleus?name=${encodeURIComponent(row.nucleus)}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/nucleus?name=${encodeURIComponent(row.nucleus)}`, { method: 'DELETE' });
       const data = await readJsonStrict(res, 'Delete failed');
       // Queued in SRP: the nucleus stays, shown as "Deleting in SRP".
       // Otherwise it is gone, and the permission-less GET would 403, so go back.
@@ -545,7 +545,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   };
   async function refreshRoleLists(roles: string[]) {
     await Promise.all(roles.filter(r => roleListSetters[r]).map(async role => {
-      const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(row.nucleus)}&type=${encodeURIComponent(role)}`);
+      const res = await apiFetch(`/api/workers?nucleus=${encodeURIComponent(row.nucleus)}&type=${encodeURIComponent(role)}`);
       if (res.ok) roleListSetters[role]((await res.json()).workers);
     }));
   }

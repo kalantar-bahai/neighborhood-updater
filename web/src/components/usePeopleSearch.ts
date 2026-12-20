@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { readJsonStrict } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict } from '@/lib/apiClient';
 import { createSearchSchedule } from '@/lib/searchSchedule';
 import type { PersonMatch } from '@/lib/clusterNotebook';
 
@@ -15,7 +15,7 @@ export function usePeopleSearch(input: string, limit: number, archived = false):
   const search = useEffectEvent(async (query: string, isLatest: () => boolean) => {
     if (query.length < 2) return;
     try {
-      const res = await fetch(`/api/people-search?search=${encodeURIComponent(query)}&limit=${limit}${archived ? '&archived=1' : ''}`);
+      const res = await apiFetch(`/api/people-search?search=${encodeURIComponent(query)}&limit=${limit}${archived ? '&archived=1' : ''}`);
       const data = await readJsonStrict(res, 'Person search failed') as { people: PersonMatch[]; more: boolean };
       if (isLatest()) setResult({ forQuery: query, limit, archived, people: data.people, more: data.more, failed: false });
     } catch {

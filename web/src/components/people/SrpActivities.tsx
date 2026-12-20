@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PersonSrpActivities } from '@/lib/clusterNotebook';
 import { canRetrySrpCheck, srpActivityEntries, srpBookLines, srpEmptyText, srpGaveUpText, srpStatusText } from '@/lib/srpActivities';
 import { followSrpCheck, type SrpFollow } from '@/lib/srpCheckFollow';
+import { apiFetch } from '@/lib/apiClient';
 
 // A person's activities as SRP lists them (#323), beyond those from the lists we read. Mounted only when the
 // person's activities are opened, so SRP is asked only then (coordinator, 2026-12-06): once, and then only read every
@@ -10,7 +11,7 @@ import { followSrpCheck, type SrpFollow } from '@/lib/srpCheckFollow';
 
 async function fetchCheck(init: RequestInit, url: string, fallback: string): Promise<SrpFollow> {
   try {
-    const res = await fetch(url, init);
+    const res = await apiFetch(url, init);
     const data = await res.json().catch(() => ({}));
     return res.ok ? { s: (data.srpActivities ?? null) as PersonSrpActivities | null, error: null, gaveUp: false }
       : { s: null, error: data.error || fallback, gaveUp: false };

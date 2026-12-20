@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { PersonNote } from '@/lib/clusterNotebook';
-import { readJson, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { noteHeading, noteIsGrey } from '@/lib/personNotes';
 import { localToday } from '../PersonPanel';
 import { btn } from './shared';
@@ -59,7 +59,7 @@ export function NotesSection({ individualId, nucleus, count, canAdd, onDirty }: 
   const typing = (text: string | null) => { setDraft(text); onDirty?.(Boolean(text?.trim())); };
   const fetchPage = async (before: string | null) => {
     const q = new URLSearchParams({ individualId, ...(nucleus ? { nucleus } : {}), ...(before ? { before } : {}) });
-    return await readJson(await fetch(`/api/person-notes?${q}`), "Couldn't read the notes.") as { notes: PersonNote[]; more: boolean };
+    return await readJson(await apiFetch(`/api/person-notes?${q}`), "Couldn't read the notes.") as { notes: PersonNote[]; more: boolean };
   };
 
   // The count follows the details when they're read again (a move, a hide or a role change may add the app's own

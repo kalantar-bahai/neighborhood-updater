@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { readJsonStrict } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict } from '@/lib/apiClient';
 import { createSearchSchedule } from '@/lib/searchSchedule';
 import { mergeAddressHits } from '@/lib/addressSearch';
 import type { AddressHit } from '@/lib/clusterNotebook';
@@ -15,7 +15,7 @@ export function useAddressSearch(input: string, clusters: string[]): { forQuery:
     if (query.length < 2) return;
     try {
       const answers = await Promise.all(clusters.map(async c => {
-        const res = await fetch(`/api/addresses?cluster=${encodeURIComponent(c)}&search=${encodeURIComponent(query)}`);
+        const res = await apiFetch(`/api/addresses?cluster=${encodeURIComponent(c)}&search=${encodeURIComponent(query)}`);
         return (await readJsonStrict(res, 'Address search failed')).hits as AddressHit[];
       }));
       if (isLatest()) setResult({ forQuery: query, hits: mergeAddressHits(answers, 20), failed: false });

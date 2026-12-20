@@ -1,11 +1,30 @@
+import { getToken } from '@clerk/nextjs';
+
 // The browser's requests to this app's own /api routes.
+
+// Every one of them goes through this (#510). The sign-in token lives 60 seconds and an open page renews it, but one
+// that was asleep, or just opened, may send one that has run out. Our routes answer that with a 401 before doing
+// anything, so it is safe to renew the token and ask again, once, for a save too. getToken waits for Clerk to load, and
+// puts the new token in the cookie the second request carries.
+export async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status !== 401 || !(await renewToken())) return res;
+  return fetch(url, init);
+}
+
+// Requests refused together wait for the same renewal. False when signed out, or when it couldn't be renewed.
+let renewing: Promise<boolean> | null = null;
+function renewToken(): Promise<boolean> {
+  renewing ??= getToken({ skipCache: true }).then(token => !!token, () => false).finally(() => { renewing = null; });
+  return renewing;
+}
 
 // An answer's parsed body (`any`, as Response.json gives it).
 type Body = Awaited<ReturnType<Response['json']>>;
 
 // A request with a JSON body. A string body is already JSON (see lib/savePayloads) and is sent as it is.
 export function sendJson(url: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', body: string | object): Promise<Response> {
-  return fetch(url, {
+  return apiFetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: typeof body === 'string' ? body : JSON.stringify(body),
@@ -53,7 +72,7 @@ async function adminAnswer(request: () => Promise<{ ok: boolean; data: Body }>, 
 // A read: a body that isn't JSON counts as no answer.
 export function adminRead(url: string, failed: string): Promise<AdminAnswer> {
   return adminAnswer(async () => {
-    const res = await fetch(url);
+    const res = await apiFetch(url);
     const data = await res.json();
     return { ok: res.ok, data };
   }, failed);

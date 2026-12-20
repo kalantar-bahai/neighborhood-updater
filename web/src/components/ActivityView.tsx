@@ -7,7 +7,7 @@ import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsH
 import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
 import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
-import { readJsonLenient } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import FlowScreen from './FlowScreen';
 import { sendActivityChange } from './activityApi';
@@ -112,7 +112,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 
   const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}&activity=${encodeURIComponent(activityId)}`;
   function load() {
-    return fetch(url).then(async r => {
+    return apiFetch(url).then(async r => {
       if (r.status === 404) { setNotFound(true); return; }
       const d = await readJsonLenient(r, 'Could not load this activity.');
       setActivity(d.activity);

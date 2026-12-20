@@ -7,7 +7,7 @@ import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
-import { readJsonLenient } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
@@ -133,7 +133,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
 
   useEffect(() => {
     if (isCircle) return;
-    fetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${activity.activityType}&items=1`)
+    apiFetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${activity.activityType}&items=1`)
       .then(r => readJsonLenient(r, "Couldn't load the list of grades and texts."))
       .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [nucleus, activity.activityType, isCircle]);
@@ -328,7 +328,7 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${code}&items=1`)
+    apiFetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${code}&items=1`)
       .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
       .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [nucleus, code]);

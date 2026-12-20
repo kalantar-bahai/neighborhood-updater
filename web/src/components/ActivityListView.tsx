@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityChange } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, groupByNucleus, summaryLine } from '@/lib/activityView';
-import { readJsonLenient } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { changeBanner } from '@/lib/activityEdit';
 import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
@@ -43,7 +43,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
 
   const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}${includeChildren ? '&includeChildren=1' : ''}`;
   function load() {
-    return fetch(url).then(r => readJsonLenient(r, 'Could not load the activities.'))
+    return apiFetch(url).then(r => readJsonLenient(r, 'Could not load the activities.'))
       .then((d: Data) => { setData(d); setLoadError(''); }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   }
   useEffect(() => { void load(); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps

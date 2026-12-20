@@ -23,7 +23,7 @@ export async function signedIn(viewport = SIZES.phone) {
   /** @type {string[]} */
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(APP_URL)) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
+  page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(APP_URL)) errors.push([r.status(), new URL(r.url()).pathname, r.headers()['x-clerk-auth-reason']].filter(Boolean).join(' ')); });
   await page.goto(`${APP_URL}/sign-in`);
   await clerk.signIn({ page, signInParams: { strategy: 'email_code', identifier: TEST_EMAIL } });
   return { browser, page, errors };

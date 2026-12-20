@@ -20,6 +20,7 @@ import type { AddChild } from './NucleusGroup';
 import { childPreset, type CreatePreset } from '@/lib/createPreset';
 import { NO_ACCESS, deviceStore, normName as norm, readScope } from '@/lib/parentScope';
 import { HeaderProvider } from './AppHeader';
+import { apiFetch } from '@/lib/apiClient';
 
 // Marks a history entry we pushed (kept in history.state, which Next merges its own keys into), so returning to it
 // by browser Back or Forward still knows the in-app Back can step back rather than replace.
@@ -109,7 +110,7 @@ export default function AppClient() {
   // Used after creating a nucleus -- the permissions map loaded at startup has no
   // entry for it, so opening it straight away fell back to NO_ACCESS (read-only).
   function loadInitialData(openAfter?: string, mode: 'push' | 'replace' = 'replace', notice?: string) {
-    fetch('/api/initial-data')
+    apiFetch('/api/initial-data')
       .then(r => r.json())
       .then((data: InitialData & { error?: string }) => {
         if (data.error) { setError(data.error); return; }
@@ -178,7 +179,7 @@ export default function AppClient() {
     setReloadNotice(notice ?? null);
     // Only a create passes a notice in here, and only when part of it failed.
     setNoticeFailed(notice !== undefined);
-    fetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
+    apiFetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
       .then(r => r.json())
       .then(data => {
         if (data.error) { setError(data.error); return; }
@@ -202,7 +203,7 @@ export default function AppClient() {
     // Only for the place still shown: a late answer must not replace another page.
     const still = () => shownRef.current.place === id;
     const failed = (error: string) => { if (still()) setPlaceLoad({ id, place: null, error }); };
-    fetch(`/api/place?id=${encodeURIComponent(id)}`)
+    apiFetch(`/api/place?id=${encodeURIComponent(id)}`)
       .then(async r => {
         const data = await r.json();
         if (!still()) return;
@@ -245,7 +246,7 @@ export default function AppClient() {
 
   // In-place reload (Refresh, Push to SRP, Delete): no full-page "Loading..." flash.
   function reloadNucleus(name: string, notice?: string) {
-    fetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
+    apiFetch(`/api/nucleus?name=${encodeURIComponent(name)}`)
       .then(async r => {
         const outcome = reloadOutcome(r.status);
         if (outcome === 'gone') { handleBack(); return; }

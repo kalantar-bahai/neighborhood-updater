@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import type { RoleGrant } from '@/lib/clusterNotebook';
 import type { Worker } from '@/types';
 import { createSaveGate, isSearchPending } from '@/lib/saveGate';
-import { readJsonStrict, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
@@ -78,7 +78,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
   const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
-    fetch(`/api/roles?nucleus=${encodeURIComponent(nucleus)}`)
+    apiFetch(`/api/roles?nucleus=${encodeURIComponent(nucleus)}`)
       .then(r => r.json())
       .then(async (data: { error?: string; roles?: RoleGrant[] }) => {
         if (data.error) { setLoadError(data.error); return; }
@@ -88,7 +88,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
 
         if (options.length === 0) { setEntries([]); return; }
         const results = await Promise.all(options.map(async role => {
-          const res = await fetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}`);
+          const res = await apiFetch(`/api/workers?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(role)}`);
           const workersData = await readJsonStrict(res, `Failed to load current ${role}s`);
           return (workersData.workers as Worker[]).map(w => ({ id: w.id, name: w.name, inSrp: w.inSrp, role }));
         }));

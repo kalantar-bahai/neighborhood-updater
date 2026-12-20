@@ -35,6 +35,13 @@ beforeEach(() => {
 });
 
 describe('requireSignedIn', () => {
+  // #510: Clerk lets a token through for 5 seconds after it expires; cluster-notebook doesn't, and its refusal looks like a real one.
+  it.each([[60, null], [6, null], [4, 401], [0, 401], [-3, 401]])('a token with %i seconds left: %s', async (left, status) => {
+    const claims = { exp: Math.floor(Date.now() / 1000) + left };
+    vi.mocked(auth).mockResolvedValue({ userId: 'u1', sessionClaims: claims } as unknown as Awaited<ReturnType<typeof auth>>);
+    expect((await requireSignedIn())?.status ?? null).toBe(status);
+  });
+
   it('401 without a user', async () => {
     vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
     const res = await requireSignedIn();

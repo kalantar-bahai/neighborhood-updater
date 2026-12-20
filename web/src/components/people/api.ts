@@ -1,5 +1,5 @@
 import type { AddressBook } from '@/lib/addressGroups';
-import { readJson, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
 import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
 import type { Caution, PersonArchive, PersonDetails } from '@/lib/clusterNotebook';
@@ -16,7 +16,7 @@ export const SINGLE_ROLES = ['contact'];
 // Everyone on the card, and where a person can be moved.
 // includeChildren: a parent page's "including" view (#189), each row saying which nucleus it belongs to.
 export function fetchPeople(nucleus: string, includeChildren = false): Promise<{ people: PersonRow[]; move?: Moves; addressBook?: AddressBook }> {
-  return fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
+  return apiFetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
     .then(res => readJson(res, 'Failed to load people'));
 }
 
@@ -26,7 +26,7 @@ export async function fetchDetails(nucleus: string | null, personId: string): Pr
   let next: Details;
   try {
     const at = nucleus === null ? '' : `nucleus=${encodeURIComponent(nucleus)}&`;
-    const res = await fetch(`/api/person-details?${at}individualId=${encodeURIComponent(personId)}`);
+    const res = await apiFetch(`/api/person-details?${at}individualId=${encodeURIComponent(personId)}`);
     if (res.status === 404) {
       next = { personId, status: 'none' };
     } else if (res.ok) {
@@ -53,7 +53,7 @@ export async function postMove(nucleus: string, individualId: string, locationId
 // Reads and writes include hidden holders so that unticking a hidden person's role actually removes
 // them (a default write keeps hidden holders missing from the list).
 export async function writeRole(nucleus: string, role: string, personId: string, on: boolean) {
-  const res = await fetch(workersReadUrl(nucleus, role));
+  const res = await apiFetch(workersReadUrl(nucleus, role));
   const data = await readJson(res, `Failed to load ${roleLabel(role).label}`);
   const currentIds = (data.workers as { id: string }[]).map(w => w.id);
   const personIds = nextRoleIds(currentIds, personId, on, SINGLE_ROLES.includes(role));
@@ -73,7 +73,7 @@ export async function postHide(nucleus: string, individualId: string, hidden: bo
 // nucleus can't be read (the question is then skipped and their roles stay).
 export async function rolesAt(nucleus: string, personId: string): Promise<string[]> {
   try {
-    const res = await fetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`);
+    const res = await apiFetch(`/api/people?nucleus=${encodeURIComponent(nucleus)}`);
     if (!res.ok) return [];
     const data = await res.json() as { people: PersonRow[]; editableRoles: string[] };
     const held = data.people.find(p => p.id === personId)?.roles ?? [];
@@ -122,7 +122,7 @@ export async function sendArchive(individualId: string, name: string, archive: b
 // failed): Edit details then offers typing the entry in, which always works.
 async function entryQuickFill<T>(query: string, key: 'years' | 'choices'): Promise<T | null> {
   try {
-    const res = await fetch(`/api/item-entries?${query}`);
+    const res = await apiFetch(`/api/item-entries?${query}`);
     if (!res.ok) return null;
     return ((await res.json())[key] as T) ?? null;
   } catch {
@@ -136,7 +136,7 @@ export const fetchEntryChoices = (definitionId: string, year: number) =>
 
 // The Neighborhoods someone can be moved to in their cluster (moveChoices), for Move and Edit details' Neighborhood.
 export async function fetchMoveChoices(cluster: string, current: string | null): Promise<string[]> {
-  const res = await fetch('/api/initial-data');
+  const res = await apiFetch('/api/initial-data');
   const data = await readJson(res, "Couldn't load the neighborhoods.") as { rows?: { nucleus: string; nucleusType: string; cluster: string }[] };
   return moveChoices(data.rows ?? [], cluster, current);
 }
@@ -157,7 +157,7 @@ export async function fetchAddressNucleus(who: { individualId: string } | { clus
 
 // Add person: the form for someone not made yet in a cluster (Add person, coordinator 2026-12-12).
 export async function fetchNewPerson(cluster: string): Promise<PersonDetails> {
-  const res = await fetch(`/api/person-new?cluster=${encodeURIComponent(cluster)}`);
+  const res = await apiFetch(`/api/person-new?cluster=${encodeURIComponent(cluster)}`);
   return (await readJson(res, "Couldn't open the form.") as { details: PersonDetails }).details;
 }
 
@@ -180,6 +180,6 @@ export async function createPersonDetails(cluster: string, patch: PersonDetailsP
 
 // The cluster's localities, offered under the neighborhoods for a class, group or study circle (Q195).
 export async function fetchLocalities(cluster: string): Promise<{ id: string; name: string }[]> {
-  const res = await fetch(`/api/person-new?localities=1&cluster=${encodeURIComponent(cluster)}`);
+  const res = await apiFetch(`/api/person-new?localities=1&cluster=${encodeURIComponent(cluster)}`);
   return (await readJson(res, "Couldn't load the localities.") as { localities: { id: string; name: string }[] }).localities;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
 import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
-import { readJson } from '@/lib/apiClient';
+import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
 import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts, type PlaceFigureKey } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
@@ -55,7 +55,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
-    fetch(`/api/place/counts?id=${encodeURIComponent(place.id)}`)
+    apiFetch(`/api/place/counts?id=${encodeURIComponent(place.id)}`)
       .then(r => readJson(r, "Couldn't load the counts."))
       .then(d => { if (live) { setCounts(d as PlaceCounts); setCountsError(''); } },
         (e: unknown) => { if (live) setCountsError(e instanceof Error ? e.message : "Couldn't load the counts."); });
