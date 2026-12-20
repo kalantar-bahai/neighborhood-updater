@@ -51,8 +51,10 @@ export default function ConcentricRainbow({ labels, hint = true }: { labels: Ali
   const id = useId();
   const rings = labels.map((l, i) => ({ l, i, r: HOLE + (i + 1) * STEP, mid: HOLE + (i + 0.5) * STEP, fill: RINGS[i] }));
   const editable = labels.some(l => l.onClick);
+  // Fewer rings (no residents on a place's page, #494) fill the same width: the space of the missing ones is cut off.
+  const cut = (RINGS.length - labels.length) * STEP;
   const svg = (
-    <svg viewBox={`0 0 ${W} ${H}`} role="group" style={{ width: '100%', maxWidth: 480, display: 'block', margin: '0 auto' }}
+    <svg viewBox={`${cut} ${cut} ${W - 2 * cut} ${H - cut}`} role="group" style={{ width: '100%', maxWidth: 480, display: 'block', margin: '0 auto' }}
       aria-label="Concentric circles">
       <defs>
         {rings.map(({ i, mid }) => <path key={i} id={`${id}-ring${i}`} d={arc(mid)} />)}

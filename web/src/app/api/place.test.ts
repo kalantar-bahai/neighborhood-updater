@@ -7,6 +7,7 @@ vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')
 import * as cn from '@/lib/clusterNotebook';
 import { get } from './routeTestSupport';
 import { GET } from './place/route';
+import { GET as COUNTS } from './place/counts/route';
 
 const getPlace = vi.mocked(cn.getPlace);
 const signedInAs = (userId: string | null) => vi.mocked(auth).mockResolvedValue({ userId } as never);
@@ -38,5 +39,28 @@ describe('GET /api/place', () => {
     expect((await GET(get('place', '?id=p1'))).status).toBe(403);
     getPlace.mockRejectedValueOnce(new Error('down'));
     expect((await GET(get('place', '?id=p1'))).status).toBe(502);
+  });
+});
+
+describe('GET /api/place/counts', () => {
+  const getPlaceCounts = vi.mocked(cn.getPlaceCounts);
+  it('needs a sign-in and an id, and reads nothing without them', async () => {
+    expect((await COUNTS(get('place/counts'))).status).toBe(400);
+    signedInAs(null);
+    expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(401);
+    expect(getPlaceCounts).not.toHaveBeenCalled();
+  });
+  it('gives the counts, or "not found"', async () => {
+    getPlaceCounts.mockResolvedValueOnce([]);
+    const res = await COUNTS(get('place/counts', '?id=p1'));
+    expect([res.status, await res.json()]).toEqual([200, { counts: [] }]);
+    getPlaceCounts.mockResolvedValueOnce(null);
+    expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(404);
+  });
+  it('turns refusals and failures into an answer', async () => {
+    getPlaceCounts.mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(403);
+    getPlaceCounts.mockRejectedValueOnce(new Error('down'));
+    expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(502);
   });
 });

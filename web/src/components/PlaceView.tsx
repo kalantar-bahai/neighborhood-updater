@@ -1,18 +1,30 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
 import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from '@/lib/place';
+import { readJson } from '@/lib/apiClient';
+import type { PlaceShow } from '@/lib/nucleusUrl';
+import { countsFor, placeFigures, type PlaceCountRow, type PlaceFigureKey } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
+import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
+import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
+import SwitchButtons from './detail/SwitchButtons';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
 // A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards. Read only for now.
 // Which cards are open lives in AppClient, by the place's id, so coming back finds the page as it was.
-export default function PlaceView({ place, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace }: {
+const FIGURES: PlaceFigureKey[] = ['inConversation', 'inCommunityActivities', 'protagonists', 'devotionalHosts',
+  'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying'];
+
+export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace }: {
   place: PlaceData;
+  // Whom the page shows, kept in the address.
+  show: PlaceShow;
+  onShow: (show: PlaceShow) => void;
   // The user's own nuclei; the place says which of them are in it.
   rows: NucleusSummary[];
   openState: OpenState;
@@ -25,6 +37,27 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
     const open = openState.open[key] ?? initial;
     return <CollapsibleCard title={title} open={open} onToggle={() => openState.onOpenChange(key, !open)}>{body}</CollapsibleCard>;
   };
+  // The counts come after the page: they take longer. All six at once, so the switches ask for nothing.
+  const [counts, setCounts] = useState<PlaceCountRow[] | null>(null);
+  const [countsError, setCountsError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/place/counts?id=${encodeURIComponent(place.id)}`)
+      .then(r => readJson(r, "Couldn't load the counts."))
+      .then(d => { if (live) { setCounts((d as { counts: PlaceCountRow[] }).counts); setCountsError(''); } },
+        (e: unknown) => { if (live) setCountsError(e instanceof Error ? e.message : "Couldn't load the counts."); });
+    return () => { live = false; };
+  }, [place.id, attempt]);
+  const figure = placeFigures(counts && countsFor(counts, show));
+  const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
+  const diagramOpen = openState.open.diagram ?? true;
+  const countsNote = countsError
+    ? <p role="alert" style={{ fontSize: 13, color: '#c53030', margin: '8px 0 0' }}>{countsError}{' '}
+        <button type="button" onClick={() => { setCountsError(''); setAttempt(n => n + 1); }}
+          style={{ fontSize: 13, color: '#2b6cb0', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', minHeight: 32, padding: '0 4px' }}>Try again</button></p>
+    : <p className="field-note" style={{ margin: '8px 0 0' }}>{counts ? 'People on record, each counted once.' : 'Loading…'}</p>;
+  const everyone = show.side === 'EVERYONE';
   const isCluster = place.type === 'CLUSTER';
   const nodes = placeNuclei(rows, place.nucleusIds);
   const { srp } = place;
@@ -37,6 +70,10 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
         )}
       </AppHeader>
       <div className="container">
+        <SwitchButtons label="Show" value={show.side} onChange={side => onShow({ ...show, side })}
+          options={[['EVERYONE', 'Everyone'], ['NOT_IN_NUCLEUS', 'Not in a nucleus']]} />
+        <SwitchButtons label="Registration" value={show.registered} onChange={registered => onShow({ ...show, registered })}
+          options={[['ALL', 'All'], ['REGISTERED', 'Registered'], ['NOT_REGISTERED', 'Not registered']]} />
         {card('identity', 'Identity', true, (
           <div className="field-grid-4">
             {placeIdentity(place).map(f => (
@@ -44,7 +81,8 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
             ))}
           </div>
         ))}
-        {srp && card('srp', srpCardTitle(place), false, (
+        {/* About the whole place, so not shown beside only part of its people. */}
+        {everyone && srp && card('srp', srpCardTitle(place), false, (
           <>
             <div className="field-grid-4">
               {srp.facts.map(f => <Field key={f.label} label={f.label} value={f.value} readonly />)}
@@ -58,7 +96,7 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
             <p className="field-note" style={{ margin: '8px 0 0' }}>{srpReadLine(srp.readAt)}</p>
           </>
         ))}
-        {card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
+        {everyone && card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
           <>
             {place.localities.map(l => (
               <button key={l.id} type="button" className="picker-item" onClick={() => onOpenPlace(l.id)}
@@ -74,6 +112,20 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
               <NucleusGroupRows nodes={nodes} onSelect={onOpenNucleus} openState={openState} keyPrefix="nuclei" addChild={addChild} />
             </div>
             {place.localities.length + place.nucleusIds.length === 0 && <p className="field-note" style={{ margin: 0 }}>None yet.</p>}
+          </>
+        ))}
+        <ConcentricCirclesCard
+          diagramCardOpen={diagramOpen}
+          setDiagramCardOpen={v => openState.onOpenChange('diagram', typeof v === 'function' ? v(diagramOpen) : v)}
+          diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
+          {...ringFigures({ value: key => (key === 'totalPop' ? '' : figure(key)), residing: false })}
+        />
+        {card('overview', 'Overview', true, (
+          <>
+            <div className="field-grid-3">
+              {FIGURES.map(key => <Field key={key} label={ESTIMATE_LABELS[key]} value={figure(key)} readonly />)}
+            </div>
+            {countsNote}
           </>
         ))}
       </div>

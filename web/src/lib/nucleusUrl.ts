@@ -65,8 +65,25 @@ export function placeIdFromSearch(search: string): string | null {
   return new URLSearchParams(search).get(PLACE_PARAM)?.trim() || null;
 }
 
-export function placeHref(id: string): string {
-  return `/?${new URLSearchParams({ [PLACE_PARAM]: id })}`;
+// Whom a place's page shows (#494): everyone, or only those in no nucleus; and by registration. In the address, so
+// a reload, Back and a shared link keep them; everyone is the plain address.
+export type PlaceShow = { side: 'EVERYONE' | 'NOT_IN_NUCLEUS'; registered: 'ALL' | 'REGISTERED' | 'NOT_REGISTERED' };
+export const SHOW_ALL: PlaceShow = { side: 'EVERYONE', registered: 'ALL' };
+
+export function placeShowFromSearch(search: string): PlaceShow {
+  const params = new URLSearchParams(search);
+  const registered = params.get('registered');
+  return {
+    side: params.get('show') === 'no-nucleus' ? 'NOT_IN_NUCLEUS' : 'EVERYONE',
+    registered: registered === 'yes' ? 'REGISTERED' : registered === 'no' ? 'NOT_REGISTERED' : 'ALL',
+  };
+}
+
+export function placeHref(id: string, show: PlaceShow = SHOW_ALL): string {
+  const params = new URLSearchParams({ [PLACE_PARAM]: id });
+  if (show.side === 'NOT_IN_NUCLEUS') params.set('show', 'no-nucleus');
+  if (show.registered !== 'ALL') params.set('registered', show.registered === 'REGISTERED' ? 'yes' : 'no');
+  return `/?${params}`;
 }
 
 type UrlNucleus = { kind: 'none' } | { kind: 'open'; name: string } | { kind: 'missing' };

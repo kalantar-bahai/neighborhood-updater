@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp, placeHref, placeIdFromSearch } from './nucleusUrl';
+import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp, placeHref, placeIdFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow } from './nucleusUrl';
 
 const rows = [
   { id: 'id-a', nucleus: 'Riverside' },
@@ -136,5 +136,21 @@ describe('a place in the address', () => {
   it('loads the nucleus when going Back from a place to it', () => {
     expect(addressTarget('?nucleus=id-a', rows, { nucleus: null, page: null, place: 'p1' }))
       .toEqual({ kind: 'nucleus', name: 'Riverside', page: null, refetch: true });
+  });
+});
+
+// Whom the place's page shows (#494).
+describe("a place page's switches in the address", () => {
+  it('come back as they were set, all six ways', () => {
+    for (const side of ['EVERYONE', 'NOT_IN_NUCLEUS'] as const) for (const registered of ['ALL', 'REGISTERED', 'NOT_REGISTERED'] as const) {
+      const show: PlaceShow = { side, registered };
+      const search = placeHref('p1', show).slice(1);
+      expect(placeShowFromSearch(search)).toEqual(show);
+      expect(placeIdFromSearch(search)).toBe('p1');
+    }
+  });
+  it('are the plain address for everyone, and everyone for anything unknown', () => {
+    expect(placeHref('p1', SHOW_ALL)).toBe('/?place=p1');
+    expect(placeShowFromSearch('?place=p1&show=x&registered=maybe')).toEqual(SHOW_ALL);
   });
 });
