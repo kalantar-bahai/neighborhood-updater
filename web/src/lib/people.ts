@@ -50,6 +50,11 @@ export function placePath(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster' 
   return [place.cluster, place.locality, place.name].filter(Boolean).join(' › ');
 }
 
+// The cluster a place is in; a cluster's own place has none, as it is the cluster.
+export function placeCluster(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster'> | null | undefined): string | null {
+  return (place?.type === 'CLUSTER' ? place.name : place?.cluster) ?? null;
+}
+
 // One search result as the client gets it (GET /api/individuals).
 export function toFoundIndividual(ind: PersonSummary & { household?: Household | null; ageCategory?: AgeCategory | null; address?: string | null }) {
   return {

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LeavingHousehold, Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
-import { hideRolesLine, syncNote, type PersonRow } from '@/lib/people';
+import { hideRolesLine, placeCluster, syncNote, type PersonRow } from '@/lib/people';
 import { hideLines, mergeWithUrl, personMenu, rolesHeldAt, type PersonMenuItem } from '@/lib/personActions';
 import { archiveView } from '@/lib/archiveInSrp';
 import { leavingText } from '@/lib/leaving';
@@ -82,7 +82,7 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   // Sent to SRP again here: cluster-notebook's answer, until the details are next read.
   const [resent, setResent] = useState<{ of: PersonDetails | null; now: LeavingHousehold | null } | null>(null);
   const leaving = resent && resent.of === d ? resent.now : d?.leavingHousehold ?? null;
-  const cluster = d?.individual.place?.cluster ?? null;
+  const cluster = placeCluster(d?.individual.place);
   const menu = personMenu({
     nucleus: person.nucleus, canOpenNucleus: Boolean(onOpenNucleus), canMerge, here,
     hideAt: d?.hideAt?.map(n => n.name) ?? [], unhideAt: d?.unhideAt?.map(n => n.name) ?? [],

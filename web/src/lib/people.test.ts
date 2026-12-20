@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placeCluster, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
@@ -112,6 +112,17 @@ describe('age and devotional host filters', () => {
     const rows = [{ ...r('Ana', 'ADULT', 'HOST') }, r('Ben', 'ADULT'), r('Ada', 'YOUTH', 'HOST')];
     expect(filterPeople(rows, 'devotional-host', '', 'ADULT').map(x => x.name)).toEqual(['Ana']);
     expect(filterPeople(rows, 'all', 'a', 'YOUTH').map(x => x.name)).toEqual(['Ada']);
+  });
+});
+
+// Someone added by hand with no neighborhood sits at the cluster itself, a place with no cluster of its own.
+describe('placeCluster', () => {
+  test('is the place’s cluster, or the place when it is one', () => {
+    expect(placeCluster({ name: 'Birchfield', type: 'SETTING', cluster: 'Test Cluster' })).toBe('Test Cluster');
+    expect(placeCluster({ name: 'Test Cluster', type: 'CLUSTER', cluster: null })).toBe('Test Cluster');
+  });
+  test('is null with no place, or none known', () => {
+    expect([placeCluster(null), placeCluster(undefined), placeCluster({ name: 'Birchfield', type: 'SETTING', cluster: null })]).toEqual([null, null, null]);
   });
 });
 
