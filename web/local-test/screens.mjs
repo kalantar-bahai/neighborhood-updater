@@ -120,7 +120,7 @@ const VIEWS = {
     await page.keyboard.type('Exa');
     await page.waitForTimeout(1000);
   },
-  'add-child': page => page.locator('.card-header', { hasText: 'Child Nuclei' }).getByRole('button', { name: /Add/ }).click(),
+  'add-child': page => page.locator('.card-header', { hasText: 'Included nuclei' }).getByRole('button', { name: /Add/ }).click(),
   'edit-details': openEditDetails,
   'edit-details-errors': async page => {
     await openEditDetails(page);

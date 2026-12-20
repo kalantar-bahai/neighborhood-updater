@@ -4,11 +4,12 @@ import { NucleusSummary } from '@/types';
 import type { ChildNode } from '@/lib/children';
 import NucleusListRow, { NameSrpDot, NucleusBadges } from './NucleusListRow';
 import AddHere from './AddHere';
+import ListBar from './ListBar';
 
 // Nuclei under a parent, as the home page shows them: a row each, or, for one with children of its own, a parent bar
 // again, so any depth nests the same way. Every child sits at the same indent in the same style; only ▶ marks one with
-// children (#239). Used on the home page and in the nucleus page's
-// Child nuclei card (owner, 2026-11-27).
+// children (#239). Used on the home page and in the
+// Included nuclei card of a nucleus's or place's page.
 export function NucleusGroupRows({ nodes, onSelect, openState, keyPrefix, addChild }: {
   nodes: ChildNode[];
   onSelect: (name: string) => void;
@@ -31,7 +32,7 @@ export type OpenState = { open: Record<string, boolean>; onOpenChange: (key: str
 export type AddChild = { can: (parent: string) => boolean; open: (parent: string) => void };
 
 // A parent bar (▶ and a label, closed at first) that opens to the nuclei under it. The label is the parent nucleus
-// (`row`, tap to open it), or just its name when the parent isn't in the user's list.
+// (`row`, whose page the bar opens), or just its name when the parent isn't in the user's list.
 export default function NucleusGroup({ label, row, nodes, onSelect, openState, keyPrefix, addChild, nested = false }: {
   label: string;
   row?: NucleusSummary;
@@ -47,23 +48,12 @@ export default function NucleusGroup({ label, row, nodes, onSelect, openState, k
   const toggle = () => openState.onOpenChange(key, !isOpen);
   return (
     <div className={nested ? 'nested-group' : undefined}>
-      <div className="parent-item">
-        <span
-          role="button"
-          tabIndex={0}
-          aria-expanded={isOpen}
-          aria-label={`${isOpen ? 'Hide' : 'Show'} the nuclei under ${label}`}
-          className={`parent-arrow${isOpen ? ' open' : ''}`}
-          onClick={toggle}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }}
-        >▶</span>
-        <span className="parent-name" onClick={row ? () => onSelect(row.nucleus) : toggle}>
-          {label}
-          {row && <NameSrpDot r={row} />}
-          {row && addChild?.can(row.nucleus) && <AddHere where={row.nucleus} onClick={() => addChild.open(row.nucleus)} />}
-        </span>
-        {row && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><NucleusBadges r={row} /></span>}
-      </div>
+      <ListBar look="nucleus" name={label} nuclei={`under ${label}`} open={isOpen} onToggle={toggle} onOpenPage={row ? () => onSelect(row.nucleus) : null}
+        after={row && <>
+          <NameSrpDot r={row} />
+          {addChild?.can(row.nucleus) && <AddHere where={row.nucleus} onClick={() => addChild.open(row.nucleus)} />}
+        </>}
+        right={row && <NucleusBadges r={row} />} />
       {isOpen && <div className="pocket-rows open"><NucleusGroupRows nodes={nodes} onSelect={onSelect} openState={openState} keyPrefix={key} addChild={addChild} /></div>}
     </div>
   );

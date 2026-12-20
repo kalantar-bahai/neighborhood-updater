@@ -241,5 +241,5 @@ export function deleteNotice(isHome: boolean, hasChildren: boolean): string {
   const main = isHome
     ? "This also deletes its neighbourhood in SRP once SRP accepts. Other nuclei at its place move to the parent nucleus's neighbourhood, or to the locality."
     : 'Deleting a nucleus removes it immediately. This can’t be undone here.';
-  return hasChildren ? `${main} Its child nuclei move up to its parent.` : main;
+  return hasChildren ? `${main} Its included nuclei move up to its parent.` : main;
 }

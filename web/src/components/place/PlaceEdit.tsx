@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
-import { figureTyped, type PlaceData, type PlacePatch } from '@/lib/place';
-import type { SourceNote } from '@/lib/sourceNote';
+import { figureTyped, placeTotal, type PlaceData, type PlacePatch, type PlaceTotalKey } from '@/lib/place';
 import { Field } from '../detail/fields';
 
 // A place's own fields (#496), each saved on leaving it. Only that field is sent, and only that field is taken from the
@@ -27,10 +26,10 @@ function useSave(id: string, shown: string, saved: (p: PlaceData) => void) {
   return { value: typed ?? shown, typed, setTyped, error, setError, save };
 }
 
-export function PlaceFigure({ placeId, field, label, value, note, onSaved }: {
-  placeId: string; field: 'population' | 'households'; label: string; value: string; note?: SourceNote | null; onSaved: Saved;
-}) {
-  const f = useSave(placeId, value, p => onSaved(field === 'population' ? { population: p.population, populationNote: p.populationNote } : { households: p.households, householdsNote: p.householdsNote }));
+// The place's Total Population or Total Households, edited where the user may.
+export function PlaceTotal({ place, field, label, onSaved }: { place: PlaceData; field: PlaceTotalKey; label: string; onSaved: Saved }) {
+  const { value, note } = placeTotal(place, field);
+  const f = useSave(place.id, value, p => onSaved(field === 'population' ? { population: p.population, populationNote: p.populationNote } : { households: p.households, householdsNote: p.householdsNote }));
   function leave() {
     if (f.typed === null) return;
     const n = figureTyped(f.typed);
@@ -38,6 +37,7 @@ export function PlaceFigure({ placeId, field, label, value, note, onSaved }: {
     if (n === (figureTyped(value) ?? null)) { f.setTyped(null); f.setError(''); return; }
     void f.save({ [field]: n });
   }
+  if (!place.canEditFields) return <Field label={label} value={value} note={note} readonly />;
   return (
     <div>
       <Field label={label} value={f.value} note={f.typed === null ? note : null} onChange={f.setTyped} onBlur={leave} />

@@ -12,10 +12,10 @@ export const ESTIMATE_LABELS: Record<EstimateKey, string> = {
 
 // Figures with a list of names behind them.
 export type NamedKey = Exclude<EstimateKey, 'totalPop' | 'inCommunityActivities'>;
-const isNamed = (key: EstimateKey): key is NamedKey => key !== 'totalPop' && key !== 'inCommunityActivities';
+export const isNamed = (key: EstimateKey): key is NamedKey => key !== 'totalPop' && key !== 'inCommunityActivities';
 
-// What the three kinds of circle show, the same on a nucleus's page and on a place's (#494). A place's page has no
-// Residing ring: its counts are of people on record, and the population is a figure of another kind.
+// What the three kinds of circle show, the same on a nucleus's page and on a place's (#494). `residing` is off
+// where a place's page shows part of its people: the population is the whole place's (#518).
 export function ringFigures({ value, named, onClick, residing = true }: {
   value: (key: EstimateKey) => string;
   named?: (key: NamedKey) => number | undefined;

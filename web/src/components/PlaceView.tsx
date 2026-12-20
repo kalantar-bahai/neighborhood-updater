@@ -2,31 +2,32 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
-import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
+import { includedNucleiTitle, opensAtFirst } from '@/lib/cards';
+import { nucleiLabel, placeIdentity, showsTotals, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts, type PlaceFigureKey } from '@/lib/placeCounts';
+import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
-import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
+import { ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
 import MapCard from './detail/MapCard';
+import OverviewCard from './detail/OverviewCard';
+import type { SetOpen } from './detail/shared';
 import SwitchButtons from './detail/SwitchButtons';
 import { PersonPopup } from './PersonPopup';
 import { usePlaceRoles } from './place/PlaceRoles';
 import { averageText } from '@/lib/participation';
 import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
-import { PlaceFigure, PlaceNarrative } from './place/PlaceEdit';
+import { PlaceNarrative, PlaceTotal } from './place/PlaceEdit';
 import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
-// A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards. Read only for now.
-// Which cards are open lives in AppClient, by the place's id, so coming back finds the page as it was.
-const FIGURES: PlaceFigureKey[] = ['inConversation', 'inCommunityActivities', 'protagonists', 'devotionalHosts',
-  'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying'];
+// A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards.
+// Its cards sit, open and work as a nucleus page's do (#518). Which are open lives in AppClient, by the place's id, so coming back finds the page as it was.
 
 export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, refreshKey, onSaved }: {
   place: PlaceData;
@@ -46,10 +47,11 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   // What an edit changed, as it now is.
   onSaved: (change: Partial<PlaceData>) => void;
 }) {
-  const card = (key: string, title: string, initial: boolean, body: ReactNode) => {
-    const open = openState.open[key] ?? initial;
-    return <CollapsibleCard title={title} open={open} onToggle={() => openState.onOpenChange(key, !open)}>{body}</CollapsibleCard>;
-  };
+  const isOpen = (key: string) => openState.open[key] ?? opensAtFirst(key);
+  const setOpen = (key: string): SetOpen => v => openState.onOpenChange(key, typeof v === 'function' ? v(isOpen(key)) : v);
+  const card = (key: string, title: string, body: ReactNode) => (
+    <CollapsibleCard title={title} open={isOpen(key)} onToggle={() => setOpen(key)(o => !o)}>{body}</CollapsibleCard>
+  );
   // The counts come after the page: they take longer. All six at once, so the switches ask for nothing.
   const [counts, setCounts] = useState<PlaceCounts | null>(null);
   const [countsError, setCountsError] = useState('');
@@ -77,17 +79,16 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
       ({ place: now }: { place: PlaceData }) => onSaved({ assembly: now.assembly, roles: now.roles, holders: now.holders }), () => {});
   }
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
-  const diagramOpen = openState.open.diagram ?? true;
+  const totals = showsTotals(show);
   const countsNote = countsError
     ? <p role="alert" style={{ fontSize: 13, color: '#c53030', margin: '8px 0 0' }}>{countsError}{' '}
         <button type="button" onClick={() => { setCountsError(''); setAttempt(n => n + 1); }}
           style={{ fontSize: 13, color: '#2b6cb0', background: 'none', border: 'none', textDecoration: 'underline', cursor: 'pointer', minHeight: 32, padding: '0 4px' }}>Try again</button></p>
-    : <p className="field-note" style={{ margin: '8px 0 0' }}>{counts ? 'People on record, each counted once.' : 'Loading…'}</p>;
+    : <p className="field-note" style={{ margin: '8px 0 0' }}>{!counts ? 'Loading…' : totals ? 'All but the population: people on record, each counted once.' : 'People on record, each counted once.'}</p>;
   const everyone = show.side === 'EVERYONE';
   const isCluster = place.type === 'CLUSTER';
   const nodes = placeNuclei(rows, place.nucleusIds);
   const { srp } = place;
-  const mapOpen = openState.open.map ?? false;
   const assign = usePlaceRoles(place, onSaved);
 
   return (
@@ -102,20 +103,19 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           options={[['EVERYONE', 'Everyone'], ['NOT_IN_NUCLEUS', 'Not in a nucleus']]} />
         <SwitchButtons label="Registration" value={show.registered} onChange={registered => onShow({ ...show, registered })}
           options={[['ALL', 'All'], ['REGISTERED', 'Registered'], ['NOT_REGISTERED', 'Not registered']]} />
-        {card('identity', 'Identity', true, (
+        {card('identity', 'Identity', (
           <div className="field-grid-4">
-            {placeIdentity(place).map(f => (f.edit && place.canEditFields
-              ? <PlaceFigure key={f.label} placeId={place.id} field={f.edit} label={f.label} value={f.value} note={f.note} onSaved={onSaved} />
-              : <Field key={f.label} label={f.label} value={f.value} readonly note={f.note}
-                  onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
+            {placeIdentity(place).map(f => (
+              <Field key={f.label} label={f.label} value={f.value} readonly
+                onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
         ))}
-        {everyone && assembly && card('assembly', 'Assembly', false, (
+        {everyone && assembly && card('assembly', 'Assembly', (
           <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) onSaved({ assembly: a }); else window.location.assign('/'); }} onOpenPerson={setPerson} />
         ))}
         {/* About the whole place, so not shown beside only part of its people. */}
-        {everyone && (srp || !isCluster) && card('srp', srpCardTitle(place), false, (
+        {everyone && (srp || !isCluster) && card('srp', srpCardTitle(place), (
           <>
             <div className="field-grid-4">
               {!isCluster && <>
@@ -134,11 +134,10 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </>
         ))}
         {everyone && (
-          <MapCard name={place.name} url={`/api/place/boundaries?id=${encodeURIComponent(place.id)}`} mapOpen={mapOpen}
-            setMapOpen={v => openState.onOpenChange('map', typeof v === 'function' ? v(mapOpen) : v)}
+          <MapCard name={place.name} url={`/api/place/boundaries?id=${encodeURIComponent(place.id)}`} mapOpen={isOpen('map')} setMapOpen={setOpen('map')}
             openNucleus={{ can: id => rows.some(r => r.id === id), open: onOpenNucleus }} />
         )}
-        {everyone && card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
+        {everyone && card('nuclei', isCluster ? `Localities · ${place.localities.length}` : includedNucleiTitle(place.nucleusIds.length), (
           <>
             {place.localities.map(l => (
               <button key={l.id} type="button" className="picker-item" onClick={() => onOpenPlace(l.id)}
@@ -157,31 +156,30 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </>
         ))}
         <ConcentricCirclesCard
-          diagramCardOpen={diagramOpen}
-          setDiagramCardOpen={v => openState.onOpenChange('diagram', typeof v === 'function' ? v(diagramOpen) : v)}
+          diagramCardOpen={isOpen('diagram')} setDiagramCardOpen={setOpen('diagram')}
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
-          {...ringFigures({ value: key => (key === 'totalPop' ? '' : figure(key)), residing: false })}
+          {...ringFigures({ value: key => (key !== 'totalPop' ? figure(key) : place.population === null ? '' : String(place.population)), residing: totals })}
         />
-        {card('people', listTitle('People', row?.people), false, <PlacePeople placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
-        {card('families', listTitle('Families', row?.families), false, <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
-        {card('activities', activitiesTitle(row), false, <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />)}
-        {everyone && (place.canEditFields || place.narrative) && card('narrative', 'Narrative', true, (place.canEditFields
+        {card('people', listTitle('People', row?.people), <PlacePeople placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
+        {card('families', listTitle('Families', row?.families), (
+          <>
+            {totals && <div className="field-grid-2"><PlaceTotal place={place} field="households" label="Total Households" onSaved={onSaved} /></div>}
+            <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />
+          </>
+        ))}
+        {card('activities', activitiesTitle(row), <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />)}
+        {everyone && (
+          <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}
+            open={isOpen('gatherings')} onOpenChange={setOpen('gatherings')}
+            onOpenSpace={onOpenSpace} refreshKey={refreshKey} />
+        )}
+        {everyone && (place.canEditFields || place.narrative) && card('narrative', 'Narrative', (place.canEditFields
           ? <PlaceNarrative placeId={place.id} value={place.narrative ?? ''} onSaved={onSaved} />
           : <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{place.narrative}</div>
         ))}
-        {card('overview', 'Overview', true, (
-          <>
-            <div className="field-grid-3">
-              {FIGURES.map(key => <Field key={key} label={ESTIMATE_LABELS[key]} value={figure(key)} readonly />)}
-            </div>
-            {countsNote}
-          </>
-        ))}
-        {everyone && (
-          <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}
-            open={openState.open.gatherings ?? false} onOpenChange={open => openState.onOpenChange('gatherings', open)}
-            onOpenSpace={onOpenSpace} refreshKey={refreshKey} />
-        )}
+        <OverviewCard open={isOpen('overview')} setOpen={setOpen('overview')} note={countsNote}
+          figure={(key, text) => (key !== 'totalPop' ? <Field {...text} value={figure(key)} readonly />
+            : totals && <PlaceTotal place={place} field="population" label={text.label} onSaved={onSaved} />)} />
       </div>
       {assign.popup}
       {person && <PersonPopup person={person} onClose={closePerson} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}

@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { PlaceData } from '@/lib/place';
+import type { PlaceShow } from '@/lib/nucleusUrl';
+import { ESTIMATE_LABELS } from '@/lib/ringFigures';
+import PlaceView from './PlaceView';
+
+// A place's page as first seen, or with the cards in `open` opened or closed (#518).
+const place: PlaceData = {
+  id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
+  population: 61960, populationNote: null, households: 25123, householdsNote: null, roles: {}, nucleusIds: [], localities: [], srp: null,
+  assembly: { email: null, phone: null, members: [], canEdit: false }, canEditFields: true, narrative: null,
+};
+const ALL: PlaceShow = { side: 'EVERYONE', registered: 'ALL' };
+const html = (show: PlaceShow = ALL, open: Record<string, boolean> = {}, p: Partial<PlaceData> = {}) => renderToStaticMarkup(
+  <PlaceView place={{ ...place, ...p }} show={show} onShow={() => {}} rows={[]} openState={{ open, onOpenChange: () => {} }} addChild={{ can: () => false, open: () => {} }}
+    onBack={() => {}} onOpenNucleus={() => {}} onOpenPlace={() => {}} onOpenSpace={() => {}} refreshKey={0} onSaved={() => {}} />);
+// Each card: its title and what is under it.
+const cards = (h: string) => h.split('<div class="card"').slice(1).map(c => ({ title: /[▼▶]<\/span>([^<]*)/.exec(c)![1], open: c.includes('card-body'), body: c }));
+const body = (h: string, title: string) => cards(h).find(c => c.title.startsWith(title))!.body;
+
+describe('a place’s page, as a nucleus’s', () => {
+  it('has its cards in the nucleus page’s order, open and closed as there', () => {
+    expect(cards(html()).map(c => `${c.open ? 'v' : '>'} ${c.title}`)).toEqual([
+      '> Identity', '> Assembly', '> Feast, Fund and Holy Days', '> Map', '> Included nuclei · 0', 'v Concentric Circles', 'v People', 'v Families', 'v Activities', '> Gatherings', 'v Narrative', '> Overview',
+    ]);
+    expect(cards(html(ALL, {}, { type: 'CLUSTER', assembly: null })).map(c => c.title)).toContain('Localities · 0');
+  });
+  it('keeps a card as the user left it', () => {
+    const h = html(ALL, { identity: true, people: false });
+    expect(cards(h).filter(c => ['Identity', 'People'].includes(c.title)).map(c => c.open)).toEqual([true, false]);
+  });
+  it('shows the population first in the Overview and as the outer ring, the households first in Families, neither in Identity', () => {
+    const h = html(ALL, { overview: true, identity: true });
+    const labels = [...body(h, 'Overview').matchAll(/<label[^>]*>([^<]+)/g)].map(m => m[1]);
+    expect(labels).toEqual(Object.values(ESTIMATE_LABELS));
+    expect(body(h, 'Overview')).toContain('value="61,960"');
+    expect(body(h, 'Concentric')).toMatch(/61,960/);
+    expect(body(h, 'Families')).toContain('value="25,123"');
+    expect(body(h, 'Families').indexOf('Total Households')).toBeLessThan(body(h, 'Families').indexOf('type="search"'));
+    expect(body(h, 'Identity')).not.toMatch(/Total (Population|Households)/);
+  });
+  it.each<PlaceShow>([{ side: 'EVERYONE', registered: 'REGISTERED' }, { side: 'NOT_IN_NUCLEUS', registered: 'ALL' }])('shows neither beside part of the people: %o', show => {
+    expect(html(show, { overview: true, identity: true })).not.toMatch(/Total (Population|Households)|Residing|61,960|25,123/);
+  });
+  it('lets only those who may edit the two', () => {
+    const total = (h: string) => /Total Households<\/label>.*?<input[^>]*>/.exec(h)![0];
+    expect(total(html())).not.toContain('readOnly');
+    expect(total(html(ALL, {}, { canEditFields: false }))).toContain('readOnly');
+  });
+});

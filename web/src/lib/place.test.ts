@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clusterNameParts, figureTyped, nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from './place';
+import { clusterNameParts, figureTyped, nucleiLabel, placeIdentity, placeTotal, showsTotals, srpCardTitle, srpReadLine, type PlaceData } from './place';
 
 const locality: PlaceData = {
   id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
@@ -10,22 +10,31 @@ const cluster: PlaceData = { ...locality, id: 'c1', type: 'CLUSTER', name: 'NC-1
 const shown = (p: PlaceData) => Object.fromEntries(placeIdentity(p).map(f => [f.label, f.value]));
 
 describe('placeIdentity', () => {
-  it('is the locality, its cluster, figures and role holders', () => {
+  it('is the locality, its cluster and role holders', () => {
     expect(shown(locality)).toEqual({
-      Locality: 'Sampleton', Cluster: 'NC-1 Example', 'Total Population': '61,960', 'Total Households': '', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
+      Locality: 'Sampleton', Cluster: 'NC-1 Example', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
     });
   });
   it('gives a cluster its code, grouping and cluster roles', () => {
     expect(shown(cluster)).toEqual({
-      Cluster: 'Example', 'Cluster Code': 'NC-1', Grouping: 'North Carolina', 'Total Population': '61,960', 'Total Households': '', ABM: '', 'ABM Assistant': '', CSO: 'Dee Example', CIC: '', ATC: '',
+      Cluster: 'Example', 'Cluster Code': 'NC-1', Grouping: 'North Carolina', ABM: '', 'ABM Assistant': '', CSO: 'Dee Example', CIC: '', ATC: '',
     });
   });
-  it('keeps each figure’s note with it', () => {
+});
+
+describe('a place’s two totals', () => {
+  it('each with its own note', () => {
     const note = { text: 'From SRP', title: 'From SRP' };
-    expect(placeIdentity({ ...cluster, populationNote: note }).filter(f => f.note).map(f => f.label)).toEqual(['Total Population']);
+    expect(placeTotal({ ...cluster, populationNote: note }, 'population')).toEqual({ value: '61,960', note });
+    expect(placeTotal({ ...cluster, populationNote: note }, 'households').note).toBeNull();
   });
-  it('shows a recorded 0, and nothing for a figure not recorded', () => {
-    expect(shown({ ...locality, households: 0 })['Total Households']).toBe('0');
+  it('a recorded 0 is 0; not recorded is blank', () => {
+    expect([placeTotal({ ...locality, households: 0 }, 'households').value, placeTotal(locality, 'households').value]).toEqual(['0', '']);
+  });
+  it('only with Everyone and All', () => {
+    expect(showsTotals({ side: 'EVERYONE', registered: 'ALL' })).toBe(true);
+    expect(showsTotals({ side: 'EVERYONE', registered: 'REGISTERED' })).toBe(false);
+    expect(showsTotals({ side: 'NOT_IN_NUCLEUS', registered: 'ALL' })).toBe(false);
   });
 });
 

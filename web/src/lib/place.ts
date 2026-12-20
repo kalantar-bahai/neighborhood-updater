@@ -1,4 +1,5 @@
 import type { Assembly } from './assembly';
+import type { PlaceShow } from './nucleusUrl';
 import type { SourceNote } from './sourceNote';
 
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
@@ -42,7 +43,7 @@ export type PlaceData = {
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };
 
-type IdentityField = { label: string; value: string; note?: SourceNote | null; edit?: 'population' | 'households'; role?: PlaceRole };
+type IdentityField = { label: string; value: string; role?: PlaceRole };
 
 // The fields a place's page edits (#496): ours only, never sent to SRP. Left out is unchanged; null clears.
 export type PlacePatch = { population?: number | null; households?: number | null; narrative?: string | null };
@@ -84,6 +85,13 @@ const ROLE_LABELS: [PlaceRole, string][] = [['abm', 'ABM'], ['abm-assistant', 'A
 const CLUSTER_ONLY: PlaceRole[] = ['cso', 'cic', 'atc'];
 
 // The Identity card's fields, in order.
+// The whole place's own figures, so shown only with everyone in it, not beside part of its people (#518).
+export type PlaceTotalKey = 'population' | 'households';
+export function showsTotals(show: PlaceShow): boolean { return show.side === 'EVERYONE' && show.registered === 'ALL'; }
+export function placeTotal(p: PlaceData, key: PlaceTotalKey): { value: string; note: SourceNote | null } {
+  return { value: figure(p[key]), note: key === 'population' ? p.populationNote : p.householdsNote };
+}
+
 export function placeIdentity(p: PlaceData): IdentityField[] {
   const isCluster = p.type === 'CLUSTER';
   const parts = clusterNameParts(p.name);
@@ -91,8 +99,6 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
     ...(isCluster
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [{ label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name }]),
-    { label: 'Total Population', value: figure(p.population), note: p.populationNote, edit: 'population' },
-    { label: 'Total Households', value: figure(p.households), note: p.householdsNote, edit: 'households' },
     ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, role, value: (p.roles[role] ?? []).join(', ') })),
   ];
 }
