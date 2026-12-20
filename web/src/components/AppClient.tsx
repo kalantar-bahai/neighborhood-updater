@@ -341,6 +341,7 @@ export default function AppClient() {
             onBack={handleBack}
             onOpenNucleus={name => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
             onOpenPlace={openPlace}
+            onSaved={change => setPlaceLoad(l => (l?.place && l.id === selectedPlace ? { ...l, place: { ...l.place, ...change } } : l))}
           />
         ) : (
           <>

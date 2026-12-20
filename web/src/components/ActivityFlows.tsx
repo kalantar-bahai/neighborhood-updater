@@ -391,7 +391,7 @@ export function ActivityPersonSearch({ nucleus, allowNew, onPick, onCancel, plac
   nucleus: string; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
 }) {
   return (
-    <PersonSearch nucleus={nucleus} hiddenIds={[]} allowCreate={allowNew} require="srp"
+    <PersonSearch at={nucleus} hiddenIds={[]} allowCreate={allowNew} require="srp"
       placeholder={placeholder} onCancel={onCancel} onPick={p => onPick({ id: p.id, name: p.name })} />
   );
 }

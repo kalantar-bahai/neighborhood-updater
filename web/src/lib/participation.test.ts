@@ -2,7 +2,7 @@ import { describe, test, expect } from 'vitest';
 import {
   SPACE_SUGGESTIONS, availableSuggestions, parseCount, countAfterNaming, namedLabel, lastTimeChoices,
   isoDate, windowStart, shortDate, spaceRowSummary, canRecord, parseRecordBody, parseRecordPatch, parseSpaceBody, parseSpacePatch, recordPatch, countValid,
-  namedPeople, recordFormChanged,
+  namedPeople, recordFormChanged, ownerQuery, spaceOwner,
 } from './participation';
 import type { ParticipationRecord, ParticipationSpace, PersonSummary } from './clusterNotebook';
 
@@ -202,5 +202,15 @@ describe('recordFormChanged', () => {
     expect(recordFormChanged(initial, { ...initial, note: 'x' })).toBe(true);
     expect(recordFormChanged(initial, { ...initial, personIds: [] })).toBe(true);
     expect(recordFormChanged(initial, { ...initial, personIds: ['p2'] })).toBe(true);
+  });
+});
+
+describe('whose a space is (#496)', () => {
+  test('a nucleus by name or a place by id, never both or neither', () => {
+    expect(spaceOwner({ nucleus: 'Alpha' })).toEqual({ nucleus: 'Alpha' });
+    expect(spaceOwner({ place: 'p1', id: 's1' })).toEqual({ place: 'p1' });
+    for (const bad of [{}, null, { nucleus: '' }, { place: 5 }, { nucleus: 'Alpha', place: 'p1' }]) expect(spaceOwner(bad)).toBeNull();
+    expect(ownerQuery({ nucleus: 'A & B' })).toBe('nucleus=A%20%26%20B');
+    expect(ownerQuery({ place: 'p1' })).toBe('place=p1');
   });
 });

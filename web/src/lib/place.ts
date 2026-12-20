@@ -3,6 +3,14 @@ import type { SourceNote } from './sourceNote';
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
 
 export type PlaceRole = 'abm' | 'abm-assistant' | 'cso' | 'cic' | 'atc';
+// The roles given on a place's page (#496): cluster-notebook's name for each, and where it is held. An ABM serves the
+// whole cluster, so it is given there from a locality's page too (confirmed with cluster-notebook 2026-12-19).
+export type AssignedHere = 'abm' | 'abm-assistant';
+export const ASSIGNED_HERE: { role: AssignedHere; name: string; atCluster: boolean }[] = [
+  { role: 'abm', name: 'ABM', atCluster: true }, { role: 'abm-assistant', name: 'abm-assistant', atCluster: false }];
+// One person holding a role. at: the place it is held at, a locality's cluster or the place itself.
+export type PlaceHolder = { role: PlaceRole; at: string; roleId: string; id: string; name: string; inSrp: boolean };
+
 export type PlaceFact = { label: string; value: string };
 
 // What /api/place answers. Null means not recorded; it shows empty, never as 0.
@@ -18,6 +26,7 @@ export type PlaceData = {
   households: number | null;
   householdsNote: SourceNote | null;
   roles: Partial<Record<PlaceRole, string[]>>;
+  holders?: PlaceHolder[];
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
@@ -25,7 +34,7 @@ export type PlaceData = {
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };
 
-type IdentityField = { label: string; value: string; note?: SourceNote | null };
+type IdentityField = { label: string; value: string; note?: SourceNote | null; role?: PlaceRole };
 
 const figure = (n: number | null) => (n === null ? '' : n.toLocaleString('en-US'));
 
@@ -49,7 +58,7 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
       : [{ label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name }]),
     { label: 'Total Population', value: figure(p.population), note: p.populationNote },
     { label: 'Total Households', value: figure(p.households), note: p.householdsNote },
-    ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, value: (p.roles[role] ?? []).join(', ') })),
+    ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, role, value: (p.roles[role] ?? []).join(', ') })),
   ];
 }
 

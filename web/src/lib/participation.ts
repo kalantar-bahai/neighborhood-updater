@@ -188,3 +188,20 @@ export function recordFormChanged(initial: RecordForm, current: RecordForm): boo
   const before = new Set(initial.personIds);
   return before.size !== new Set(current.personIds).size || current.personIds.some(id => !before.has(id));
 }
+
+// Whose gathering spaces (#496): a nucleus's, by name, or a locality's or cluster's, by id.
+export type SpaceOwner = { nucleus: string } | { place: string };
+// The same on a page, which also shows the place's name and adds people in its cluster.
+export type OwnerShown = { nucleus: string } | { place: string; name: string; cluster: string };
+
+// Only what says whose it is, for a request; null unless it is exactly one of the two.
+export function spaceOwner(from: unknown): SpaceOwner | null {
+  const { nucleus, place } = (from ?? {}) as { nucleus?: unknown; place?: unknown };
+  if (typeof nucleus === 'string' && nucleus && !place) return { nucleus };
+  if (typeof place === 'string' && place && !nucleus) return { place };
+  return null;
+}
+
+export function ownerQuery(o: SpaceOwner): string {
+  return 'nucleus' in o ? `nucleus=${encodeURIComponent(o.nucleus)}` : `place=${encodeURIComponent(o.place)}`;
+}

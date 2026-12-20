@@ -131,7 +131,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
         )}
         {searching ? (
           <PersonSearch
-            nucleus={nucleus}
+            at={nucleus}
             hiddenIds={[]}
             placeholder="Find or add a person…"
             onPick={p => { pick({ id: p.id, name: p.name, inSrp: p.inSrp }); setSearching(false); }}

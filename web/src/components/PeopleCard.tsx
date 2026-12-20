@@ -404,7 +404,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       {cardError && <div style={{ fontSize: 12, color: '#c53030', marginBottom: 6 }}>{cardError}</div>}
       {adding && (
         <PersonSearch
-          nucleus={nucleus}
+          at={nucleus}
           hiddenIds={rows.filter(r => r.hidden).map(r => r.id)}
           onCancel={() => setAdding(false)}
           onPick={p => {

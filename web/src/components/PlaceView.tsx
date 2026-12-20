@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
-import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from '@/lib/place';
+import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
 import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCountRow, type PlaceFigureKey } from '@/lib/placeCounts';
@@ -14,6 +14,7 @@ import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
 import SwitchButtons from './detail/SwitchButtons';
 import { PersonPopup } from './PersonPopup';
+import { usePlaceRoles } from './place/PlaceRoles';
 import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
@@ -22,7 +23,7 @@ import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup'
 const FIGURES: PlaceFigureKey[] = ['inConversation', 'inCommunityActivities', 'protagonists', 'devotionalHosts',
   'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying'];
 
-export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace }: {
+export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onSaved }: {
   place: PlaceData;
   // Whom the page shows, kept in the address.
   show: PlaceShow;
@@ -34,6 +35,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   onBack: () => void;
   onOpenNucleus: (name: string) => void;
   onOpenPlace: (id: string) => void;
+  // What an edit changed, as it now is.
+  onSaved: (change: Partial<PlaceData>) => void;
 }) {
   const card = (key: string, title: string, initial: boolean, body: ReactNode) => {
     const open = openState.open[key] ?? initial;
@@ -65,6 +68,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   const isCluster = place.type === 'CLUSTER';
   const nodes = placeNuclei(rows, place.nucleusIds);
   const { srp } = place;
+  const assign = usePlaceRoles(place, onSaved);
 
   return (
     <>
@@ -81,7 +85,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         {card('identity', 'Identity', true, (
           <div className="field-grid-4">
             {placeIdentity(place).map(f => (
-              <Field key={f.label} label={f.label} value={f.value} readonly note={f.note} />
+              <Field key={f.label} label={f.label} value={f.value} readonly note={f.note}
+                onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
         ))}
@@ -136,6 +141,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </>
         ))}
       </div>
+      {assign.popup}
       {person && <PersonPopup person={person} onClose={() => setPerson(null)} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}
     </>
   );
