@@ -21,7 +21,7 @@ type ClusterSrp = {
   comments: string | null;
   readAt: string;
 };
-type LocalitySrp = { hasLocalFund: boolean | null; conductsHomeVisits: boolean | null; homesVisited: number | null; electoralUnit?: string | null; comments: string | null; readAt: string };
+type LocalitySrp = { hasLocalFund: boolean | null; conductsHomeVisits: boolean | null; homesVisited: number | null; electoralUnit: string | null; county: string | null; state: string | null; localityCode: string | null; comments: string | null; readAt: string };
 
 type ValueSource = 'ENTERED' | 'SRP' | null;
 export type PlaceAnswer = {
@@ -74,6 +74,11 @@ function localityFacts(s: LocalitySrp): PlaceFact[] {
   return [fact('Local Fund', yesNo(s.hasLocalFund)), fact('Home visits', yesNo(s.conductsHomeVisits)), fact('Homes visited', figure(s.homesVisited))];
 }
 
+// SRP locks these for our account, so they can't be edited here (#528).
+function localityIdentity(s: LocalitySrp): PlaceFact[] {
+  return [fact('Electoral Unit', s.electoralUnit ?? ''), fact('County', s.county ?? ''), fact('State', s.state ?? ''), fact("Bahá'í Locality Code", s.localityCode ?? '')].filter(f => f.value);
+}
+
 export function placeData(a: PlaceAnswer): PlaceData {
   // Each role's holders, each person once.
   const people: Record<string, Map<string, string>> = {};
@@ -93,7 +98,7 @@ export function placeData(a: PlaceAnswer): PlaceData {
     }))),
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
-    electoralUnit: a.localitySrp?.electoralUnit ?? null,
+    srpIdentity: a.localitySrp ? localityIdentity(a.localitySrp) : [],
     organization: a.organization ?? null, organizationNote: srpNote(a.organizationSource),
     contactEmail: a.contactEmail ?? null, contactEmailNote: srpNote(a.contactEmailSource), contactEmailSync: a.contactEmailSync ?? null,
     contactPhone: a.contactPhone ?? null, contactPhoneNote: srpNote(a.contactPhoneSource), contactPhoneSync: a.contactPhoneSync ?? null,

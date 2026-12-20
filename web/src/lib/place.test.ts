@@ -22,14 +22,11 @@ describe('placeIdentity', () => {
   });
 });
 
-describe('a locality’s electoral unit (#526)', () => {
-  it('follows its cluster, as SRP’s', () => {
-    const fields = placeIdentity({ ...locality, electoralUnit: 'NC Example Unit' });
-    expect(fields.slice(0, 3).map(f => f.label)).toEqual(['Locality', 'Cluster', 'Electoral Unit']);
-    expect(fields[2]).toEqual({ label: 'Electoral Unit', value: 'NC Example Unit', note: { text: 'From SRP', title: 'From SRP' } });
-  });
-  it('is left out with no value', () => {
-    for (const electoralUnit of [null, undefined]) expect(shown({ ...locality, electoralUnit })).not.toHaveProperty('Electoral Unit');
+describe('what SRP says of where a locality is (#526, #528)', () => {
+  it('follows its cluster, marked as SRP’s', () => {
+    const fields = placeIdentity({ ...locality, srpIdentity: [{ label: 'Electoral Unit', value: 'NC 12' }, { label: 'County', value: 'Example County' }] });
+    expect(fields.slice(0, 5).map(f => f.label)).toEqual(['Locality', 'Cluster', 'Electoral Unit', 'County', 'Organization']);
+    expect(fields[3]).toEqual({ label: 'County', value: 'Example County', note: { text: 'From SRP', title: 'From SRP' } });
   });
 });
 

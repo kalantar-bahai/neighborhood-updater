@@ -33,8 +33,8 @@ export type PlaceData = {
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
-  // A locality's in SRP (#526), read only; null when SRP gives none or has not been read.
-  electoralUnit?: string | null;
+  // What SRP says of where a locality is (#526, #528), read only: only what it gives, so empty until it has been read.
+  srpIdentity?: PlaceFact[];
   // A locality's only (#519). A value of SRP's shows, with its note, until ours is entered.
   organization?: Organization | null;
   organizationNote?: SourceNote | null;
@@ -143,7 +143,7 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [
         { label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name },
-        ...(p.electoralUnit ? [{ label: 'Electoral Unit', value: p.electoralUnit, note: FROM_SRP }] : []),
+        ...(p.srpIdentity ?? []).map(f => ({ ...f, note: FROM_SRP })),
         { label: 'Organization', value: organizationLabel(p.organization), edit: 'organization' as const },
         { label: 'Contact Email', value: p.contactEmail ?? '', edit: 'contactEmail' as const },
         { label: 'Contact Phone', value: p.contactPhone ?? '', edit: 'contactPhone' as const },
