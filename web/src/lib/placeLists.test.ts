@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activityRow, familyRow, listParams, listQuery, personRow, type PlaceActivityAnswer, type PlaceFamilyAnswer, type PlacePersonAnswer } from './placeLists';
+import { activityRow, familyRow, listParams, listQuery, personRow, readShown, type PlaceActivityAnswer, type PlaceFamilyAnswer, type PlacePersonAnswer } from './placeLists';
 
 const name = (id: string, firstName: string, familyName: string) => ({ id, firstName, familyName, middleNames: null, nickname: null });
 const ALL = { side: 'EVERYONE', registered: 'ALL' } as const;
@@ -16,6 +16,31 @@ describe("what a place's list is asked for", () => {
     expect(read('id=p1&kind=people&side=x&registered=x&sort=x&offset=-3'))
       .toEqual({ id: 'p1', kind: 'people', ...ALL, search: '', sort: 'FAMILY_NAME', finished: false, offset: 0 });
     expect(read('id=p1&kind=families&sort=FIRST_NAME')?.sort).toBe('NAME');
+  });
+});
+
+// After a change in the person popup (#514), so someone who had gone down three pages isn't put back on the first.
+describe('reading again as many as were shown', () => {
+  const pages = (total: number, size = 2) => {
+    const asked: number[] = [];
+    const read = async (offset: number) => { asked.push(offset); return { total, rows: Array.from({ length: Math.max(0, Math.min(size, total - offset)) }, (_, i) => ({ id: `r${offset + i}` })) }; };
+    return { asked, read };
+  };
+  it('reads on until that many are in', async () => {
+    const p = pages(9);
+    expect((await readShown(p.read, 5)).rows.map(r => r.id)).toEqual(['r0', 'r1', 'r2', 'r3', 'r4', 'r5']);
+    expect(p.asked).toEqual([0, 2, 4]);
+  });
+  it('is one page for a list not read yet, and stops at the end of a list that got shorter', async () => {
+    const one = pages(9), short = pages(3), none = pages(0);
+    expect((await readShown(one.read, 0)).rows).toHaveLength(2);
+    expect(await readShown(short.read, 6)).toEqual({ total: 3, rows: [{ id: 'r0' }, { id: 'r1' }, { id: 'r2' }] });
+    expect(await readShown(none.read, 4)).toEqual({ total: 0, rows: [] });
+    expect([one.asked, short.asked, none.asked]).toEqual([[0], [0, 2], [0]]);
+  });
+  it('has nobody twice, and ends if a page brings nothing new', async () => {
+    const same = async () => ({ total: 9, rows: [{ id: 'a' }, { id: 'b' }] });
+    expect((await readShown(same, 6)).rows).toEqual([{ id: 'a' }, { id: 'b' }]);
   });
 });
 

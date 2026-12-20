@@ -8,17 +8,18 @@ import PlaceList, { LIST_ROW, ListControls, MUTED } from './PlaceList';
 
 // What opens in the person popup, the one Home's search uses.
 export type OpenPerson = { id: string; name: string; nucleus: string | null; householdSize: number; inSrp: boolean };
-type Props = { placeId: string; show: PlaceShow; onOpenPerson: (p: OpenPerson) => void };
+// refreshKey: see PlaceList.
+type Props = { placeId: string; show: PlaceShow; refreshKey: number; onOpenPerson: (p: OpenPerson) => void };
 
 const SUB: React.CSSProperties = { display: 'block', fontSize: 12, color: '#718096' };
 
-export function PlacePeople({ placeId, show, onOpenPerson }: Props) {
+export function PlacePeople({ placeId, show, refreshKey, onOpenPerson }: Props) {
   const [sort, setSort] = useState('FAMILY_NAME');
   const [search, setSearch] = useState('');
   return (
     <>
       <ListControls label="people" placeholder="Name…" sort={sort} onSort={setSort} onSearch={setSearch} sorts={[['FAMILY_NAME', 'Family name'], ['FIRST_NAME', 'First name']]} />
-      <PlaceList<PlacePerson> placeId={placeId} query={{ kind: 'people', ...show, search, sort, finished: false }} none={search ? 'No matches.' : 'No one.'}>
+      <PlaceList<PlacePerson> placeId={placeId} refreshKey={refreshKey} query={{ kind: 'people', ...show, search, sort, finished: false }} none={search ? 'No matches.' : 'No one.'}>
         {p => {
           const body = (
             <>
@@ -38,14 +39,14 @@ export function PlacePeople({ placeId, show, onOpenPerson }: Props) {
   );
 }
 
-export function PlaceFamilies({ placeId, show, onOpenPerson }: Props) {
+export function PlaceFamilies({ placeId, show, refreshKey, onOpenPerson }: Props) {
   const [sort, setSort] = useState('NAME');
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   return (
     <>
       <ListControls label="families" placeholder="Name or address…" sort={sort} onSort={setSort} onSearch={setSearch} sorts={[['NAME', 'Name'], ['ADDRESS', 'Address']]} />
-      <PlaceList<PlaceFamily> placeId={placeId} query={{ kind: 'families', ...show, search, sort, finished: false }} none={search ? 'No matches.' : 'None.'}>
+      <PlaceList<PlaceFamily> placeId={placeId} refreshKey={refreshKey} query={{ kind: 'families', ...show, search, sort, finished: false }} none={search ? 'No matches.' : 'None.'}>
         {f => {
           const hidden = hiddenText(f.hidden);
           return (
@@ -79,10 +80,10 @@ export function PlaceFamilies({ placeId, show, onOpenPerson }: Props) {
 }
 
 // Running ones; finished ones are read only when asked for. Not filtered by registration: that describes people.
-export function PlaceActivities({ placeId, side }: { placeId: string; side: PlaceShow['side'] }) {
+export function PlaceActivities({ placeId, side, refreshKey }: { placeId: string; side: PlaceShow['side']; refreshKey: number }) {
   const [finished, setFinished] = useState(false);
   const list = (done: boolean, none: string) => (
-    <PlaceList<PlaceActivity> placeId={placeId} none={none} query={{ kind: 'activities', side, registered: 'ALL', search: '', sort: '', finished: done }}>
+    <PlaceList<PlaceActivity> placeId={placeId} refreshKey={refreshKey} none={none} query={{ kind: 'activities', side, registered: 'ALL', search: '', sort: '', finished: done }}>
       {a => <div key={a.id} style={LIST_ROW}>{a.line}<span style={SUB}>{a.detail}</span></div>}
     </PlaceList>
   );

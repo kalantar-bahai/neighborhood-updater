@@ -54,6 +54,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   const [counts, setCounts] = useState<PlaceCounts | null>(null);
   const [countsError, setCountsError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  // Counts the changes made in the person popup (#514): the lists, the counts and the names on the page are read again.
+  const [peopleChanges, setPeopleChanges] = useState(0);
   useEffect(() => {
     let live = true;
     apiFetch(`/api/place/counts?id=${encodeURIComponent(place.id)}`)
@@ -61,11 +63,19 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
       .then(d => { if (live) { setCounts(d as PlaceCounts); setCountsError(''); } },
         (e: unknown) => { if (live) setCountsError(e instanceof Error ? e.message : "Couldn't load the counts."); });
     return () => { live = false; };
-  }, [place.id, attempt, refreshKey]);
+  }, [place.id, attempt, refreshKey, peopleChanges]);
   const row = counts && countsFor(counts.counts, show);
   const figure = placeFigures(row);
   const assembly = place.assembly;
   const [person, setPerson] = useState<OpenPerson | null>(null);
+  function closePerson(changed: boolean) {
+    setPerson(null);
+    if (!changed) return;
+    setPeopleChanges(n => n + 1);
+    // Only what names people: a field being saved meanwhile is left alone. If it fails, the names stay as they were.
+    apiFetch(`/api/place?id=${encodeURIComponent(place.id)}`).then(r => readJson(r, '')).then(
+      ({ place: now }: { place: PlaceData }) => onSaved({ assembly: now.assembly, roles: now.roles, holders: now.holders }), () => {});
+  }
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const diagramOpen = openState.open.diagram ?? true;
   const countsNote = countsError
@@ -152,9 +162,9 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
           {...ringFigures({ value: key => (key === 'totalPop' ? '' : figure(key)), residing: false })}
         />
-        {card('people', listTitle('People', row?.people), false, <PlacePeople placeId={place.id} show={show} onOpenPerson={setPerson} />)}
-        {card('families', listTitle('Families', row?.families), false, <PlaceFamilies placeId={place.id} show={show} onOpenPerson={setPerson} />)}
-        {card('activities', activitiesTitle(row), false, <PlaceActivities placeId={place.id} side={show.side} />)}
+        {card('people', listTitle('People', row?.people), false, <PlacePeople placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
+        {card('families', listTitle('Families', row?.families), false, <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
+        {card('activities', activitiesTitle(row), false, <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />)}
         {everyone && (place.canEditFields || place.narrative) && card('narrative', 'Narrative', true, (place.canEditFields
           ? <PlaceNarrative placeId={place.id} value={place.narrative ?? ''} onSaved={onSaved} />
           : <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{place.narrative}</div>
@@ -174,7 +184,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         )}
       </div>
       {assign.popup}
-      {person && <PersonPopup person={person} onClose={() => setPerson(null)} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}
+      {person && <PersonPopup person={person} onClose={closePerson} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}
     </>
   );
 }
