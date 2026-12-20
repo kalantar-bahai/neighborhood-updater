@@ -321,4 +321,7 @@
 /* Map card (#297) */
 .field-note { display: block; font-size: 12px; color: #718096; margin-top: 2px; }
 .map-note { font-size: 13px; color: #718096; margin: 0; }
+.map-names { max-height: 180px; overflow-y: auto; font-size: 14px; color: #2d3748; }
+.map-names > * { display: block; width: 100%; padding: 6px 14px 6px 2px; text-align: left; font: inherit; }
+.map-names > button { min-height: 36px; color: #2b6cb0; background: none; border: none; text-decoration: underline; cursor: pointer; }
 .map-area { font-size: 13px; color: #2d3748; margin-top: 8px; }

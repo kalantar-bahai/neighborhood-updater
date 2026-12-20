@@ -14,7 +14,12 @@ export interface NucleusBoundary {
   key: string | null;
   geometry: BoundaryGeometry;
   validFrom: string;
+  // On a place's map only (#497): the nuclei the shape belongs to. Confirmed with cluster-notebook 2026-12-20 (their #547):
+  // each shape comes once, so one can have several, and a nucleus can be under several shapes.
+  nuclei?: ShapeNucleus[];
 }
+
+export interface ShapeNucleus { id: string; name: string }
 
 export const isDrawn = (b: NucleusBoundary) => b.kind === 'drawn' && b.key === null;
 
@@ -39,16 +44,25 @@ export function boundaryBounds(boundaries: NucleusBoundary[]): [[number, number]
 export interface BoundaryFeature {
   type: 'Feature';
   geometry: BoundaryGeometry;
-  properties: { name: string; drawn: boolean };
+  // shape: its place in the list the features were made from, to find it again when it is tapped.
+  properties: { name: string; drawn: boolean; shape: number };
 }
 
 // One GeoJSON feature per shape. Areas come first, so drawn shapes are painted on top of them.
 export function boundaryFeatures(boundaries: NucleusBoundary[]): { type: 'FeatureCollection'; features: BoundaryFeature[] } {
-  const ordered = [...boundaries.filter(b => !isDrawn(b)), ...boundaries.filter(isDrawn)];
+  const all = boundaries.map((b, shape) => ({ b, shape }));
+  const ordered = [...all.filter(({ b }) => !isDrawn(b)), ...all.filter(({ b }) => isDrawn(b))];
   return {
     type: 'FeatureCollection',
-    features: ordered.map(b => ({ type: 'Feature', geometry: b.geometry, properties: { name: b.name, drawn: isDrawn(b) } })),
+    features: ordered.map(({ b, shape }) => ({ type: 'Feature', geometry: b.geometry, properties: { name: b.name, drawn: isDrawn(b), shape } })),
   };
+}
+
+// The nuclei of the tapped shapes (top one first), each once.
+export function nucleiAt(boundaries: NucleusBoundary[], shapes: number[]): ShapeNucleus[] {
+  const found = new Map<string, ShapeNucleus>();
+  for (const n of shapes.flatMap(i => boundaries[i]?.nuclei ?? [])) if (!found.has(n.id)) found.set(n.id, n);
+  return [...found.values()];
 }
 
 // Shapes as the map can draw them (#299). Confirmed with cluster-notebook 2026-12-05: imported geometry is a 2D

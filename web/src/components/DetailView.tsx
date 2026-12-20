@@ -615,7 +615,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           srpOutOfStep={srpOutOfStep} pushMode={pushMode} pushing={pushing} pushToSrp={pushToSrp}
         />
 
-        <MapCard nucleus={row.nucleus} mapOpen={mapOpen} setMapOpen={setMapOpen} area={areaText(row.areaSqMi)} />
+        <MapCard name={row.nucleus} url={`/api/nucleus/boundaries?name=${encodeURIComponent(row.nucleus)}`} mapOpen={mapOpen} setMapOpen={setMapOpen} area={areaText(row.areaSqMi)} />
 
         {/* Child nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the

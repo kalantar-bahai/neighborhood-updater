@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundaryBounds, boundaryFeatures, drawableBoundaries, isDrawn, type NucleusBoundary } from './boundaries';
+import { boundaryBounds, boundaryFeatures, drawableBoundaries, isDrawn, nucleiAt, type NucleusBoundary } from './boundaries';
 
 const ring = (x: number, y: number, d = 1) => [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
 const square = (x: number, y: number, d = 1): NucleusBoundary['geometry'] => ({ type: 'Polygon', coordinates: ring(x, y, d) });
@@ -36,6 +36,22 @@ describe('boundaryFeatures', () => {
     expect(fc.type).toBe('FeatureCollection');
     expect(fc.features.map(f => [f.properties.name, f.properties.drawn])).toEqual([['Block Group 1', false], ['Cedar Walk', true]]);
     expect(fc.features[1].geometry).toBe(drawn.geometry);
+  });
+});
+
+// Tapping a place's map (#497): shapes can overlap, and one can belong to several nuclei.
+describe('nucleiAt', () => {
+  const cedar = { id: 'n1', name: 'Cedar Walk' }, birch = { id: 'n2', name: 'Birch Row' };
+  const shapes = [{ ...area, nuclei: [birch, cedar] }, { ...drawn, nuclei: [cedar] }];
+
+  it('names each nucleus under the tap once, those of the shape on top first', () => {
+    const tapped = boundaryFeatures(shapes).features.map(f => f.properties.shape);
+    expect(nucleiAt(shapes, [...tapped].reverse())).toEqual([cedar, birch]);
+    expect(nucleiAt(shapes, [0])).toEqual([birch, cedar]);
+  });
+  it("is empty for a nucleus's own map, whose shapes name nobody, and for nothing tapped", () => {
+    expect(nucleiAt([drawn], [0])).toEqual([]);
+    expect(nucleiAt(shapes, [])).toEqual([]);
   });
 });
 

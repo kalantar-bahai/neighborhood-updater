@@ -12,6 +12,7 @@ import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
+import MapCard from './detail/MapCard';
 import SwitchButtons from './detail/SwitchButtons';
 import { PersonPopup } from './PersonPopup';
 import { usePlaceRoles } from './place/PlaceRoles';
@@ -76,6 +77,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   const isCluster = place.type === 'CLUSTER';
   const nodes = placeNuclei(rows, place.nucleusIds);
   const { srp } = place;
+  const mapOpen = openState.open.map ?? false;
   const assign = usePlaceRoles(place, onSaved);
 
   return (
@@ -121,6 +123,11 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
             {srp && <p className="field-note" style={{ margin: '8px 0 0' }}>{isCluster ? srpReadLine(srp.readAt) : `Fund and home visits: ${srpReadLine(srp.readAt)}`}</p>}
           </>
         ))}
+        {everyone && (
+          <MapCard name={place.name} url={`/api/place/boundaries?id=${encodeURIComponent(place.id)}`} mapOpen={mapOpen}
+            setMapOpen={v => openState.onOpenChange('map', typeof v === 'function' ? v(mapOpen) : v)}
+            openNucleus={{ can: id => rows.some(r => r.id === id), open: onOpenNucleus }} />
+        )}
         {everyone && card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
           <>
             {place.localities.map(l => (
