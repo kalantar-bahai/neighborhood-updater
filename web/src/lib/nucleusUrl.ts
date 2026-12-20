@@ -6,6 +6,7 @@ import { activityTypeFromParam } from './activityView';
 // point at the wrong nucleus.
 
 const PARAM = 'nucleus';
+const PLACE_PARAM = 'place';
 const SPACE_PARAM = 'space';
 const ACTIVITIES_PARAM = 'activities';
 const ACTIVITY_PARAM = 'activity';
@@ -58,6 +59,16 @@ export function nucleusHref(id: string | null, pageKey?: string | null): string 
   return `/?${params}`;
 }
 
+// A locality's or cluster's page (#493): /?place=<id>. A nucleus in the same address wins.
+export function placeIdFromSearch(search: string): string | null {
+  if (nucleusIdFromSearch(search)) return null;
+  return new URLSearchParams(search).get(PLACE_PARAM)?.trim() || null;
+}
+
+export function placeHref(id: string): string {
+  return `/?${new URLSearchParams({ [PLACE_PARAM]: id })}`;
+}
+
 type UrlNucleus = { kind: 'none' } | { kind: 'open'; name: string } | { kind: 'missing' };
 
 // Which nucleus the address asks for, among the ones this user can read. 'missing' covers removed nuclei and
@@ -69,21 +80,25 @@ export function nucleusFromUrl(search: string, rows: { id: string; nucleus: stri
   return row ? { kind: 'open', name: row.nucleus } : { kind: 'missing' };
 }
 
-// What is shown: the list (no nucleus), a nucleus page, or one of its pages (a Page key).
-export type Shown = { nucleus: string | null; page: string | null };
+// What is shown: the list (neither), a place's page (its id), a nucleus page, or one of its pages (a Page key).
+export type Shown = { nucleus: string | null; page: string | null; place?: string | null };
 
-// The key a page's open cards and scroll are saved under: '' for the list, the name for a nucleus page.
+// The key a page's open cards and scroll are saved under: '' for the list, the name for a nucleus page, and a place's
+// id, marked, since a place and a nucleus can share a name.
 export function viewKey(shown: Shown): string {
+  if (shown.place) return `place:${shown.place}`;
   if (!shown.nucleus) return '';
   return shown.page ? `${shown.nucleus}#${shown.page}` : shown.nucleus;
 }
 
-type AddressTarget = { kind: 'list' } | { kind: 'nucleus'; name: string; page: string | null; refetch: boolean };
+type AddressTarget = { kind: 'list' } | { kind: 'place'; id: string } | { kind: 'nucleus'; name: string; page: string | null; refetch: boolean };
 
 // What the address (after browser Back or Forward) asks to show, given what is shown now. Moving between a nucleus
 // page and its own pages keeps the nucleus already loaded; anything else loads it. The same page again also reloads,
 // so the page is put back exactly as a fresh visit would.
 export function addressTarget(search: string, rows: { id: string; nucleus: string }[], shown: Shown): AddressTarget {
+  const place = placeIdFromSearch(search);
+  if (place) return { kind: 'place', id: place };
   const n = nucleusFromUrl(search, rows);
   if (n.kind !== 'open') return { kind: 'list' };
   const page = pageFromSearch(search);

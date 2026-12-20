@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest';
+import { placeData, type PlaceAnswer } from './placeAnswer';
+
+const person = (id: string, firstName: string) => ({ person: { id, firstName, familyName: 'Example', middleNames: null, nickname: null } });
+const locality: PlaceAnswer = {
+  id: 'l1', name: 'Sampleton', type: 'LOCALITY', cluster: { id: 'c1', name: 'NC-1 Example' }, groupOfClusters: null,
+  population: null, populationSource: null, households: null, householdsSource: null, roles: [], nuclei: [], localities: [], clusterSrp: null, localitySrp: null,
+};
+const clusterSrp: NonNullable<PlaceAnswer['clusterSrp']> = {
+  milestonePassed: 'Intensive Program of Growth (IPG)', datePassedFirstMilestone: '2016-04-21', datePassedSecondMilestone: null, datePassedThirdMilestone: null,
+  isReservoirCluster: false, childrenClassCoordinators: 0, juniorYouthGroupCoordinators: null, studyCircleCoordinators: 2, areaTeachingCommittee: 'ATC',
+  geographicSize: 1200, totalPopulation: 1998000, comments: null, readAt: '2026-12-19T23:30:00-05:00',
+};
+const facts = (a: PlaceAnswer) => Object.fromEntries(placeData(a).srp!.facts.map(f => [f.label, f.value]));
+
+describe('placeData', () => {
+  it('shows our population with its source, never SRP’s in its place', () => {
+    const p = placeData({ ...locality, type: 'CLUSTER', population: 5, populationSource: 'Made-up survey', clusterSrp });
+    expect([p.population, p.populationNote?.text]).toEqual([5, 'Made-up survey']);
+  });
+  it('shows SRP’s population, marked as SRP’s, until ours is entered; a 0 of ours is entered', () => {
+    const p = placeData({ ...locality, type: 'CLUSTER', clusterSrp });
+    expect([p.population, p.populationNote?.text]).toEqual([1998000, 'From SRP']);
+    expect(placeData({ ...locality, type: 'CLUSTER', population: 0, clusterSrp }).population).toBe(0);
+  });
+  it('has no population and no note when neither has one', () => {
+    expect([placeData(locality).population, placeData(locality).populationNote]).toEqual([null, null]);
+  });
+  it('lists a role held at the locality and at its cluster once, each person once', () => {
+    const p = placeData({ ...locality, roles: [
+      { role: 'abm-assistant', holders: [person('1', 'Lou'), person('2', 'Max')] }, { role: 'abm-assistant', holders: [person('1', 'Lou')] }, { role: 'ABM', holders: [person('3', 'Cy')] },
+    ] });
+    expect(p.roles).toEqual({ 'abm-assistant': ['Lou Example', 'Max Example'], abm: ['Cy Example'] });
+  });
+  it('tells No and 0 from what SRP did not give', () => {
+    expect(facts({ ...locality, type: 'CLUSTER', clusterSrp })).toEqual({
+      'Milestone passed': 'Intensive Program of Growth (IPG)', 'First milestone': 'Apr 21, 2016', 'Second milestone': '', 'Third milestone': '', 'Reservoir cluster': 'No',
+      "Children's class coordinators": '0', 'Junior youth coordinators': '', 'Study circle coordinators': '2', 'Area Teaching Committee': 'ATC', Size: '1,200',
+    });
+    expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
+      .toEqual({ 'Local Fund': 'Yes', 'Home visits': '', 'Homes visited': '25' });
+  });
+  it('has no SRP part until SRP has been read for the place', () => { expect(placeData(locality).srp).toBeNull(); });
+});
