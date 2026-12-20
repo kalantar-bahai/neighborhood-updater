@@ -448,6 +448,18 @@ export async function getSrpLeftOut(cluster: string): Promise<SrpLeftOut[]> {
   return (await request<{ srpLeftOut: SrpLeftOut[] }>(query, { cluster })).srpLeftOut;
 }
 
+// Confirmed with cluster-notebook 2026-12-19 (their #524, for #498): two people of the same name, one added here and not
+// linked to SRP (here), one SRP gave us (inSrp); one person can be in several pairs, and a pair leaves the list once
+// merged. sameBirthdate: null when either has none; only the year counts when either is estimated. addedAt: when inSrp
+// was added here, null if not known. An Administrator sees every pair, and only they can merge.
+export interface PossibleDuplicate { here: PersonSummary; inSrp: PersonSummary; sameBirthdate: boolean | null; addedAt: string | null }
+export async function getPossibleDuplicates(cluster: string): Promise<PossibleDuplicate[]> {
+  const query = `query PossibleDuplicates($cluster: String) {
+    possibleDuplicates(cluster: $cluster) { here { ${PERSON_SUMMARY_SELECTION} } inSrp { ${PERSON_SUMMARY_SELECTION} } sameBirthdate addedAt }
+  }`;
+  return (await request<{ possibleDuplicates: PossibleDuplicate[] }>(query, { cluster })).possibleDuplicates;
+}
+
 export interface SrpPersonMissing {
   individualId: string; name: string; cluster: string; locality: string; place: string | null; nucleus: string | null;
   reason: string; missingSince: string; lastSeenAt: string | null; readId: string | null;

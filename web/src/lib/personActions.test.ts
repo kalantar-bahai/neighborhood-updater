@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PersonDetails } from './clusterNotebook';
-import { addMenu, hideLines, rolesHeldAt, askAddressNucleus, menuPlacement, mergeKeepPerson, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
+import { addMenu, hideLines, rolesHeldAt, askAddressNucleus, menuPlacement, mergeKeepPerson, mergePairUrl, mergeWithUrl, moveChoices, neighborhoodChoice, personMenu, shownSuggestion } from './personActions';
 
 // Q191 (owner: "yes", 2026-12-12): one row of person actions in the shared PersonView. PR A: Open <nucleus> and
 // Merge with…; Move, Hide, Archive and Delete come when cluster-notebook says who may.
@@ -23,6 +23,9 @@ describe('Merge with…', () => {
   test('opens the merge page with this person as the one to keep', () => {
     expect(mergeWithUrl('p 1')).toBe('/admin/merge?keep=p%201');
   });
+  test('or with both people of a pair', () => {
+    expect(mergePairUrl('p 1', 'p&2')).toBe('/admin/merge?keep=p%201&remove=p%262');
+  });
   test('the person kept, from their details, as the merge page shows a picked person', () => {
     const d = {
       individual: { id: 'p1', firstName: 'Mira', familyName: 'Testwood', middleNames: null, nickname: null, inSrp: true, ageCategory: 'ADULT',
@@ -33,6 +36,12 @@ describe('Merge with…', () => {
       cluster: 'Test Cluster',
       person: { individual: d.individual, ageCategory: 'ADULT', placePath: ['Test Cluster', 'Testville', 'Birchfield'], hasAccess: false, pendingInvitation: null, address: '14 Example Lane' },
     });
+  });
+  // Someone added by hand is at the cluster itself, whose place has no cluster of its own (#498).
+  test('someone at the cluster itself: that cluster', () => {
+    const place = { id: 'c1', name: 'Test Cluster', type: 'CLUSTER', locality: null, cluster: null, localityId: null, homeNucleus: null };
+    const got = mergeKeepPerson({ individual: { id: 'p1', place } } as unknown as PersonDetails);
+    expect([got?.cluster, got?.person.placePath]).toEqual(['Test Cluster', ['Test Cluster']]);
   });
   test('no cluster known: nothing to fill in', () => {
     expect(mergeKeepPerson({ individual: { id: 'p1', place: null } } as unknown as PersonDetails)).toBeNull();

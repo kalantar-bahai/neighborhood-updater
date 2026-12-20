@@ -341,7 +341,7 @@ const POLL_MS = 15_000;
 // A check of someone's activities in SRP normally takes seconds.
 const SRP_POLL_MS = 5_000;
 
-export default function MergeClient({ keepId = null }: { keepId?: string | null }) {
+export default function MergeClient({ keepId = null, removeId = null }: { keepId?: string | null; removeId?: string | null }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [cluster, setCluster] = useState('');
   const [keep, setKeep] = useState<AdminPerson | null>(null);
@@ -438,19 +438,25 @@ export default function MergeClient({ keepId = null }: { keepId?: string | null 
 
   const pickKeep = (p: AdminPerson | null) => { setKeep(p); void load(p, remove); };
   // "Merge with…" on a person (Q191): they start as the one to keep, in their cluster; a tap on Swap changes that.
+  // From a possible duplicate (#498), the one to remove is filled in too.
   const presetDone = useRef(false);
   const ready = state.kind === 'ready';
   useEffect(() => {
     if (!ready || !keepId || presetDone.current) return;
     presetDone.current = true;
-    void adminRead(`/api/admin/person?id=${encodeURIComponent(keepId)}`, "Couldn't load this person").then(({ data }) => {
-      const preset = data?.details ? mergeKeepPerson(data.details) : null;
+    const person = async (id: string | null) => {
+      if (!id) return null;
+      const { data } = await adminRead(`/api/admin/person?id=${encodeURIComponent(id)}`, "Couldn't load this person");
+      return data?.details ? mergeKeepPerson(data.details) : null;
+    };
+    void Promise.all([person(keepId), person(removeId)]).then(([preset, other]) => {
       if (!preset) return;
       setCluster(preset.cluster);
       setKeep(preset.person);
-      void loadRef.current(preset.person, null);
+      setRemove(other?.person ?? null);
+      void loadRef.current(preset.person, other?.person ?? null);
     });
-  }, [ready, keepId]);
+  }, [ready, keepId, removeId]);
   const pickRemove = (p: AdminPerson | null) => { setRemove(p); void load(keep, p); };
   const swap = () => { setKeep(remove); setRemove(keep); void load(remove, keep); };
   const pickCluster = (name: string) => { setCluster(name); setKeep(null); setRemove(null); void load(null, null); };

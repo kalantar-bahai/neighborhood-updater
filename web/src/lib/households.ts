@@ -172,7 +172,7 @@ const WAITING_TEXT: Record<string, string> = {
   CONTACT_HAS_NO_ADDRESS: 'Give the household contact an address so SRP can take this family.',
   NO_CONTACT: 'Choose a household contact.',
   PERSON_DETAILS_MISSING: 'Someone needs a first and family name, sex, birthdate and place before SRP can take this family.',
-  POSSIBLE_DUPLICATE: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person.",
+  POSSIBLE_DUPLICATE: "Someone with the same name is already in SRP. Check it isn't the same person.",
 };
 
 // The one note a family's row shows: SRP's problem (it wins), else what the family needs before SRP can take it, naming

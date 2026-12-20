@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { SrpLeftOut } from '@/lib/clusterNotebook';
+import type { PossibleDuplicate, SrpLeftOut } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import RolesCard from './RolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
 import SrpLeftOutCard from './SrpLeftOutCard';
+import PossibleDuplicatesCard from './PossibleDuplicatesCard';
+import { useClusterList } from './useClusterList';
 import SrpMissingCard from './SrpMissingCard';
 import SrpReadsCard from './SrpReadsCard';
 import LogCard from './LogCard';
@@ -34,6 +36,9 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
   // Read at the start, as the card is there only when something is left out.
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
+  // Administrators only: nobody else can merge (#498).
+  const duplicates = useClusterList<PossibleDuplicate>(`/api/admin/possible-duplicates?cluster=${encodeURIComponent(cluster)}`, 'pairs', "Couldn't load this list", isAdministrator);
+
   const toggle = () => {
     setOpen(!open);
     if (!open) void load();
@@ -54,9 +59,10 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
       <NotInSrpCard cluster={cluster} />
       <SrpMissingCard cluster={cluster} />
       <SrpLeftOutCard ref={card} list={leftOut} error={error} onRetry={() => void load()} open={open} onToggle={toggle} openAt={openAt} onToggleLocality={toggleLocality} />
+      {isAdministrator && <PossibleDuplicatesCard list={duplicates.list} error={duplicates.loadError} onReload={() => void duplicates.reload()} />}
       <ActivityLinksCard cluster={cluster} />
       {/* A CSO can use nothing on it: cluster-notebook gives reads to Administrators only (coordinator 2026-12-19). */}
-      {isAdministrator && <SrpReadsCard cluster={cluster} leftOutAt={[...new Set((leftOut ?? []).map(r => r.locality))]} onShowLeftOut={show} onReadDone={() => void load()} />}
+      {isAdministrator && <SrpReadsCard cluster={cluster} leftOutAt={[...new Set((leftOut ?? []).map(r => r.locality))]} onShowLeftOut={show} onReadDone={() => { void load(); void duplicates.reload(); }} />}
       <LogCard cluster={cluster} />
     </>
   );
