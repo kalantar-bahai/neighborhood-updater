@@ -21,7 +21,7 @@ export type FamilyEntry = {
 };
 export type FamilySort = 'name' | 'address';
 
-export function familyTitle(h: Household): string {
+export function familyTitle(h: Pick<Household, 'size' | 'contact' | 'members'>): string {
   // A one-person family is titled by that person: the contact, or the one member left when the contact is
   // hidden here (cluster-notebook 2026-11-28: hidden people leave size and members, a hidden contact is null).
   if (h.size === 1 && (h.contact || h.members.length === 1)) return individualDisplayName(h.contact ?? h.members[0]);

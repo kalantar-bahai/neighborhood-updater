@@ -8,6 +8,7 @@ import * as cn from '@/lib/clusterNotebook';
 import { get } from './routeTestSupport';
 import { GET } from './place/route';
 import { GET as COUNTS } from './place/counts/route';
+import { GET as LIST } from './place/list/route';
 
 const getPlace = vi.mocked(cn.getPlace);
 const signedInAs = (userId: string | null) => vi.mocked(auth).mockResolvedValue({ userId } as never);
@@ -62,5 +63,27 @@ describe('GET /api/place/counts', () => {
     expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(403);
     getPlaceCounts.mockRejectedValueOnce(new Error('down'));
     expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(502);
+  });
+});
+
+describe('GET /api/place/list', () => {
+  const getPlaceList = vi.mocked(cn.getPlaceList);
+  it('needs a sign-in, a place and a known list, and reads nothing without them', async () => {
+    expect((await LIST(get('place/list', '?id=p1&kind=x'))).status).toBe(400);
+    signedInAs(null);
+    expect((await LIST(get('place/list', '?id=p1&kind=people'))).status).toBe(401);
+    expect(getPlaceList).not.toHaveBeenCalled();
+  });
+  it('gives a page, "not found", or why it could not', async () => {
+    getPlaceList.mockResolvedValueOnce({ total: 0, rows: [] });
+    const res = await LIST(get('place/list', '?id=p1&kind=people&offset=50'));
+    expect([res.status, await res.json()]).toEqual([200, { total: 0, rows: [] }]);
+    expect(getPlaceList).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', kind: 'people', offset: 50 }));
+    getPlaceList.mockResolvedValueOnce(null);
+    expect((await LIST(get('place/list', '?id=p1&kind=people'))).status).toBe(404);
+    getPlaceList.mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    expect((await LIST(get('place/list', '?id=p1&kind=people'))).status).toBe(403);
+    getPlaceList.mockRejectedValueOnce(new Error('down'));
+    expect((await LIST(get('place/list', '?id=p1&kind=people'))).status).toBe(502);
   });
 });

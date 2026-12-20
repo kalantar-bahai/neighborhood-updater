@@ -2,7 +2,7 @@
 // Also age, devotional host, personal details and activities.
 import { NO_START_DATE } from './activityDates';
 import type { AddressParts } from './addressGroups';
-import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync } from './clusterNotebook';
+import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
 import { individualDisplayName } from './personName';
 import { INFORMAL_WORKER_TYPES } from './config';
 
@@ -189,15 +189,19 @@ export function nextRoleIds(current: string[], personId: string, on: boolean, si
   return current.includes(personId) ? current : [...current, personId];
 }
 
-export function toPersonRow(p: NucleusPerson): PersonRow {
-  const ind = p.individual;
+// "Example, Ana (Annie)", for a list by family name.
+export function familyFirstName(ind: PersonName): string {
   const given = [ind.firstName, ind.middleNames].map(p => p?.trim()).filter(Boolean).join(' ');
   const family = ind.familyName?.trim();
-  const familyFirst = family
+  return family
     ? (given ? `${family}, ${given}` : family) + (ind.nickname ? ` (${ind.nickname})` : '')
     : individualDisplayName(ind);
+}
+
+export function toPersonRow(p: NucleusPerson): PersonRow {
+  const ind = p.individual;
   return {
-    id: ind.id, name: individualDisplayName(ind), familyFirst, roles: p.roles, isResident: p.isResident,
+    id: ind.id, name: individualDisplayName(ind), familyFirst: familyFirstName(ind), roles: p.roles, isResident: p.isResident,
     place: ind.place, placeSync: ind.placeSync, inSrp: ind.inSrp,
     ageCategory: p.ageCategory, devotionalHost: p.devotionalHost,
     participates: p.participates, inSpaces: p.inSpaces, facilitates: p.facilitates, participation: p.participation,

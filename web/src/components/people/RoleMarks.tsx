@@ -4,7 +4,7 @@ import {
 
 const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px' };
 
-export function RoleMarks({ row, isHome }: { row: PersonRow; isHome: boolean }) {
+export function RoleMarks({ row, isHome }: { row: Pick<PersonRow, 'placeSync' | 'cautionWarning' | 'isResident' | 'roles' | 'facilitates' | 'participates' | 'devotionalHost' | 'ageCategory' | 'hidden'>; isHome: boolean }) {
   const note = syncNote(row.placeSync);
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

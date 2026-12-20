@@ -6,6 +6,9 @@ import { NucleusSummary } from '@/types';
 import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
+import PlaceBar from './PlaceBar';
+import { homeClusters, localityNames, placeIdFor, type OpenablePlace } from '@/lib/homePlaces';
+import { nucleiLabel } from '@/lib/place';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
 import { childTree, homeTop, type ChildNode } from '@/lib/children';
 import AppHeader from './AppHeader';
@@ -26,6 +29,9 @@ interface Props {
   rows: NucleusSummary[];
   email: string;
   onSelect: (name: string) => void;
+  // The clusters and localities whose page the user may open (#495).
+  places: OpenablePlace[];
+  onOpenPlace: (id: string) => void;
   // Which clusters, localities and parent bars are open; kept by AppClient so coming back to the list finds
   // them as they were (owner, 2026-11-27).
   openState: OpenState;
@@ -39,11 +45,7 @@ interface Props {
   personClusters?: string[];
 }
 
-function nucleusCountLabel(n: number): string {
-  return `${n} nucle${n !== 1 ? 'i' : 'us'}`;
-}
-
-export default function Picker({ rows, email, onSelect, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin, personClusters = [] }: Props) {
+export default function Picker({ rows, email, onSelect, places, onOpenPlace, openState, onAdd, canCreateIn, onAddIn, addChild, onAdmin, personClusters = [] }: Props) {
   // Search by part of a name (owner, 2026-11-28). While it has text, a flat list of matches replaces the groups.
   const [query, setQuery] = useState('');
   const searching = query.trim() !== '';
@@ -66,6 +68,11 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
   const adds = addMenu(personClusters.length > 0, Boolean(onAdd));
   const pickAdd = (key: 'person' | 'nucleus') => { if (key === 'person') setAddingPerson(true); else onAdd?.(); };
   const [openPerson, setOpenPerson] = useState<{ id: string; name: string; nucleus: string | null; householdSize: number; inSrp?: boolean } | null>(null);
+
+  function openPage(cluster: string, locality?: string): (() => void) | null {
+    const id = placeIdFor(places, cluster, locality);
+    return id === null ? null : () => onOpenPlace(id);
+  }
 
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
@@ -99,32 +106,21 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
       if (where === null) atCluster.push(top);
       else (localityMap[where] ??= []).push(top);
     });
-    const localityOrder = Object.keys(localityMap).sort((a, b) => a.localeCompare(b));
+    const localityOrder = localityNames(Object.keys(localityMap), places, clusterName);
     // One locality and nothing at the cluster: nothing to choose between, so it needs no click to open.
     const isSingleLocality = localityOrder.length === 1 && atCluster.length === 0;
 
     return [
       ...(atCluster.length ? [<div key={`${keyPrefix}__cluster`}>{renderTops(atCluster, `${keyPrefix}__cluster`)}</div>] : []),
       ...localityOrder.map(loc => {
-      const tops = localityMap[loc];
+      const tops = localityMap[loc] ?? [];
       const localityKey = `${keyPrefix}__loc_${loc}`;
       const isOpen = isSingleLocality || !!openState.open[localityKey];
       return (
         <div key={localityKey}>
-          <div
-            className="cluster-header"
-            onClick={isSingleLocality ? undefined : () => toggle(localityKey)}
-            style={isSingleLocality ? { paddingLeft: 20, cursor: 'default' } : { paddingLeft: 20 }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {!isSingleLocality && <span className={`cluster-arrow${isOpen ? ' open' : ''}`}>▶</span>}
-              <span className="cluster-name">{loc}</span>
-              {canCreateIn(clusterName) && (
-                <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />
-              )}
-            </div>
-            <span className="cluster-count">{nucleusCountLabel(shownCount(tops))}</span>
-          </div>
+          <PlaceBar indent name={loc} count={nucleiLabel(shownCount(tops))} open={isOpen}
+            onToggle={isSingleLocality ? null : () => toggle(localityKey)} onOpenPage={openPage(clusterName, loc)}
+            add={canCreateIn(clusterName) && <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />} />
           <div className={`cluster-rows${isOpen ? ' open' : ''}`}>
             {renderTops(tops, localityKey)}
           </div>
@@ -134,36 +130,10 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
     ];
   }
 
-  // Build grouping → cluster → rows hierarchy
-  const groupingOrder: string[] = [];
-  const groupingMap: Record<string, { clusterOrder: string[]; clusterMap: Record<string, NucleusSummary[]> }> = {};
-
-  rows.forEach(r => {
-    const g = (r.grouping || '').trim() || 'Unspecified';
-    const c = (r.cluster || '').trim() || 'Unspecified';
-    if (!groupingMap[g]) { groupingMap[g] = { clusterOrder: [], clusterMap: {} }; groupingOrder.push(g); }
-    const gEntry = groupingMap[g];
-    if (!gEntry.clusterMap[c]) { gEntry.clusterMap[c] = []; gEntry.clusterOrder.push(c); }
-    gEntry.clusterMap[c].push(r);
-  });
-
-  groupingOrder.sort((a, b) => a.localeCompare(b));
-  Object.values(groupingMap).forEach(g => {
-    g.clusterOrder.sort((a, b) => a.localeCompare(b));
-    Object.values(g.clusterMap).forEach(arr => arr.sort((a, b) => a.nucleus.localeCompare(b.nucleus)));
-  });
-
-  // Separate from the cluster-level change below -- grouping is its own, pre-
-  // existing concept (unaffected by that change), and keeps its existing "don't
-  // bother labeling it when there's only one" behavior.
-  const isSingleGrouping = new Set(rows.map(r => (r.grouping || '').trim())).size <= 1;
-  // With cluster bars now always rendered (see below), the common single-cluster
-  // case (cluster-notebook deployments are one cluster each by design) would
-  // otherwise start collapsed behind an extra, pointless click -- collapsing the
-  // only option filters nothing. So a single cluster renders as a plain,
-  // non-interactive summary bar, always open; multiple clusters keep the
-  // existing click-to-expand behavior, collapsed by default.
-  const isSingleCluster = new Set(rows.map(r => (r.cluster || '').trim())).size <= 1;
+  const groupings = homeClusters(rows, places);
+  // One grouping needs no label; one cluster has nothing to choose between, so its list is always open.
+  const isSingleGrouping = groupings.length <= 1;
+  const isSingleCluster = groupings.flatMap(g => g.clusters).length <= 1;
 
   return (
     <>
@@ -256,42 +226,25 @@ export default function Picker({ rows, email, onSelect, openState, onAdd, canCre
         <PersonPopup person={openPerson} onClose={() => setOpenPerson(null)} onOpenNucleus={name => { setOpenPerson(null); onSelect(name); }} />
       )}
 
-      {!searching && groupingOrder.map(gName => {
-        const gEntry = groupingMap[gName];
-        return (
-          <div key={gName}>
-            {/* Cluster bars always show, even with only one cluster (the common case: cluster-notebook
-                deployments are one cluster each by design). */}
-            {!isSingleGrouping && <div className="grouping-label">{gName}</div>}
-            {gEntry.clusterOrder.map(clusterName => {
-              const clusterRows = gEntry.clusterMap[clusterName];
-              const clusterKey = `${gName}__${clusterName}`;
-              const isClusterOpen = isSingleCluster || !!openState.open[clusterKey];
-
-              return (
-                <div key={clusterKey}>
-                  <div
-                    className="cluster-header"
-                    onClick={isSingleCluster ? undefined : () => toggle(clusterKey)}
-                    style={isSingleCluster ? { cursor: 'default' } : undefined}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {!isSingleCluster && <span className={`cluster-arrow${isClusterOpen ? ' open' : ''}`}>▶</span>}
-                      <span className="cluster-name">{clusterName}</span>
-                      {canCreateIn(clusterName) && <AddHere where={clusterName} onClick={() => onAddIn({ cluster: clusterName })} />}
-                    </div>
-                    <span className="cluster-count">{nucleusCountLabel(clusterRows.length)}</span>
-                  </div>
-
-                  <div className={`cluster-rows${isClusterOpen ? ' open' : ''}`}>
-                    {renderLocalityGroups(clusterRows, clusterKey, clusterName)}
-                  </div>
+      {!searching && groupings.map(g => (
+        <div key={g.grouping}>
+          {!isSingleGrouping && <div className="grouping-label">{g.grouping}</div>}
+          {g.clusters.map(c => {
+            const clusterKey = `${g.grouping}__${c.name}`;
+            const isOpen = isSingleCluster || !!openState.open[clusterKey];
+            return (
+              <div key={clusterKey}>
+                <PlaceBar name={c.name} count={nucleiLabel(c.rows.length)} open={isOpen}
+                  onToggle={isSingleCluster ? null : () => toggle(clusterKey)} onOpenPage={openPage(c.name)}
+                  add={canCreateIn(c.name) && <AddHere where={c.name} onClick={() => onAddIn({ cluster: c.name })} />} />
+                <div className={`cluster-rows${isOpen ? ' open' : ''}`}>
+                  {renderLocalityGroups(c.rows, clusterKey, c.name)}
                 </div>
-              );
-            })}
-          </div>
-        );
-      })}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
     </>
   );

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { hostsPlusFacilitators } from '@/lib/homeCount';
 import { srpStateFor } from '@/lib/srp';
 import { getCurrentUserEmail } from '@/lib/clerkUser';
-import { getAdminClusters, getAllNuclei, getClusters } from '@/lib/clusterNotebook';
+import { getAdminClusters, getAllNuclei, getClusters, getOpenablePlaces } from '@/lib/clusterNotebook';
 import { lookupIsAdmin } from '@/lib/admin';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn } from '@/lib/routeAuth';
@@ -21,9 +21,10 @@ export async function GET() {
   try {
     // The email (shown under the title, and in the not-authorized message) is looked up alongside the reads, not
     // before them: the lookup can be slow (getCurrentUserEmail gives up after 5 s).
-    const [email, clusterNotebookNuclei, clusters, isAdmin] = await Promise.all([
+    const [email, clusterNotebookNuclei, clusters, isAdmin, openablePlaces] = await Promise.all([
       timer.time('email', getCurrentUserEmail),
       timer.time('nuclei', getAllNuclei), timer.time('clusters', getClusters), timer.time('admin', () => lookupIsAdmin(getAdminClusters)),
+      timer.time('places', getOpenablePlaces),
     ]);
 
     const readableNuclei = clusterNotebookNuclei.filter(cn => cn.myPermissions.canRead);
@@ -45,7 +46,8 @@ export async function GET() {
       .filter(c => c.myPermissions.createableEntityTypes.includes('individual'))
       .map(c => c.name);
 
-    if (readableNuclei.length === 0 && createableClusterNames.length === 0) {
+    // A place to open is enough: an LSA's locality may have no nucleus yet (#495).
+    if (readableNuclei.length === 0 && createableClusterNames.length === 0 && openablePlaces.length === 0) {
       return NextResponse.json(
         { error: `Access denied. Your account${email ? ` (${email})` : ''} is not authorized.` },
         { status: 403 }
@@ -78,6 +80,7 @@ export async function GET() {
       email,
       clusterNames: createableClusterNames,
       personClusterNames,
+      openablePlaces,
       // Drives the home page's "Admin" link: Administrator or CSO of some cluster.
       isAdmin,
     });

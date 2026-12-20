@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })) }));
 
-import { getPlace, getPlaceCounts } from './places';
+import { getPlace, getPlaceCounts, getPlaceList } from './places';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', mockFetch); });
@@ -21,4 +21,16 @@ test('asks for all the counts at once, and is null when there is no place to ope
   expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('counts { side registered');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceCounts('p1')).toBeNull();
+});
+
+test('asks for one page of a list, with only the filters that list has', async () => {
+  const q = { id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: '', sort: 'NAME', finished: true, offset: 50 } as const;
+  mockFetch.mockImplementation(async () => jsonResponse({ data: { place: { list: { total: 0, activities: [] } } } }));
+  expect(await getPlaceList({ ...q, kind: 'families' })).toEqual({ total: 0, rows: [] });
+  await getPlaceList({ ...q, kind: 'activities' });
+  const [families, activities] = mockFetch.mock.calls.map(c => JSON.parse(c[1].body as string));
+  expect(families.variables).toEqual({ id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: null, sort: 'NAME', offset: 50, limit: 50 });
+  expect(activities.variables).toEqual({ id: 'p1', side: 'EVERYONE', finished: true, offset: 50, limit: 50 });
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
+  expect(await getPlaceList({ ...q, kind: 'people' })).toBeNull();
 });
