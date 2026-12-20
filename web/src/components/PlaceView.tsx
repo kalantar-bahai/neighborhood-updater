@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
 import { includedNucleiTitle, opensAtFirst } from '@/lib/cards';
 import { contactWaiting } from '@/lib/contactSync';
+import { assemblyWaiting } from '@/lib/assembly';
 import { nucleiLabel, placeIdentity, showsTotals, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
@@ -81,14 +82,16 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
     apiFetch(`/api/place?id=${encodeURIComponent(place.id)}`).then(r => readJson(r, '')).then(
       ({ place: now }: { place: PlaceData }) => onSaved({ assembly: now.assembly, roles: now.roles, holders: now.holders }), () => {});
   }
-  // While a contact is on its way to SRP, read again every 10 seconds until it changes, as a person's details are, for five
+  // While a contact or an Assembly member's tag (#535) is on its way to SRP, read again every 10 seconds until it changes, as a person's details are, for five
   // minutes at most: SRP may be busy for longer (cluster-notebook, 2026-12-20). Only what
   // is read here is taken. A read begun before a save is dropped: the save changes when it was asked for.
   const contactRead = useEffectEvent((now: PlaceData) => onSaved({
     contactEmail: now.contactEmail, contactEmailNote: now.contactEmailNote, contactEmailSync: now.contactEmailSync,
     contactPhone: now.contactPhone, contactPhoneNote: now.contactPhoneNote, contactPhoneSync: now.contactPhoneSync, srp: now.srp,
+    ...(assemblyWaiting(place.assembly) && { assembly: now.assembly }),
   }));
-  const waiting = contactWaiting(place);
+  const waiting = contactWaiting(place) || assemblyWaiting(assembly);
+  const assemblyAsked = assembly?.members.map(m => m.sync?.requestedAt ?? '').join();
   useEffect(() => {
     if (!waiting) return;
     let live = true;
@@ -99,7 +102,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         ({ place: now }: { place: PlaceData }) => { if (live) contactRead(now); }, () => {});
     }, 10_000);
     return () => { live = false; clearInterval(timer); };
-  }, [waiting, place.id, place.contactEmailSync?.requestedAt, place.contactPhoneSync?.requestedAt]);
+  }, [waiting, place.id, place.contactEmailSync?.requestedAt, place.contactPhoneSync?.requestedAt, assemblyAsked]);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const totals = showsTotals(show);
   const countsNote = countsError

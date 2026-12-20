@@ -72,6 +72,14 @@ describe('a place’s page, as a nucleus’s', () => {
       expect(identity({ canEditContact })).not.toMatch(/SRP/);
     }
   });
+  it('shows each Assembly member’s dot for their tag in SRP, not the person’s own (#535)', () => {
+    const m = (id: string, name: string, sync: unknown) => ({ id, name, inSrp: true, canOpen: false, offices: [], sync });
+    const h = body(html(ALL, { assembly: true }, { assembly: { canEdit: false, members: [
+      m('1', 'Ana Example', null), m('2', 'Bo Example', { status: 'ON_ITS_WAY', code: null, requestedAt: 'x' }), m('3', 'Cy Example', { status: 'NOT_SENT', code: 'NOT_IN_SRP', requestedAt: null }),
+    ] } } as never), 'Assembly');
+    expect(h).toMatch(/Ana Example<span role="img" aria-label="In SRP".*Bo Example<span role="img" aria-label="On its way to SRP".*Cy Example<span role="img" aria-label="Here only: not in SRP"/);
+    expect(h.match(/role="img"/g)).toHaveLength(3);
+  });
   it('lets only those who may edit the two', () => {
     const total = (h: string) => /Total Households<\/label>.*?<input[^>]*>/.exec(h)![0];
     expect(total(html())).not.toContain('readOnly');

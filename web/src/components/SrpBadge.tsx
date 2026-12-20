@@ -37,7 +37,7 @@ export function ColorDot({ dot }: { dot: { label: string; color: keyof typeof DO
       role="img"
       aria-label={label}
       title={label}
-      style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: DOT[color], marginLeft: 6, flexShrink: 0 }}
+      style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: DOT[color], marginLeft: 6, verticalAlign: 'middle', flexShrink: 0 }}
     />
   );
 }

@@ -8,7 +8,7 @@ import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceAct
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
 
-const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } }`;
+const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } sync { status code requestedAt } }`;
 
 const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
