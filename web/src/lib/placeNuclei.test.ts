@@ -12,17 +12,14 @@ const names = (nodes: ChildNode[]): unknown[] => nodes.map(n => (n.children.leng
 describe('placeNuclei', () => {
   it('lists the place’s nuclei by name, children inside their parent', () => {
     const rows = [row('c'), row('b', 'A'), row('a'), row('elsewhere')];
-    expect(names(placeNuclei(rows, ['a', 'b', 'c']).nodes)).toEqual([['A', ['B']], 'C']);
+    expect(names(placeNuclei(rows, ['a', 'b', 'c']))).toEqual([['A', ['B']], 'C']);
   });
   it('lists a child on its own when its parent is in another place, and leaves out a child that is elsewhere', () => {
     const rows = [row('area'), row('b', 'AREA'), row('far', 'B')];
-    expect(names(placeNuclei(rows, ['b']).nodes)).toEqual(['B']);
+    expect(names(placeNuclei(rows, ['b']))).toEqual(['B']);
   });
   it('never loses nuclei that are each other’s parents', () => {
     const rows = [row('a', 'B'), row('b', 'A'), row('c')];
-    expect(names(placeNuclei(rows, ['a', 'b', 'c']).nodes)).toEqual([['A', ['B']], 'C']);
-  });
-  it('counts those this user cannot see', () => {
-    expect(placeNuclei([row('a')], ['a', 'x', 'y']).unseen).toBe(2);
+    expect(names(placeNuclei(rows, ['a', 'b', 'c']))).toEqual([['A', ['B']], 'C']);
   });
 });

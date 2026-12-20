@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { clusterNameParts, nucleiLabel, placeIdentity, srpCardTitle, type PlaceData } from './place';
+import { clusterNameParts, nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from './place';
 
 const locality: PlaceData = {
   id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
-  population: 61960, populationFromSrp: false, households: null, roles: { abm: ['Cy Example'], 'abm-assistant': ['Lou Example', 'Max Example'] },
+  population: 61960, populationNote: null, households: null, householdsNote: null, roles: { abm: ['Cy Example'], 'abm-assistant': ['Lou Example', 'Max Example'] },
   nucleusIds: [], localities: [], srp: null,
 };
-const cluster: PlaceData = { ...locality, id: 'c1', type: 'CLUSTER', name: 'NC-1 Example', grouping: 'North Carolina', populationFromSrp: true, roles: { cso: ['Dee Example'] } };
+const cluster: PlaceData = { ...locality, id: 'c1', type: 'CLUSTER', name: 'NC-1 Example', grouping: 'North Carolina', roles: { cso: ['Dee Example'] } };
 const shown = (p: PlaceData) => Object.fromEntries(placeIdentity(p).map(f => [f.label, f.value]));
 
 describe('placeIdentity', () => {
@@ -20,11 +20,9 @@ describe('placeIdentity', () => {
       Cluster: 'Example', 'Cluster Code': 'NC-1', Grouping: 'North Carolina', 'Total Population': '61,960', 'Total Households': '', ABM: '', 'ABM Assistant': '', CSO: 'Dee Example', CIC: '', ATC: '',
     });
   });
-  it('says when the population is SRP’s, and not when there is none', () => {
-    const note = (p: PlaceData) => placeIdentity(p).find(f => f.label === 'Total Population')?.note;
-    expect(note(cluster)).toBe('From SRP');
-    expect(note(locality)).toBeUndefined();
-    expect(note({ ...cluster, population: null })).toBeUndefined();
+  it('keeps each figure’s note with it', () => {
+    const note = { text: 'From SRP', title: 'From SRP' };
+    expect(placeIdentity({ ...cluster, populationNote: note }).filter(f => f.note).map(f => f.label)).toEqual(['Total Population']);
   });
   it('shows a recorded 0, and nothing for a figure not recorded', () => {
     expect(shown({ ...locality, households: 0 })['Total Households']).toBe('0');
@@ -38,4 +36,5 @@ it('splits a cluster’s name; a one-word name is both', () => {
 it('titles the SRP card by what it holds now', () => {
   expect([srpCardTitle(locality), srpCardTitle(cluster)]).toEqual(['Fund and home visits', 'Milestones and coordinators']);
 });
+it('says when SRP was read', () => { expect(srpReadLine('2026-12-19T12:00:00Z')).toBe('From SRP, Dec 19, 2026'); });
 it('counts nuclei', () => { expect([nucleiLabel(1), nucleiLabel(0)]).toEqual(['1 nucleus', '0 nuclei']); });

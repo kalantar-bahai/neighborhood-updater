@@ -1461,3 +1461,12 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   list once merged. There is no "not the same person" yet.
 - POSSIBLE_DUPLICATE (send blockers, `sendPersonToSrp`, `Household.srpWaitingReason`) covers these pairs too, so birthdates may
   differ: our wording says "the same name" only.
+
+## A locality's or cluster's page, confirmed with cluster-notebook 2026-12-19 (their #535, for #493)
+
+- `place(id)`: null when unknown, archived, not a cluster or locality, or the caller may not open it. Opening is its own rule by role and place, not `canRead`. Ids are unique across clusters, localities, settings and nuclei, so the app's address is `/?place=<id>`.
+- `population` and `households` are only ever our own values, each with its source; SRP's population is `clusterSrp.totalPopulation`, shown, marked as SRP's, when ours is null.
+- `nuclei`: on a locality, those whose own place is in it; on a cluster, only those at the cluster itself. `localities` (cluster only) carries `nucleiCount`. Whoever may open a place can read every nucleus in it.
+- `roles`: a role nobody holds is left out; a locality's abm-assistant can come twice, held at it and at its cluster (`heldAt`). `roleId` is what endRole takes.
+- `clusterSrp` and `localitySrp` are null until "Update cluster and locality details" has run for the place; every value in them but `readAt` can be null. `milestonePassed` is SRP's text, shown as it is. `homesVisited` is a count of homes by its name, not checked against SRP's screen. SRP's size unit isn't read.
+- Don't use `canWrite` for editing a place's own fields; that gets its own flag (their #537).

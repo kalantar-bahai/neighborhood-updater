@@ -2,9 +2,8 @@
 
 import type { ReactNode } from 'react';
 import type { NucleusSummary } from '@/types';
-import { nucleiLabel, placeIdentity, srpCardTitle, type PlaceData } from '@/lib/place';
+import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from '@/lib/place';
 import { placeNuclei } from '@/lib/placeNuclei';
-import { formatDate } from '@/lib/people';
 import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import { Field } from './detail/fields';
@@ -27,7 +26,7 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
     return <CollapsibleCard title={title} open={open} onToggle={() => openState.onOpenChange(key, !open)}>{body}</CollapsibleCard>;
   };
   const isCluster = place.type === 'CLUSTER';
-  const { nodes, unseen } = placeNuclei(rows, place.nucleusIds);
+  const nodes = placeNuclei(rows, place.nucleusIds);
   const { srp } = place;
 
   return (
@@ -41,7 +40,7 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
         {card('identity', 'Identity', true, (
           <div className="field-grid-4">
             {placeIdentity(place).map(f => (
-              <Field key={f.label} label={f.label} value={f.value} readonly note={f.note ? { text: f.note, title: f.note } : null} />
+              <Field key={f.label} label={f.label} value={f.value} readonly note={f.note} />
             ))}
           </div>
         ))}
@@ -56,7 +55,7 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
                 <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{srp.comments}</div>
               </div>
             )}
-            <p className="field-note" style={{ margin: '8px 0 0' }}>{srp.readOn ? `From SRP, ${formatDate(srp.readOn)}` : 'From SRP'}</p>
+            <p className="field-note" style={{ margin: '8px 0 0' }}>{srpReadLine(srp.readAt)}</p>
           </>
         ))}
         {card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
@@ -74,7 +73,6 @@ export default function PlaceView({ place, rows, openState, addChild, onBack, on
             <div style={{ marginLeft: -16 }}>
               <NucleusGroupRows nodes={nodes} onSelect={onOpenNucleus} openState={openState} keyPrefix="nuclei" addChild={addChild} />
             </div>
-            {unseen > 0 && <p className="field-note" style={{ margin: '4px 0 0' }}>{`${nucleiLabel(unseen)} you can't open`}</p>}
             {place.localities.length + place.nucleusIds.length === 0 && <p className="field-note" style={{ margin: 0 }}>None yet.</p>}
           </>
         ))}

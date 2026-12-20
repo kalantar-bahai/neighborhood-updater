@@ -1,3 +1,5 @@
+import type { SourceNote } from './sourceNote';
+
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
 
 export type PlaceRole = 'abm' | 'abm-assistant' | 'cso' | 'cic' | 'atc';
@@ -11,18 +13,19 @@ export type PlaceData = {
   cluster: { id: string; name: string };
   grouping: string | null;
   population: number | null;
-  // The population is SRP's, shown because none was entered here.
-  populationFromSrp: boolean;
+  // Where a figure came from, when not entered here; SRP's population shows until ours is entered.
+  populationNote: SourceNote | null;
   households: number | null;
+  householdsNote: SourceNote | null;
   roles: Partial<Record<PlaceRole, string[]>>;
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
   // What SRP holds, read only; null when SRP has not been read for this place.
-  srp: { readOn: string | null; comments: string | null; facts: PlaceFact[] } | null;
+  srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };
 
-type IdentityField = { label: string; value: string; note?: string };
+type IdentityField = { label: string; value: string; note?: SourceNote | null };
 
 const figure = (n: number | null) => (n === null ? '' : n.toLocaleString('en-US'));
 
@@ -44,8 +47,8 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
     ...(isCluster
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [{ label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name }]),
-    { label: 'Total Population', value: figure(p.population), ...(p.populationFromSrp && p.population !== null ? { note: 'From SRP' } : {}) },
-    { label: 'Total Households', value: figure(p.households) },
+    { label: 'Total Population', value: figure(p.population), note: p.populationNote },
+    { label: 'Total Households', value: figure(p.households), note: p.householdsNote },
     ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, value: (p.roles[role] ?? []).join(', ') })),
   ];
 }
@@ -53,6 +56,11 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
 // The SRP card's title. The averages that will give it the locality's full title come with the gatherings (#496).
 export function srpCardTitle(p: PlaceData): string {
   return p.type === 'CLUSTER' ? 'Milestones and coordinators' : 'Fund and home visits';
+}
+
+// "From SRP, Dec 19, 2026", the day by this device's clock.
+export function srpReadLine(readAt: string): string {
+  return `From SRP, ${new Date(readAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 }
 
 export function nucleiLabel(n: number): string {
