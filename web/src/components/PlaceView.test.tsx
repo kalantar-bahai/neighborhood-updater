@@ -49,7 +49,9 @@ describe('a place’s page, as a nucleus’s', () => {
   it('has the organization and contact in Identity: each changed by those who may, shown to others', () => {
     const identity = (p: Partial<PlaceData>) => body(html(ALL, { identity: true, assembly: true }, { contactEmail: 'lsa@example.org', contactEmailNote: { text: 'From SRP', title: 'From SRP' }, ...p }), 'Identity');
     expect(identity({})).toContain('<a href="mailto:lsa@example.org"');
-    expect(identity({})).toContain('From SRP');
+    // SRP's value: a green dot with the words behind it, not a line of text (#532).
+    expect(identity({})).toMatch(/Contact Email<span role="img" aria-label="From SRP" title="From SRP"[^>]*background:#38a169/);
+    expect(identity({})).not.toContain('>From SRP<');
     expect(identity({})).toContain('Not recorded');
     expect(identity({})).not.toMatch(/<select|type="email"/);
     // An Assembly's member: the contact, not the organization.
@@ -57,13 +59,16 @@ describe('a place’s page, as a nucleus’s', () => {
     expect(identity({ canEditContact: true })).not.toContain('<select');
     expect(identity({ canEditOrganization: true })).toMatch(/<option value="">—<\/option><option value="ASSEMBLY" selected="">Assembly<\/option><option value="REGISTERED_GROUP">Registered group<\/option><option value="NONE">None<\/option>/);
   });
-  it('says under each contact how it stands with SRP, and nothing when there is nothing to report (#524)', () => {
+  it('shows beside each contact how it stands with SRP as a dot, spells out only what someone must act on, and nothing when there is nothing to report (#524, #532)', () => {
     const identity = (p: Partial<PlaceData>) => body(html(ALL, { identity: true }, { contactEmail: 'lsa@example.org', contactPhone: '919-555-0100', ...p }), 'Identity');
     const at = (status: 'ON_ITS_WAY' | 'NOT_SENT' | 'REFUSED') => ({ status, code: null, requestedAt: 'x' });
     for (const canEditContact of [true, false]) {
       const h = identity({ canEditContact, contactEmailSync: at('ON_ITS_WAY'), contactPhoneSync: at('NOT_SENT') });
-      expect(h).toMatch(/lsa@example\.org.*aria-label="On its way to SRP".*Contact Phone.*Here only, not sent to SRP/);
-      expect(identity({ canEditContact, contactEmailSync: at('REFUSED') })).toContain('SRP refused this change. It stays here only.');
+      expect(h).toMatch(/Contact Email<span role="img" aria-label="On its way to SRP"[^>]*background:#d69e2e.*Contact Phone<span role="img" aria-label="Here only, not sent to SRP"[^>]*background:#e53e3e/);
+      expect(h).not.toMatch(/>(On its way to SRP|Here only, not sent to SRP)</);
+      const refused = identity({ canEditContact, contactEmailSync: at('REFUSED') });
+      expect(refused).toMatch(/aria-label="SRP refused this change. It stays here only."[^>]*background:#e53e3e/);
+      expect(refused).toContain('>SRP refused this change. It stays here only.<');
       expect(identity({ canEditContact })).not.toMatch(/SRP/);
     }
   });

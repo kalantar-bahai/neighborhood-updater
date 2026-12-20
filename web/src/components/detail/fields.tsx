@@ -68,13 +68,13 @@ export function SourceNoteLine({ note, info }: { note: SourceNote | null | undef
   );
 }
 
-export function SelectField({ label, value, options, onChange, optionLabel }: {
-  label: string; value: string; options: string[]; onChange: (v: string) => void;
+export function SelectField({ label, labelExtra, value, options, onChange, optionLabel }: {
+  label: string; labelExtra?: React.ReactNode; value: string; options: string[]; onChange: (v: string) => void;
   optionLabel?: (o: string) => string;
 }) {
   return (
     <div className="field">
-      <label>{label}</label>
+      <label style={{ display: 'inline-flex', alignItems: 'center' }}>{label}{labelExtra}</label>
       <select value={value || ''} onChange={e => onChange(e.target.value)}>
         {options.map(o => <option key={o} value={o}>{optionLabel ? optionLabel(o) : o || '—'}</option>)}
       </select>

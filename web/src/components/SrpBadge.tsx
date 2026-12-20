@@ -28,7 +28,8 @@ export function NucleusSrpDot({ state, action, srpChanged }: { state: SrpState |
   return <ColorDot dot={nucleusSrpDot(state, action, srpChanged)} />;
 }
 
-function ColorDot({ dot }: { dot: { label: string; color: keyof typeof DOT } | null }) {
+// Any SRP dot from its colour and words, e.g. beside a place's Identity fields (#532).
+export function ColorDot({ dot }: { dot: { label: string; color: keyof typeof DOT } | null }) {
   if (!dot) return null;
   const { label, color } = dot;
   return (

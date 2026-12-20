@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { figureTyped, hiddenMembersQuestion, ORGANIZATIONS, organizationLabel, placeTotal, type Organization, type PlaceData, type PlacePatch, type PlaceTotalKey } from '@/lib/place';
-import { contactSyncNote, sendsAgain } from '@/lib/contactSync';
+import { contactDot, contactSyncNote, sendsAgain } from '@/lib/contactSync';
+import { FROM_SRP_DOT } from '@/lib/srp';
+import { ColorDot } from '../SrpBadge';
 import { Note } from '../people/FieldNote';
-import { Field, SelectField, SourceNoteLine } from '../detail/fields';
+import { Field, SelectField } from '../detail/fields';
 import { Links } from '../people/Shown';
 import { MUTED } from './PlaceList';
 
@@ -56,8 +58,8 @@ export function PlaceTotal({ place, field, label, onSaved }: { place: PlaceData;
 // A locality's organization, changed at once; a refused choice goes back to what is saved.
 export function PlaceOrganization({ place, label, onSaved }: { place: PlaceData; label: string; onSaved: Saved }) {
   const f = useSave(place.id, place.organization ?? '', p => onSaved({ organization: p.organization, organizationNote: p.organizationNote }));
-  const note = f.typed === null ? place.organizationNote : null;
-  if (!place.canEditOrganization) return <Field label={label} value={organizationLabel(place.organization)} note={note} readonly />;
+  const dot = f.typed === null && place.organizationNote && <ColorDot dot={FROM_SRP_DOT} />;
+  if (!place.canEditOrganization) return <Field label={label} labelExtra={dot} value={organizationLabel(place.organization)} readonly />;
   async function choose(next: string) {
     const organization = (next || null) as Organization | null;
     const question = hiddenMembersQuestion(organization, place.assembly?.members.length ?? 0);
@@ -67,8 +69,7 @@ export function PlaceOrganization({ place, label, onSaved }: { place: PlaceData;
   }
   return (
     <div>
-      <SelectField label={label} value={f.value} options={['', ...ORGANIZATIONS.map(([key]) => key)]} optionLabel={o => organizationLabel(o) || '—'} onChange={next => void choose(next)} />
-      <SourceNoteLine note={note} />
+      <SelectField label={label} labelExtra={dot} value={f.value} options={['', ...ORGANIZATIONS.map(([key]) => key)]} optionLabel={o => organizationLabel(o) || '—'} onChange={next => void choose(next)} />
       {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
     </div>
   );
@@ -83,13 +84,16 @@ export function PlaceContact({ place, field, label, onSaved }: { place: PlaceDat
   const ours = !!value && !note;
   const f = useSave(place.id, value, p => onSaved(email ? { contactEmail: p.contactEmail, contactEmailNote: p.contactEmailNote, contactEmailSync: p.contactEmailSync }
     : { contactPhone: p.contactPhone, contactPhoneNote: p.contactPhoneNote, contactPhoneSync: p.contactPhoneSync }));
-  // Not beside something typed and not saved yet: it is about the saved value.
-  const state = f.typed === null && <Note id={`${field}-sync`} note={contactSyncNote(sync, { value: value || null, ours })} />;
+  // Not beside something typed and not saved yet: it is about the saved value. The dot has the words (#532); what someone
+  // must act on (a conflict, a refusal, a failure) is also spelled out under the field.
+  const saved = f.typed === null;
+  const dot = saved && <ColorDot dot={contactDot(sync, { value: value || null, fromSrp: !!note })} />;
+  const syncNote = contactSyncNote(sync, { value: value || null, ours });
+  const state = saved && <Note id={`${field}-sync`} note={syncNote?.tone === 'error' ? syncNote : null} />;
   if (!place.canEditContact) return (
     <div className="field">
-      <label>{label}</label>
+      <label style={{ display: 'inline-flex', alignItems: 'center' }}>{label}{dot}</label>
       <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{value ? <Links values={[value]} kind={email ? 'mailto' : 'tel'} /> : <span style={MUTED}>Not recorded</span>}</div>
-      <SourceNoteLine note={note} />
       {state}
     </div>
   );
@@ -102,7 +106,7 @@ export function PlaceContact({ place, field, label, onSaved }: { place: PlaceDat
   }
   return (
     <div>
-      <Field label={label} type={email ? 'email' : 'tel'} value={f.value} note={f.typed === null ? note : null} onChange={f.setTyped} onBlur={leave} />
+      <Field label={label} labelExtra={dot} type={email ? 'email' : 'tel'} value={f.value} onChange={f.setTyped} onBlur={leave} />
       {state}
       {f.error && <div role="alert" style={ERROR}>{f.error}</div>}
     </div>

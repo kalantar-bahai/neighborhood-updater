@@ -1,4 +1,5 @@
 import { fieldSyncNote, type FieldNote } from './personEdit';
+import { FROM_SRP_DOT, type SrpDotInfo } from './srp';
 
 // How a locality's contact email or phone stands with SRP (#524; cluster-notebook #556), in a person's details' words.
 // Null: nothing to report. Unlike a person's detail, a value SRP refuses is kept here.
@@ -22,6 +23,15 @@ export function contactSyncNote(sync: ContactSync | null | undefined, { value, o
   if (sync.code === 'SAVE_CHANGED_OTHER_FIELDS') return { tone: 'error', text: 'SRP took this, but something else on the locality changed too. Someone needs to check it in SRP.' };
   const note = fieldSyncNote({ status: sync.status, code: sync.code }, value, REFUSALS);
   return note && sync.status === 'REFUSED' && ours ? { ...note, text: `${note.text}. It stays here only.` } : note;
+}
+
+// The dot beside a contact's label (#532), SrpBadge's colours: green SRP's, yellow on its way, red here only or not taken.
+// The words are behind it. Nothing for an empty field with nothing to report.
+export function contactDot(sync: ContactSync | null | undefined, { value, fromSrp }: { value: string | null; fromSrp: boolean }): SrpDotInfo | null {
+  if (sync?.status === 'ON_ITS_WAY') return { color: 'amber', label: 'On its way to SRP' };
+  const note = contactSyncNote(sync, { value, ours: !!value && !fromSrp });
+  if (note) return { color: 'red', label: note.text };
+  return value && fromSrp ? FROM_SRP_DOT : null;
 }
 
 // Whether to read the page's contact again until it changes.

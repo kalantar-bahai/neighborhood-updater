@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactSyncNote, contactWaiting, sendsAgain, type ContactSync } from './contactSync';
+import { contactDot, contactSyncNote, contactWaiting, sendsAgain, type ContactSync } from './contactSync';
 
 const sync = (status: ContactSync['status'], code: string | null = null): ContactSync => ({ status, code, requestedAt: '2026-12-20T10:00:00Z' });
 const ours = { value: 'lsa@example.org', ours: true };
@@ -55,5 +55,25 @@ describe('how a locality’s contact stands with SRP (#524)', () => {
     // It would stay unsent, and SRP already has the other.
     expect(sendsAgain(sync('NOT_SENT', 'OUTSIDE_WRITABLE_SCOPE'), true)).toBe(false);
     expect(sendsAgain(sync('FAILED', 'SAVE_CHANGED_OTHER_FIELDS'), true)).toBe(false);
+  });
+});
+
+describe('a locality contact’s dot (#532)', () => {
+  const dot = (s: ContactSync | null, value: string | null, fromSrp: boolean) => contactDot(s, { value, fromSrp });
+  it('is green for SRP’s value', () => {
+    expect(dot(null, 'old@example.org', true)).toEqual({ color: 'green', label: 'From SRP' });
+  });
+  it('is yellow on its way, even for a clear', () => {
+    expect(dot(sync('ON_ITS_WAY'), 'lsa@example.org', false)).toEqual({ color: 'amber', label: 'On its way to SRP' });
+    expect(dot(sync('ON_ITS_WAY'), null, false)?.color).toBe('amber');
+  });
+  it('is red, with the words behind it, for here only, a refusal or a failure', () => {
+    expect(dot(sync('NOT_SENT'), 'lsa@example.org', false)).toEqual({ color: 'red', label: 'Here only, not sent to SRP' });
+    expect(dot(sync('REFUSED', 'ANY'), 'lsa@example.org', false)).toEqual({ color: 'red', label: 'SRP refused this change. It stays here only.' });
+    expect(dot(sync('FAILED'), 'lsa@example.org', false)?.color).toBe('red');
+    expect(dot(sync('CONFLICT'), 'old@example.org', true)?.color).toBe('red');
+  });
+  it('is absent with nothing recorded and nothing to report', () => {
+    expect(dot(null, null, false)).toBeNull();
   });
 });
