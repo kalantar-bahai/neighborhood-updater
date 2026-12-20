@@ -1,3 +1,4 @@
+import { assemblyData, type Assembly, type AssemblyAnswer, type AssemblyChange } from '../assembly';
 import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData } from '../place';
 import type { PlaceCountRow } from '../placeCounts';
@@ -5,6 +6,8 @@ import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
+
+const ASSEMBLY = `email phone canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } }`;
 
 // Confirmed with cluster-notebook 2026-12-19 (their #535): null when the place is unknown, archived, not a cluster or
 // locality, or the caller may not open it. That is their own rule, by role and place, not canRead.
@@ -14,12 +17,25 @@ export async function getPlace(id: string): Promise<PlaceData | null> {
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
     localities { id name nucleiCount }
+    assembly { ${ASSEMBLY} }
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize
       totalPopulation comments readAt }
     localitySrp { hasLocalFund conductsHomeVisits homesVisited comments readAt }
   } }`, { id });
   return data.place && placeData(data.place);
+}
+
+// One change to a locality's Assembly, answered with the whole of it as it now is (agreed with cluster-notebook
+// 2026-12-19, their #537). Adding a member gives them the LSA role there; removing one ends it, with their offices.
+export async function changeAssembly(c: AssemblyChange): Promise<Assembly | null> {
+  const [vars, call, variables] = c.action === 'contact'
+    ? ['$input: AssemblyPatch!', 'updateAssembly(placeId: $id, input: $input)', { input: c.contact }]
+    : c.action === 'member'
+      ? ['$individualId: String!, $offices: [MemberOfficeInput!]', 'setAssemblyMember(placeId: $id, individualId: $individualId, offices: $offices)', { individualId: c.individualId, offices: c.offices }]
+      : ['$individualId: String!', 'removeAssemblyMember(placeId: $id, individualId: $individualId)', { individualId: c.individualId }];
+  const data = await request<{ assembly: AssemblyAnswer | null }>(`mutation ChangeAssembly($id: String!, ${vars}) { assembly: ${call} { ${ASSEMBLY} } }`, { id: c.id, ...variables });
+  return data.assembly && assemblyData(data.assembly);
 }
 
 // Every combination of the two switches at once, so changing one asks for nothing. Confirmed with cluster-notebook

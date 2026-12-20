@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })) }));
 
-import { getPlace, getPlaceCounts, getPlaceList } from './places';
+import { changeAssembly, getPlace, getPlaceCounts, getPlaceList } from './places';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', mockFetch); });
@@ -33,4 +33,18 @@ test('asks for one page of a list, with only the filters that list has', async (
   expect(activities.variables).toEqual({ id: 'p1', side: 'EVERYONE', finished: true, offset: 50, limit: 50 });
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceList({ ...q, kind: 'people' })).toBeNull();
+});
+
+test("changes an Assembly, sending only what was changed, and gives it back as it now is", async () => {
+  const answer = { email: null, phone: null, canEdit: true, members: [] };
+  mockFetch.mockImplementation(async () => jsonResponse({ data: { assembly: answer } }));
+  expect(await changeAssembly({ id: 'p1', action: 'contact', contact: { phone: null } })).toEqual(answer);
+  await changeAssembly({ id: 'p1', action: 'member', individualId: 'i1', offices: [] });
+  await changeAssembly({ id: 'p1', action: 'remove', individualId: 'i1' });
+  const sent = mockFetch.mock.calls.map(c => JSON.parse(c[1].body as string));
+  expect(sent.map(b => b.variables)).toEqual([{ id: 'p1', input: { phone: null } }, { id: 'p1', individualId: 'i1', offices: [] }, { id: 'p1', individualId: 'i1' }]);
+  expect(sent.map(b => /updateAssembly|setAssemblyMember|removeAssemblyMember/.exec(b.query)?.[0])).toEqual(['updateAssembly', 'setAssemblyMember', 'removeAssemblyMember']);
+  // Someone who took themselves off can't see it any more.
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { assembly: null } }));
+  expect(await changeAssembly({ id: 'p1', action: 'remove', individualId: 'i1' })).toBeNull();
 });

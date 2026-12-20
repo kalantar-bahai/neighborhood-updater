@@ -59,6 +59,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-11-24: grantRole refuses a role it doesn't know, or a missing entityId (only Administrator needs none).
   UNKNOWN_ROLE: { status: 400, message: "That role can't be given here." },
   ENTITY_REQUIRED: { status: 400, message: 'Choose where the role applies.' },
+  // Agreed with cluster-notebook 2026-12-19 (their #537): each of an Assembly's four offices has one holder.
+  OFFICE_TAKEN: { status: 409, message: 'Someone else holds that office now. Reload to see who.' },
   // Confirmed with cluster-notebook 2026-11-24: NOT_FOUND for an unknown role id, person or place.
   NOT_FOUND: { status: 404, message: 'Not found.' },
   // Confirmed with cluster-notebook 2026-12-05 (#289): reads of SRP asked for from the Admin page (#311).
