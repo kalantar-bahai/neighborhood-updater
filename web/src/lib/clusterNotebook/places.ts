@@ -1,7 +1,7 @@
 import { assemblyData, type Assembly, type AssemblyAnswer, type AssemblyChange } from '../assembly';
 import type { OpenablePlace } from '../homePlaces';
-import type { PlaceData } from '../place';
-import type { PlaceCountRow } from '../placeCounts';
+import type { PlaceData, PlacePatch } from '../place';
+import type { PlaceCounts } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
@@ -9,21 +9,28 @@ import { PERSON_NAME_SELECTION } from './types';
 
 const ASSEMBLY = `email phone canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } }`;
 
-// Confirmed with cluster-notebook 2026-12-19 (their #535): null when the place is unknown, archived, not a cluster or
-// locality, or the caller may not open it. That is their own rule, by role and place, not canRead.
-export async function getPlace(id: string): Promise<PlaceData | null> {
-  const data = await request<{ place: PlaceAnswer | null }>(`query Place($id: String!) { place(id: $id) {
+const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
-    localities { id name nucleiCount }
+    localities { id name nucleiCount } narrative canEditFields canEditSpaces
     assembly { ${ASSEMBLY} }
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize
       totalPopulation comments readAt }
     localitySrp { hasLocalFund conductsHomeVisits homesVisited comments readAt }
-  } }`, { id });
+`;
+
+// Confirmed with cluster-notebook 2026-12-19 (their #535): null when the place is unknown, archived, not a cluster or
+// locality, or the caller may not open it. That is their own rule, by role and place, not canRead.
+export async function getPlace(id: string): Promise<PlaceData | null> {
+  const data = await request<{ place: PlaceAnswer | null }>(`query Place($id: String!) { place(id: $id) { ${PLACE} } }`, { id });
   return data.place && placeData(data.place);
+}
+
+// Our own population, households and narrative; nothing goes to SRP (agreed with cluster-notebook 2026-12-19, their #537).
+export async function updatePlace(id: string, input: PlacePatch): Promise<PlaceData> {
+  return placeData((await request<{ updatePlace: PlaceAnswer }>(`mutation UpdatePlace($id: String!, $input: PlacePatch!) { updatePlace(id: $id, input: $input) { ${PLACE} } }`, { id, input })).updatePlace);
 }
 
 // One change to a locality's Assembly, answered with the whole of it as it now is (agreed with cluster-notebook
@@ -40,12 +47,13 @@ export async function changeAssembly(c: AssemblyChange): Promise<Assembly | null
 
 // Every combination of the two switches at once, so changing one asks for nothing. Confirmed with cluster-notebook
 // 2026-12-19: find a row by side and registered, not by its position; someone whose registration isn't known is in ALL only.
-export async function getPlaceCounts(id: string): Promise<PlaceCountRow[] | null> {
-  const data = await request<{ place: { counts: PlaceCountRow[] } | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
+export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
+  const data = await request<{ place: PlaceCounts | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
     counts { side registered people families activitiesRunning inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
       educationalFacilitators helpingOthers accompanying }
+    feastAverage holyDayAverage
   } }`, { id });
-  return data.place && data.place.counts;
+  return data.place;
 }
 
 // The clusters and localities whose page the caller may open: clusters first, then localities, each by name.

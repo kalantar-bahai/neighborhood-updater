@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ParticipationRecord, SpaceDetail, SpaceKind } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
-import { canRecord, namedLabel, namedPeople, shortDate } from '@/lib/participation';
+import { canRecord, namedLabel, namedPeople, ownerQuery, shortDate, spaceOwner, type OwnerShown } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
@@ -11,7 +11,7 @@ import { PersonName } from './PersonName';
 import AppHeader from './AppHeader';
 
 interface Props {
-  nucleus: string;
+  owner: OwnerShown;
   spaceId: string;
   canWrite: boolean;
   onBack: () => void;
@@ -21,7 +21,7 @@ const PAGE = 20;
 const BTN: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' };
 const PRIMARY: React.CSSProperties = { ...BTN, fontWeight: 600, border: 'none', background: '#2b6cb0', color: 'white' };
 
-export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props) {
+export default function SpaceView({ owner, spaceId, canWrite, onBack }: Props) {
   const [space, setSpace] = useState<SpaceDetail | null>(null);
   const [kinds, setKinds] = useState<SpaceKind[]>([]);
   const [records, setRecords] = useState<ParticipationRecord[]>([]);
@@ -36,7 +36,7 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
   const [restoring, setRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState('');
 
-  const url = `/api/participation/spaces?nucleus=${encodeURIComponent(nucleus)}&space=${encodeURIComponent(spaceId)}`;
+  const url = `/api/participation/spaces?${ownerQuery(owner)}&space=${encodeURIComponent(spaceId)}`;
 
   async function fetchPage(offset: number) {
     const res = await fetch(offset ? `${url}&offset=${offset}` : url);
@@ -63,7 +63,7 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
   useEffect(() => {
     void fetchPage(0).then(applyFirst, applyError);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per space
-  }, [nucleus, spaceId]);
+  }, [url]);
 
   async function showMore() {
     setLoadingMore(true);
@@ -86,7 +86,7 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
     setRestoring(true);
     setRestoreError('');
     try {
-      const res = await sendJson('/api/participation/spaces', 'PATCH', { nucleus, id: spaceId, archived: false });
+      const res = await sendJson('/api/participation/spaces', 'PATCH', { ...spaceOwner(owner), id: spaceId, archived: false });
       await readJsonLenient(res, 'Could not restore this space.');
       await load();
     } catch (e: unknown) {
@@ -105,7 +105,7 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
 
   const header = (
     <AppHeader title={space?.name ?? 'Gathering'} onBack={onBack}>
-      <div className="meta">{nucleus}</div>
+      <div className="meta">{'nucleus' in owner ? owner.nucleus : owner.name}</div>
     </AppHeader>
   );
 
@@ -223,10 +223,10 @@ export default function SpaceView({ nucleus, spaceId, canWrite, onBack }: Props)
       </div>
 
       {(recording || editing) && (
-        <RecordModal nucleus={nucleus} space={space} record={editing ?? undefined} onClose={() => { setRecording(false); setEditing(null); }} onSaved={saved} />
+        <RecordModal owner={owner} space={space} record={editing ?? undefined} onClose={() => { setRecording(false); setEditing(null); }} onSaved={saved} />
       )}
       {editingSpace && (
-        <SpaceFormModal nucleus={nucleus} kinds={kinds} existingNames={[]} initial={space} onClose={() => setEditingSpace(false)} onSaved={saved} />
+        <SpaceFormModal owner={owner} kinds={kinds} existingNames={[]} initial={space} onClose={() => setEditingSpace(false)} onSaved={saved} />
       )}
     </>
   );

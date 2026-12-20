@@ -44,11 +44,10 @@ describe("a place's ABM and ABM Assistant (#496)", () => {
   });
 });
 
-it('people are found among those of a place, by its id', async () => {
-  vi.mocked(cn.getPlaceList).mockResolvedValue({ total: 60, rows: [{ id: 'i1', name: 'Ana Example', nucleus: 'Alpha', ageCategory: 'ADULT', inSrp: true }] } as never);
-  const res = await PEOPLE(get('individuals', '?place=c1&search=ana'));
-  expect(await res.json()).toEqual({ individuals: [{ id: 'i1', name: 'Ana Example', place: 'Alpha', homeNucleus: 'Alpha', ageCategory: 'ADULT', address: null, inSrp: true }], more: true });
-  expect(vi.mocked(cn.getPlaceList).mock.calls[0][0]).toMatchObject({ id: 'c1', kind: 'people', search: 'ana', side: 'EVERYONE', registered: 'ALL' });
-  vi.mocked(cn.getPlaceList).mockResolvedValue(null);
-  expect((await PEOPLE(get('individuals', '?place=c1'))).status).toBe(404);
+it("people are found in a place's whole cluster, by the place's id (Q236)", async () => {
+  const found = { id: 'i1', firstName: 'Ana', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null };
+  vi.mocked(cn.searchIndividuals).mockResolvedValue([found] as never);
+  const res = await PEOPLE(get('individuals', '?place=l1&search=ana'));
+  expect(await res.json()).toMatchObject({ individuals: [{ id: 'i1', name: 'Ana Example', inSrp: true }], more: false });
+  expect(vi.mocked(cn.searchIndividuals).mock.calls[0].slice(0, 2)).toEqual([{ place: 'l1' }, 'ana']);
 });

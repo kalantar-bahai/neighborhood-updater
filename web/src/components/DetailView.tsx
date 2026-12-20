@@ -660,7 +660,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         />
 
         {/* Participation */}
-        <ParticipationCard nucleus={row.nucleus} canWrite={permissions.canWrite} open={participationOpen} onOpenChange={setParticipationOpen} onOpenSpace={onOpenSpace} refreshKey={participationRefresh} />
+        <ParticipationCard owner={{ nucleus: row.nucleus }} canWrite={permissions.canWrite} open={participationOpen} onOpenChange={setParticipationOpen} onOpenSpace={onOpenSpace} refreshKey={participationRefresh} />
 
         <DetailsCard
           detailsOpen={detailsOpen} setDetailsOpen={setDetailsOpen} form={form} canWrite={canWrite} set={set}

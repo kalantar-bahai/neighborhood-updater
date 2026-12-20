@@ -33,11 +33,43 @@ export type PlaceData = {
   localities: { id: string; name: string; nuclei: number }[];
   // A locality's Assembly (#496); null or left out for a cluster.
   assembly?: Assembly | null;
+  // Whether the user may add and record gatherings here (#496): cluster-notebook's own rule.
+  canEditSpaces?: boolean;
+  narrative?: string | null;
+  // Whether the user may edit the population, households and narrative (#496): cluster-notebook's own rule.
+  canEditFields?: boolean;
   // What SRP holds, read only; null when SRP has not been read for this place.
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };
 
-type IdentityField = { label: string; value: string; note?: SourceNote | null; role?: PlaceRole };
+type IdentityField = { label: string; value: string; note?: SourceNote | null; edit?: 'population' | 'households'; role?: PlaceRole };
+
+// The fields a place's page edits (#496): ours only, never sent to SRP. Left out is unchanged; null clears.
+export type PlacePatch = { population?: number | null; households?: number | null; narrative?: string | null };
+
+// Null for anything that isn't clearly an edit.
+export function placePatch(body: unknown): { id: string; patch: PlacePatch } | null {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (typeof b.id !== 'string' || !b.id) return null;
+  const patch: PlacePatch = {};
+  for (const key of ['population', 'households'] as const) {
+    const n = b[key];
+    if (n === undefined) continue;
+    if (n !== null && !(typeof n === 'number' && Number.isInteger(n) && n >= 0)) return null;
+    patch[key] = n;
+  }
+  if (b.narrative !== undefined) {
+    if (b.narrative !== null && typeof b.narrative !== 'string') return null;
+    patch.narrative = b.narrative;
+  }
+  return Object.keys(patch).length ? { id: b.id, patch } : null;
+}
+
+// A figure as typed: null when blank, undefined when it isn't a whole number.
+export function figureTyped(text: string): number | null | undefined {
+  const t = text.trim().replaceAll(',', '');
+  return t === '' ? null : /^\d+$/.test(t) ? Number(t) : undefined;
+}
 
 const figure = (n: number | null) => (n === null ? '' : n.toLocaleString('en-US'));
 
@@ -59,15 +91,15 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
     ...(isCluster
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [{ label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name }]),
-    { label: 'Total Population', value: figure(p.population), note: p.populationNote },
-    { label: 'Total Households', value: figure(p.households), note: p.householdsNote },
+    { label: 'Total Population', value: figure(p.population), note: p.populationNote, edit: 'population' },
+    { label: 'Total Households', value: figure(p.households), note: p.householdsNote, edit: 'households' },
     ...ROLE_LABELS.filter(([role]) => isCluster || !CLUSTER_ONLY.includes(role)).map(([role, label]) => ({ label, role, value: (p.roles[role] ?? []).join(', ') })),
   ];
 }
 
-// The SRP card's title. The averages that will give it the locality's full title come with the gatherings (#496).
+// The SRP card's title. A locality's also has the averages of its gatherings, which are ours.
 export function srpCardTitle(p: PlaceData): string {
-  return p.type === 'CLUSTER' ? 'Milestones and coordinators' : 'Fund and home visits';
+  return p.type === 'CLUSTER' ? 'Milestones and coordinators' : 'Feast, Fund and Holy Days';
 }
 
 // "From SRP, Dec 19, 2026", the day by this device's clock.

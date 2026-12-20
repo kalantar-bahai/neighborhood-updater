@@ -2,12 +2,12 @@
 
 import { useState } from 'react';
 import type { ParticipationSpace, SpaceKind, SpaceMode } from '@/lib/clusterNotebook';
-import { availableSuggestions } from '@/lib/participation';
+import { availableSuggestions, spaceOwner, type OwnerShown } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
 interface Props {
-  nucleus: string;
+  owner: OwnerShown;
   kinds: SpaceKind[];
   existingNames: string[];
   // Given: edit this space (name and kind; the mode is fixed). Used by the space page.
@@ -23,7 +23,7 @@ const MODES: { mode: SpaceMode; label: string; help: string }[] = [
 
 const INPUT: React.CSSProperties = { width: '100%', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' };
 
-export default function SpaceFormModal({ nucleus, kinds, existingNames, initial, onClose, onSaved }: Props) {
+export default function SpaceFormModal({ owner, kinds, existingNames, initial, onClose, onSaved }: Props) {
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState(initial?.kind ?? '');
   const [mode, setMode] = useState<SpaceMode | ''>(initial?.mode ?? '');
@@ -37,7 +37,7 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
     setBusy(true);
     setError('');
     try {
-      const res = await sendJson('/api/participation/spaces', method, { nucleus, ...body });
+      const res = await sendJson('/api/participation/spaces', method, { ...spaceOwner(owner), ...body });
       const data = await readJsonLenient(res, 'Could not save that.');
       onSaved(data.space);
     } catch (e: unknown) {
@@ -48,7 +48,7 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
 
   function save() {
     if (!canSave) return;
-    if (initial) void send('PATCH', { id: initial.id, name: name.trim(), kind });
+    if (initial) void send('PATCH', { id: initial.id, name: name.trim(), ...(initial.required ? {} : { kind }) });
     else void send('POST', { name: name.trim(), kind, mode });
   }
 
@@ -102,7 +102,7 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
 
       <div className="field" style={{ marginBottom: 16 }}>
         <label>Kind</label>
-        <select value={kind} onChange={e => setKind(e.target.value)} style={INPUT}>
+        <select value={kind} disabled={initial?.required} onChange={e => setKind(e.target.value)} style={INPUT}>
           <option value="">Select a kind…</option>
           {kinds.map(k => <option key={k.key} value={k.key}>{k.label}</option>)}
         </select>
@@ -113,7 +113,7 @@ export default function SpaceFormModal({ nucleus, kinds, existingNames, initial,
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div>
-          {initial && (
+          {initial && !initial.required && (
             <button
               onClick={() => void send('PATCH', { id: initial.id, archived: !initial.archivedAt })}
               disabled={busy}

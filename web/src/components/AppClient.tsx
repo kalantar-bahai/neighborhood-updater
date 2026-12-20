@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
-import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow, viewKey, type Shown } from '@/lib/nucleusUrl';
+import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, placePageFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow, viewKey, type Shown } from '@/lib/nucleusUrl';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
 import { opensOneNucleus } from '@/lib/homePlaces';
 import { readViewState, writeViewState } from '@/lib/viewState';
@@ -117,7 +117,7 @@ export default function AppClient() {
         rowsRef.current = data.rows;
         if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter, null, notice); return; }
         const place = placeIdFromSearch(window.location.search);
-        if (place) { loadPlace(place); return; }
+        if (place) { loadPlace(place, placePageFromSearch(window.location.search)); return; }
         const fromUrl = nucleusFromUrl(window.location.search, data.rows);
         if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, pageFromSearch(window.location.search)); return; }
         if (fromUrl.kind === 'missing') {
@@ -159,7 +159,7 @@ export default function AppClient() {
       pushedRef.current = window.history.state?.[PUSHED] === true;
       const target = addressTarget(window.location.search, rowsRef.current, shownRef.current);
       if (target.kind === 'list') showList();
-      else if (target.kind === 'place') loadPlace(target.id);
+      else if (target.kind === 'place') { if (target.refetch) loadPlace(target.id, target.page); else showLoadedPlace(target.id, target.page); }
       else if (target.refetch) loadNucleus(target.name, target.page);
       else showLoaded(target.name, target.page);
     };
@@ -189,12 +189,12 @@ export default function AppClient() {
       .finally(() => setLoadingDetail(false));
   }
 
-  function loadPlace(id: string) {
-    goToView(viewKey({ nucleus: null, page: null, place: id }));
+  function loadPlace(id: string, page: string | null = null) {
+    goToView(viewKey({ nucleus: null, page, place: id }));
     setUrlNote('');
     setDetail(null);
     setSelectedNucleus(null);
-    setSelectedPage(null);
+    setSelectedPage(page);
     setSelectedPlace(id);
     // The address is set before a place is loaded, whichever way it was reached.
     setPlaceShow(placeShowFromSearch(window.location.search));
@@ -222,6 +222,19 @@ export default function AppClient() {
   function openPlace(id: string) {
     setHref(placeHref(id), 'push');
     loadPlace(id);
+  }
+
+  // The loaded place's page (page null) or one of its gathering spaces, without reading the place again.
+  function showLoadedPlace(id: string, page: string | null) {
+    if (shownRef.current.page) setParticipationRefresh(n => n + 1);
+    goToView(viewKey({ nucleus: null, page, place: id }));
+    setSelectedPage(page);
+  }
+
+  function placePageBack(id: string) {
+    if (pushedRef.current) { window.history.back(); return; }
+    setHref(placeHref(id, placeShow), 'replace');
+    showLoadedPlace(id, null);
   }
 
   // A place page's switches: the same page, so the same history entry, and what that entry knows is kept.
@@ -328,9 +341,21 @@ export default function AppClient() {
     const load = placeLoad?.id === selectedPlace ? placeLoad : null;
     if (!load) return <div className="loading-state">Loading...</div>;
     const view = viewKey({ nucleus: null, page: null, place: selectedPlace });
+    const space = parsePage(selectedPage);
     return (
       <HeaderProvider isAdmin={initialData.isAdmin} onHome={goHome}>
+        {load.place && space?.kind === 'space' && (
+          <SpaceView
+            key={selectedPage}
+            owner={{ place: load.place.id, name: load.place.name, cluster: load.place.cluster.name }}
+            spaceId={space.id}
+            canWrite={load.place.canEditSpaces === true}
+            onBack={() => placePageBack(selectedPlace)}
+          />
+        )}
         {load.place ? (
+          // Hidden, not unmounted, while a space shows, as with a nucleus: its changes since it loaded stay.
+          <div style={selectedPage ? { display: 'none' } : undefined}>
           <PlaceView
             place={load.place}
             show={placeShow}
@@ -341,8 +366,11 @@ export default function AppClient() {
             onBack={handleBack}
             onOpenNucleus={name => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
             onOpenPlace={openPlace}
+            onOpenSpace={id => { setHref(placeHref(selectedPlace, placeShow, `space:${id}`), 'push'); showLoadedPlace(selectedPlace, `space:${id}`); }}
+            refreshKey={participationRefresh}
             onSaved={change => setPlaceLoad(l => (l?.place && l.id === selectedPlace ? { ...l, place: { ...l.place, ...change } } : l))}
           />
+          </div>
         ) : (
           <>
             <AppHeader title="" onBack={handleBack} />
@@ -368,7 +396,7 @@ export default function AppClient() {
       {shownPage?.kind === 'space' && (
         <SpaceView
           key={selectedPage}
-          nucleus={selectedNucleus}
+          owner={{ nucleus: selectedNucleus }}
           spaceId={shownPage.id}
           canWrite={permissions.canWrite}
           onBack={() => pageBack(selectedNucleus)}
