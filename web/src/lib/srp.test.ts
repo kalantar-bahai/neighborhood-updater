@@ -278,7 +278,7 @@ describe('pushToSrpMode', () => {
 describe('deleteNotice', () => {
   const plain = 'Deleting a nucleus removes it immediately. This can’t be undone here.';
   const home = "This also deletes its neighbourhood in SRP once SRP accepts. Other nuclei at its place move to the parent nucleus's neighbourhood, or to the locality.";
-  const kids = 'Its child nuclei move up to its parent.';
+  const kids = 'Its included nuclei move up to its parent.';
   it('describes what moves', () => {
     expect(deleteNotice(false, false)).toBe(plain);
     expect(deleteNotice(true, false)).toBe(home);

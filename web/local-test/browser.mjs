@@ -77,10 +77,8 @@ export async function homeTree(page) {
   await page.goto(APP_URL);
   await settle(page);
   // Each click removes one from the set, so take the first until none is left (openings can reveal more).
-  for (const closed of ['.cluster-arrow:not(.open)', '.parent-arrow:not(.open)']) {
-    const left = page.locator(closed);
-    while (await left.count() > 0) { await left.first().click(); await page.waitForTimeout(100); }
-  }
+  const closed = page.locator('.cluster-arrow:not(.open)');
+  while (await closed.count() > 0) { await closed.first().click(); await page.waitForTimeout(100); }
   await settle(page);
   const entries = await page.locator('.picker-container').locator('.cluster-name, .parent-name, .picker-item .name').evaluateAll(els =>
     els.map(e => {

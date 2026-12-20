@@ -6,7 +6,7 @@ import { NucleusSummary } from '@/types';
 import NucleusListRow from './NucleusListRow';
 import NucleusGroup, { type AddChild, type OpenState } from './NucleusGroup';
 import AddHere from './AddHere';
-import PlaceBar from './PlaceBar';
+import ListBar from './ListBar';
 import { homeClusters, localityNames, placeIdFor, type OpenablePlace } from '@/lib/homePlaces';
 import { nucleiLabel } from '@/lib/place';
 import { localityPreset, type CreatePreset } from '@/lib/createPreset';
@@ -74,6 +74,8 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
     return id === null ? null : () => onOpenPlace(id);
   }
 
+  const count = (n: number) => <span className="cluster-count">{nucleiLabel(n)}</span>;
+
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
   // The nuclei at the top of a cluster or locality: each a row, or a bar over its children (any depth, see childTree,
@@ -118,9 +120,9 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
       const isOpen = isSingleLocality || !!openState.open[localityKey];
       return (
         <div key={localityKey}>
-          <PlaceBar indent name={loc} count={nucleiLabel(shownCount(tops))} open={isOpen}
+          <ListBar look="place" indent name={loc} nuclei={`in ${loc}`} right={count(shownCount(tops))} open={isOpen}
             onToggle={isSingleLocality ? null : () => toggle(localityKey)} onOpenPage={openPage(clusterName, loc)}
-            add={canCreateIn(clusterName) && <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />} />
+            after={canCreateIn(clusterName) && <AddHere where={loc} onClick={() => onAddIn(localityPreset(rows, clusterName, loc))} />} />
           <div className={`cluster-rows${isOpen ? ' open' : ''}`}>
             {renderTops(tops, localityKey)}
           </div>
@@ -234,9 +236,9 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
             const isOpen = isSingleCluster || !!openState.open[clusterKey];
             return (
               <div key={clusterKey}>
-                <PlaceBar name={c.name} count={nucleiLabel(c.rows.length)} open={isOpen}
+                <ListBar look="place" name={c.name} nuclei={`in ${c.name}`} right={count(c.rows.length)} open={isOpen}
                   onToggle={isSingleCluster ? null : () => toggle(clusterKey)} onOpenPage={openPage(c.name)}
-                  add={canCreateIn(c.name) && <AddHere where={c.name} onClick={() => onAddIn({ cluster: c.name })} />} />
+                  after={canCreateIn(c.name) && <AddHere where={c.name} onClick={() => onAddIn({ cluster: c.name })} />} />
                 <div className={`cluster-rows${isOpen ? ' open' : ''}`}>
                   {renderLocalityGroups(c.rows, clusterKey, c.name)}
                 </div>

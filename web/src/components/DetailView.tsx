@@ -8,10 +8,11 @@ import type { LastUpdated, NamedCounts } from '@/lib/clusterNotebook';
 import { actTotal } from '@/lib/activityTotals';
 import WorkerListModal from './WorkerListModal';
 import type { AddChild } from './NucleusGroup';
+import { opensAtFirst } from '@/lib/cards';
 import { childTree } from '@/lib/children';
 import { SrpDot } from './SrpBadge';
 import { canRenameNucleus, pendingIdentityLocks, nextNameAfterRename, pushToSrpMode, srpDetailMessage, srpOutOfStepMessage } from '@/lib/srp';
-import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
+import { ESTIMATE_LABELS, isNamed, ringFigures } from '@/lib/ringFigures';
 import { groupCountsNote } from '@/lib/people';
 import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nucleusIdentity';
 import ParticipationCard from './ParticipationCard';
@@ -25,9 +26,10 @@ import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
 import FamiliesCard from './detail/FamiliesCard';
 import AppHeader from './AppHeader';
+import { Field, SourceNoteLine } from './detail/fields';
 import IdentityCard from './detail/IdentityCard';
 import MapCard from './detail/MapCard';
-import { areaText, sourceNote } from '@/lib/sourceNote';
+import { areaText, MAKEUP_LEGEND, sourceNote } from '@/lib/sourceNote';
 import ManageAccessSectionCard from './detail/ManageAccessSectionCard';
 import NarrativeCard from './detail/NarrativeCard';
 import OverviewCard from './detail/OverviewCard';
@@ -68,9 +70,9 @@ interface Props {
   allNucleusNames: string[];
   // How many nuclei name this one as their parent; they move up to its parent if it is deleted.
   childCount: number;
-  // Every nucleus the user can see, for the Child nuclei card.
+  // Every nucleus the user can see, for the Included nuclei card.
   rows: NucleusSummary[];
-  // "+ Add" on the Child nuclei card and its nested parent bars (owner, 2026-11-27).
+  // "+ Add" on the Included nuclei card and its nested parent bars (owner, 2026-11-27).
   addChild: AddChild;
   // Administrators see the temporary map switch (#303).
   // Open/closed state per card, keyed by card name; a missing key means the card's default.
@@ -172,36 +174,30 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [showPromotersModal, setShowPromotersModal] = useState(false);
   // Which cards are open lives in AppClient, so an in-place reload (Refresh, Push, Location
   // save), which remounts this view, keeps the cards the user had open.
-  const card = (key: string, initial: boolean) => {
-    const open = cardOpen[key] ?? initial;
+  const card = (key: string) => {
+    const open = cardOpen[key] ?? opensAtFirst(key);
     const setOpen = (v: boolean | ((o: boolean) => boolean)) => onCardOpenChange(key, typeof v === 'function' ? v(open) : v);
     return [open, setOpen] as const;
   };
-  const [identityOpen, setIdentityOpen] = card('identity', false);
-  const [childrenOpen, setChildrenOpen] = card('children', false);
-  // The map (#297): closed at first, so its shapes and MapLibre load only when opened.
-  const [mapOpen, setMapOpen] = card('map', false);
+  const [identityOpen, setIdentityOpen] = card('identity');
+  const [childrenOpen, setChildrenOpen] = card('children');
+  const [mapOpen, setMapOpen] = card('map');
   const childNodes = childTree(rows, detail.row.nucleus);
   const canAddChild = addChild.can(detail.row.nucleus);
-  // Open by default, right after Identity; the Overview moved after Narrative, closed (owner, 2026-11-23).
-  const [diagramCardOpen, setDiagramCardOpen] = card('diagram', true);
-  const [accessOpen, setAccessOpen] = card('access', false);
-  const [dangerOpen, setDangerOpen] = card('danger', false);
-  // Open by default (2026-10-08) -- these five were previously always shown with
-  // no way to collapse them at all; now they're collapsible like every other card,
-  // just starting open instead of closed.
-  const [overviewOpen, setOverviewOpen] = card('overview', false);
-  // People opens by default; Additional Details starts closed (owner, 2026-11-27).
-  const [peopleOpen, setPeopleOpen] = card('people', true);
+  const [diagramCardOpen, setDiagramCardOpen] = card('diagram');
+  const [accessOpen, setAccessOpen] = card('access');
+  const [dangerOpen, setDangerOpen] = card('danger');
+  const [overviewOpen, setOverviewOpen] = card('overview');
+  const [peopleOpen, setPeopleOpen] = card('people');
   // The People card's filter as the user chose it; kept here because the card remounts when children are switched.
   const [peopleFilter, setPeopleFilter] = useState<ChosenFilter | null>(null);
-  const [familiesOpen, setFamiliesOpen] = card('families', true);
+  const [familiesOpen, setFamiliesOpen] = card('families');
   // The Families list's entry count, shown as "(C)" after Households Connected; undefined until it loads.
   const [familyCount, setFamilyCount] = useState<number | undefined>(undefined);
-  const [activitiesOpen, setActivitiesOpen] = card('activities', true);
-  const [participationOpen, setParticipationOpen] = card('participation', false);
-  const [detailsOpen, setDetailsOpen] = card('details', false);
-  const [narrativeOpen, setNarrativeOpen] = card('narrative', true);
+  const [activitiesOpen, setActivitiesOpen] = card('activities');
+  const [participationOpen, setParticipationOpen] = card('participation');
+  const [detailsOpen, setDetailsOpen] = card('details');
+  const [narrativeOpen, setNarrativeOpen] = card('narrative');
   const [deleteInput, setDeleteInput] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -291,6 +287,13 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       columns={ACTIVITY_COLUMNS.map(([, label]) => `${label} (number)`)}
       rows={breakdownRows(groupTotals.activities.byNucleus.map(r => ({ nucleus: r.nucleus, figures: activityFigures(r) })), activityFigures(groupTotals.activities), ACTIVITY_COLUMNS.map(([k]) => k))} />
   );
+  // The names behind a figure, opened from its label on the Overview.
+  function roleList(key: EstimateKey): (() => void) | undefined {
+    if (!permissions.canAssignRoles) return undefined;
+    if (key === 'protagonists') return () => setShowPromotersModal(true);
+    if (key === 'helpingOthers') return () => setShowProtagonistsModal(true);
+    if (key === 'accompanying' && permissions.assignableRoles.includes('accompanier')) return () => setShowAccompaniersModal(true);
+  }
   function saveEstimate() {
     if (!estimateEdit) return;
     const { key } = estimateEdit;
@@ -617,7 +620,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
         <MapCard name={row.nucleus} url={`/api/nucleus/boundaries?name=${encodeURIComponent(row.nucleus)}`} mapOpen={mapOpen} setMapOpen={setMapOpen} area={areaText(row.areaSqMi)} />
 
-        {/* Child nuclei: a card like the others, closed at first, listing the children the way the home page does
+        {/* Included nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
             count, so "· 0" says there are none yet. */}
         {(childNodes.length > 0 || canAddChild) && (
@@ -672,14 +675,21 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           set={set} commitField={commitField}
         />
 
-        <OverviewCard
-          overviewOpen={overviewOpen} setOverviewOpen={setOverviewOpen} groupNoteLine={groupNoteLine} form={form}
-          figure={est} totals={including} totalsNote={overviewNote} onReadOnlyTap={() => setTotalsPrompt('overview')}
-          set={set} commitField={commitField} canWrite={canWrite} nc={nc} permissions={permissions}
-          setShowPromotersModal={setShowPromotersModal} setShowProtagonistsModal={setShowProtagonistsModal}
-          setShowAccompaniersModal={setShowAccompaniersModal}
-          populationNote={populationNote} makeupNote={makeupNote}
-        />
+        {/* In "including" the group's totals: read only, and a tap says how to change them (#193). */}
+        <OverviewCard open={overviewOpen} setOpen={setOverviewOpen} note={<>{including && overviewNote}{groupNoteLine}</>}
+          onTap={including ? () => setTotalsPrompt('overview') : undefined}
+          figure={(key, text) => (
+            <Field {...text} value={est(key)} onChange={v => set(key, v)} onBlur={() => commitField(key, text.label, true)} readonly={!canWrite || including} integer
+              note={key === 'totalPop' ? populationNote : null} named={isNamed(key) ? nc(key) : undefined} onLabelClick={roleList(key)} />
+          )}>
+          {/* This nucleus's own text in both views: it isn't a total. */}
+          <div className="field">
+            <label>Makeup of Population</label>
+            <textarea value={form.makeup || ''} onChange={e => set('makeup', e.target.value)} onBlur={() => commitField('makeup', 'Makeup of Population')} readOnly={!canWrite} />
+            {/* An imported makeup is census shorthand ("W 71% · B 14% · ..."), so its note carries the legend. */}
+            <SourceNoteLine note={makeupNote} info={MAKEUP_LEGEND} />
+          </div>
+        </OverviewCard>
 
         {/* Manage Access — anyone cluster-notebook lets assign roles here */}
         {permissions.canAssignRoles && (

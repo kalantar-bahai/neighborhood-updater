@@ -208,8 +208,8 @@
 }
 .cluster-header:hover { background: #dbeafe; }
 .cluster-name { font-weight: 700; font-size: 14px; color: #2b6cb0; }
-.place-link { font-family: inherit; text-align: left; min-height: 44px; padding: 0; background: none; border: none; cursor: pointer; }
-.place-link:hover { text-decoration: underline; }
+.bar-link { font-family: inherit; text-align: left; min-height: 44px; padding: 0; background: none; border: none; cursor: pointer; }
+.bar-link:hover { text-decoration: underline; }
 .cluster-count { font-size: 12px; color: #718096; }
 .add-here { font-size: 11px; font-weight: 600; color: #2b6cb0; background: white; border: 1px solid #bee3f8; border-radius: 10px; padding: 1px 8px; margin-left: 8px; cursor: pointer; flex-shrink: 0; text-transform: none; letter-spacing: normal; line-height: 1.5; }
 .add-here:hover { background: #ebf8ff; border-color: #90cdf4; }
@@ -225,12 +225,10 @@
   margin-bottom: 4px;
   display: flex;
   align-items: center;
-  gap: 0;
+  justify-content: space-between;
 }
-.parent-arrow { font-size: 11px; color: #a0aec0; cursor: pointer; padding: 0 10px 0 0; transition: transform 0.15s; display: inline-block; flex-shrink: 0; }
-.parent-arrow.open { transform: rotate(90deg); }
-.parent-name { font-weight: 600; font-size: 13px; cursor: pointer; flex: 1; }
-.parent-name:hover { color: #3182ce; }
+.parent-item:hover { border-color: #4299e1; background: #ebf8ff; }
+.parent-name { font-weight: 600; font-size: 13px; color: inherit; }
 .pocket-rows { display: none; margin-bottom: 4px; }
 .pocket-rows.open { display: block; }
 .nested-group { margin-left: 16px; }

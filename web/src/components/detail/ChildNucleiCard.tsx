@@ -1,4 +1,5 @@
 import type { NucleusDetail } from '@/types';
+import { includedNucleiTitle } from '@/lib/cards';
 import type { ChildNode } from '@/lib/children';
 import { NucleusGroupRows, type AddChild, type OpenState } from '../NucleusGroup';
 import AddHere from '../AddHere';
@@ -19,7 +20,7 @@ export default function ChildNucleiCard({ childrenOpen, setChildrenOpen, childNo
   return (
     <CollapsibleCard
       title={<>
-        Child nuclei · {childNodes.length}
+        {includedNucleiTitle(childNodes.length)}
         {canAddChild && <AddHere where={detail.row.nucleus} onClick={() => addChild.open(detail.row.nucleus)} />}
       </>}
       open={childrenOpen}
