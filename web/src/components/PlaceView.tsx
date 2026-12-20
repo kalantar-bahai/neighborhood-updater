@@ -14,6 +14,8 @@ import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
+import { ColorDot } from './SrpBadge';
+import { FROM_SRP_DOT } from '@/lib/srp';
 import MapCard from './detail/MapCard';
 import OverviewCard from './detail/OverviewCard';
 import type { SetOpen } from './detail/shared';
@@ -128,7 +130,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
             {placeIdentity(place).map(f => (
               f.edit === 'organization' ? <PlaceOrganization key={f.label} place={place} label={f.label} onSaved={onSaved} />
               : f.edit ? <PlaceContact key={f.label} place={place} field={f.edit} label={f.label} onSaved={onSaved} />
-              : <Field key={f.label} label={f.label} value={f.value} note={f.note} readonly
+              : <Field key={f.label} label={f.label} value={f.value} labelExtra={f.fromSrp && <ColorDot dot={FROM_SRP_DOT} />} readonly
                 onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>

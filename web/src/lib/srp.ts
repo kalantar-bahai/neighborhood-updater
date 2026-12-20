@@ -58,6 +58,8 @@ export function srpBadge(
 }
 
 export type SrpDotInfo = { label: string; color: 'green' | 'amber' | 'red' };
+// A value read from SRP, e.g. on a place's Identity card (#532).
+export const FROM_SRP_DOT: SrpDotInfo = { color: 'green', label: 'From SRP' };
 
 // The dot after a nucleus's name on the Home list (owner 2026-12-04, #292): green in SRP, yellow on its way, red
 // otherwise. Confirmed with cluster-notebook 2026-12-04: a failed action with srpChanged may already be in SRP, so it

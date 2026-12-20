@@ -1,7 +1,7 @@
 import type { Assembly } from './assembly';
 import type { ContactSync } from './contactSync';
 import type { PlaceShow } from './nucleusUrl';
-import { FROM_SRP, type SourceNote } from './sourceNote';
+import type { SourceNote } from './sourceNote';
 
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
 
@@ -71,7 +71,8 @@ export function hiddenMembersQuestion(next: Organization | null, members: number
 
 // The fields a locality's Identity card edits.
 export type IdentityEdit = 'organization' | 'contactEmail' | 'contactPhone';
-type IdentityField = { label: string; value: string; role?: PlaceRole; edit?: IdentityEdit; note?: SourceNote };
+// fromSrp: shown with SRP's green dot (#532).
+type IdentityField = { label: string; value: string; role?: PlaceRole; edit?: IdentityEdit; fromSrp?: boolean };
 
 // The fields a place's page edits (#496, #519): only a contact goes to SRP (#524). Left out is unchanged; null clears ours,
 // and SRP's organization, if any, shows again.
@@ -142,8 +143,9 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
     ...(isCluster
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [
-        { label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name },
-        ...(p.srpIdentity ?? []).map(f => ({ ...f, note: FROM_SRP })),
+        // Not its cluster: that is in the page header (#532).
+        { label: 'Locality', value: p.name },
+        ...(p.srpIdentity ?? []).map(f => ({ ...f, fromSrp: true })),
         { label: 'Organization', value: organizationLabel(p.organization), edit: 'organization' as const },
         { label: 'Contact Email', value: p.contactEmail ?? '', edit: 'contactEmail' as const },
         { label: 'Contact Phone', value: p.contactPhone ?? '', edit: 'contactPhone' as const },

@@ -76,7 +76,8 @@ function localityFacts(s: LocalitySrp): PlaceFact[] {
 
 // SRP locks these for our account, so they can't be edited here (#528).
 function localityIdentity(s: LocalitySrp): PlaceFact[] {
-  return [fact('Electoral Unit', s.electoralUnit ?? ''), fact('County', s.county ?? ''), fact('State', s.state ?? ''), fact("Bahá'í Locality Code", s.localityCode ?? '')].filter(f => f.value);
+  // In the owner's order (#532).
+  return [fact('County', s.county ?? ''), fact('State', s.state ?? ''), fact("Bahá'í Locality Code", s.localityCode ?? ''), fact('Electoral Unit', s.electoralUnit ?? '')].filter(f => f.value);
 }
 
 export function placeData(a: PlaceAnswer): PlaceData {

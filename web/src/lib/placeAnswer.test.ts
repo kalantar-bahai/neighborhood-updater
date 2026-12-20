@@ -51,7 +51,7 @@ describe('placeData', () => {
     const none = { hasLocalFund: null, conductsHomeVisits: null, homesVisited: null, electoralUnit: null, county: null, state: null, localityCode: null, comments: null, readAt: '2026-12-20T00:00:00Z' };
     const identity = (srp: Partial<typeof none> | Record<string, string>) => placeData({ ...locality, localitySrp: { ...none, ...srp } }).srpIdentity;
     expect(identity({ electoralUnit: 'NC 12', county: 'Example County', state: 'North Carolina', localityCode: 'NC-0001' })).toEqual([
-      { label: 'Electoral Unit', value: 'NC 12' }, { label: 'County', value: 'Example County' }, { label: 'State', value: 'North Carolina' }, { label: "Bahá'í Locality Code", value: 'NC-0001' },
+      { label: 'County', value: 'Example County' }, { label: 'State', value: 'North Carolina' }, { label: "Bahá'í Locality Code", value: 'NC-0001' }, { label: 'Electoral Unit', value: 'NC 12' },
     ]);
     expect(identity({ state: 'North Carolina' })).toEqual([{ label: 'State', value: 'North Carolina' }]);
     expect([identity({}), placeData(locality).srpIdentity]).toEqual([[], []]);

@@ -10,9 +10,9 @@ const cluster: PlaceData = { ...locality, id: 'c1', type: 'CLUSTER', name: 'NC-1
 const shown = (p: PlaceData) => Object.fromEntries(placeIdentity(p).map(f => [f.label, f.value]));
 
 describe('placeIdentity', () => {
-  it('is the locality, its cluster and role holders', () => {
+  it('is the locality and role holders; its cluster is in the page header (#532)', () => {
     expect(shown(locality)).toEqual({
-      Locality: 'Sampleton', Cluster: 'NC-1 Example', Organization: '', 'Contact Email': '', 'Contact Phone': '', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
+      Locality: 'Sampleton', Organization: '', 'Contact Email': '', 'Contact Phone': '', ABM: 'Cy Example', 'ABM Assistant': 'Lou Example, Max Example',
     });
   });
   it('gives a cluster its code, grouping and cluster roles', () => {
@@ -23,10 +23,12 @@ describe('placeIdentity', () => {
 });
 
 describe('what SRP says of where a locality is (#526, #528)', () => {
-  it('follows its cluster, marked as SRP’s', () => {
-    const fields = placeIdentity({ ...locality, srpIdentity: [{ label: 'Electoral Unit', value: 'NC 12' }, { label: 'County', value: 'Example County' }] });
-    expect(fields.slice(0, 5).map(f => f.label)).toEqual(['Locality', 'Cluster', 'Electoral Unit', 'County', 'Organization']);
-    expect(fields[3]).toEqual({ label: 'County', value: 'Example County', note: { text: 'From SRP', title: 'From SRP' } });
+  it('follows its name, marked as SRP’s', () => {
+    const fields = placeIdentity({ ...locality, srpIdentity: [{ label: 'County', value: 'Example County' }, { label: 'Electoral Unit', value: 'NC 12' }] });
+    expect(fields.slice(0, 4).map(f => f.label)).toEqual(['Locality', 'County', 'Electoral Unit', 'Organization']);
+    expect(fields.slice(1, 3).every(f => f.fromSrp)).toBe(true);
+    expect(fields.some(f => f.label === 'Cluster')).toBe(false);
+    expect(fields[1]).toEqual({ label: 'County', value: 'Example County', fromSrp: true });
   });
 });
 
