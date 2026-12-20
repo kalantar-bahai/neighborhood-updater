@@ -1509,6 +1509,12 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - On `place(id)`, null or false for a cluster: `organization` (ASSEMBLY, REGISTERED_GROUP, NONE; null is not chosen), `contactEmail`, `contactPhone`, each with a `...Source` of ENTERED or SRP (null with no value).
 - `canEditOrganization` and `canEditContact` say who may change them: an Assembly's member may change the contact, not the organization. Go by these, never by role.
 - Changed with `updatePlace(id, input)`. Left out is unchanged; null clears ours, and SRP's value shows again, so use the answer. Rights are checked per field, and nothing is saved if one is refused (FORBIDDEN). BAD_INPUT: a malformed email, an email over 200 characters or a phone over 50.
+- Sent to SRP (their #556; issue #524): `contactEmailSync` and `contactPhoneSync { status code requestedAt }`, null with nothing to report. The value stays ours (ENTERED) until SRP has it, then shows as SRP's.
+  - ON_ITS_WAY. NOT_SENT: entered before this existed, or OUTSIDE_WRITABLE_SCOPE (`requestedAt` null). CONFLICT: the value is already SRP's.
+  - REFUSED: CUSTOM_FIELDS, LATIN_NAME, NO_ELECTORAL_UNIT, COMMENTS_LAYOUT, OUTSIDE_WRITABLE_SCOPE, NOT_IN_SRP_RECORDS, or SRP's own as SRP_<code>. Ours is kept; a refused clear shows SRP's value again.
+  - FAILED: OUTCOME_UNKNOWN and SAVE_CHANGED_OTHER_FIELDS may be, or are, in SRP; any other is not.
+  - The same value saved again is sent again after NOT_SENT, REFUSED or FAILED. Send only the field the user changed: an unchanged one in the patch would go too.
+  - BAD_INPUT also for a phone with fewer than 7 digits, `#` or `;`; its message is written to be shown. A phone's spaces become dashes.
 - Another organization than an Assembly removes nobody: its members keep the LSA role, and we only hide the card.
 
 ## Gatherings at a place, and editing it, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)

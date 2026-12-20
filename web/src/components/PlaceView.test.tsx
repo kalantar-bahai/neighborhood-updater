@@ -57,6 +57,16 @@ describe('a place’s page, as a nucleus’s', () => {
     expect(identity({ canEditContact: true })).not.toContain('<select');
     expect(identity({ canEditOrganization: true })).toMatch(/<option value="">—<\/option><option value="ASSEMBLY" selected="">Assembly<\/option><option value="REGISTERED_GROUP">Registered group<\/option><option value="NONE">None<\/option>/);
   });
+  it('says under each contact how it stands with SRP, and nothing when there is nothing to report (#524)', () => {
+    const identity = (p: Partial<PlaceData>) => body(html(ALL, { identity: true }, { contactEmail: 'lsa@example.org', contactPhone: '919-555-0100', ...p }), 'Identity');
+    const at = (status: 'ON_ITS_WAY' | 'NOT_SENT' | 'REFUSED') => ({ status, code: null, requestedAt: 'x' });
+    for (const canEditContact of [true, false]) {
+      const h = identity({ canEditContact, contactEmailSync: at('ON_ITS_WAY'), contactPhoneSync: at('NOT_SENT') });
+      expect(h).toMatch(/lsa@example\.org.*aria-label="On its way to SRP".*Contact Phone.*Here only, not sent to SRP/);
+      expect(identity({ canEditContact, contactEmailSync: at('REFUSED') })).toContain('SRP refused this change. It stays here only.');
+      expect(identity({ canEditContact })).not.toMatch(/SRP/);
+    }
+  });
   it('lets only those who may edit the two', () => {
     const total = (h: string) => /Total Households<\/label>.*?<input[^>]*>/.exec(h)![0];
     expect(total(html())).not.toContain('readOnly');

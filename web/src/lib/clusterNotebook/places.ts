@@ -15,7 +15,8 @@ const PLACE = `
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
     localities { id name nucleiCount } narrative canEditFields canEditSpaces
-    organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource canEditOrganization canEditContact
+    organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource
+    contactEmailSync { status code requestedAt } contactPhoneSync { status code requestedAt } canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize

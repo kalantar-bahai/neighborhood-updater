@@ -1,4 +1,5 @@
 import type { Assembly } from './assembly';
+import type { ContactSync } from './contactSync';
 import type { PlaceShow } from './nucleusUrl';
 import type { SourceNote } from './sourceNote';
 
@@ -37,8 +38,10 @@ export type PlaceData = {
   organizationNote?: SourceNote | null;
   contactEmail?: string | null;
   contactEmailNote?: SourceNote | null;
+  contactEmailSync?: ContactSync | null;
   contactPhone?: string | null;
   contactPhoneNote?: SourceNote | null;
+  contactPhoneSync?: ContactSync | null;
   // cluster-notebook's own rules, apart: an Assembly's member changes the contact but not the organization.
   canEditOrganization?: boolean;
   canEditContact?: boolean;
