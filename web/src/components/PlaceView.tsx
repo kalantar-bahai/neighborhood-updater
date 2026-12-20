@@ -15,6 +15,7 @@ import { Field } from './detail/fields';
 import SwitchButtons from './detail/SwitchButtons';
 import { PersonPopup } from './PersonPopup';
 import { usePlaceRoles } from './place/PlaceRoles';
+import AssemblyCard from './place/AssemblyCard';
 import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
@@ -56,6 +57,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   }, [place.id, attempt]);
   const row = counts && countsFor(counts, show);
   const figure = placeFigures(row);
+  // As the page was read, then as each change answered.
+  const [assembly, setAssembly] = useState(place.assembly ?? null);
   const [person, setPerson] = useState<OpenPerson | null>(null);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const diagramOpen = openState.open.diagram ?? true;
@@ -89,6 +92,9 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
                 onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
+        ))}
+        {everyone && assembly && card('assembly', 'Assembly', false, (
+          <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) setAssembly(a); else window.location.assign('/'); }} onOpenPerson={setPerson} />
         ))}
         {/* About the whole place, so not shown beside only part of its people. */}
         {everyone && srp && card('srp', srpCardTitle(place), false, (

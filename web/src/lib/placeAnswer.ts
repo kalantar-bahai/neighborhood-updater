@@ -1,3 +1,4 @@
+import { assemblyData, type AssemblyAnswer } from './assembly';
 import type { PersonName } from './clusterNotebook/types';
 import { formatDate } from './people';
 import { individualDisplayName } from './personName';
@@ -32,6 +33,8 @@ export type PlaceAnswer = {
   roles: { role: string; heldAt: { id: string }; holders: { roleId: string; person: PersonName & { inSrp: boolean } }[] }[];
   nuclei: { id: string }[];
   localities: { id: string; name: string; nucleiCount: number }[];
+  // Null for a cluster.
+  assembly?: AssemblyAnswer | null;
   clusterSrp: ClusterSrp | null;
   localitySrp: LocalitySrp | null;
 };
@@ -79,6 +82,7 @@ export function placeData(a: PlaceAnswer): PlaceData {
     }))),
     nucleusIds: a.nuclei.map(n => n.id),
     localities: a.localities.map(l => ({ id: l.id, name: l.name, nuclei: l.nucleiCount })),
+    assembly: a.assembly ? assemblyData(a.assembly) : null,
     srp: srp && {
       readAt: srp.readAt, comments: srp.comments,
       facts: a.clusterSrp ? clusterFacts(a.clusterSrp) : localityFacts(a.localitySrp!),

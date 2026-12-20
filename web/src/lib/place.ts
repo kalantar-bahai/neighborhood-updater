@@ -1,3 +1,4 @@
+import type { Assembly } from './assembly';
 import type { SourceNote } from './sourceNote';
 
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
@@ -30,6 +31,8 @@ export type PlaceData = {
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
+  // A locality's Assembly (#496); null or left out for a cluster.
+  assembly?: Assembly | null;
   // What SRP holds, read only; null when SRP has not been read for this place.
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };

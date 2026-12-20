@@ -1482,3 +1482,10 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 
 - `Place.roles` says where each is held (`heldAt`) and each holder's `roleId`, for `endRole`. `assignableRolesAt(entityId)` says what the user may give: the role "ABM" is asked of, and given at, the cluster, from a locality's page too; "abm-assistant" at the place itself.
 - People are searched with `place(id: cluster).people(search:)`, since an ABM or assistant often lives elsewhere in the cluster.
+
+## A locality's Assembly, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)
+
+- `Place.assembly { email phone canEdit members { individual canOpenDetails offices { office title } } }`, null for a cluster. Ours only, never sent to SRP. Members come with the four offices first, then by family name.
+- `office` is CHAIR, VICE_CHAIR, SECRETARY or TREASURER, or null with the Assembly's own wording in `title` (at most 100 characters, 10 offices a person).
+- `updateAssembly(placeId, input { email phone })`: left out is unchanged, null clears. `setAssemblyMember(placeId, individualId, offices)` gives the LSA role if needed; a list replaces their offices, left out keeps them. `removeAssemblyMember(placeId, individualId)` ends the role and its offices. Each returns the whole `assembly`.
+- Codes: OFFICE_TAKEN (one of the four is held by someone else), NOT_FOUND (a person the caller may not read), BAD_INPUT (a bad email, phone or title). Anyone may take themselves off, the last member too.
