@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boundaryBounds, boundaryFeatures, drawableBoundaries, isDrawn, nucleiAt, type NucleusBoundary } from './boundaries';
+import { boundaryBounds, boundaryFeatures, drawableBoundaries, isDrawn, nucleiAt, outlineFeatures, type NucleusBoundary, type TownOutline } from './boundaries';
 
 const ring = (x: number, y: number, d = 1) => [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]];
 const square = (x: number, y: number, d = 1): NucleusBoundary['geometry'] => ({ type: 'Polygon', coordinates: ring(x, y, d) });
@@ -52,6 +52,18 @@ describe('nucleiAt', () => {
   it("is empty for a nucleus's own map, whose shapes name nobody, and for nothing tapped", () => {
     expect(nucleiAt([drawn], [0])).toEqual([]);
     expect(nucleiAt(shapes, [])).toEqual([]);
+  });
+});
+
+describe("a town's outline (#520)", () => {
+  const town: TownOutline = { source: 'test', name: 'Sampleton', geometry: square(-81, 33, 5), validFrom: '2026-12-01T00:00:00Z' };
+  it('is fitted on the map with the nuclei, or alone', () => {
+    expect(boundaryBounds([drawn, town])).toEqual([[-81, 33], [-76, 38]]);
+    expect(boundaryBounds([town])).toEqual([[-81, 33], [-76, 38]]);
+  });
+  it('is drawn apart from the nuclei, skipped when it cannot be', () => {
+    expect(outlineFeatures([town]).features.map(f => f.geometry)).toEqual([town.geometry]);
+    expect(drawableBoundaries([town, { ...town, geometry: null as never }])).toEqual({ shown: [town], skipped: 1 });
   });
 });
 

@@ -16,8 +16,8 @@ beforeEach(() => { vi.clearAllMocks(); signIn('u1'); });
 
 describe("a place's shapes (#497)", () => {
   it('answers with them as given', async () => {
-    vi.mocked(cn.getPlaceBoundaries).mockResolvedValueOnce([]);
-    expect(await (await get()).json()).toEqual({ boundaries: [] });
+    vi.mocked(cn.getPlaceBoundaries).mockResolvedValueOnce({ boundaries: [], outlines: [] });
+    expect(await (await get()).json()).toEqual({ boundaries: [], outlines: [] });
     expect(cn.getPlaceBoundaries).toHaveBeenCalledWith('p1');
   });
   it('asks for nothing when signed out or without an id', async () => {
