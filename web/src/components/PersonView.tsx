@@ -160,8 +160,9 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
       {person.participation && person.inSrp !== null && (
         <ActivitiesSection key={`activities:${person.id}`} individualId={person.id} name={person.name} inSrp={person.inSrp} participation={person.participation} />
       )}
-      {/* Notes (Q194): under ACTIVITIES, the same on every screen; once the details say how many and who may add. */}
-      {d && (
+      {/* Notes (Q194): under ACTIVITIES, the same on every screen; once the details say how many and who may add.
+          Left out for someone who sees none and may not add one: an LSA never gets notes, so a 0 would mislead (#502). */}
+      {d && ((d.noteCount ?? 0) > 0 || d.canAddNote === true) && (
         <NotesSection key={`notes:${person.id}`} individualId={person.id} nucleus={here ?? null} count={d.noteCount ?? 0} canAdd={d.canAddNote === true} onDirty={onNotesDirty} />
       )}
       {children}

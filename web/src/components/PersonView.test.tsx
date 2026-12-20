@@ -90,6 +90,13 @@ describe('PersonView, sections', () => {
     expect(html.match(/>Notes</g)?.length).toBe(1);
     expect(errors.filter(e => /same key/i.test(e))).toEqual([]);
   });
+  // An LSA never gets notes (cluster-notebook #534): "Notes (0)" would read as there being none (#502).
+  test('no NOTES for someone who sees none and may not add one; NOTES (0) for someone who may', () => {
+    const html = (noteCount: number, canAddNote: boolean) => render(fromRow, { details: { status: 'ready', details: { ...details, noteCount, canAddNote } as PersonDetails } });
+    expect(html(0, false)).not.toContain('>Notes<');
+    expect(html(0, true)).toContain('>Notes<');
+    expect(html(2, false)).toContain('>Notes<');
+  });
   // Server rendering doesn't warn about duplicate keys (only a client re-render shows the bug), so check the keys:
   // the sections PersonView draws side by side never share one.
   test("the sections' keys differ", () => {
