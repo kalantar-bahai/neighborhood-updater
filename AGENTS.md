@@ -52,7 +52,7 @@ on its own side. This app keeps no database of its own. The nucleus **name** fro
   - `protagonist`, `promoter` and `member` are informal (`INFORMAL_WORKER_TYPES`) and can be assigned whenever `canAssignRoles` is true.
   - **Every other role string** must appear in `assignableRoles`. Fail closed (see `config.ts` and `/api/workers`).
   - `accompanier` has real permission implications.
-  - `ManageAccessCard` excludes `accompanier`, `contact` and `abm-assistant` on purpose, because they have their own places on the nucleus page (Overview and Identity cards), and `LSA`, because it belongs to a locality, not a nucleus, and is given from Admin > Roles. Don't add them back.
+  - `ManageAccessCard` excludes `accompanier`, `contact` and `abm-assistant` on purpose, because they have their own places on the nucleus page (Overview and Identity cards), and `LSA`, because it belongs to a locality, not a nucleus, and is given from Admin > Roles or the Assembly card on the locality's page. Don't add them back.
 - cluster-notebook enforces permissions on its side too. A denial comes back as `extensions.code === 'FORBIDDEN'`. Branch on that code, not on the message, which says "Not authenticated." even for permission denials. `clusterNotebookErrorResponse()` maps it to a 403 and anything else to a 502. **Every route that calls cluster-notebook must catch errors through it.** Otherwise the client crashes with "JSON.parse: unexpected end of data".
 
 ## Run and test (web)
