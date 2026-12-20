@@ -1,0 +1,42 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { auth } from '@clerk/nextjs/server';
+
+vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn() }));
+vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')).backendMock(vi));
+
+import * as cn from '@/lib/clusterNotebook';
+import { get } from './routeTestSupport';
+import { GET } from './place/route';
+
+const getPlace = vi.mocked(cn.getPlace);
+const signedInAs = (userId: string | null) => vi.mocked(auth).mockResolvedValue({ userId } as never);
+
+beforeEach(() => { vi.resetAllMocks(); signedInAs('u1'); });
+
+describe('GET /api/place', () => {
+  it('needs a sign-in, and reads nothing without one', async () => {
+    signedInAs(null);
+    expect((await GET(get('place', '?id=p1'))).status).toBe(401);
+    expect(getPlace).not.toHaveBeenCalled();
+  });
+  it('needs an id', async () => {
+    expect((await GET(get('place', '?id=%20'))).status).toBe(400);
+    expect(getPlace).not.toHaveBeenCalled();
+  });
+  it('gives the place', async () => {
+    getPlace.mockResolvedValue({ id: 'p1' } as never);
+    const res = await GET(get('place', '?id=p1'));
+    expect([res.status, await res.json()]).toEqual([200, { place: { id: 'p1' } }]);
+  });
+  it('says only "not found" for a place that is gone or that the caller may not open', async () => {
+    getPlace.mockResolvedValue(null);
+    const res = await GET(get('place', '?id=p1'));
+    expect([res.status, await res.json()]).toEqual([404, { error: 'Not found' }]);
+  });
+  it('turns refusals and failures into an answer', async () => {
+    getPlace.mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    expect((await GET(get('place', '?id=p1'))).status).toBe(403);
+    getPlace.mockRejectedValueOnce(new Error('down'));
+    expect((await GET(get('place', '?id=p1'))).status).toBe(502);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp } from './nucleusUrl';
+import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp, placeHref, placeIdFromSearch } from './nucleusUrl';
 
 const rows = [
   { id: 'id-a', nucleus: 'Riverside' },
@@ -111,6 +111,30 @@ describe('addressTarget', () => {
   });
   it('reloads when the address names exactly what is shown', () => {
     expect(addressTarget('?nucleus=id-a', rows, { nucleus: 'Riverside', page: null }))
+      .toEqual({ kind: 'nucleus', name: 'Riverside', page: null, refetch: true });
+  });
+});
+
+// A locality's or cluster's page (#493), by the place's id.
+describe('a place in the address', () => {
+  it('reads and writes its id', () => {
+    expect(placeIdFromSearch('?place=p1')).toBe('p1');
+    expect(placeIdFromSearch('?place=%20')).toBeNull();
+    expect(placeIdFromSearch('')).toBeNull();
+    expect(placeHref('a b&c')).toBe('/?place=a+b%26c');
+  });
+  it('gives way to a nucleus, so an address never means two pages', () => {
+    expect(placeIdFromSearch('?place=p1&nucleus=id-a')).toBeNull();
+  });
+  it('keeps its open cards and scroll apart from a nucleus of the same name', () => {
+    expect(viewKey({ nucleus: null, page: null, place: 'p1' })).toBe('place:p1');
+  });
+  it('is what Back or Forward opens, from the list or a nucleus', () => {
+    expect(addressTarget('?place=p1', rows, { nucleus: null, page: null })).toEqual({ kind: 'place', id: 'p1' });
+    expect(addressTarget('?place=p1', rows, { nucleus: 'Riverside', page: null })).toEqual({ kind: 'place', id: 'p1' });
+  });
+  it('loads the nucleus when going Back from a place to it', () => {
+    expect(addressTarget('?nucleus=id-a', rows, { nucleus: null, page: null, place: 'p1' }))
       .toEqual({ kind: 'nucleus', name: 'Riverside', page: null, refetch: true });
   });
 });

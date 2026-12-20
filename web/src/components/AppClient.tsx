@@ -3,11 +3,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { InitialData, NucleusDetail, NucleusSummary } from '@/types';
 import { parentOptions } from '@/lib/nucleusIdentity';
-import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, viewKey, type Shown } from '@/lib/nucleusUrl';
+import { addressTarget, nucleusFromUrl, nucleusHref, pageFromSearch, pageUp, parsePage, placeHref, placeIdFromSearch, viewKey, type Shown } from '@/lib/nucleusUrl';
 import { effectivePermissions, reloadOutcome } from '@/lib/srp';
 import { readViewState, writeViewState } from '@/lib/viewState';
 import Picker from './Picker';
 import DetailView from './DetailView';
+import PlaceView from './PlaceView';
+import AppHeader from './AppHeader';
+import type { PlaceData } from '@/lib/place';
 import SpaceView from './SpaceView';
 import ActivityListView from './ActivityListView';
 import ActivityView from './ActivityView';
@@ -30,6 +33,9 @@ export default function AppClient() {
   // (/?nucleus=<id>&space=<id>) or its activities (#257). The nucleus page stays mounted underneath, hidden, so coming
   // back finds it as it was: the edits autosaved since it loaded, its open cards and its scroll (final review 2026-11-27).
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
+  // A locality's or cluster's page (#493): the place's id, then its data once loaded, or why it couldn't be.
+  const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
+  const [placeLoad, setPlaceLoad] = useState<{ id: string; place: PlaceData | null; error: string } | null>(null);
   // Bumped on leaving a space, so the nucleus page's Participation and People cards re-read what a record saved
   // there changed (a space's last count, who is participating).
   const [participationRefresh, setParticipationRefresh] = useState(0);
@@ -85,10 +91,13 @@ export default function AppClient() {
   const rowsRef = useRef<NucleusSummary[]>([]);
   const pushedRef = useRef(false);
   const shownRef = useRef<Shown>({ nucleus: null, page: null });
-  shownRef.current = { nucleus: selectedNucleus, page: selectedPage };
+  shownRef.current = { nucleus: selectedNucleus, page: selectedPage, place: selectedPlace };
 
   function setAddress(name: string | null, rows: NucleusSummary[], mode: 'push' | 'replace', page?: string | null) {
-    const href = nucleusHref(name ? rows.find(r => r.nucleus === name)?.id ?? null : null, page);
+    setHref(nucleusHref(name ? rows.find(r => r.nucleus === name)?.id ?? null : null, page), mode);
+  }
+
+  function setHref(href: string, mode: 'push' | 'replace') {
     if (href === window.location.pathname + window.location.search) return;
     if (mode === 'push') { window.history.pushState({ [PUSHED]: true }, '', href); pushedRef.current = true; }
     else window.history.replaceState(null, '', href);
@@ -105,6 +114,8 @@ export default function AppClient() {
         setInitialData(data);
         rowsRef.current = data.rows;
         if (openAfter) { setAddress(openAfter, data.rows, mode); loadNucleus(openAfter, null, notice); return; }
+        const place = placeIdFromSearch(window.location.search);
+        if (place) { loadPlace(place); return; }
         const fromUrl = nucleusFromUrl(window.location.search, data.rows);
         if (fromUrl.kind === 'open') { loadNucleus(fromUrl.name, pageFromSearch(window.location.search)); return; }
         if (fromUrl.kind === 'missing') {
@@ -129,15 +140,15 @@ export default function AppClient() {
 
   useEffect(() => {
     const view = restoreRef.current;
-    if (view === null || view !== viewKey({ nucleus: selectedNucleus, page: selectedPage })) return;
+    if (view === null || view !== viewKey({ nucleus: selectedNucleus, page: selectedPage, place: selectedPlace })) return;
     // A space or activity page shows as soon as it mounts; it loads its own data after, so its scroll may land short.
-    const shown = view === '' ? initialData !== null : detail !== null && !loadingDetail;
+    const shown = view === '' ? initialData !== null : selectedPlace ? placeLoad?.place?.id === selectedPlace : detail !== null && !loadingDetail;
     if (!shown) return;
     restoreRef.current = null;
     viewRef.current = view;
     const y = scrolls()[view] ?? 0;
     requestAnimationFrame(() => window.scrollTo(0, y));
-  }, [initialData, selectedNucleus, selectedPage, detail, loadingDetail]);
+  }, [initialData, selectedNucleus, selectedPage, selectedPlace, placeLoad, detail, loadingDetail]);
 
   // Browser back/forward: open whatever the address now names, or go to the list. Between a nucleus page and its
   // own pages the loaded nucleus is kept.
@@ -146,6 +157,7 @@ export default function AppClient() {
       pushedRef.current = window.history.state?.[PUSHED] === true;
       const target = addressTarget(window.location.search, rowsRef.current, shownRef.current);
       if (target.kind === 'list') showList();
+      else if (target.kind === 'place') loadPlace(target.id);
       else if (target.refetch) loadNucleus(target.name, target.page);
       else showLoaded(target.name, target.page);
     };
@@ -159,6 +171,7 @@ export default function AppClient() {
     setLoadingDetail(true);
     setSelectedNucleus(name);
     setSelectedPage(page);
+    setSelectedPlace(null);
     setDetail(null);
     setReloadNotice(notice ?? null);
     // Only a create passes a notice in here, and only when part of it failed.
@@ -172,6 +185,39 @@ export default function AppClient() {
       })
       .catch(() => setError('Failed to load nucleus.'))
       .finally(() => setLoadingDetail(false));
+  }
+
+  function loadPlace(id: string) {
+    goToView(viewKey({ nucleus: null, page: null, place: id }));
+    setUrlNote('');
+    setDetail(null);
+    setSelectedNucleus(null);
+    setSelectedPage(null);
+    setSelectedPlace(id);
+    setPlaceLoad(null);
+    // Only for the place still shown: a late answer must not replace another page.
+    const still = () => shownRef.current.place === id;
+    const failed = (error: string) => { if (still()) setPlaceLoad({ id, place: null, error }); };
+    fetch(`/api/place?id=${encodeURIComponent(id)}`)
+      .then(async r => {
+        const data = await r.json();
+        if (!still()) return;
+        if (r.status === 403 || r.status === 404) {
+          setHref(nucleusHref(null), 'replace');
+          pushedRef.current = false;
+          showList();
+          setUrlNote("That place wasn't found. It may have been removed, or you may not have access to it.");
+          return;
+        }
+        if (!r.ok) { failed(data.error || 'Could not load this place.'); return; }
+        setPlaceLoad({ id, place: data.place, error: '' });
+      })
+      .catch(() => failed('Could not load this place.'));
+  }
+
+  function openPlace(id: string) {
+    setHref(placeHref(id), 'push');
+    loadPlace(id);
   }
 
   // In-place reload (Refresh, Push to SRP, Delete): no full-page "Loading..." flash.
@@ -230,6 +276,7 @@ export default function AppClient() {
     setDetail(null);
     setSelectedNucleus(null);
     setSelectedPage(null);
+    setSelectedPlace(null);
     loadInitialData();
   }
 
@@ -266,6 +313,37 @@ export default function AppClient() {
     can: parent => { const p = childPreset(initialData.rows, parent); return !!p && initialData.clusterNames.includes(p.cluster) && canEdit(parent); },
     open: parent => { const p = childPreset(initialData.rows, parent); if (p) setCreating({ preset: p }); },
   };
+
+  if (selectedPlace) {
+    const load = placeLoad?.id === selectedPlace ? placeLoad : null;
+    if (!load) return <div className="loading-state">Loading...</div>;
+    const view = viewKey({ nucleus: null, page: null, place: selectedPlace });
+    return (
+      <HeaderProvider isAdmin={initialData.isAdmin} onHome={goHome}>
+        {load.place ? (
+          <PlaceView
+            place={load.place}
+            rows={initialData.rows}
+            openState={{ open: openByView[view] ?? {}, onOpenChange: (key, open) => setOpen(view, key, open) }}
+            addChild={addChild}
+            onBack={handleBack}
+            onOpenNucleus={name => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
+            onOpenPlace={openPlace}
+          />
+        ) : (
+          <>
+            <AppHeader title="" onBack={handleBack} />
+            <div className="error-state">
+              <div>{load.error}</div>
+              <button type="button" onClick={() => loadPlace(selectedPlace)}
+                style={{ marginTop: 16, minHeight: 44, fontSize: 13, color: '#3182ce', background: 'none', border: '1px solid #bee3f8', borderRadius: 6, padding: '6px 16px', cursor: 'pointer' }}>Try again</button>
+            </div>
+          </>
+        )}
+        {createModal}
+      </HeaderProvider>
+    );
+  }
 
   if (detail && selectedNucleus) {
     const perms = initialData.access.permissions[norm(selectedNucleus)] ?? NO_ACCESS;
