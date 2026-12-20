@@ -12,7 +12,7 @@ import { localToday } from '../PersonPanel';
 import { createPersonDetails, fetchAddressNucleus, fetchLocalities, fetchDetails, fetchMoveChoices, saveDetails, writeRole } from './api';
 import { NeighborhoodField } from './NeighborhoodField';
 import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
-import { rolesToClear } from '@/lib/people';
+import { placeCluster, rolesToClear } from '@/lib/people';
 import { holdSave, keepStart, srpMissing, type SrpNeed } from '@/lib/addPerson';
 import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
@@ -168,7 +168,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   // Neighborhood (Q191 part C): only for someone the user may move, in a cluster. chosen is the user's pick, null until
   // they pick; what's shown otherwise follows where they are (saved), so a re-read never makes a move by itself
   // (neighborhoodChoice). A pick other than where they are is saved with the rest (moveTo), the household too.
-  const cluster = create?.cluster ?? saved.individual.place?.cluster ?? null;
+  const cluster = create?.cluster ?? placeCluster(saved.individual.place);
   const canMove = Boolean(saved.canMove) && cluster !== null;
   const current = saved.homeNucleus?.name ?? null;
   const [chosen, setChosen] = useState<string | null>(create?.startNucleus ?? null);

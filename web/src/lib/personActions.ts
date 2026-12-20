@@ -1,5 +1,5 @@
 import type { AdminPerson, PersonDetails } from './clusterNotebook';
-import { hideNote } from './people';
+import { hideNote, placeCluster } from './people';
 
 // Q191 (owner: "yes", 2026-12-12): the actions on a person, the same in the shared PersonView on every screen. Words in
 // the "⋯" menu, as few as the pictures. Move, Hide, Archive and Delete join once cluster-notebook says who may.
@@ -36,8 +36,7 @@ export const mergePairUrl = (keepId: string, removeId: string) => `${mergeWithUr
 /** The person kept, as the merge page holds a picked person, from their details; null without a cluster to merge in. */
 export function mergeKeepPerson(d: PersonDetails): { cluster: string; person: AdminPerson } | null {
   const place = d.individual.place;
-  // A cluster's own place has no cluster: it is the cluster.
-  const cluster = place?.type === 'CLUSTER' ? place.name : place?.cluster;
+  const cluster = placeCluster(place);
   if (!place || !cluster) return null;
   return {
     cluster,
