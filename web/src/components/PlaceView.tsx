@@ -5,7 +5,7 @@ import type { NucleusSummary } from '@/types';
 import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCountRow, type PlaceFigureKey } from '@/lib/placeCounts';
+import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts, type PlaceFigureKey } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
 import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
@@ -15,7 +15,10 @@ import { Field } from './detail/fields';
 import SwitchButtons from './detail/SwitchButtons';
 import { PersonPopup } from './PersonPopup';
 import { usePlaceRoles } from './place/PlaceRoles';
+import { averageText } from '@/lib/participation';
+import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
+import { PlaceFigure, PlaceNarrative } from './place/PlaceEdit';
 import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
@@ -24,7 +27,7 @@ import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup'
 const FIGURES: PlaceFigureKey[] = ['inConversation', 'inCommunityActivities', 'protagonists', 'devotionalHosts',
   'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying'];
 
-export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onSaved }: {
+export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, refreshKey, onSaved }: {
   place: PlaceData;
   // Whom the page shows, kept in the address.
   show: PlaceShow;
@@ -36,6 +39,9 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   onBack: () => void;
   onOpenNucleus: (name: string) => void;
   onOpenPlace: (id: string) => void;
+  onOpenSpace: (id: string) => void;
+  // Changes when a gathering may have been recorded on a space's page: the counts and averages are read again.
+  refreshKey: number;
   // What an edit changed, as it now is.
   onSaved: (change: Partial<PlaceData>) => void;
 }) {
@@ -44,21 +50,20 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
     return <CollapsibleCard title={title} open={open} onToggle={() => openState.onOpenChange(key, !open)}>{body}</CollapsibleCard>;
   };
   // The counts come after the page: they take longer. All six at once, so the switches ask for nothing.
-  const [counts, setCounts] = useState<PlaceCountRow[] | null>(null);
+  const [counts, setCounts] = useState<PlaceCounts | null>(null);
   const [countsError, setCountsError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     fetch(`/api/place/counts?id=${encodeURIComponent(place.id)}`)
       .then(r => readJson(r, "Couldn't load the counts."))
-      .then(d => { if (live) { setCounts((d as { counts: PlaceCountRow[] }).counts); setCountsError(''); } },
+      .then(d => { if (live) { setCounts(d as PlaceCounts); setCountsError(''); } },
         (e: unknown) => { if (live) setCountsError(e instanceof Error ? e.message : "Couldn't load the counts."); });
     return () => { live = false; };
-  }, [place.id, attempt]);
-  const row = counts && countsFor(counts, show);
+  }, [place.id, attempt, refreshKey]);
+  const row = counts && countsFor(counts.counts, show);
   const figure = placeFigures(row);
-  // As the page was read, then as each change answered.
-  const [assembly, setAssembly] = useState(place.assembly ?? null);
+  const assembly = place.assembly;
   const [person, setPerson] = useState<OpenPerson | null>(null);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const diagramOpen = openState.open.diagram ?? true;
@@ -87,28 +92,33 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           options={[['ALL', 'All'], ['REGISTERED', 'Registered'], ['NOT_REGISTERED', 'Not registered']]} />
         {card('identity', 'Identity', true, (
           <div className="field-grid-4">
-            {placeIdentity(place).map(f => (
-              <Field key={f.label} label={f.label} value={f.value} readonly note={f.note}
-                onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
+            {placeIdentity(place).map(f => (f.edit && place.canEditFields
+              ? <PlaceFigure key={f.label} placeId={place.id} field={f.edit} label={f.label} value={f.value} note={f.note} onSaved={onSaved} />
+              : <Field key={f.label} label={f.label} value={f.value} readonly note={f.note}
+                  onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
         ))}
         {everyone && assembly && card('assembly', 'Assembly', false, (
-          <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) setAssembly(a); else window.location.assign('/'); }} onOpenPerson={setPerson} />
+          <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) onSaved({ assembly: a }); else window.location.assign('/'); }} onOpenPerson={setPerson} />
         ))}
         {/* About the whole place, so not shown beside only part of its people. */}
-        {everyone && srp && card('srp', srpCardTitle(place), false, (
+        {everyone && (srp || !isCluster) && card('srp', srpCardTitle(place), false, (
           <>
             <div className="field-grid-4">
-              {srp.facts.map(f => <Field key={f.label} label={f.label} value={f.value} readonly />)}
+              {!isCluster && <>
+                <Field label="Feast, average" value={averageText(counts?.feastAverage)} readonly />
+                <Field label="Holy Days, average" value={averageText(counts?.holyDayAverage)} readonly />
+              </>}
+              {srp?.facts.map(f => <Field key={f.label} label={f.label} value={f.value} readonly />)}
             </div>
-            {srp.comments && (
+            {srp?.comments && (
               <div className="field" style={{ marginTop: 10 }}>
                 <label>Comments</label>
                 <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{srp.comments}</div>
               </div>
             )}
-            <p className="field-note" style={{ margin: '8px 0 0' }}>{srpReadLine(srp.readAt)}</p>
+            {srp && <p className="field-note" style={{ margin: '8px 0 0' }}>{isCluster ? srpReadLine(srp.readAt) : `Fund and home visits: ${srpReadLine(srp.readAt)}`}</p>}
           </>
         ))}
         {everyone && card('nuclei', isCluster ? `Localities · ${place.localities.length}` : `Nuclei · ${place.nucleusIds.length}`, true, (
@@ -138,6 +148,10 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         {card('people', listTitle('People', row?.people), false, <PlacePeople placeId={place.id} show={show} onOpenPerson={setPerson} />)}
         {card('families', listTitle('Families', row?.families), false, <PlaceFamilies placeId={place.id} show={show} onOpenPerson={setPerson} />)}
         {card('activities', activitiesTitle(row), false, <PlaceActivities placeId={place.id} side={show.side} />)}
+        {everyone && (place.canEditFields || place.narrative) && card('narrative', 'Narrative', true, (place.canEditFields
+          ? <PlaceNarrative placeId={place.id} value={place.narrative ?? ''} onSaved={onSaved} />
+          : <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{place.narrative}</div>
+        ))}
         {card('overview', 'Overview', true, (
           <>
             <div className="field-grid-3">
@@ -146,6 +160,11 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
             {countsNote}
           </>
         ))}
+        {everyone && (
+          <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}
+            open={openState.open.gatherings ?? false} onOpenChange={open => openState.onOpenChange('gatherings', open)}
+            onOpenSpace={onOpenSpace} refreshKey={refreshKey} />
+        )}
       </div>
       {assign.popup}
       {person && <PersonPopup person={person} onClose={() => setPerson(null)} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}

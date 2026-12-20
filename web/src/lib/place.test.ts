@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clusterNameParts, nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from './place';
+import { clusterNameParts, figureTyped, nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from './place';
 
 const locality: PlaceData = {
   id: 'l1', type: 'LOCALITY', name: 'Sampleton', cluster: { id: 'c1', name: 'NC-1 Example' }, grouping: null,
@@ -34,7 +34,12 @@ it('splits a cluster’s name; a one-word name is both', () => {
   expect(clusterNameParts('Solo')).toEqual({ code: 'Solo', name: 'Solo' });
 });
 it('titles the SRP card by what it holds now', () => {
-  expect([srpCardTitle(locality), srpCardTitle(cluster)]).toEqual(['Fund and home visits', 'Milestones and coordinators']);
+  expect([srpCardTitle(locality), srpCardTitle(cluster)]).toEqual(['Feast, Fund and Holy Days', 'Milestones and coordinators']);
 });
 it('says when SRP was read', () => { expect(srpReadLine('2026-12-19T12:00:00Z')).toBe('From SRP, Dec 19, 2026'); });
 it('counts nuclei', () => { expect([nucleiLabel(1), nucleiLabel(0)]).toEqual(['1 nucleus', '0 nuclei']); });
+
+it('a figure as typed: a whole number with or without commas, blank for none, anything else refused', () => {
+  expect(['1,250', ' 40 ', '', '  ', '0'].map(figureTyped)).toEqual([1250, 40, null, null, 0]);
+  expect(['-1', '1.5', 'many'].map(figureTyped)).toEqual([undefined, undefined, undefined]);
+});

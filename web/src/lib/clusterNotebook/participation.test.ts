@@ -17,16 +17,16 @@ describe('participation spaces', () => {
 
   test('getParticipationSpaces returns nucleusId and spaces, null for an unknown nucleus', async () => {
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { nucleus: { id: 'n1', participationSpaces: [space('s1')] } } }));
-    expect(await getParticipationSpaces('Alpha')).toEqual({ nucleusId: 'n1', spaces: [space('s1')] });
+    expect(await getParticipationSpaces({ nucleus: 'Alpha' })).toEqual({ id: 'n1', spaces: [space('s1')] });
     mockFetch.mockResolvedValueOnce(jsonResponse({ data: { nucleus: null } }));
-    expect(await getParticipationSpaces('Nope')).toBeNull();
+    expect(await getParticipationSpaces({ nucleus: 'Nope' })).toBeNull();
   });
 
   test('getParticipationSpace picks the space by id, null when absent', async () => {
     const detail = { ...space('s2'), records: [], people: { recordCount: 0, people: [] } };
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { participationSpaces: [{ ...space('s1'), records: [], people: { recordCount: 0, people: [] } }, detail] } } }));
-    expect(await getParticipationSpace('Alpha', 's2', '2026-09-04')).toEqual(detail);
-    expect(await getParticipationSpace('Alpha', 'zzz', '2026-09-04')).toBeNull();
+    expect(await getParticipationSpace({ nucleus: 'Alpha' }, 's2', '2026-09-04')).toEqual(detail);
+    expect(await getParticipationSpace({ nucleus: 'Alpha' }, 'zzz', '2026-09-04')).toBeNull();
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.query).toContain('participationSpaces(includeArchived: true)');
     // Archived people stay on records, marked (Q172).
@@ -38,7 +38,7 @@ describe('participation spaces', () => {
 
   test('createParticipationSpace sends the mode as a SpaceMode', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { createParticipationSpace: space('s3') } }));
-    expect(await createParticipationSpace('n1', 'Space s3', 'reflection', 'EACH_TIME')).toEqual(space('s3'));
+    expect(await createParticipationSpace({ nucleus: 'Alpha' }, 'n1', 'Space s3', 'reflection', 'EACH_TIME')).toEqual(space('s3'));
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.query).toContain('$mode: SpaceMode!');
     expect(body.variables).toEqual({ nucleusId: 'n1', name: 'Space s3', kind: 'reflection', mode: 'EACH_TIME' });
@@ -82,5 +82,15 @@ describe('participation spaces', () => {
     const vars = JSON.parse(mockFetch.mock.calls[0][1].body).variables;
     expect(vars).toEqual({ id: 'r1', note: null });
     expect('count' in vars).toBe(false);
+  });
+
+  test("a place's spaces are asked for by its id, and a new one is made there", async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { id: 'p1', participationSpaces: [space('s1')] } } }));
+    expect(await getParticipationSpaces({ place: 'p1' })).toEqual({ id: 'p1', spaces: [space('s1')] });
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { createParticipationSpace: space('s3') } }));
+    await createParticipationSpace({ place: 'p1' }, 'p1', 'Space s3', 'reflection', 'EACH_TIME');
+    const [read, made] = mockFetch.mock.calls.slice(-2).map(c => JSON.parse(c[1].body as string));
+    expect(read.query).toContain('place(id: $id)');
+    expect(made.variables).toEqual({ placeId: 'p1', name: 'Space s3', kind: 'reflection', mode: 'EACH_TIME' });
   });
 });

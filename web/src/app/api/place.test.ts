@@ -5,8 +5,8 @@ vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn() }));
 vi.mock('@/lib/clusterNotebook', async () => (await import('./routeTestSupport')).backendMock(vi));
 
 import * as cn from '@/lib/clusterNotebook';
-import { get } from './routeTestSupport';
-import { GET } from './place/route';
+import { get, send } from './routeTestSupport';
+import { GET, PATCH } from './place/route';
 import { GET as COUNTS } from './place/counts/route';
 import { GET as LIST } from './place/list/route';
 
@@ -43,6 +43,27 @@ describe('GET /api/place', () => {
   });
 });
 
+describe('PATCH /api/place', () => {
+  const updatePlace = vi.mocked(cn.updatePlace);
+  const patch = (body: object) => PATCH(send('place', 'PATCH', body));
+  it('sends only the field that was edited, and gives the place back', async () => {
+    updatePlace.mockResolvedValue({ id: 'p1', population: 12 } as never);
+    const res = await patch({ id: 'p1', population: 12 });
+    expect([res.status, await res.json()]).toEqual([200, { place: { id: 'p1', population: 12 } }]);
+    expect(updatePlace).toHaveBeenCalledWith('p1', { population: 12 });
+  });
+  it('sends nothing when signed out, or when there is nothing clear to change', async () => {
+    for (const bad of [{ population: 1 }, { id: 'p1' }, { id: 'p1', population: '12' }, { id: 'p1', population: -1 }, { id: 'p1', households: 1.5 }, { id: 'p1', narrative: 3 }]) expect((await patch(bad)).status).toBe(400);
+    signedInAs(null);
+    expect((await patch({ id: 'p1', population: 12 })).status).toBe(401);
+    expect(updatePlace).not.toHaveBeenCalled();
+  });
+  it('turns a refusal into an answer', async () => {
+    updatePlace.mockRejectedValueOnce(new cn.ClusterNotebookForbiddenError('no'));
+    expect((await patch({ id: 'p1', narrative: null })).status).toBe(403);
+  });
+});
+
 describe('GET /api/place/counts', () => {
   const getPlaceCounts = vi.mocked(cn.getPlaceCounts);
   it('needs a sign-in and an id, and reads nothing without them', async () => {
@@ -52,9 +73,10 @@ describe('GET /api/place/counts', () => {
     expect(getPlaceCounts).not.toHaveBeenCalled();
   });
   it('gives the counts, or "not found"', async () => {
-    getPlaceCounts.mockResolvedValueOnce([]);
+    const counts = { counts: [], feastAverage: 4.5, holyDayAverage: null };
+    getPlaceCounts.mockResolvedValueOnce(counts);
     const res = await COUNTS(get('place/counts', '?id=p1'));
-    expect([res.status, await res.json()]).toEqual([200, { counts: [] }]);
+    expect([res.status, await res.json()]).toEqual([200, counts]);
     getPlaceCounts.mockResolvedValueOnce(null);
     expect((await COUNTS(get('place/counts', '?id=p1'))).status).toBe(404);
   });

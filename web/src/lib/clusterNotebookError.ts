@@ -61,6 +61,8 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ENTITY_REQUIRED: { status: 400, message: 'Choose where the role applies.' },
   // Agreed with cluster-notebook 2026-12-19 (their #537): each of an Assembly's four offices has one holder.
   OFFICE_TAKEN: { status: 409, message: 'Someone else holds that office now. Reload to see who.' },
+  // A locality's Nineteen Day Feast and Holy Days (their #537); the spaces route says why.
+  REQUIRED_SPACE: { status: 409, message: null },
   // Confirmed with cluster-notebook 2026-11-24: NOT_FOUND for an unknown role id, person or place.
   NOT_FOUND: { status: 404, message: 'Not found.' },
   // Confirmed with cluster-notebook 2026-12-05 (#289): reads of SRP asked for from the Admin page (#311).

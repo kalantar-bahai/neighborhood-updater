@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   try {
     const counts = await getPlaceCounts(id);
     if (!counts) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ counts });
+    return NextResponse.json(counts);
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);
   }

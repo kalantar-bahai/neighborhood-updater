@@ -2,8 +2,7 @@ import { describe, test, expect } from 'vitest';
 import {
   SPACE_SUGGESTIONS, availableSuggestions, parseCount, countAfterNaming, namedLabel, lastTimeChoices,
   isoDate, windowStart, shortDate, spaceRowSummary, canRecord, parseRecordBody, parseRecordPatch, parseSpaceBody, parseSpacePatch, recordPatch, countValid,
-  namedPeople, recordFormChanged, ownerQuery, spaceOwner,
-} from './participation';
+  namedPeople, recordFormChanged, averageText, ownerQuery, spaceOwner } from './participation';
 import type { ParticipationRecord, ParticipationSpace, PersonSummary } from './clusterNotebook';
 
 const person = (id: string) => ({ id, firstName: id, lastName: 'Test' }) as unknown as PersonSummary;
@@ -212,5 +211,10 @@ describe('whose a space is (#496)', () => {
     for (const bad of [{}, null, { nucleus: '' }, { place: 5 }, { nucleus: 'Alpha', place: 'p1' }]) expect(spaceOwner(bad)).toBeNull();
     expect(ownerQuery({ nucleus: 'A & B' })).toBe('nucleus=A%20%26%20B');
     expect(ownerQuery({ place: 'p1' })).toBe('place=p1');
+  });
+});
+describe('an average (#496)', () => {
+  test('has one decimal at most, and none recorded is empty, not 0', () => {
+    expect([null, undefined, 12, 12.34, 0].map(averageText)).toEqual(['', '', '12', '12.3', '0']);
   });
 });

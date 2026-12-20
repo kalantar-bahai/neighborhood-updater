@@ -63,13 +63,15 @@ export { individualDisplayName } from '../personName';
 // Confirmed with cluster-notebook 2026-12-01 (their #163): ageCategory and address for the pickers' two lines (#201).
 // address is null unless the caller may edit that person (or none is recorded); both are null on any other list.
 export type FoundPerson = PersonSummary & { household?: Household | null; ageCategory?: AgeCategory | null; address?: string | null };
-export async function searchIndividuals(nucleusName: string, search?: string, limit?: number): Promise<FoundPerson[]> {
+// A place has no nucleus to give, so it is asked by its own id, for the same cluster-wide search (#496).
+export async function searchIndividuals(at: string | { place: string }, search?: string, limit?: number): Promise<FoundPerson[]> {
+  const key = typeof at === 'string' ? 'nucleusName' : 'placeId';
   const query = `
-    query SearchIndividuals($nucleusName: String!, $search: String, $limit: Int) {
-      individuals(nucleusName: $nucleusName, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} ageCategory address household { ${HOUSEHOLD_FIELDS} } }
+    query SearchIndividuals($${key}: String!, $search: String, $limit: Int) {
+      individuals(${key}: $${key}, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} ageCategory address household { ${HOUSEHOLD_FIELDS} } }
     }
   `;
-  const data = await request<{ individuals: FoundPerson[] }>(query, { nucleusName, search: search ?? null, limit: limit ?? null });
+  const data = await request<{ individuals: FoundPerson[] }>(query, { [key]: typeof at === 'string' ? at : at.place, search: search ?? null, limit: limit ?? null });
   return data.individuals;
 }
 

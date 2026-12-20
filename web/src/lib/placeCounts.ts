@@ -25,3 +25,7 @@ export function activitiesTitle(row: PlaceCountRow | null): string {
   const title = listTitle('Activities', row?.activitiesRunning);
   return row && row.registered !== 'ALL' ? `${title}, registered or not` : title;
 }
+
+// With the counts, since a new record changes them too (#496): the average at each Feast over 3 months and Holy Day over
+// 12, over the place and every nucleus in it. Null when nothing is recorded.
+export type PlaceCounts = { counts: PlaceCountRow[]; feastAverage: number | null; holyDayAverage: number | null };

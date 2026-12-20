@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })) }));
 
-import { changeAssembly, getPlace, getPlaceCounts, getPlaceList } from './places';
+import { changeAssembly, getPlace, getPlaceCounts, getPlaceList, updatePlace } from './places';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', mockFetch); });
@@ -16,8 +16,8 @@ test('asks for the place by id, and is null when there is none to open', async (
 });
 
 test('asks for all the counts at once, and is null when there is no place to open', async () => {
-  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { counts: [{ side: 'EVERYONE' }] } } }));
-  expect(await getPlaceCounts('p1')).toEqual([{ side: 'EVERYONE' }]);
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null } } }));
+  expect(await getPlaceCounts('p1')).toEqual({ counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null });
   expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('counts { side registered');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceCounts('p1')).toBeNull();
@@ -47,4 +47,11 @@ test("changes an Assembly, sending only what was changed, and gives it back as i
   // Someone who took themselves off can't see it any more.
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { assembly: null } }));
   expect(await changeAssembly({ id: 'p1', action: 'remove', individualId: 'i1' })).toBeNull();
+});
+
+test("edits a place's own fields, null clearing one", async () => {
+  const answer = { id: 'p1', name: 'Rivertown', type: 'LOCALITY', cluster: { id: 'c1', name: 'NC-1 Example' }, groupOfClusters: null, population: null, populationSource: null, households: 4, householdsSource: null, roles: [], nuclei: [], localities: [], narrative: 'Text', clusterSrp: null, localitySrp: null };
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { updatePlace: answer } }));
+  expect(await updatePlace('p1', { population: null })).toMatchObject({ id: 'p1', population: null, households: 4, narrative: 'Text' });
+  expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ id: 'p1', input: { population: null } });
 });

@@ -1481,7 +1481,7 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 ## Giving the ABM and ABM Assistant on a place's page (#496)
 
 - `Place.roles` says where each is held (`heldAt`) and each holder's `roleId`, for `endRole`. `assignableRolesAt(entityId)` says what the user may give: the role "ABM" is asked of, and given at, the cluster, from a locality's page too; "abm-assistant" at the place itself.
-- People are searched with `place(id: cluster).people(search:)`, since an ABM or assistant often lives elsewhere in the cluster.
+- People are searched with `individuals(placeId: cluster)`, as for a place's gatherings, since an ABM or assistant often lives elsewhere in the cluster.
 
 ## A locality's Assembly, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)
 
@@ -1489,3 +1489,12 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `office` is CHAIR, VICE_CHAIR, SECRETARY or TREASURER, or null with the Assembly's own wording in `title` (at most 100 characters, 10 offices a person).
 - `updateAssembly(placeId, input { email phone })`: left out is unchanged, null clears. `setAssemblyMember(placeId, individualId, offices)` gives the LSA role if needed; a list replaces their offices, left out keeps them. `removeAssemblyMember(placeId, individualId)` ends the role and its offices. Each returns the whole `assembly`.
 - Codes: OFFICE_TAKEN (one of the four is held by someone else), NOT_FOUND (a person the caller may not read), BAD_INPUT (a bad email, phone or title). Anyone may take themselves off, the last member too.
+
+## Gatherings at a place, and editing it, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)
+
+- `Place.participationSpaces(includeArchived)` gives the same `ParticipationSpace` as a nucleus; `createParticipationSpace` takes `placeId` instead of `nucleusId`. The other space and record calls go by the space's or record's id.
+- `ParticipationSpace.required`: a locality's Nineteen Day Feast and Holy Days. They can't be archived or change kind (REQUIRED_SPACE).
+- `Place.canEditSpaces` says who may add and record there, and `Place.canEditFields` who may edit the three fields below. Go by these, never by role.
+- `Place.feastAverage` (3 months) and `holyDayAverage` (12 months): decimals, null when nothing is recorded. Read with the counts, since a new record changes them.
+- `updatePlace(id, input { population households narrative })` returns the place; left out is unchanged, null clears, a negative number is BAD_INPUT. Ours only, never sent to SRP.
+- `individuals(placeId:)`: everyone in the place's cluster, by name and place only, for whoever may record gatherings there (owner, Q236); empty for anyone else. A record at a place takes anyone it lists (else INDIVIDUAL_NOT_FOUND).

@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ParticipationSpace, SpaceKind } from '@/lib/clusterNotebook';
-import { spaceRowSummary } from '@/lib/participation';
+import { ownerQuery, spaceRowSummary, type OwnerShown } from '@/lib/participation';
 import { readJsonLenient } from '@/lib/apiClient';
 import SpaceFormModal from './SpaceFormModal';
 import CollapsibleCard from './CollapsibleCard';
 
 interface Props {
-  nucleus: string;
+  owner: OwnerShown;
   canWrite: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -17,7 +17,7 @@ interface Props {
   refreshKey: number;
 }
 
-export default function ParticipationCard({ nucleus, canWrite, open, onOpenChange, onOpenSpace, refreshKey }: Props) {
+export default function ParticipationCard({ owner, canWrite, open, onOpenChange, onOpenSpace, refreshKey }: Props) {
   const [spaces, setSpaces] = useState<ParticipationSpace[] | null>(null);
   const [kinds, setKinds] = useState<SpaceKind[]>([]);
   const [loadError, setLoadError] = useState('');
@@ -26,7 +26,7 @@ export default function ParticipationCard({ nucleus, canWrite, open, onOpenChang
 
   async function load() {
     try {
-      const res = await fetch(`/api/participation/spaces?nucleus=${encodeURIComponent(nucleus)}`);
+      const res = await fetch(`/api/participation/spaces?${ownerQuery(owner)}`);
       const data = await readJsonLenient(res, 'Could not load spaces.');
       setSpaces(data.spaces ?? []);
       setKinds(data.kinds ?? []);
@@ -60,7 +60,7 @@ export default function ParticipationCard({ nucleus, canWrite, open, onOpenChang
       onToggle={() => onOpenChange(!open)}
       after={adding && (
         <SpaceFormModal
-          nucleus={nucleus}
+          owner={owner}
           kinds={kinds}
           existingNames={(spaces ?? []).map(s => s.name)}
           onClose={() => setAdding(false)}

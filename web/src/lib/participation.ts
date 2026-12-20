@@ -205,3 +205,8 @@ export function spaceOwner(from: unknown): SpaceOwner | null {
 export function ownerQuery(o: SpaceOwner): string {
   return 'nucleus' in o ? `nucleus=${encodeURIComponent(o.nucleus)}` : `place=${encodeURIComponent(o.place)}`;
 }
+
+// cluster-notebook's averages aren't rounded; null means nothing is recorded.
+export function averageText(n: number | null | undefined): string {
+  return n == null ? '' : String(Math.round(n * 10) / 10);
+}

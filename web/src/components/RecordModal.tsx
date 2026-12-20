@@ -4,13 +4,13 @@ import { PersonName } from './PersonName';
 import { useState } from 'react';
 import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
-import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, type RecordForm } from '@/lib/participation';
+import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, spaceOwner, type OwnerShown, type RecordForm } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
 import PersonSearch from './PersonSearch';
 import Modal from './Modal';
 
 interface Props {
-  nucleus: string;
+  owner: OwnerShown;
   space: ParticipationSpace;
   // Given: edit (or delete) this record.
   record?: ParticipationRecord;
@@ -24,7 +24,7 @@ type Picked = { id: string; name: string; inSrp: boolean; archived?: boolean };
 const INPUT: React.CSSProperties = { width: '100%', minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 14, boxSizing: 'border-box', background: 'white' };
 const CHIP: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRadius: 22, fontSize: 13, cursor: 'pointer', border: '1px solid #bee3f8', background: '#ebf8ff', color: '#2a4365' };
 
-export default function RecordModal({ nucleus, space, record, onClose, onSaved }: Props) {
+export default function RecordModal({ owner, space, record, onClose, onSaved }: Props) {
   // What the form opened with, so a backdrop tap can tell whether anything has been typed.
   const [initial] = useState<RecordForm>(() => ({
     date: record?.date ?? isoDate(new Date()),
@@ -59,7 +59,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
     setBusy(true);
     setError('');
     try {
-      const res = await sendJson('/api/participation/records', method, { nucleus, ...body });
+      const res = await sendJson('/api/participation/records', method, { ...spaceOwner(owner), ...body });
       await readJsonLenient(res, 'Could not save that.');
       onSaved();
     } catch (e: unknown) {
@@ -131,7 +131,7 @@ export default function RecordModal({ nucleus, space, record, onClose, onSaved }
         )}
         {searching ? (
           <PersonSearch
-            at={nucleus}
+            at={owner}
             hiddenIds={[]}
             placeholder="Find or add a person…"
             onPick={p => { pick({ id: p.id, name: p.name, inSrp: p.inSrp }); setSearching(false); }}
