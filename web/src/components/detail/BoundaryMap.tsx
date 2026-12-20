@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { boundaryBounds, boundaryFeatures, type NucleusBoundary } from '@/lib/boundaries';
+import { boundaryBounds, boundaryFeatures, nucleiAt, type NucleusBoundary } from '@/lib/boundaries';
 import { BOUNDARY_COLORS, CREDIT_SHOW_MS, FALLBACK_STYLE, MAP_NOTES, MAP_STYLE_URL, STYLE_TIMEOUT_MS } from '@/lib/mapConfig';
 import { collapseCredit } from '@/lib/mapCredit';
 
@@ -13,11 +13,33 @@ import { collapseCredit } from '@/lib/mapCredit';
 // plain background with a note; a browser without WebGL gets a note instead of a broken page.
 // It moves with one finger in the card, with zoom buttons (the owner's choice, Q99 B). label names it for screen
 // readers only ("Map of <nucleus>"); nothing under the map names the shapes.
-export default function BoundaryMap({ boundaries, label }: { boundaries: NucleusBoundary[]; label: string }) {
+// openNucleus is for a place's map (#497), where the shapes are many nuclei's: a tap names the ones there, and opens one
+// the person may open. The same nuclei are listed on the page, for those who can't tap a shape.
+export type OpenNucleus = { can: (id: string) => boolean; open: (name: string) => void };
+
+export default function BoundaryMap({ boundaries, label, openNucleus }: { boundaries: NucleusBoundary[]; label: string; openNucleus?: OpenNucleus }) {
   const el = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<string | null>(null);
   // Checked once, up front: MapLibre can't start without WebGL.
   const [webGl] = useState(hasWebGl);
+
+  // An effect event, so a new openNucleus on each render doesn't build the map again.
+  const tapped = useEffectEvent((map: maplibregl.Map, at: maplibregl.MapMouseEvent) => {
+    if (!openNucleus || !map.getLayer('boundary-fill')) return;
+    const shapes = map.queryRenderedFeatures(at.point, { layers: ['boundary-fill'] }).map(f => Number(f.properties.shape));
+    const nuclei = nucleiAt(boundaries, shapes);
+    if (nuclei.length === 0) return;
+    const names = document.createElement('div');
+    names.className = 'map-names';
+    for (const n of nuclei) {
+      const can = openNucleus.can(n.id);
+      const line = document.createElement(can ? 'button' : 'div');
+      line.textContent = n.name;
+      if (can) line.addEventListener('click', () => openNucleus.open(n.name));
+      names.append(line);
+    }
+    new maplibregl.Popup({ maxWidth: '240px', padding: { top: 8, left: 8, right: 52, bottom: 8 } }).setLngLat(at.lngLat).setDOMContent(names).addTo(map);
+  });
 
   useEffect(() => {
     const bounds = boundaryBounds(boundaries);
@@ -53,12 +75,14 @@ export default function BoundaryMap({ boundaries, label }: { boundaries: Nucleus
       const color = ['case', ['get', 'drawn'], BOUNDARY_COLORS.drawn, BOUNDARY_COLORS.area] as maplibregl.ExpressionSpecification;
       map.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundaries', paint: { 'fill-color': color, 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'boundary-area-line', type: 'line', source: 'boundaries', filter: ['!', ['get', 'drawn']],
-        paint: { 'line-color': BOUNDARY_COLORS.area, 'line-width': 2, 'line-dasharray': [2, 2] } });
+        paint: { 'line-color': BOUNDARY_COLORS.area, 'line-width': lineWidth(2), 'line-dasharray': [2, 2] } });
       map.addLayer({ id: 'boundary-drawn-line', type: 'line', source: 'boundaries', filter: ['get', 'drawn'],
-        paint: { 'line-color': BOUNDARY_COLORS.drawn, 'line-width': 3 } });
+        paint: { 'line-color': BOUNDARY_COLORS.drawn, 'line-width': lineWidth(3) } });
     };
     // style.load fires for the real style and again for the fallback, so the boundaries are drawn on either.
     map.on('style.load', drawBoundaries);
+
+    map.on('click', e => tapped(map, e));
 
     let styled = false;
     let fellBack = false;
@@ -83,6 +107,12 @@ export default function BoundaryMap({ boundaries, label }: { boundaries: Nucleus
       {note && <p className="map-note" style={{ marginTop: 6 }}>{note}</p>}
     </>
   );
+}
+
+// Full width from about where one nucleus fills the card; thinner further out, where a whole cluster's shapes would
+// otherwise be mostly line.
+function lineWidth(full: number): maplibregl.ExpressionSpecification {
+  return ['interpolate', ['linear'], ['zoom'], 9, 1, 12, full];
 }
 
 function hasWebGl(): boolean {

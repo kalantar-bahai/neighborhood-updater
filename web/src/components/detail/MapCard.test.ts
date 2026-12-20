@@ -24,10 +24,15 @@ describe('Map card: B only (Q99)', () => {
     expect(card).not.toMatch(/areaNote|SourceNoteLine/);
   });
 
+  // #497: a locality's and the cluster's page use the same card, not a copy.
+  test('one map card for a nucleus and a place', () => {
+    for (const page of ['../DetailView.tsx', '../PlaceView.tsx']) expect(src(page)).toMatch(/import MapCard from '\.\/detail\/MapCard'/);
+  });
+
   test('no list under the map; the map has a name only screen readers hear', () => {
     expect(src('./MapCard.tsx')).not.toMatch(/map-list|boundaryList|Drawn boundary/);
     expect(src('../../lib/boundaries.ts')).not.toMatch(/boundaryList|Drawn boundary|Census block group/);
-    expect(src('./MapCard.tsx')).toMatch(/label=\{`Map of \$\{nucleus\}`\}/);
+    expect(src('./MapCard.tsx')).toMatch(/label=\{`Map of \$\{name\}`\}/);
     // MapLibre's canvas is already the map's region; it gets the name, so there's one region, not two.
     expect(src('./BoundaryMap.tsx')).toMatch(/getCanvas\(\)\.setAttribute\('aria-label', label\)/);
     expect(src('./BoundaryMap.tsx')).not.toMatch(/role="region"/);

@@ -1054,6 +1054,18 @@ type NucleusBoundary { kind: String! source: String! name: String! key: String g
   page's Map card opens (`GET /api/nucleus/boundaries`), never on Home.
 - **Permission:** readable whenever the nucleus is.
 
+### A place's map (#497), confirmed with cluster-notebook 2026-12-20 (their #547)
+
+```graphql
+type Place { boundaries: [...]! }  # { kind source name key geometry validFrom nuclei { id name } }
+```
+
+- The current shapes of the nuclei in a locality or a cluster (its localities' included), read as above. Each shape comes
+  once, with every nucleus it belongs to; a nucleus can be under several shapes. Drawn ones first, then by name.
+- A nucleus without a shape isn't listed. No outline is held for the place itself. A shape has no id.
+- **Cost:** about 370 KB for the cluster, 250 KB for the largest locality, uncompressed. The app reads it only when the
+  page's Map card opens (`GET /api/place/boundaries`).
+
 ## Where an imported population came from, confirmed with cluster-notebook 2026-12-05 (their PR #269; issue #307)
 
 - `Nucleus.populationSource: String` (nullable) says where `population` came from when it was imported. The first import is census estimates for block-group nuclei, e.g. "ACS 5-year estimate 2020-2024 (released 2025), census block group acs_pop".

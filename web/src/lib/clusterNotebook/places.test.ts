@@ -2,7 +2,7 @@ import { test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })) }));
 
-import { changeAssembly, getPlace, getPlaceCounts, getPlaceList, updatePlace } from './places';
+import { changeAssembly, getPlace, getPlaceBoundaries, getPlaceCounts, getPlaceList, updatePlace } from './places';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', mockFetch); });
@@ -21,6 +21,15 @@ test('asks for all the counts at once, and is null when there is no place to ope
   expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('counts { side registered');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceCounts('p1')).toBeNull();
+});
+
+test("asks for a place's shapes with the nuclei each belongs to, and is null when there is no place to open", async () => {
+  const boundaries = [{ kind: 'drawn', source: 'test', name: 'Alpha', key: null, geometry: { type: 'Polygon', coordinates: [] }, validFrom: '2026-12-01T00:00:00Z', nuclei: [{ id: 'n1', name: 'Alpha' }] }];
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { boundaries } } }));
+  expect(await getPlaceBoundaries('p1')).toEqual(boundaries);
+  expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('boundaries { kind source name key geometry validFrom nuclei { id name } }');
+  mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
+  expect(await getPlaceBoundaries('p1')).toBeNull();
 });
 
 test('asks for one page of a list, with only the filters that list has', async () => {
