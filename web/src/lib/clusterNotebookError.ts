@@ -145,7 +145,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   END_WITH_TEACHER_NOT_CURRENT: { status: 409, message: null },
   PERSON_DETAILS_MISSING: { status: 409, message: null },
   // cluster-notebook #241/#242: someone new may already be in SRP (coordinator wording, #280).
-  POSSIBLE_DUPLICATE: { status: 409, message: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person." },
+  POSSIBLE_DUPLICATE: { status: 409, message: "Someone with the same name is already in SRP. Check it isn't the same person." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
   // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;

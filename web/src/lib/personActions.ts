@@ -30,12 +30,17 @@ export function personMenu(p: {
 /** Merge with…: the merge page, this person filled in as the one to keep (coordinator, 2026-12-12). */
 export const mergeWithUrl = (individualId: string) => `/admin/merge?keep=${encodeURIComponent(individualId)}`;
 
+/** A possible duplicate (#498): the merge page with both filled in, the one from SRP kept (the other way round is refused). */
+export const mergePairUrl = (keepId: string, removeId: string) => `${mergeWithUrl(keepId)}&remove=${encodeURIComponent(removeId)}`;
+
 /** The person kept, as the merge page holds a picked person, from their details; null without a cluster to merge in. */
 export function mergeKeepPerson(d: PersonDetails): { cluster: string; person: AdminPerson } | null {
   const place = d.individual.place;
-  if (!place?.cluster) return null;
+  // A cluster's own place has no cluster: it is the cluster.
+  const cluster = place?.type === 'CLUSTER' ? place.name : place?.cluster;
+  if (!place || !cluster) return null;
   return {
-    cluster: place.cluster,
+    cluster,
     person: {
       individual: d.individual, ageCategory: d.individual.ageCategory ?? null,
       placePath: [place.cluster, place.locality, place.name].filter((x): x is string => Boolean(x)),

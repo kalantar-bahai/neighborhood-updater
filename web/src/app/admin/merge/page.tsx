@@ -5,7 +5,8 @@ import { HeaderProvider } from '@/components/AppHeader';
 import { getAdminClusters } from '@/lib/clusterNotebook';
 import { lookupIsAdmin } from '@/lib/admin';
 
-// ?keep=<id>: from "Merge with…" on a person (Q191), who starts as the one to keep.
+// ?keep=<id>: from "Merge with…" on a person (Q191), who starts as the one to keep. &remove=<id>: the other of a possible
+// duplicate (#498).
 export default async function MergePage({ searchParams }: { searchParams: Promise<{ [key: string]: string | string[] | undefined }> }) {
   const { userId } = await auth();
 
@@ -13,8 +14,9 @@ export default async function MergePage({ searchParams }: { searchParams: Promis
     redirect('/sign-in');
   }
 
-  const keep = (await searchParams).keep;
+  const { keep, remove } = await searchParams;
+  const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : null);
   // Admin in the header: the same check as Home's (initial-data).
   const isAdmin = await lookupIsAdmin(getAdminClusters);
-  return <HeaderProvider isAdmin={isAdmin}><MergeClient keepId={typeof keep === 'string' ? keep : null} /></HeaderProvider>;
+  return <HeaderProvider isAdmin={isAdmin}><MergeClient keepId={one(keep)} removeId={one(remove)} /></HeaderProvider>;
 }

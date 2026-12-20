@@ -16,6 +16,7 @@ import * as items from './items/route';
 import * as log from './log/route';
 import * as move from './move/route';
 import * as itemTags from './item-tags/route';
+import * as possibleDuplicates from './possible-duplicates/route';
 import * as reads from './reads/route';
 import * as activities from './activities/route';
 import * as notInSrp from './not-in-srp/route';
@@ -41,7 +42,7 @@ const behind = () => [
   cn.addressAliases, cn.mergeAddressNames, cn.unmergeAddressNames,
   cn.getLastReads, cn.getSrpReadRequests, cn.requestSrpRead, cn.resumeSrpRead, cn.abandonSrpRead, cn.getItemTagsToFix, cn.itemDefinitions, cn.createItemDefinition, cn.updateItemDefinition, cn.retireItemDefinition, cn.restoreItemDefinition,
   cn.getUnlinkedActivities, cn.linkActivity, cn.unlinkActivity,
-  cn.getSrpLeftOut, cn.getSrpPeopleMissing, cn.resolveSrpPersonMissing,
+  cn.getSrpLeftOut, cn.getPossibleDuplicates, cn.getSrpPeopleMissing, cn.resolveSrpPersonMissing,
 ] as unknown as Mock[];
 
 const cluster = 'North';
@@ -81,6 +82,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'places GET (entityId)', clusterScoped: false, call: () => places.GET(get('admin/places', '?entityId=e1')) },
   { name: 'roles POST', clusterScoped: false, call: () => roles.POST(send('admin/roles', 'POST', { individualId: 'i1', role: 'cso', entityId: 'e1' })) },
   { name: 'roles DELETE', clusterScoped: false, call: () => roles.DELETE(send('admin/roles', 'DELETE', { roleId: 'r1' })) },
+  { name: 'possible-duplicates GET', clusterScoped: true, call: () => possibleDuplicates.GET(get('admin/possible-duplicates', `?cluster=${cluster}`)) },
   { name: 'srp-left-out GET', clusterScoped: true, call: () => srpLeftOut.GET(get('admin/srp-left-out', `?cluster=${cluster}`)) },
   { name: 'srp-missing GET', clusterScoped: true, call: () => srpMissing.GET(get('admin/srp-missing', `?cluster=${cluster}`)) },
   { name: 'srp-missing POST', clusterScoped: true, call: () => srpMissing.POST(send('admin/srp-missing', 'POST', { cluster, individualId: 'i1', outcome: 'DELETED' })) },

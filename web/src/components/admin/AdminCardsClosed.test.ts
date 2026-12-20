@@ -5,7 +5,7 @@ const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 // Owner 2026-12-14: "by default, on the admin page, let's have all the cards closed."
 describe('Admin cards start closed', () => {
-  const cards = [...src('./ClusterCards.tsx').matchAll(/<(\w+Card) (?:cluster|ref)=/g)].map(m => m[1]);
+  const cards = [...src('./ClusterCards.tsx').matchAll(/<(\w+Card) (?:cluster|ref|list)=/g)].map(m => m[1]);
   test('the cards are found', () => expect(cards.length).toBeGreaterThanOrEqual(9));
   test.each(cards)('%s starts closed', card => {
     const s = src(`./${card}.tsx`);

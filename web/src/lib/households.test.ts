@@ -348,7 +348,7 @@ describe('householdNote (#280)', () => {
     expect(note(null, 'CONTACT_HAS_NO_ADDRESS')).toEqual({ tone: 'next', text: 'Give the household contact an address so SRP can take this family.' });
     expect(note(null, 'NO_CONTACT')).toEqual({ tone: 'next', text: 'Choose a household contact.' });
     expect(note(null, 'PERSON_DETAILS_MISSING')).toEqual({ tone: 'next', text: 'Someone needs a first and family name, sex, birthdate and place before SRP can take this family.' });
-    expect(note(null, 'POSSIBLE_DUPLICATE')).toEqual({ tone: 'next', text: "Someone with the same name and birthdate is already in SRP. Check it isn't the same person." });
+    expect(note(null, 'POSSIBLE_DUPLICATE')).toEqual({ tone: 'next', text: "Someone with the same name is already in SRP. Check it isn't the same person." });
     expect(note('SRP_CONFLICT', 'NO_CONTACT')).not.toHaveProperty('edit');
   });
 

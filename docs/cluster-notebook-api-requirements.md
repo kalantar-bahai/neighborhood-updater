@@ -1446,7 +1446,18 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   cluster; a CSO: the clusters they serve; anyone else: empty.
 - `name` is null for an activity. `reason` is a full sentence that depends only on `code`. `alike`: how many records in SRP
   look the same, shown as one entry. `possibleDuplicate`: the person here with the same name.
-- `possible_duplicate` for the same person can't be put right from the app yet (their #524): sending the one here would make
-  a second record in SRP, so no Send button beside it.
+- `possible_duplicate` now only means someone here of that name is still being sent to SRP, or the outcome is unknown (their
+  #524); a read brings anyone else of the same name in, and the pair is on `possibleDuplicates` (below).
 - `SrpReadRequest.parts[].leftOut`: records that part left out, each once, look-alikes counted separately (so add up `alike`
   to compare). Null for the rosters part and for reads made before this: unknown, not 0. `refused` can count one twice.
+
+## Possible duplicates, confirmed with cluster-notebook 2026-12-19 (their #524, for #498)
+
+- `possibleDuplicates(cluster)`: `here` (not linked to SRP, usually added by hand), `inSrp` (SRP gave us them), `sameBirthdate`
+  (null when either has none; only the year counts when either is estimated), `addedAt` (when `inSrp` was added here, or
+  null). Sorted by name; no id for a pair, and one person can be in several. An Administrator: every pair; a CSO: those with
+  both people in a cluster they serve; anyone else: empty. The app shows the card to Administrators only, who alone can merge.
+- Merge with keepId = `inSrp.id`, removeId = `here.id`; the other way round is refused (KEEP_NOT_IN_SRP). The pair leaves the
+  list once merged. There is no "not the same person" yet.
+- POSSIBLE_DUPLICATE (send blockers, `sendPersonToSrp`, `Household.srpWaitingReason`) covers these pairs too, so birthdates may
+  differ: our wording says "the same name" only.
