@@ -21,7 +21,7 @@ const PLACE = `
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize
       totalPopulation comments readAt }
-    localitySrp { hasLocalFund conductsHomeVisits homesVisited electoralUnit comments readAt }
+    localitySrp { hasLocalFund conductsHomeVisits homesVisited electoralUnit county state localityCode comments readAt }
 `;
 
 // Confirmed with cluster-notebook 2026-12-19 (their #535): null when the place is unknown, archived, not a cluster or

@@ -39,7 +39,7 @@ describe('placeData', () => {
       'Milestone passed': 'Intensive Program of Growth (IPG)', 'First milestone': 'Apr 21, 2016', 'Second milestone': '', 'Third milestone': '', 'Reservoir cluster': 'No',
       "Children's class coordinators": '0', 'Junior youth coordinators': '', 'Study circle coordinators': '2', 'Area Teaching Committee': 'ATC', Size: '1,200',
     });
-    expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, electoralUnit: 'NC Example Unit', comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
+    expect(facts({ ...locality, localitySrp: { hasLocalFund: true, conductsHomeVisits: null, homesVisited: 25, electoralUnit: 'NC 12', county: null, state: null, localityCode: null, comments: 'x', readAt: '2026-12-19T00:00:00Z' } }))
       .toEqual({ 'Local Fund': 'Yes', 'Home visits': '', 'Homes visited': '25' });
   });
   it('marks an organization or contact that is SRP’s, and not one entered here', () => {
@@ -47,9 +47,14 @@ describe('placeData', () => {
     expect([p.organization, p.organizationNote?.text, p.contactEmail, p.contactEmailNote, p.contactPhone, p.contactPhoneNote]).toEqual(['ASSEMBLY', 'From SRP', 'lsa@example.org', null, null, null]);
     expect([p.canEditOrganization, p.canEditContact]).toEqual([false, true]);
   });
-  it('has the electoral unit from SRP, null when it gives none', () => {
-    const unit = (electoralUnit?: string | null) => placeData({ ...locality, localitySrp: { hasLocalFund: null, conductsHomeVisits: null, homesVisited: null, electoralUnit, comments: null, readAt: '2026-12-19T00:00:00Z' } }).electoralUnit;
-    expect([unit('NC Example Unit'), unit(null), placeData(locality).electoralUnit]).toEqual(['NC Example Unit', null, null]);
+  it('has SRP’s electoral unit, county, state and code for a locality, each left out when SRP gives none', () => {
+    const none = { hasLocalFund: null, conductsHomeVisits: null, homesVisited: null, electoralUnit: null, county: null, state: null, localityCode: null, comments: null, readAt: '2026-12-20T00:00:00Z' };
+    const identity = (srp: Partial<typeof none> | Record<string, string>) => placeData({ ...locality, localitySrp: { ...none, ...srp } }).srpIdentity;
+    expect(identity({ electoralUnit: 'NC 12', county: 'Example County', state: 'North Carolina', localityCode: 'NC-0001' })).toEqual([
+      { label: 'Electoral Unit', value: 'NC 12' }, { label: 'County', value: 'Example County' }, { label: 'State', value: 'North Carolina' }, { label: "Bahá'í Locality Code", value: 'NC-0001' },
+    ]);
+    expect(identity({ state: 'North Carolina' })).toEqual([{ label: 'State', value: 'North Carolina' }]);
+    expect([identity({}), placeData(locality).srpIdentity]).toEqual([[], []]);
   });
   it('has no SRP part until SRP has been read for the place', () => { expect(placeData(locality).srp).toBeNull(); });
 });
