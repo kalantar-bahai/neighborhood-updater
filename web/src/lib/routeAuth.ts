@@ -6,10 +6,18 @@ import { clusterNotebookErrorResponse } from './clusterNotebookError';
 
 // Gates for the non-admin API routes (/api/admin uses requireAdmin in adminAccess.ts).
 
-// 401 without a Clerk user, else null. Call it first, before reading or validating the request.
+// The sign-in token lives 60 seconds, and this one is passed on to cluster-notebook. Clerk lets it through for 5 seconds
+// after it expires; cluster-notebook refuses it as FORBIDDEN, which reads as a real "no permission" (#510). So one that
+// has expired, or has less than this left for the work to finish in, gets a 401: the browser renews it and asks again.
+const SECONDS_LEFT = 5;
+
+// 401 without a Clerk user or a token good enough to pass on, else null. Call it first, before reading or validating the
+// request: the browser repeats what got a 401 (apiFetch in lib/apiClient), so nothing may have been done yet.
 export async function requireSignedIn(): Promise<NextResponse | null> {
-  const { userId } = await auth();
-  return userId ? null : NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  const { userId, sessionClaims } = await auth();
+  const runsOut = sessionClaims?.exp;
+  const good = userId && (runsOut === undefined || runsOut - Date.now() / 1000 >= SECONDS_LEFT);
+  return good ? null : NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
 }
 
 const GRANTS = {

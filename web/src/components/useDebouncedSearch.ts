@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from 'react';
-import { readJsonStrict } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict } from '@/lib/apiClient';
 import { ownerQuery, type SpaceOwner } from '@/lib/participation';
 import { createSearchSchedule } from '@/lib/searchSchedule';
 
@@ -17,7 +17,7 @@ export function useDebouncedSearch<T>(input: string, owner: string | SpaceOwner,
   const search = useEffectEvent(async (query: string, isLatest: () => boolean) => {
     on.start?.();
     try {
-      const res = await fetch(`/api/individuals?${at}&search=${encodeURIComponent(query)}`);
+      const res = await apiFetch(`/api/individuals?${at}&search=${encodeURIComponent(query)}`);
       const data = await readJsonStrict(res, 'Search failed');
       if (isLatest()) on.found(data.individuals, Boolean(data.more));
     } catch (e: unknown) {

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
-import { adminRead } from '@/lib/apiClient';
+import { adminRead, apiFetch } from '@/lib/apiClient';
 import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
 import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListScroll } from '../people/PeopleList';
 import { AddPersonButton } from '../people/AddPersonButton';
@@ -100,7 +100,7 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
     if (!list?.page.next) return;
     setMore(true);
     try {
-      const res = await fetch(`/api/admin/people-list?${params(list.page.next)}`);
+      const res = await apiFetch(`/api/admin/people-list?${params(list.page.next)}`);
       const data = await res.json().catch(() => ({}));
       // The person the page continues from no longer matches (NOT_FOUND): start again from the first page (coordinator).
       if (res.status === 404) { setReload(n => n + 1); return; }

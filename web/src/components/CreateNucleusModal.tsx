@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
 import { canCreateNucleus, createPlace, formLocality, newNucleusTypes, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
-import { readJsonStrict, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import Modal from './Modal';
 
 // A part the "+ Add" already filled in: shown, not editable.
@@ -71,7 +71,7 @@ export default function CreateNucleusModal({ clusterNames, onClose, onCreated, p
   // The cluster's localities; with a preset locality, that one chosen (when its name picks exactly one).
   async function loadLocalities(next: string, presetLocality?: string) {
     try {
-      const res = await fetch(`/api/locations?cluster=${encodeURIComponent(next)}`);
+      const res = await apiFetch(`/api/locations?cluster=${encodeURIComponent(next)}`);
       const data = await readJsonStrict(res, 'Could not load localities');
       if (latestCluster.current !== next) return; // cluster changed again; stale response
       const list: LocalityOption[] = data.localities ?? [];

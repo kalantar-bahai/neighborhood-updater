@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import AppHeader from '../AppHeader';
 import ClusterCards from './ClusterCards';
+import { apiFetch } from '@/lib/apiClient';
 
 interface AdminCluster { id: string; name: string }
 
@@ -27,7 +28,7 @@ export default function AdminClient() {
   const [openClusters, setOpenClusters] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    fetch('/api/admin/clusters')
+    apiFetch('/api/admin/clusters')
       .then(async r => {
         if (r.status === 403) { setState({ kind: 'denied' }); return; }
         const data = await r.json();

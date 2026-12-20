@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { requireSignedIn } from '@/lib/routeAuth';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { ClusterNotebookCodedError, abandonMerge, canMergePeople, recheckMerge, archivingInSrpOn, getAdminClusters, getMergePreview, getPersonMerge, getPersonMerges, retryMerge, startMerge } from '@/lib/clusterNotebook';
 import { parsePatch } from '@/lib/personEditBody';
@@ -44,8 +44,8 @@ const RECORD_REFUSED: Record<string, string> = {
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
 async function gate(): Promise<NextResponse | null> {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
   if (!(await canMergePeople())) return NextResponse.json({ error: FORBIDDEN }, { status: 403 });
   return null;
 }

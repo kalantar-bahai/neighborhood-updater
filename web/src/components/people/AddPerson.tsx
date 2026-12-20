@@ -12,6 +12,7 @@ import { fetchNewPerson } from './api';
 import { splitStartName } from '@/lib/addPerson';
 import { HowKnown, askHowKnown, once } from './HowKnown';
 import { individualDisplayName } from '@/lib/personName';
+import { apiFetch } from '@/lib/apiClient';
 
 // Add person (coordinator 2026-12-12): one form for making someone, with full entry. It is Edit details itself
 // (PersonDetailsEditor's create), so the fields, their order and their parts are the same; only First name is needed,
@@ -47,7 +48,7 @@ function Matches({ name, onPick }: { name: { firstName: string; familyName: stri
   const [schedule] = useState(() => createSearchSchedule(300));
   useEffect(() => schedule(query, (q, isLatest) => {
     if (!q) return;
-    void fetch(`/api/people-search?search=${encodeURIComponent(q)}`).then(r => (r.ok ? r.json() : null)).then((d: { people: PersonMatch[] } | null) => {
+    void apiFetch(`/api/people-search?search=${encodeURIComponent(q)}`).then(r => (r.ok ? r.json() : null)).then((d: { people: PersonMatch[] } | null) => {
       if (isLatest() && d) setFound({ query: q, people: d.people.map(m => ({ ...personHit(m) })) });
     }, () => {});
   }), [query, schedule]);

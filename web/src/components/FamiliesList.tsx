@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { PersonName } from './PersonName';
 import type { LeavingHousehold, PermissionSet, PersonDetails } from '@/lib/clusterNotebook';
 import { childTag, itemPermissions } from '@/lib/parentScope';
@@ -78,7 +78,7 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
+    apiFetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
       .then(async res => {
         const data = await readJsonStrict(res, 'Failed to load families');
         if (live) { setFamilies(data.families); setLoadError(''); setSavingKey(null); onCount?.(data.families.length); }

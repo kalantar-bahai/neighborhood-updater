@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { readJson, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { ASSIGNED_HERE, type AssignedHere, type PlaceData, type PlaceRole } from '@/lib/place';
 import type { Worker } from '@/types';
 import WorkerListModal from '../WorkerListModal';
@@ -13,7 +13,7 @@ export function usePlaceRoles(place: PlaceData, onSaved: (change: Partial<PlaceD
   const [shown, setShown] = useState<AssignedHere | null>(null);
   useEffect(() => {
     let live = true;
-    fetch(`/api/place/roles?id=${encodeURIComponent(place.id)}&cluster=${encodeURIComponent(place.cluster.id)}`)
+    apiFetch(`/api/place/roles?id=${encodeURIComponent(place.id)}&cluster=${encodeURIComponent(place.cluster.id)}`)
       .then(r => readJson(r, "Couldn't read the roles."))
       .then(d => { if (live) setCan(d.roles); }, () => {});
     return () => { live = false; };

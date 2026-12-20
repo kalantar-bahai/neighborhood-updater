@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { ParticipationRecord, SpaceDetail, SpaceKind } from '@/lib/clusterNotebook';
 import { individualDisplayName } from '@/lib/personName';
 import { canRecord, namedLabel, namedPeople, ownerQuery, shortDate, spaceOwner, type OwnerShown } from '@/lib/participation';
-import { readJsonLenient, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
 import { PersonName } from './PersonName';
@@ -39,7 +39,7 @@ export default function SpaceView({ owner, spaceId, canWrite, onBack }: Props) {
   const url = `/api/participation/spaces?${ownerQuery(owner)}&space=${encodeURIComponent(spaceId)}`;
 
   async function fetchPage(offset: number) {
-    const res = await fetch(offset ? `${url}&offset=${offset}` : url);
+    const res = await apiFetch(offset ? `${url}&offset=${offset}` : url);
     if (res.status === 404) return null;
     const data = await readJsonLenient(res, 'Could not load this space.');
     return data as { space: SpaceDetail; kinds: SpaceKind[] };

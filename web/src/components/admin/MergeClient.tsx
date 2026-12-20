@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge } from '@/lib/clusterNotebook';
-import { adminRead, adminWrite } from '@/lib/apiClient';
+import { adminRead, adminWrite, apiFetch } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
 import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, unarchiveFirstNote, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
 import { localToday } from '@/lib/activityEdit';
@@ -363,7 +363,7 @@ export default function MergeClient({ keepId = null, removeId = null }: { keepId
   useEffect(() => { keepRef.current = keep; removeRef.current = remove; }, [keep, remove]);
 
   useEffect(() => {
-    fetch('/api/admin/merge')
+    apiFetch('/api/admin/merge')
       .then(async r => {
         const data = await r.json().catch(() => ({}));
         if (r.status === 403) { setState({ kind: 'denied', message: data.error || 'Access denied' }); return; }

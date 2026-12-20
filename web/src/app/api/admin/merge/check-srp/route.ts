@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { requireSignedIn } from '@/lib/routeAuth';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { canMergePeople, checkSrpActivities } from '@/lib/clusterNotebook';
 
@@ -9,8 +9,8 @@ import { canMergePeople, checkSrpActivities } from '@/lib/clusterNotebook';
 const FORBIDDEN = 'Only an Administrator can merge people.';
 
 export async function POST(req: NextRequest) {
-  const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
   const body = await req.json().catch(() => ({}));
   const individualId = typeof body.individualId === 'string' ? body.individualId.trim() : '';
   try {

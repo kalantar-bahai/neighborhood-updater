@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import CollapsibleCard from '../CollapsibleCard';
 import { drawableBoundaries, type NucleusBoundary } from '@/lib/boundaries';
 import type { SetOpen } from './shared';
+import { apiFetch } from '@/lib/apiClient';
 
 // MapLibre loads only when there is something to draw (#297): never on Home, nor on a page whose map stays closed.
 const BoundaryMap = dynamic(() => import('./BoundaryMap'), { ssr: false, loading: () => <p className="map-note">Loading map…</p> });
@@ -22,7 +23,7 @@ export default function MapCard({ nucleus, mapOpen, setMapOpen, area }: { nucleu
 
   async function load() {
     try {
-      const res = await fetch(`/api/nucleus/boundaries?name=${encodeURIComponent(nucleus)}`);
+      const res = await apiFetch(`/api/nucleus/boundaries?name=${encodeURIComponent(nucleus)}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not load the boundaries.');
       setBoundaries(data.boundaries ?? []);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { readJson } from '@/lib/apiClient';
+import { apiFetch, readJson } from '@/lib/apiClient';
 import { listQuery, type ListQuery } from '@/lib/placeLists';
 
 const FAILED = "Couldn't load this list.";
@@ -22,7 +22,7 @@ export default function PlaceList<T extends { id: string }>({ placeId, query, no
   const [loadingMore, setLoadingMore] = useState(false);
   const latest = useRef(asked);
 
-  const read = async (offset: number) => await readJson(await fetch(`/api/place/list?${asked}&offset=${offset}`), FAILED) as { total: number; rows: T[] };
+  const read = async (offset: number) => await readJson(await apiFetch(`/api/place/list?${asked}&offset=${offset}`), FAILED) as { total: number; rows: T[] };
   const failure = (e: unknown) => setFailed({ asked, error: e instanceof Error ? e.message : FAILED });
 
   useEffect(() => {

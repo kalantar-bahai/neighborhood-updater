@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ParticipationSpace, SpaceKind } from '@/lib/clusterNotebook';
 import { ownerQuery, spaceRowSummary, type OwnerShown } from '@/lib/participation';
-import { readJsonLenient } from '@/lib/apiClient';
+import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import SpaceFormModal from './SpaceFormModal';
 import CollapsibleCard from './CollapsibleCard';
 
@@ -26,7 +26,7 @@ export default function ParticipationCard({ owner, canWrite, open, onOpenChange,
 
   async function load() {
     try {
-      const res = await fetch(`/api/participation/spaces?${ownerQuery(owner)}`);
+      const res = await apiFetch(`/api/participation/spaces?${ownerQuery(owner)}`);
       const data = await readJsonLenient(res, 'Could not load spaces.');
       setSpaces(data.spaces ?? []);
       setKinds(data.kinds ?? []);
