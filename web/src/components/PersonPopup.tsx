@@ -14,13 +14,16 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
   person: { id: string; name: string; nucleus: string | null; householdSize: number; inSrp?: boolean };
   // Left out where a nucleus can't be opened from (the Admin page): no "Open <nucleus>" button.
   onOpenNucleus?: (name: string) => void;
-  onClose: () => void;
+  // changed: something about the person was saved while it was open, so what shows them may need reading again (#514).
+  onClose: (changed: boolean) => void;
 }) {
   const [loaded, setLoaded] = useState<Details | null>(null);
   // Inspect (readOnly) or Edit details, both the one editor (Q191).
   const [editing, setEditing] = useState<{ readOnly: boolean } | null>(null);
   // Bumped after a menu action, to read the person again.
   const [reads, setReads] = useState(0);
+  const [changed, setChanged] = useState(false);
+  const close = () => onClose(changed);
 
   useEffect(() => {
     let live = true;
@@ -40,17 +43,17 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
 
   return (
     <>
-      <Modal portal onBackdropClick={onClose} onEscape={onClose} dirty={notesDirty} role="dialog" aria-modal="true" aria-label={person.name}
+      <Modal portal onBackdropClick={close} onEscape={close} dirty={notesDirty} role="dialog" aria-modal="true" aria-label={person.name}
         style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '90vh', overflowY: 'auto', padding: 12 }}>
         <PersonView person={basics} details={load} onOpenDetails={readOnly => setEditing({ readOnly })} onOpenNucleus={onOpenNucleus}
-          onChanged={what => (what === 'gone' ? onClose() : setReads(n => n + 1))}
+          onChanged={what => { if (what === 'gone') { onClose(true); return; } setChanged(true); setReads(n => n + 1); }}
           onNotesDirty={setNotesDirty}
-          action={<button type="button" autoFocus onClick={closeGuard(onClose, notesDirty)} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>} />
+          action={<button type="button" autoFocus onClick={closeGuard(close, notesDirty)} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>} />
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
       {editing && details && (
         <PersonDetailsEditor nucleus={null} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize} readOnly={editing.readOnly}
-          onSaved={next => setLoaded({ personId: person.id, status: 'ok', details: next })} onClose={() => setEditing(null)} />
+          onSaved={next => { setChanged(true); setLoaded({ personId: person.id, status: 'ok', details: next }); }} onClose={() => setEditing(null)} />
       )}
     </>
   );

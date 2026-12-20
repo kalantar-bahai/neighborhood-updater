@@ -20,6 +20,25 @@ export function listQuery(id: string, q: ListQuery): string {
   return new URLSearchParams({ id, kind: q.kind, side: q.side, registered: q.registered, search: q.search, sort: q.sort, ...(q.finished ? { finished: '1' } : {}) }).toString();
 }
 
+// Rows added to those shown, nobody twice: someone added meanwhile moves the pages along.
+export function addRows<T extends { id: string }>(shown: T[], next: T[]): T[] {
+  const ids = new Set(shown.map(r => r.id));
+  return [...shown, ...next.filter(r => !ids.has(r.id))];
+}
+
+// The first page, and the next ones until as many rows are in as were shown (#514).
+export async function readShown<T extends { id: string }>(read: (offset: number) => Promise<{ total: number; rows: T[] }>, shown: number): Promise<{ total: number; rows: T[] }> {
+  let { total, rows } = await read(0);
+  while (rows.length < Math.min(shown, total)) {
+    const next = await read(rows.length);
+    const all = addRows(rows, next.rows);
+    total = next.total;
+    if (all.length === rows.length) break;
+    rows = all;
+  }
+  return { total, rows };
+}
+
 // Null without a place or a known kind; anything else unknown is as if it were left out.
 export function listParams(p: URLSearchParams): ListParams | null {
   const id = p.get('id')?.trim(), kind = p.get('kind') as ListKind;

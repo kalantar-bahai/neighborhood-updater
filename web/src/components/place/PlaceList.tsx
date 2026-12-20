@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiFetch, readJson } from '@/lib/apiClient';
-import { listQuery, type ListQuery } from '@/lib/placeLists';
+import { addRows, listQuery, readShown, type ListQuery } from '@/lib/placeLists';
 
 const FAILED = "Couldn't load this list.";
 const LINK: React.CSSProperties = { fontSize: 14, color: '#2b6cb0', background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, padding: '0 4px' };
@@ -12,38 +12,38 @@ export const LIST_ROW: React.CSSProperties = {
 
 // One of a place's lists (#495), a page at a time: the first when the card opens or what is asked for changes, the next
 // with See more. What was shown stays, dimmed, until the new answer is in; a late answer to an older question is dropped.
-export default function PlaceList<T extends { id: string }>({ placeId, query, none, children }: {
-  placeId: string; query: ListQuery; none: string; children: (row: T) => ReactNode;
+// refreshKey changes after a change in the person popup (#514): as many rows as are shown are read again, in place.
+export default function PlaceList<T extends { id: string }>({ placeId, query, refreshKey = 0, none, children }: {
+  placeId: string; refreshKey?: number; query: ListQuery; none: string; children: (row: T) => ReactNode;
 }) {
   const asked = listQuery(placeId, query);
   const [list, setList] = useState<{ asked: string; total: number; rows: T[] } | null>(null);
   const [failed, setFailed] = useState<{ asked: string; error: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
-  const latest = useRef(asked);
+  const question = `${asked}#${refreshKey}`;
+  const latest = useRef(question);
 
   const read = async (offset: number) => await readJson(await apiFetch(`/api/place/list?${asked}&offset=${offset}`), FAILED) as { total: number; rows: T[] };
   const failure = (e: unknown) => setFailed({ asked, error: e instanceof Error ? e.message : FAILED });
 
   useEffect(() => {
-    latest.current = asked;
+    latest.current = question;
     let live = true;
-    read(0).then(d => { if (live) { setList({ asked, ...d }); setFailed(null); } }, e => { if (live) failure(e); });
+    readShown(read, list?.asked === asked ? list.rows.length : 0).then(d => { if (live) { setList({ asked, ...d }); setFailed(null); } }, e => { if (live) failure(e); });
     return () => { live = false; };
-    // read and failure use only `asked`.
+    // read and failure use only `asked`; how many rows are shown is only looked at when one of these changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked, attempt]);
+  }, [question, attempt]);
 
   async function more(shown: T[]) {
     setLoadingMore(true); setFailed(null);
     try {
       const d = await read(shown.length);
-      if (latest.current !== asked) return;
-      // Someone added meanwhile moves the pages along: nobody twice.
-      const ids = new Set(shown.map(r => r.id));
-      setList({ asked, total: d.total, rows: [...shown, ...d.rows.filter(r => !ids.has(r.id))] });
+      if (latest.current !== question) return;
+      setList({ asked, total: d.total, rows: addRows(shown, d.rows) });
     } catch (e: unknown) {
-      if (latest.current === asked) failure(e);
+      if (latest.current === question) failure(e);
     } finally {
       setLoadingMore(false);
     }
