@@ -2,6 +2,7 @@ import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData } from '../place';
 import type { PlaceCountRow } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
+import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
 
@@ -25,7 +26,7 @@ export async function getPlace(id: string): Promise<PlaceData | null> {
 // 2026-12-19: find a row by side and registered, not by its position; someone whose registration isn't known is in ALL only.
 export async function getPlaceCounts(id: string): Promise<PlaceCountRow[] | null> {
   const data = await request<{ place: { counts: PlaceCountRow[] } | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
-    counts { side registered inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
+    counts { side registered people families activitiesRunning inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
       educationalFacilitators helpingOthers accompanying }
   } }`, { id });
   return data.place && data.place.counts;
@@ -34,4 +35,39 @@ export async function getPlaceCounts(id: string): Promise<PlaceCountRow[] | null
 // The clusters and localities whose page the caller may open: clusters first, then localities, each by name.
 export async function getOpenablePlaces(): Promise<OpenablePlace[]> {
   return (await request<{ openablePlaces: OpenablePlace[] }>('query OpenablePlaces { openablePlaces { id name type cluster { id name } } }', {})).openablePlaces;
+}
+
+// One page of a place's people, families or activities (their #536), with the total for what was asked. Null when there
+// is no place to open. Activities don't follow `registered`: it describes people.
+const MEMBER = `${PERSON_NAME_SELECTION} inSrp`;
+const LISTS = {
+  people: {
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, ',
+    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { size } }
+      roles isResident ageCategory devotionalHost cautionWarning participates facilitates nucleus { name } isRegistered canOpenDetails }`,
+  },
+  families: {
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, ',
+    rows: `families { id size address nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
+  },
+  activities: {
+    args: 'side: $side, finished: $finished, ', vars: '$finished: Boolean!, ',
+    rows: `activities { id title startDate endDate completed nucleusId placeName currentStudyItem { startDate }
+      participants { total } facilitators { people { firstName familyName } } }`,
+  },
+};
+
+type ListAnswer = { total: number; people?: PlacePersonAnswer[]; families?: PlaceFamilyAnswer[]; activities?: PlaceActivityAnswer[] };
+
+export async function getPlaceList(p: ListParams): Promise<{ total: number; rows: (PlacePerson | PlaceFamily | PlaceActivity)[] } | null> {
+  const { args, vars, rows } = LISTS[p.kind];
+  const shared = { id: p.id, side: p.side, offset: p.offset, limit: PAGE };
+  const data = await request<{ place: { list: ListAnswer } | null }>(
+    `query PlaceList($id: String!, $side: PlaceSide!, ${vars}$offset: Int!, $limit: Int!) { place(id: $id) {
+      list: ${p.kind}(${args}offset: $offset, limit: $limit) { total ${rows} }
+    } }`,
+    p.kind === 'activities' ? { ...shared, finished: p.finished } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort });
+  const list = data.place?.list;
+  if (!list) return null;
+  return { total: list.total, rows: [...(list.people ?? []).map(personRow), ...(list.families ?? []).map(familyRow), ...(list.activities ?? []).map(activityRow)] };
 }

@@ -15,7 +15,7 @@ export function activityTypeFromParam(param: string | null): (typeof ACTIVITY_TY
   return ACTIVITY_TYPES.find(t => t.code === param) ?? null;
 }
 
-export function personName(p: RosterPerson): string {
+export function personName(p: Pick<RosterPerson, 'firstName' | 'familyName'> & Partial<RosterPerson>): string {
   return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');
 }
 
@@ -28,7 +28,7 @@ export function othersLines(r: Roster): string[] {
   return lines;
 }
 
-export function teacherNames(r: Roster): string {
+export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');
 }
 
@@ -46,7 +46,11 @@ export function itemLabel(item: ActivityStudyItem): string {
 }
 
 // One line on the list page: title · since <current item start> · N participants · teachers' first names.
-export function summaryLine(a: Activity): string {
+export type SummaryActivity = Pick<Activity, 'title'> & {
+  currentStudyItem: Pick<ActivityStudyItem, 'startDate'> | null; participants: Pick<Roster, 'total'>;
+  facilitators: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] };
+};
+export function summaryLine(a: SummaryActivity): string {
   const n = a.participants.total;
   const parts = [a.title];
   if (a.currentStudyItem?.startDate) parts.push(`since ${formatDate(a.currentStudyItem.startDate)}`);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { countsFor, placeFigures, type PlaceCountRow } from './placeCounts';
+import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCountRow } from './placeCounts';
 
 const row = (side: PlaceCountRow['side'], registered: PlaceCountRow['registered'], n: number): PlaceCountRow => ({
-  side, registered, inConversation: n, inCommunityActivities: 2, protagonists: 3, devotionalHosts: 4, inEducationalActivities: 5,
+  side, registered, people: 12, families: 3, activitiesRunning: 1200, inConversation: n, inCommunityActivities: 2, protagonists: 3, devotionalHosts: 4, inEducationalActivities: 5,
   educationalFacilitators: 6, helpingOthers: 7, accompanying: 0,
 });
 
@@ -17,5 +17,11 @@ describe('a place’s counts', () => {
     const f = placeFigures(row('EVERYONE', 'ALL', 1));
     expect([f('inConversation'), f('accompanying')]).toEqual(['1', '0']);
     expect(placeFigures(null)('accompanying')).toBe('');
+  });
+  it('are in the cards’ titles, the activities’ never as if filtered by registration', () => {
+    expect([listTitle('People', undefined), listTitle('People', 0)]).toEqual(['People', 'People · 0']);
+    expect(activitiesTitle(null)).toBe('Activities');
+    expect(activitiesTitle(row('EVERYONE', 'ALL', 1))).toBe('Activities · 1,200');
+    expect(activitiesTitle(row('EVERYONE', 'REGISTERED', 1))).toBe('Activities · 1,200, registered or not');
   });
 });

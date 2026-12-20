@@ -5,7 +5,7 @@ import type { NucleusSummary } from '@/types';
 import { nucleiLabel, placeIdentity, srpCardTitle, srpReadLine, type PlaceData } from '@/lib/place';
 import { readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { countsFor, placeFigures, type PlaceCountRow, type PlaceFigureKey } from '@/lib/placeCounts';
+import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCountRow, type PlaceFigureKey } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
 import { ESTIMATE_LABELS, ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
@@ -13,6 +13,8 @@ import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import { Field } from './detail/fields';
 import SwitchButtons from './detail/SwitchButtons';
+import { PersonPopup } from './PersonPopup';
+import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
 // A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards. Read only for now.
@@ -49,7 +51,9 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         (e: unknown) => { if (live) setCountsError(e instanceof Error ? e.message : "Couldn't load the counts."); });
     return () => { live = false; };
   }, [place.id, attempt]);
-  const figure = placeFigures(counts && countsFor(counts, show));
+  const row = counts && countsFor(counts, show);
+  const figure = placeFigures(row);
+  const [person, setPerson] = useState<OpenPerson | null>(null);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const diagramOpen = openState.open.diagram ?? true;
   const countsNote = countsError
@@ -120,6 +124,9 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
           {...ringFigures({ value: key => (key === 'totalPop' ? '' : figure(key)), residing: false })}
         />
+        {card('people', listTitle('People', row?.people), false, <PlacePeople placeId={place.id} show={show} onOpenPerson={setPerson} />)}
+        {card('families', listTitle('Families', row?.families), false, <PlaceFamilies placeId={place.id} show={show} onOpenPerson={setPerson} />)}
+        {card('activities', activitiesTitle(row), false, <PlaceActivities placeId={place.id} side={show.side} />)}
         {card('overview', 'Overview', true, (
           <>
             <div className="field-grid-3">
@@ -129,6 +136,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </>
         ))}
       </div>
+      {person && <PersonPopup person={person} onClose={() => setPerson(null)} onOpenNucleus={name => { setPerson(null); onOpenNucleus(name); }} />}
     </>
   );
 }
