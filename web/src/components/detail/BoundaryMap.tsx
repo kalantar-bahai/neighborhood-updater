@@ -74,7 +74,7 @@ export default function BoundaryMap({ boundaries, outlines, label, openNucleus }
       map.addSource('boundaries', { type: 'geojson', data: boundaryFeatures(boundaries) });
       // The towns first, so a nucleus's line shows on top where the two run together. Not tapped: only the fills are.
       map.addSource('towns', { type: 'geojson', data: outlineFeatures(outlines) });
-      map.addLayer({ id: 'town-line', type: 'line', source: 'towns', layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN_COLOR, 'line-width': TOWN_WIDTH } });
+      map.addLayer({ id: 'town-line', type: 'line', source: 'towns', layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN_COLOR, 'line-width': townWidth(outlines.length) } });
       const color = ['case', ['get', 'drawn'], BOUNDARY_COLORS.drawn, BOUNDARY_COLORS.area] as maplibregl.ExpressionSpecification;
       map.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundaries', paint: { 'fill-color': color, 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'boundary-area-line', type: 'line', source: 'boundaries', filter: ['!', ['get', 'drawn']],
@@ -118,9 +118,11 @@ function lineWidth(full: number): maplibregl.ExpressionSpecification {
   return ['interpolate', ['linear'], ['zoom'], 9, 1, 12, full];
 }
 
-// Town limits are ragged, with many small holes, and a cluster can have some thirty towns: seen whole, anything but a
-// hairline fills in. Clearly heavier than the nuclei's lines from about where one town fills the card.
-const TOWN_WIDTH: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, 0.6, 9.5, 1.2, 10.5, 3.5, 12, 5];
+// One town's line is clearly heavier than its nuclei's. Town limits are ragged, with many small holes, and a cluster can
+// have some thirty towns: seen together, anything but a hairline fills in, so there it thickens only further in.
+function townWidth(towns: number): maplibregl.ExpressionSpecification {
+  return towns === 1 ? ['interpolate', ['linear'], ['zoom'], 9, 3, 12, 5] : ['interpolate', ['linear'], ['zoom'], 8, 0.6, 9.5, 1.2, 10.5, 3.5, 12, 5];
+}
 
 function hasWebGl(): boolean {
   try {
