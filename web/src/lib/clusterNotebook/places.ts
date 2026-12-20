@@ -1,5 +1,5 @@
 import { assemblyData, type Assembly, type AssemblyAnswer, type AssemblyChange } from '../assembly';
-import type { NucleusBoundary } from '../boundaries';
+import type { NucleusBoundary, TownOutline } from '../boundaries';
 import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData, PlacePatch } from '../place';
 import type { PlaceCounts } from '../placeCounts';
@@ -57,12 +57,13 @@ export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
 }
 
 // The shapes of the nuclei in a place, a cluster's localities included (#497), for its map card. Confirmed with
-// cluster-notebook 2026-12-20 (their #547): drawn ones first, then by name; no outline of the place itself. Null when
-// there is no place to open.
-export async function getPlaceBoundaries(id: string): Promise<NucleusBoundary[] | null> {
-  const data = await request<{ place: { boundaries: NucleusBoundary[] } | null }>(
-    'query PlaceBoundaries($id: String!) { place(id: $id) { boundaries { kind source name key geometry validFrom nuclei { id name } } } }', { id });
-  return data.place?.boundaries ?? null;
+// cluster-notebook 2026-12-20 (their #547): drawn ones first, then by name. With them the outline of the locality, or of
+// each of the cluster's localities, where one is held (their #551). Null when there is no place to open.
+export async function getPlaceBoundaries(id: string): Promise<{ boundaries: NucleusBoundary[]; outlines: TownOutline[] } | null> {
+  const outline = 'outline { source name geometry validFrom }';
+  const { place } = await request<{ place: { boundaries: NucleusBoundary[]; outline: TownOutline | null; localities: { outline: TownOutline | null }[] } | null }>(
+    `query PlaceBoundaries($id: String!) { place(id: $id) { boundaries { kind source name key geometry validFrom nuclei { id name } } ${outline} localities { ${outline} } } }`, { id });
+  return place && { boundaries: place.boundaries, outlines: [place, ...place.localities].flatMap(p => p.outline ?? []) };
 }
 
 // The clusters and localities whose page the caller may open: clusters first, then localities, each by name.

@@ -1062,7 +1062,9 @@ type Place { boundaries: [...]! }  # { kind source name key geometry validFrom n
 
 - The current shapes of the nuclei in a locality or a cluster (its localities' included), read as above. Each shape comes
   once, with every nucleus it belongs to; a nucleus can be under several shapes. Drawn ones first, then by name.
-- A nucleus without a shape isn't listed. No outline is held for the place itself. A shape has no id.
+- A nucleus without a shape isn't listed. A shape has no id.
+- The town's own outline (their #551; issue #520): `outline { source name geometry validFrom }` on a locality and on each of a
+  cluster's `localities`, null where none is held; a cluster has none of its own. Read with the shapes above, never with the page.
 - **Cost:** about 370 KB for the cluster, 250 KB for the largest locality, uncompressed. The app reads it only when the
   page's Map card opens (`GET /api/place/boundaries`).
 

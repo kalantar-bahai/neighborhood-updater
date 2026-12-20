@@ -6,6 +6,9 @@ export const MAP_STYLE_URL = 'https://tiles.versatiles.org/assets/styles/colorfu
 // The boundary colours: drawn shapes solid blue, census block groups a lighter dashed purple.
 export const BOUNDARY_COLORS = { drawn: '#2b6cb0', area: '#805ad5' } as const;
 
+// A town's own outline (#520): a thick dark grey line with no fill, so it isn't taken for a nucleus.
+export const TOWN_COLOR = '#2d3748';
+
 // Wait this long for the map style before drawing the boundaries on a plain background instead (#299).
 export const STYLE_TIMEOUT_MS = 8000;
 

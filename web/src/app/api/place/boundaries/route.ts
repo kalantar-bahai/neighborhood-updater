@@ -3,7 +3,7 @@ import { getPlaceBoundaries } from '@/lib/clusterNotebook';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn } from '@/lib/routeAuth';
 
-// The shapes of a place's nuclei, for its map card (#497). Read only when that card opens: for a whole cluster they are
+// The shapes of a place's nuclei and its towns' outlines (#520), for its map card (#497). Read only when that card opens: for a whole cluster they are
 // about 370 KB. Who may see them is cluster-notebook's rule, as for the page itself.
 export async function GET(req: NextRequest) {
   const signedOut = await requireSignedIn();
@@ -12,9 +12,9 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('id')?.trim();
   if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 });
   try {
-    const boundaries = await getPlaceBoundaries(id);
-    if (!boundaries) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ boundaries });
+    const shapes = await getPlaceBoundaries(id);
+    if (!shapes) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json(shapes);
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);
   }

@@ -19,6 +19,9 @@ export interface NucleusBoundary {
   nuclei?: ShapeNucleus[];
 }
 
+// A town's own outline (#520): on a locality's map its own, on a cluster's each of its localities'. Not a nucleus.
+export interface TownOutline { source: string; name: string; geometry: BoundaryGeometry; validFrom: string }
+
 export interface ShapeNucleus { id: string; name: string }
 
 export const isDrawn = (b: NucleusBoundary) => b.kind === 'drawn' && b.key === null;
@@ -28,7 +31,7 @@ function rings(g: BoundaryGeometry): Ring[] {
 }
 
 // [[west, south], [east, north]] around every shape, for fitting the map; null with none.
-export function boundaryBounds(boundaries: NucleusBoundary[]): [[number, number], [number, number]] | null {
+export function boundaryBounds(boundaries: { geometry: BoundaryGeometry }[]): [[number, number], [number, number]] | null {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
   for (const b of boundaries) {
     for (const ring of rings(b.geometry)) {
@@ -58,6 +61,10 @@ export function boundaryFeatures(boundaries: NucleusBoundary[]): { type: 'Featur
   };
 }
 
+export function outlineFeatures(outlines: TownOutline[]) {
+  return { type: 'FeatureCollection' as const, features: outlines.map(o => ({ type: 'Feature' as const, geometry: o.geometry, properties: {} })) };
+}
+
 // The nuclei of the tapped shapes (top one first), each once.
 export function nucleiAt(boundaries: NucleusBoundary[], shapes: number[]): ShapeNucleus[] {
   const found = new Map<string, ShapeNucleus>();
@@ -84,8 +91,8 @@ function asGeometry(g: unknown): BoundaryGeometry | null {
   return null;
 }
 
-export function drawableBoundaries(boundaries: NucleusBoundary[]): { shown: NucleusBoundary[]; skipped: number } {
-  const shown: NucleusBoundary[] = [];
+export function drawableBoundaries<T extends { geometry: BoundaryGeometry }>(boundaries: T[]): { shown: T[]; skipped: number } {
+  const shown: T[] = [];
   for (const b of boundaries) {
     const geometry = asGeometry(b.geometry);
     if (geometry) shown.push(geometry === b.geometry ? b : { ...b, geometry });

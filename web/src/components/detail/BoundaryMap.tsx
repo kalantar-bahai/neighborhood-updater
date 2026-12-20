@@ -3,8 +3,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { boundaryBounds, boundaryFeatures, nucleiAt, type NucleusBoundary } from '@/lib/boundaries';
-import { BOUNDARY_COLORS, CREDIT_SHOW_MS, FALLBACK_STYLE, MAP_NOTES, MAP_STYLE_URL, STYLE_TIMEOUT_MS } from '@/lib/mapConfig';
+import { boundaryBounds, boundaryFeatures, nucleiAt, outlineFeatures, type NucleusBoundary, type TownOutline } from '@/lib/boundaries';
+import { BOUNDARY_COLORS, CREDIT_SHOW_MS, FALLBACK_STYLE, MAP_NOTES, MAP_STYLE_URL, STYLE_TIMEOUT_MS, TOWN_COLOR } from '@/lib/mapConfig';
 import { collapseCredit } from '@/lib/mapCredit';
 
 // The map itself (#297). Loaded only through MapCard's dynamic import, so MapLibre's code never reaches a page that
@@ -17,7 +17,7 @@ import { collapseCredit } from '@/lib/mapCredit';
 // the person may open. The same nuclei are listed on the page, for those who can't tap a shape.
 export type OpenNucleus = { can: (id: string) => boolean; open: (name: string) => void };
 
-export default function BoundaryMap({ boundaries, label, openNucleus }: { boundaries: NucleusBoundary[]; label: string; openNucleus?: OpenNucleus }) {
+export default function BoundaryMap({ boundaries, outlines, label, openNucleus }: { boundaries: NucleusBoundary[]; outlines: TownOutline[]; label: string; openNucleus?: OpenNucleus }) {
   const el = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<string | null>(null);
   // Checked once, up front: MapLibre can't start without WebGL.
@@ -42,7 +42,7 @@ export default function BoundaryMap({ boundaries, label, openNucleus }: { bounda
   });
 
   useEffect(() => {
-    const bounds = boundaryBounds(boundaries);
+    const bounds = boundaryBounds([...boundaries, ...outlines]);
     if (!el.current || !bounds || !webGl) return;
     let map: maplibregl.Map;
     try {
@@ -72,6 +72,9 @@ export default function BoundaryMap({ boundaries, label, openNucleus }: { bounda
     const drawBoundaries = () => {
       if (map.getSource('boundaries')) return;
       map.addSource('boundaries', { type: 'geojson', data: boundaryFeatures(boundaries) });
+      // The towns first, so a nucleus's line shows on top where the two run together. Not tapped: only the fills are.
+      map.addSource('towns', { type: 'geojson', data: outlineFeatures(outlines) });
+      map.addLayer({ id: 'town-line', type: 'line', source: 'towns', layout: { 'line-join': 'round' }, paint: { 'line-color': TOWN_COLOR, 'line-width': townWidth(outlines.length) } });
       const color = ['case', ['get', 'drawn'], BOUNDARY_COLORS.drawn, BOUNDARY_COLORS.area] as maplibregl.ExpressionSpecification;
       map.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundaries', paint: { 'fill-color': color, 'fill-opacity': 0.12 } });
       map.addLayer({ id: 'boundary-area-line', type: 'line', source: 'boundaries', filter: ['!', ['get', 'drawn']],
@@ -98,7 +101,7 @@ export default function BoundaryMap({ boundaries, label, openNucleus }: { bounda
     const timer = setTimeout(fallBack, STYLE_TIMEOUT_MS);
 
     return () => { clearTimeout(timer); clearTimeout(creditTimer); map.remove(); };
-  }, [boundaries, webGl, label]);
+  }, [boundaries, outlines, webGl, label]);
 
   if (!webGl) return <p className="map-note">{MAP_NOTES.noWebGl}</p>;
   return (
@@ -113,6 +116,12 @@ export default function BoundaryMap({ boundaries, label, openNucleus }: { bounda
 // otherwise be mostly line.
 function lineWidth(full: number): maplibregl.ExpressionSpecification {
   return ['interpolate', ['linear'], ['zoom'], 9, 1, 12, full];
+}
+
+// One town's line is clearly heavier than its nuclei's. Town limits are ragged, with many small holes, and a cluster can
+// have some thirty towns: seen together, anything but a hairline fills in, so there it thickens only further in.
+function townWidth(towns: number): maplibregl.ExpressionSpecification {
+  return towns === 1 ? ['interpolate', ['linear'], ['zoom'], 9, 3, 12, 5] : ['interpolate', ['linear'], ['zoom'], 8, 0.6, 9.5, 1.2, 10.5, 3.5, 12, 5];
 }
 
 function hasWebGl(): boolean {
