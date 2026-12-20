@@ -21,7 +21,7 @@ const PLACE = `
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize
       totalPopulation comments readAt }
-    localitySrp { hasLocalFund conductsHomeVisits homesVisited comments readAt }
+    localitySrp { hasLocalFund conductsHomeVisits homesVisited electoralUnit comments readAt }
 `;
 
 // Confirmed with cluster-notebook 2026-12-19 (their #535): null when the place is unknown, archived, not a cluster or
@@ -31,7 +31,7 @@ export async function getPlace(id: string): Promise<PlaceData | null> {
   return data.place && placeData(data.place);
 }
 
-// Our own values; nothing goes to SRP (agreed with cluster-notebook 2026-12-19, their #537, and 2026-12-20, their #550).
+// Our own values; of these only a contact goes to SRP, by cluster-notebook (#524) (agreed with cluster-notebook 2026-12-19, their #537, and 2026-12-20, their #550).
 export async function updatePlace(id: string, input: PlacePatch): Promise<PlaceData> {
   return placeData((await request<{ updatePlace: PlaceAnswer }>(`mutation UpdatePlace($id: String!, $input: PlacePatch!) { updatePlace(id: $id, input: $input) { ${PLACE} } }`, { id, input })).updatePlace);
 }

@@ -1,7 +1,7 @@
 import type { Assembly } from './assembly';
 import type { ContactSync } from './contactSync';
 import type { PlaceShow } from './nucleusUrl';
-import type { SourceNote } from './sourceNote';
+import { FROM_SRP, type SourceNote } from './sourceNote';
 
 // A locality's or cluster's page (#492, #493). Browser-safe: no server imports.
 
@@ -33,6 +33,8 @@ export type PlaceData = {
   // The nuclei whose own place is this one: on a cluster, only those at the cluster itself.
   nucleusIds: string[];
   localities: { id: string; name: string; nuclei: number }[];
+  // A locality's in SRP (#526), read only; null when SRP gives none or has not been read.
+  electoralUnit?: string | null;
   // A locality's only (#519). A value of SRP's shows, with its note, until ours is entered.
   organization?: Organization | null;
   organizationNote?: SourceNote | null;
@@ -69,10 +71,10 @@ export function hiddenMembersQuestion(next: Organization | null, members: number
 
 // The fields a locality's Identity card edits.
 export type IdentityEdit = 'organization' | 'contactEmail' | 'contactPhone';
-type IdentityField = { label: string; value: string; role?: PlaceRole; edit?: IdentityEdit };
+type IdentityField = { label: string; value: string; role?: PlaceRole; edit?: IdentityEdit; note?: SourceNote };
 
-// The fields a place's page edits (#496, #519): ours only, never sent to SRP. Left out is unchanged; null clears ours, and
-// SRP's value, if any, shows again.
+// The fields a place's page edits (#496, #519): only a contact goes to SRP (#524). Left out is unchanged; null clears ours,
+// and SRP's organization, if any, shows again.
 export type PlacePatch = {
   population?: number | null; households?: number | null; narrative?: string | null;
   organization?: Organization | null; contactEmail?: string | null; contactPhone?: string | null;
@@ -141,6 +143,7 @@ export function placeIdentity(p: PlaceData): IdentityField[] {
       ? [{ label: 'Cluster', value: parts.name }, { label: 'Cluster Code', value: parts.code }, { label: 'Grouping', value: p.grouping ?? '' }]
       : [
         { label: 'Locality', value: p.name }, { label: 'Cluster', value: p.cluster.name },
+        ...(p.electoralUnit ? [{ label: 'Electoral Unit', value: p.electoralUnit, note: FROM_SRP }] : []),
         { label: 'Organization', value: organizationLabel(p.organization), edit: 'organization' as const },
         { label: 'Contact Email', value: p.contactEmail ?? '', edit: 'contactEmail' as const },
         { label: 'Contact Phone', value: p.contactPhone ?? '', edit: 'contactPhone' as const },

@@ -128,7 +128,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
             {placeIdentity(place).map(f => (
               f.edit === 'organization' ? <PlaceOrganization key={f.label} place={place} label={f.label} onSaved={onSaved} />
               : f.edit ? <PlaceContact key={f.label} place={place} field={f.edit} label={f.label} onSaved={onSaved} />
-              : <Field key={f.label} label={f.label} value={f.value} readonly
+              : <Field key={f.label} label={f.label} value={f.value} note={f.note} readonly
                 onLabelClick={f.role && assign.can.includes(f.role) ? () => assign.open(f.role as AssignedHere) : undefined} />
             ))}
           </div>
