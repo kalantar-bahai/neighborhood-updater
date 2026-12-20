@@ -45,14 +45,13 @@ test('asks for one page of a list, with only the filters that list has', async (
 });
 
 test("changes an Assembly, sending only what was changed, and gives it back as it now is", async () => {
-  const answer = { email: null, phone: null, canEdit: true, members: [] };
+  const answer = { canEdit: true, members: [] };
   mockFetch.mockImplementation(async () => jsonResponse({ data: { assembly: answer } }));
-  expect(await changeAssembly({ id: 'p1', action: 'contact', contact: { phone: null } })).toEqual(answer);
-  await changeAssembly({ id: 'p1', action: 'member', individualId: 'i1', offices: [] });
+  expect(await changeAssembly({ id: 'p1', action: 'member', individualId: 'i1', offices: [] })).toEqual(answer);
   await changeAssembly({ id: 'p1', action: 'remove', individualId: 'i1' });
   const sent = mockFetch.mock.calls.map(c => JSON.parse(c[1].body as string));
-  expect(sent.map(b => b.variables)).toEqual([{ id: 'p1', input: { phone: null } }, { id: 'p1', individualId: 'i1', offices: [] }, { id: 'p1', individualId: 'i1' }]);
-  expect(sent.map(b => /updateAssembly|setAssemblyMember|removeAssemblyMember/.exec(b.query)?.[0])).toEqual(['updateAssembly', 'setAssemblyMember', 'removeAssemblyMember']);
+  expect(sent.map(b => b.variables)).toEqual([{ id: 'p1', individualId: 'i1', offices: [] }, { id: 'p1', individualId: 'i1' }]);
+  expect(sent.map(b => /setAssemblyMember|removeAssemblyMember/.exec(b.query)?.[0])).toEqual(['setAssemblyMember', 'removeAssemblyMember']);
   // Someone who took themselves off can't see it any more.
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { assembly: null } }));
   expect(await changeAssembly({ id: 'p1', action: 'remove', individualId: 'i1' })).toBeNull();

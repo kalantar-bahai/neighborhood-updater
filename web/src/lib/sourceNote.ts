@@ -4,6 +4,8 @@
 // its figure, a hand edit or an SRP read; null means entered by hand or read from SRP, and shows nothing.
 export type SourceNote = { text: string; title: string };
 
+export const FROM_SRP: SourceNote = { text: 'From SRP', title: 'From SRP' };
+
 export function sourceNote(source: string | null | undefined): SourceNote | null {
   const full = source?.trim();
   if (!full) return null;

@@ -1497,10 +1497,17 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 
 ## A locality's Assembly, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)
 
-- `Place.assembly { email phone canEdit members { individual canOpenDetails offices { office title } } }`, null for a cluster. Ours only, never sent to SRP. Members come with the four offices first, then by family name.
+- `Place.assembly { canEdit members { individual canOpenDetails offices { office title } } }`, null for a cluster. Ours only, never sent to SRP. Members come with the four offices first, then by family name.
 - `office` is CHAIR, VICE_CHAIR, SECRETARY or TREASURER, or null with the Assembly's own wording in `title` (at most 100 characters, 10 offices a person).
-- `updateAssembly(placeId, input { email phone })`: left out is unchanged, null clears. `setAssemblyMember(placeId, individualId, offices)` gives the LSA role if needed; a list replaces their offices, left out keeps them. `removeAssemblyMember(placeId, individualId)` ends the role and its offices. Each returns the whole `assembly`.
-- Codes: OFFICE_TAKEN (one of the four is held by someone else), NOT_FOUND (a person the caller may not read), BAD_INPUT (a bad email, phone or title). Anyone may take themselves off, the last member too.
+- `assembly { email phone }` and `updateAssembly` are deprecated (their #550): the contact is on the place, see below. `setAssemblyMember(placeId, individualId, offices)` gives the LSA role if needed; a list replaces their offices, left out keeps them. `removeAssemblyMember(placeId, individualId)` ends the role and its offices. Each returns the whole `assembly`.
+- Codes: OFFICE_TAKEN (one of the four is held by someone else), NOT_FOUND (a person the caller may not read), BAD_INPUT (a bad title). Anyone may take themselves off, the last member too.
+
+## A locality's organization and contact, agreed with cluster-notebook 2026-12-20 (their #550; issue #519)
+
+- On `place(id)`, null or false for a cluster: `organization` (ASSEMBLY, REGISTERED_GROUP, NONE; null is not chosen), `contactEmail`, `contactPhone`, each with a `...Source` of ENTERED or SRP (null with no value).
+- `canEditOrganization` and `canEditContact` say who may change them: an Assembly's member may change the contact, not the organization. Go by these, never by role.
+- Changed with `updatePlace(id, input)`. Left out is unchanged; null clears ours, and SRP's value shows again, so use the answer. Rights are checked per field, and nothing is saved if one is refused (FORBIDDEN). BAD_INPUT: a malformed email, an email over 200 characters or a phone over 50.
+- Another organization than an Assembly removes nobody: its members keep the LSA role, and we only hide the card.
 
 ## Gatherings at a place, and editing it, agreed with cluster-notebook 2026-12-19 (their #537; issue #496)
 

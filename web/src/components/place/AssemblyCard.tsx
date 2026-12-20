@@ -2,10 +2,8 @@ import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { OFFICES, officeHolder, officesFrom, officesText, ownTitles, type Assembly, type HeldOffice, type Office } from '@/lib/assembly';
 import type { PlacePerson } from '@/lib/placeLists';
-import { Field } from '../detail/fields';
 import Modal, { closeGuard } from '../Modal';
 import { btn } from '../people/shared';
-import { Links } from '../people/Shown';
 import { ICON, PencilIcon } from '../PersonMenu';
 import { PersonName } from '../PersonName';
 import PlaceList, { LIST_ROW, ListControls, MUTED } from './PlaceList';
@@ -21,8 +19,6 @@ const PANEL: React.CSSProperties = { background: 'white', borderRadius: 10, widt
 export default function AssemblyCard({ placeId, placeName, assembly, onChanged, onOpenPerson }: {
   placeId: string; placeName: string; assembly: Assembly; onChanged: (a: Assembly | null) => void; onOpenPerson: (p: OpenPerson) => void;
 }) {
-  const [contact, setContact] = useState({ email: assembly.email ?? '', phone: assembly.phone ?? '' });
-  const [error, setError] = useState('');
   // The member being changed or added; adding: first finding the person.
   const [editing, setEditing] = useState<Who | null>(null);
   const [finding, setFinding] = useState(false);
@@ -31,29 +27,10 @@ export default function AssemblyCard({ placeId, placeName, assembly, onChanged, 
     const { assembly: next } = await readJson(await sendJson('/api/place/assembly', 'POST', { id: placeId, ...body }), "Couldn't save that change.") as { assembly: Assembly | null };
     onChanged(next);
   }
-  async function saveContact(key: 'email' | 'phone') {
-    const value = contact[key].trim();
-    // First, so that going back to what is saved also takes away the last refusal.
-    setError('');
-    if (value === (assembly[key] ?? '')) return;
-    try { await send({ action: 'contact', [key]: value || null }); } catch (e: unknown) { setError(e instanceof Error ? e.message : "Couldn't save that change."); }
-  }
 
   return (
     <>
-      <div className="field-grid-3">
-        {(['email', 'phone'] as const).map(key => {
-          const label = key === 'email' ? 'Email' : 'Phone';
-          if (assembly.canEdit) return <Field key={key} label={label} type={key === 'email' ? 'email' : 'tel'} value={contact[key]} onChange={v => setContact(c => ({ ...c, [key]: v }))} onBlur={() => void saveContact(key)} />;
-          return (
-            <div key={key} className="field"><label>{label}</label>
-              <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{assembly[key] ? <Links values={[assembly[key]]} kind={key === 'email' ? 'mailto' : 'tel'} /> : <span style={MUTED}>Not recorded</span>}</div>
-            </div>
-          );
-        })}
-      </div>
-      {error && <div role="alert" style={ERROR}>{error}</div>}
-      <div style={{ marginTop: 8 }}>
+      <div>
         {assembly.members.length === 0 && <div style={MUTED}>No members recorded.</div>}
         {assembly.members.map(m => {
           const offices = officesText(m.offices);

@@ -8,13 +8,14 @@ import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceAct
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
 
-const ASSEMBLY = `email phone canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } }`;
+const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } }`;
 
 const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
     localities { id name nucleiCount } narrative canEditFields canEditSpaces
+    organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }
     clusterSrp { milestonePassed datePassedFirstMilestone datePassedSecondMilestone datePassedThirdMilestone isReservoirCluster
       childrenClassCoordinators juniorYouthGroupCoordinators studyCircleCoordinators areaTeachingCommittee geographicSize
@@ -29,7 +30,7 @@ export async function getPlace(id: string): Promise<PlaceData | null> {
   return data.place && placeData(data.place);
 }
 
-// Our own population, households and narrative; nothing goes to SRP (agreed with cluster-notebook 2026-12-19, their #537).
+// Our own values; nothing goes to SRP (agreed with cluster-notebook 2026-12-19, their #537, and 2026-12-20, their #550).
 export async function updatePlace(id: string, input: PlacePatch): Promise<PlaceData> {
   return placeData((await request<{ updatePlace: PlaceAnswer }>(`mutation UpdatePlace($id: String!, $input: PlacePatch!) { updatePlace(id: $id, input: $input) { ${PLACE} } }`, { id, input })).updatePlace);
 }
@@ -37,11 +38,9 @@ export async function updatePlace(id: string, input: PlacePatch): Promise<PlaceD
 // One change to a locality's Assembly, answered with the whole of it as it now is (agreed with cluster-notebook
 // 2026-12-19, their #537). Adding a member gives them the LSA role there; removing one ends it, with their offices.
 export async function changeAssembly(c: AssemblyChange): Promise<Assembly | null> {
-  const [vars, call, variables] = c.action === 'contact'
-    ? ['$input: AssemblyPatch!', 'updateAssembly(placeId: $id, input: $input)', { input: c.contact }]
-    : c.action === 'member'
-      ? ['$individualId: String!, $offices: [MemberOfficeInput!]', 'setAssemblyMember(placeId: $id, individualId: $individualId, offices: $offices)', { individualId: c.individualId, offices: c.offices }]
-      : ['$individualId: String!', 'removeAssemblyMember(placeId: $id, individualId: $individualId)', { individualId: c.individualId }];
+  const [vars, call, variables] = c.action === 'member'
+    ? ['$individualId: String!, $offices: [MemberOfficeInput!]', 'setAssemblyMember(placeId: $id, individualId: $individualId, offices: $offices)', { individualId: c.individualId, offices: c.offices }]
+    : ['$individualId: String!', 'removeAssemblyMember(placeId: $id, individualId: $individualId)', { individualId: c.individualId }];
   const data = await request<{ assembly: AssemblyAnswer | null }>(`mutation ChangeAssembly($id: String!, ${vars}) { assembly: ${call} { ${ASSEMBLY} } }`, { id: c.id, ...variables });
   return data.assembly && assemblyData(data.assembly);
 }
