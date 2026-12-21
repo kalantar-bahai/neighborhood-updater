@@ -356,6 +356,8 @@ export default function PeopleCard(props: Props) {
     ? peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')
     : peopleCountLabel(placePeople.matching, placePeople.total);
   const placeName = at?.place.name ?? null;
+  // Whether anyone is here at all: a place's rows are only those the filters let through.
+  const anyone = nuc ? rows.length > 0 : placePeople.total > 0 || rows.length > 0;
 
   const editor = (e: Editing) => (
     <PersonEditor e={e} isHome={isHome} permissions={permissions} roles={editorRoles(e)} residentEnabled={residentEnabled(e)}
@@ -484,8 +486,8 @@ export default function PeopleCard(props: Props) {
       )}
       {editing?.isNew && <div style={{ marginBottom: 8 }}>{newPanel(editing)}</div>}
 
-      {rows.length === 0 ? (
-        <div style={{ fontSize: 13, color: '#718096' }}>{nuc ? 'No one is connected to this nucleus yet.' : search || activeFilter !== 'all' || age !== 'all' ? 'No matches.' : 'No one.'}</div>
+      {!anyone ? (
+        <div style={{ fontSize: 13, color: '#718096' }}>{nuc ? 'No one is connected to this nucleus yet.' : 'No one.'}</div>
       ) : (
         <PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}
           openReady={Boolean(editing && details?.personId === editing.id && details.status !== 'loading')}>
@@ -523,7 +525,7 @@ export default function PeopleCard(props: Props) {
         </PeopleListScroll>
       )}
       {/* Outside the scrolling list, so it stays put (owner, 2026-11-21). */}
-      {rows.length > 0 && <PeopleListCount>{countLabel}</PeopleListCount>}
+      {anyone && <PeopleListCount>{countLabel}</PeopleListCount>}
       {/* Someone matching the search whom the filters leave out doesn't look missing (as on Admin → Roles). */}
       {more > 0 && <MoreWithoutFilters count={more} onClear={() => { setFilter('all'); setAge('all'); }} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}

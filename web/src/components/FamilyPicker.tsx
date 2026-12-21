@@ -51,9 +51,12 @@ export default function FamilyPicker({ title, note, candidates: given, place, on
         </div>
         {note && <div style={{ fontSize: 12, color: '#718096', marginBottom: 6 }}>{note}</div>}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <select value={sortBy} onChange={e => setSortBy(e.target.value as FamilySort)} aria-label="Sort people" style={{ width: 'auto', minHeight: 44, fontSize: 16 }}>
-            {FAMILY_SORTS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-          </select>
+          {/* A place's come sorted by family name from cluster-notebook. */}
+          {!place && (
+            <select value={sortBy} onChange={e => setSortBy(e.target.value as FamilySort)} aria-label="Sort people" style={{ width: 'auto', minHeight: 44, fontSize: 16 }}>
+              {FAMILY_SORTS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </select>
+          )}
           <input
             ref={searchRef}
             type="search"
