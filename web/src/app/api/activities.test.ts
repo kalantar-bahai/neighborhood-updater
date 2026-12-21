@@ -53,6 +53,21 @@ describe('activities GET', () => {
   });
 });
 
+describe('activities GET on a place page (#538)', () => {
+  it('gives what waits and who may add, one activity, or the items, without a nucleus', async () => {
+    const meta = { pendingCreates: [{ id: 'c1' }], createAllowed: true, peopleNotInSrpAllowed: false };
+    vi.mocked(cn.getPlaceActivityMeta).mockResolvedValue(meta as never);
+    const res = await activities.GET(get('activities?place=l1&type=cc'));
+    expect(await res.json()).toEqual(meta);
+    expect(cn.getPlaceActivityMeta).toHaveBeenCalledWith('l1');
+    vi.mocked(cn.getActivity).mockResolvedValueOnce(act('a1', 'cc') as never);
+    expect((await activities.GET(get('activities?place=l1&type=cc&activity=a1'))).status).toBe(200);
+    vi.mocked(cn.getPlaceActivityMeta).mockResolvedValue(null);
+    expect((await activities.GET(get('activities?place=gone&type=cc'))).status).toBe(404);
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+  });
+});
+
 describe('activities GET study items', () => {
   it('lists the study items of the kind', async () => {
     vi.mocked(cn.getStudyItems).mockResolvedValue([{ name: 'Grade 1', shortName: 'G1', title: null, sequence: 1 }]);

@@ -38,4 +38,4 @@ export { archivePerson, archivingInSrpOn, unarchivePerson } from './clusterNoteb
 export type { PersonArchive, ArchiveAction, ArchiveEffects, ArchiveStatus, ArchivedIn } from './clusterNotebook/archive';
 export { getAdminPersonSend, sendPersonToSrp, cancelSendPersonToSrp, settleSendPersonToSrp } from './clusterNotebook/srpSend';
 export type { AdminPersonSend, SrpPersonSend, SrpSendPerson, SrpSendBlocker, SrpSendBlockerCode, SrpSendStatus, SrpSendPersonStatus } from './clusterNotebook/srpSend';
-export { changeAssembly, getOpenablePlaces, getPlace, getPlaceBoundaries, getPlaceCounts, getPlaceList, updatePlace } from './clusterNotebook/places';
+export { changeAssembly, getOpenablePlaces, getPlace, getPlaceActivityMeta, getPlaceBoundaries, getPlaceCounts, getPlaceList, updatePlace } from './clusterNotebook/places';

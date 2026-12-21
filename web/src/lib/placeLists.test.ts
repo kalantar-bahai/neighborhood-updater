@@ -7,14 +7,14 @@ const ALL = { side: 'EVERYONE', registered: 'ALL' } as const;
 describe("what a place's list is asked for", () => {
   it('survives the trip through the address', () => {
     const q = { kind: 'people', side: 'NOT_IN_NUCLEUS', registered: 'REGISTERED', search: 'ana & bo', sort: 'FIRST_NAME', finished: false, filter: 'devotional-host', age: 'YOUTH' } as const;
-    expect(listParams(new URLSearchParams(`${listQuery('p1', q)}&offset=50`))).toEqual({ ...q, id: 'p1', offset: 50 });
+    expect(listParams(new URLSearchParams(`${listQuery('p1', q)}&offset=50`))).toEqual({ ...q, id: 'p1', offset: 50, type: null });
   });
   it('takes nothing it does not know', () => {
     const read = (s: string) => listParams(new URLSearchParams(s));
     expect(read('id=p1&kind=other')).toBeNull();
     expect(read('kind=people')).toBeNull();
     expect(read('id=p1&kind=people&side=x&registered=x&sort=x&offset=-3'))
-      .toEqual({ id: 'p1', kind: 'people', ...ALL, search: '', sort: 'FAMILY_NAME', finished: false, filter: 'all', age: 'all', offset: 0 });
+      .toEqual({ id: 'p1', kind: 'people', ...ALL, search: '', sort: 'FAMILY_NAME', finished: false, filter: 'all', age: 'all', type: null, offset: 0 });
     expect(read('id=p1&kind=people&age=ELDER')?.age).toBe('all');
     expect(read('id=p1&kind=families&sort=FIRST_NAME')?.sort).toBe('NAME');
   });
@@ -68,6 +68,15 @@ describe('the rows', () => {
     expect(activityRow(a)).toEqual({ id: 'a1', line: 'Book 1, Sampleton · 1 participant · Ana', detail: 'Maple Court' });
     expect(activityRow({ ...a, nucleusId: null, placeName: 'Sampleton' }).detail).toBe('No nucleus');
     expect(activityRow({ ...a, completed: true, endDate: '2026-06-30' }).detail).toMatch(/^Maple Court · .*2026 – .*2026$/);
+  });
+});
+
+describe('a place’s activities of one type (#538)', () => {
+  it('ask for the type and keep it through the address', () => {
+    const q = { kind: 'activities', ...ALL, search: '', sort: '', finished: false, type: 'jyg' } as const;
+    expect(listQuery('p1', q)).toContain('type=jyg');
+    expect(listParams(new URLSearchParams(listQuery('p1', q)))?.type).toBe('jyg');
+    expect(listParams(new URLSearchParams('id=p1&kind=activities&type=x'))?.type).toBeNull();
   });
 });
 

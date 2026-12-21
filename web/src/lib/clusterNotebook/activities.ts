@@ -111,7 +111,8 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
 const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp } others outsideRegion total }';
-const CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
+export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
+const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName rostersReadAt linkedHere

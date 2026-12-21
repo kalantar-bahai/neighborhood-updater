@@ -16,14 +16,17 @@ export type ListKind = keyof typeof SORTS;
 // filter and age (#538): the People card's, 'all' when left out. A filter is a key of placeFilters (lib/people), passed on
 // as it is, since cluster-notebook matches nobody for one it doesn't know; an age is an AgeCategory.
 export type ListFilters = { filter?: string; age?: string };
-export type ListQuery = PlaceShow & ListFilters & { kind: ListKind; search: string; sort: string; finished: boolean };
+// type: one kind of activity (#538), for a place's list of children's classes, groups or study circles.
+export type ActivityType = 'cc' | 'jyg' | 'sc';
+export type ListQuery = PlaceShow & ListFilters & { kind: ListKind; search: string; sort: string; finished: boolean; type?: ActivityType | null };
 export type ListParams = ListQuery & { id: string; offset: number; filter: string; age: string };
+const TYPES: ActivityType[] = ['cc', 'jyg', 'sc'];
 const AGES = ['all', 'CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'] as const;
 
 export function listQuery(id: string, q: ListQuery): string {
   const filter: Record<string, string> = q.filter && q.filter !== 'all' ? { filter: q.filter } : {};
   const age: Record<string, string> = q.age && q.age !== 'all' ? { age: q.age } : {};
-  return new URLSearchParams({ id, kind: q.kind, side: q.side, registered: q.registered, search: q.search, sort: q.sort, ...(q.finished ? { finished: '1' } : {}), ...filter, ...age }).toString();
+  return new URLSearchParams({ id, kind: q.kind, side: q.side, registered: q.registered, search: q.search, sort: q.sort, ...(q.finished ? { finished: '1' } : {}), ...filter, ...age, ...(q.type ? { type: q.type } : {}) }).toString();
 }
 
 // cluster-notebook's names for them (their #564, confirmed 2026-12-20): ALL and RESIDENT in capitals, a role key as it is.
@@ -60,7 +63,7 @@ export function listParams(p: URLSearchParams): ListParams | null {
   return {
     id, kind, side: one('side', ['EVERYONE', 'NOT_IN_NUCLEUS']), registered: one('registered', ['ALL', 'REGISTERED', 'NOT_REGISTERED']),
     search: p.get('search')?.trim() ?? '', sort: one<string>('sort', SORTS[kind]), finished: p.get('finished') === '1',
-    filter: p.get('filter')?.trim() || 'all', age: one<string>('age', AGES),
+    filter: p.get('filter')?.trim() || 'all', age: one<string>('age', AGES), type: TYPES.find(t => t === p.get('type')) ?? null,
     offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
   };
 }

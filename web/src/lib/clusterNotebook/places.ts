@@ -7,6 +7,7 @@ import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
 import { ACTIVITY_COUNTS } from './nuclei';
+import { ACTIVITY_CHANGE, type ActivityChange } from './activities';
 import { PERSON_NAME_SELECTION } from './types';
 
 const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } sync { status code requestedAt } }`;
@@ -91,7 +92,7 @@ const LISTS = {
     rows: `families { id size address openableMemberIds canChange nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
   },
   activities: {
-    args: 'side: $side, finished: $finished, ', vars: '$finished: Boolean!, ',
+    args: 'side: $side, finished: $finished, activityType: $activityType, ', vars: '$finished: Boolean!, $activityType: String, ',
     rows: `activities { id title startDate endDate completed nucleusId placeName currentStudyItem { startDate }
       participants { total } facilitators { people { firstName familyName } } }`,
   },
@@ -106,8 +107,17 @@ export async function getPlaceList(p: ListParams): Promise<{ total: number; rows
     `query PlaceList($id: String!, $side: PlaceSide!, ${vars}$offset: Int!, $limit: Int!) { place(id: $id) {
       list: ${p.kind}(${args}offset: $offset, limit: $limit) { total ${rows} }
     } }`,
-    p.kind === 'activities' ? { ...shared, finished: p.finished } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort, ...filterArgs(p) });
+    p.kind === 'activities' ? { ...shared, finished: p.finished, activityType: p.type } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort, ...filterArgs(p) });
   const list = data.place?.list;
   if (!list) return null;
   return { total: list.total, rows: [...(list.people ?? []).map(personRow), ...(list.families ?? []).map(familyRow), ...(list.activities ?? []).map(activityRow)] };
+}
+
+// What a place's list of one kind of activity needs besides the activities (#538; cluster-notebook #564, confirmed
+// 2026-12-20): the new ones waiting for SRP (a cluster's are all its localities'), whether the caller may add or change
+// them, and whether people not in SRP may be added. Null when there is no place to open.
+export async function getPlaceActivityMeta(id: string): Promise<{ pendingCreates: ActivityChange[]; createAllowed: boolean; peopleNotInSrpAllowed: boolean } | null> {
+  const { place } = await request<{ place: { pendingActivityCreates: ActivityChange[]; canEditActivities: boolean; activityPeopleNotInSrpAllowed: boolean } | null }>(
+    `query PlaceActivityMeta($id: String!) { place(id: $id) { pendingActivityCreates { ${ACTIVITY_CHANGE} } canEditActivities activityPeopleNotInSrpAllowed } }`, { id });
+  return place && { pendingCreates: place.pendingActivityCreates, createAllowed: place.canEditActivities === true, peopleNotInSrpAllowed: place.activityPeopleNotInSrpAllowed === true };
 }
