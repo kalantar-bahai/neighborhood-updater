@@ -27,21 +27,22 @@ test('asks for all the counts at once, and is null when there is no place to ope
   expect(await getPlaceCounts('p1')).toBeNull();
 });
 
-test("asks for a place's shapes and its towns' outlines, and is null when there is no place to open", async () => {
+test("asks for a place's shapes and its own outline, and is null when there is no place to open", async () => {
   const geometry = { type: 'Polygon', coordinates: [] };
   const boundaries = [{ kind: 'drawn', source: 'test', name: 'Alpha', key: null, geometry, validFrom: '2026-12-01T00:00:00Z', nuclei: [{ id: 'n1', name: 'Alpha' }] }];
-  const town = (name: string) => ({ source: 'test', name, geometry, validFrom: '2026-12-01T00:00:00Z' });
-  const answer = (outline: unknown, localities: unknown[]) => mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { boundaries, outline, localities } } }));
-  // A locality's own; a cluster's localities', those that have one; none held.
-  answer(town('Sampleton'), []);
-  expect(await getPlaceBoundaries('p1')).toEqual({ boundaries, outlines: [town('Sampleton')] });
-  answer(null, [{ outline: town('Sampleton') }, { outline: null }, { outline: town('Rivertown') }]);
-  expect((await getPlaceBoundaries('c1'))?.outlines.map(o => o.name)).toEqual(['Sampleton', 'Rivertown']);
-  answer(null, []);
+  const outline = (name: string) => ({ source: 'test', name, geometry, validFrom: '2026-12-01T00:00:00Z' });
+  const answer = (o: unknown) => mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { boundaries, outline: o } } }));
+  // A locality's town outline; a cluster's own border (#540: its counties', cluster-notebook #568), never its localities'.
+  answer(outline('Sampleton'));
+  expect(await getPlaceBoundaries('p1')).toEqual({ boundaries, outlines: [outline('Sampleton')] });
+  answer(outline('NC-1 Example'));
+  expect((await getPlaceBoundaries('c1'))?.outlines.map(o => o.name)).toEqual(['NC-1 Example']);
+  answer(null);
   expect((await getPlaceBoundaries('p1'))?.outlines).toEqual([]);
   const { query } = JSON.parse(mockFetch.mock.calls[0][1].body as string);
   expect(query).toContain('boundaries { kind source name key geometry validFrom nuclei { id name } }');
-  expect(query).toContain('localities { outline { source name geometry validFrom } }');
+  expect(query).toContain('outline { source name geometry validFrom }');
+  expect(query).not.toContain('localities');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceBoundaries('p1')).toBeNull();
 });

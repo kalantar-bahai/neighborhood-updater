@@ -67,10 +67,11 @@ export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
 // cluster-notebook 2026-12-20 (their #547): drawn ones first, then by name. With them the outline of the locality, or of
 // each of the cluster's localities, where one is held (their #551). Null when there is no place to open.
 export async function getPlaceBoundaries(id: string): Promise<{ boundaries: NucleusBoundary[]; outlines: TownOutline[] } | null> {
-  const outline = 'outline { source name geometry validFrom }';
-  const { place } = await request<{ place: { boundaries: NucleusBoundary[]; outline: TownOutline | null; localities: { outline: TownOutline | null }[] } | null }>(
-    `query PlaceBoundaries($id: String!) { place(id: $id) { boundaries { kind source name key geometry validFrom nuclei { id name } } ${outline} localities { ${outline} } } }`, { id });
-  return place && { boundaries: place.boundaries, outlines: [place, ...place.localities].flatMap(p => p.outline ?? []) };
+  // The place's own outline: a locality's town limits (#520), a cluster's border, its counties' merged into one (#540;
+  // agreed with cluster-notebook 2026-12-20, their #568). A cluster's map no longer draws its localities' outlines.
+  const { place } = await request<{ place: { boundaries: NucleusBoundary[]; outline: TownOutline | null } | null }>(
+    `query PlaceBoundaries($id: String!) { place(id: $id) { boundaries { kind source name key geometry validFrom nuclei { id name } } outline { source name geometry validFrom } } }`, { id });
+  return place && { boundaries: place.boundaries, outlines: place.outline ? [place.outline] : [] };
 }
 
 // The clusters and localities whose page the caller may open: clusters first, then localities, each by name.

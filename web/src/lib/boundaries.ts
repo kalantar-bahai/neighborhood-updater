@@ -19,7 +19,7 @@ export interface NucleusBoundary {
   nuclei?: ShapeNucleus[];
 }
 
-// A town's own outline (#520): on a locality's map its own, on a cluster's each of its localities'. Not a nucleus.
+// A place's own outline: a locality's town limits (#520), a cluster's border from its counties (#540). Not a nucleus.
 export interface TownOutline { source: string; name: string; geometry: BoundaryGeometry; validFrom: string }
 
 export interface ShapeNucleus { id: string; name: string }

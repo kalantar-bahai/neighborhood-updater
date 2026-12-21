@@ -15,7 +15,7 @@ const BoundaryMap = dynamic(() => import('./BoundaryMap'), { ssr: false, loading
 // it opens, since they are large. The map moves with one finger in the card, with no list under it: the shapes speak for
 // themselves (the owner's choice, Q99 B).
 // A locality's or cluster's page uses it too (#497), with the shapes of its nuclei; there a tap on one names its nuclei,
-// and the towns' own outlines are drawn too (#520).
+// and the place's own outline is drawn too: a locality's town limits (#520), a cluster's border (#540).
 // area: "Area: 0.42 sq mi" (lib/sourceNote areaText), read-only; not how it was measured (owner, 2026-12-13).
 export default function MapCard({ name, url, mapOpen, setMapOpen, area, openNucleus }: {
   name: string;

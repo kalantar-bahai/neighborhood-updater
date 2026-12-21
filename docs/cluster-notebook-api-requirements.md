@@ -1550,3 +1550,8 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - `limit` is clamped to 1–100. The People card's "x of y" and "N more match without the filters" read `total` with `limit: 1`.
 - An LSA's rights (their #569, PR #572) come through the existing flags (`canAddPerson`, `canStartFamily`, `Household.canChange`); there is no new field.
 - `inSpaces` and `people(filter: "participating")` on a place also count the place's own spaces: a locality's, and for a cluster its own and its localities' (their PR #574). No change to the API's shape.
+
+## A cluster's border on its map, agreed with cluster-notebook 2026-12-20 (their #568; issue #540)
+
+- On a cluster, `Place.outline` has the same shape as a locality's: `geometry` is a MultiPolygon of its counties' outer border, merged into one; `name` is the cluster's name; `source` is the import's. It is null until the owner runs the import.
+- A cluster's map draws only that border, never its localities' outlines. A locality's map keeps its town limits.
