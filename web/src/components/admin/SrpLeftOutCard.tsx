@@ -42,6 +42,11 @@ export default function SrpLeftOutCard({ list, error, onRetry, open, onToggle, o
                   {r.records.map(x => (
                     <li key={x.id} style={{ padding: '2px 0' }}>
                       {x.text}
+                      {/* SRP's own words, set off as theirs, then the code small (#545). */}
+                      <div style={{ fontSize: 13, color: '#4a5568' }}>
+                        {x.srpMessage && <span>SRP: <q style={{ fontStyle: 'italic' }}>{x.srpMessage}</q> </span>}
+                        <span style={{ fontSize: 11, color: '#a0aec0' }}>{r.code}</span>
+                      </div>
                       {x.same && <div><button type="button" style={LINK} onClick={() => setLooking(x.same)}>May be {x.same.name}</button></div>}
                     </li>
                   ))}

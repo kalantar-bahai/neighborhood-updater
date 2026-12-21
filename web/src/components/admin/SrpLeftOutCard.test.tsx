@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { SrpLeftOut } from '@/lib/clusterNotebook';
 import SrpLeftOutCard from './SrpLeftOutCard';
 
-const rec: SrpLeftOut = { id: 'r1', locality: 'Maple Grove', kind: 'PERSON', name: 'Max Example', neighbourhood: 'Birch Row', startDate: null, code: 'c', reason: 'Why.', possibleDuplicate: null, alike: 1 };
+const rec: SrpLeftOut = { id: 'r1', locality: 'Maple Grove', kind: 'PERSON', name: 'Max Example', neighbourhood: 'Birch Row', startDate: null, code: 'c', reason: 'Why.', srpMessage: null, possibleDuplicate: null, alike: 1 };
 const html = (over: object = {}) => renderToStaticMarkup(
   <SrpLeftOutCard list={[rec]} error="" onRetry={() => {}} open onToggle={() => {}} openAt={[]} onToggleLocality={() => {}} {...over} />);
 
@@ -19,6 +19,14 @@ describe('Left out of SRP reads', () => {
     expect(html()).toContain('Maple Grove (1)');
     expect(html()).not.toContain('Max Example');
     expect(html({ openAt: ['Maple Grove'] })).toContain('Max Example · Birch Row');
+  });
+  // #545 (a made-up message): our reason, then SRP's words as theirs, then the code small.
+  test("our reason, SRP's own words, then the code", () => {
+    const h = html({ openAt: ['Maple Grove'], list: [{ ...rec, code: 'O067', srpMessage: 'Record incomplete.' }] });
+    expect(h.indexOf('Why.')).toBeLessThan(h.indexOf('SRP: <q'));
+    expect(h).toContain('<q style="font-style:italic">Record incomplete.</q>');
+    expect(h.indexOf('Record incomplete.')).toBeLessThan(h.indexOf('>O067<'));
+    expect(html({ openAt: ['Maple Grove'] })).not.toContain('SRP: ');
   });
   test('a failed read says so', () => {
     expect(html({ list: null, error: "Couldn't load this list" })).toContain('Try again');
