@@ -14,7 +14,7 @@ const place: PlaceData = {
 const ALL: PlaceShow = { side: 'EVERYONE', registered: 'ALL' };
 const html = (show: PlaceShow = ALL, open: Record<string, boolean> = {}, p: Partial<PlaceData> = {}) => renderToStaticMarkup(
   <PlaceView place={{ ...place, ...p }} show={show} onShow={() => {}} rows={[]} openState={{ open, onOpenChange: () => {} }} addChild={{ can: () => false, open: () => {} }}
-    onBack={() => {}} onOpenNucleus={() => {}} onOpenPlace={() => {}} onOpenSpace={() => {}} refreshKey={0} onSaved={() => {}} />);
+    onBack={() => {}} onOpenNucleus={() => {}} onOpenPlace={() => {}} onOpenSpace={() => {}} onOpenActivities={() => {}} refreshKey={0} onSaved={() => {}} />);
 // Each card: its title and what is under it.
 const cards = (h: string) => h.split('<div class="card"').slice(1).map(c => ({ title: /[▼▶]<\/span>([^<]*)/.exec(c)![1], open: c.includes('card-body'), body: c }));
 const body = (h: string, title: string) => cards(h).find(c => c.title.startsWith(title))!.body;

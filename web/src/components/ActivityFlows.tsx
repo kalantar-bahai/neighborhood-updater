@@ -11,6 +11,8 @@ import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
+import type { OwnerShown } from '@/lib/participation';
+import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 // Sends one change; resolves to the words of a refusal, or null when it went through.
 export type Send = (body: ActivityChangeBody) => Promise<string | null>;
@@ -30,8 +32,8 @@ type Added = { id: string; name: string; role: ActivityRole };
 
 // "Who completed it", shared by completing an item and correcting a completed one: tick boxes for people with a
 // record here, read-only rows for the rest, the people the user can't see, and "+ Add … who wasn't recorded".
-function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers, allowNew }: {
-  allowNew: boolean; nucleus: string; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
+function WhoCompleted({ owner, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers, allowNew }: {
+  allowNew: boolean; owner: OwnerShown; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
   added: Added[]; setAdded: (a: Added[]) => void; others: number; teachers: string[]; withTeachers: boolean;
 }) {
   const [searching, setSearching] = useState<ActivityRole | null>(null);
@@ -66,7 +68,7 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
         {hidden && <div style={{ ...NOTE, fontSize: 13, padding: '6px 0' }}>{hidden}</div>}
       </div>
       {searching === 'PARTICIPANT'
-        ? <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onCancel={() => setSearching(null)}
+        ? <ActivityPersonSearch owner={owner} allowNew={allowNew} onCancel={() => setSearching(null)}
             onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'PARTICIPANT' }]); setSearching(null); }} />
         : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add a child who took part but wasn&apos;t recorded</button>}
       {withTeachers && (
@@ -74,7 +76,7 @@ function WhoCompleted({ nucleus, item, choices, ticks, setTick, added, setAdded,
           <div style={HEAD}>Teachers during {item}</div>
           {[...teachers, ...added.filter(a => a.role === 'FACILITATOR').map(a => `${a.name} (added now)`)].map(t => <div key={t} style={{ ...ROW, minHeight: 32 }}>{t}</div>)}
           {searching === 'FACILITATOR'
-            ? <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onCancel={() => setSearching(null)}
+            ? <ActivityPersonSearch owner={owner} allowNew={allowNew} onCancel={() => setSearching(null)}
                 onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'FACILITATOR' }]); setSearching(null); }} />
             : <button type="button" style={LINK} onClick={() => setSearching('FACILITATOR')}>+ Add a teacher who wasn&apos;t recorded</button>}
         </div>
@@ -110,7 +112,8 @@ function DateField({ label, value, onChange, hint }: { label: string; value: str
 // Complete <item> (#259): 1 the date (default today) → 2 who completed it → 3 what comes next (default the item
 // after it, starting the next day; who continues), Save, or "The class ends instead". A study circle stops after step
 // 2: completing its book ends it.
-export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: string; activity: Activity; send: Send; onClose: () => void }) {
+export function CompleteFlow({ owner, activity, send, onClose }: { owner: OwnerShown; activity: Activity; send: Send; onClose: () => void }) {
+  const ownerQ = ownerParam(owner);
   const item = activity.currentStudyItem!;
   const itemName = item.name ?? 'this';
   const isCircle = activity.activityType === 'sc';
@@ -133,10 +136,10 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
 
   useEffect(() => {
     if (isCircle) return;
-    apiFetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${activity.activityType}&items=1`)
+    apiFetch(`/api/activities?${ownerQ}&type=${activity.activityType}&items=1`)
       .then(r => readJsonLenient(r, "Couldn't load the list of grades and texts."))
       .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [nucleus, activity.activityType, isCircle]);
+  }, [ownerQ, activity.activityType, isCircle]);
 
   const next = nextItemChoices((studyItems ?? []).map(i => ({ id: i.name, name: i.name })), item.name);
   const chosenNext = nextItem ?? next.defaultId;
@@ -152,7 +155,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
       ...added.filter(a => a.role === 'PARTICIPANT').map(a => ({ individualId: a.id, completed: ticks[a.id] ?? true })),
     ];
     return {
-      nucleus, action: 'complete', activityId: activity.id, endDate: completedOn, marks,
+      ...ownerBody(owner), action: 'complete', activityId: activity.id, endDate: completedOn, marks,
       addedBefore: added.map(a => ({ individualId: a.id, role: a.role })),
       next: withNext && chosenNext
         // Teachers and children ticked under Continuing (confirmed with cluster-notebook 2026-12-03: ids of any role;
@@ -192,7 +195,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
         primary={isCircle
           ? { label: saving ? 'Saving…' : `Save: ${itemName} completed, the circle ends`, onClick: () => void save(false), disabled: saving }
           : { label: 'Next: what happens now', onClick: () => { setError(''); setStep(3); } }}>
-        <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
+        <WhoCompleted owner={owner} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
           added={added} setAdded={setAdded} others={item.participants.others}
           teachers={itemPeople(item.facilitators).map(p => p.name)} withTeachers allowNew={activity.canAddPeopleNotInSrp} />
       </FlowScreen>
@@ -226,7 +229,7 @@ export function CompleteFlow({ nucleus, activity, send, onClose }: { nucleus: st
 
 // Suspend (#259): what it does, the date, and a red button. It adds #suspended, ends the current item without marking anyone completed (people
 // SRP lists without a record here keep SRP's default, completed; cluster-notebook 2026-12-03) and ends the activity.
-export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: string; activity: Activity; send: Send; onClose: () => void }) {
+export function SuspendFlow({ owner, activity, send, onClose }: { owner: OwnerShown; activity: Activity; send: Send; onClose: () => void }) {
   const today = localToday(new Date());
   const [date, setDate] = useState(today);
   const [error, setError] = useState('');
@@ -237,7 +240,7 @@ export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: str
     const problem = validateCompletion({ completedOn: date, today });
     if (problem) { setError(problem); return; }
     setSaving(true);
-    const refused = await send({ nucleus, action: 'suspend', activityId: activity.id, endDate: date });
+    const refused = await send({ ...ownerBody(owner), action: 'suspend', activityId: activity.id, endDate: date });
     setSaving(false);
     if (refused) setError(refused); else onClose();
   }
@@ -259,7 +262,7 @@ export function SuspendFlow({ nucleus, activity, send, onClose }: { nucleus: str
 // "who completed" screen, for participants only. Each changed mark, and each child added, is one change to SRP.
 // Confirmed with cluster-notebook 2026-12-03: a mark for someone not on the item adds them; `current` means nothing
 // on a completed item.
-export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { nucleus: string; activity: Activity; itemIndex: number; send: Send; onClose: () => void }) {
+export function CorrectFlow({ owner, activity, itemIndex, send, onClose }: { owner: OwnerShown; activity: Activity; itemIndex: number; send: Send; onClose: () => void }) {
   const item = activity.completedStudyItems[itemIndex];
   const itemName = item.name ?? 'this';
   const choices = completionChoices(itemPeople(item.participants).map(p => ({ ...p, current: true })))
@@ -278,7 +281,7 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
     setSaving(true);
     for (const c of changes) {
       const refused = await send({
-        nucleus, action: 'correct', activityId: activity.id, studyItem: item.name!, itemStartDate: item.startDate!, individualId: c.id, completed: c.completed,
+        ...ownerBody(owner), action: 'correct', activityId: activity.id, studyItem: item.name!, itemStartDate: item.startDate!, individualId: c.id, completed: c.completed,
       });
       if (refused) { setSaving(false); setError(refused); return; }
     }
@@ -288,7 +291,7 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
   return (
     <FlowScreen title={`Correct ${itemName}`} onBack={onClose} error={error} dirty={Object.keys(ticks).length > 0 || added.length > 0}
       primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving }}>
-      <WhoCompleted nucleus={nucleus} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
+      <WhoCompleted owner={owner} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
         teachers={[]} withTeachers={false} allowNew={activity.canAddPeopleNotInSrp} />
     </FlowScreen>
@@ -296,7 +299,7 @@ export function CorrectFlow({ nucleus, activity, itemIndex, send, onClose }: { n
 }
 
 // People picked for a new activity: a list with "−", and the cluster search.
-function PickPeople({ nucleus, people, setPeople, what, allowNew }: { allowNew: boolean; nucleus: string; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
+function PickPeople({ owner, people, setPeople, what, allowNew }: { allowNew: boolean; owner: OwnerShown; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
   return (
     <>
       {people.length === 0 && <div style={NOTE}>No {what} yet.</div>}
@@ -307,17 +310,24 @@ function PickPeople({ nucleus, people, setPeople, what, allowNew }: { allowNew: 
             style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', fontSize: 20, cursor: 'pointer' }}>−</button>
         </div>
       ))}
-      <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew}
+      <ActivityPersonSearch owner={owner} allowNew={allowNew}
         onPick={p => { if (!people.some(x => x.id === p.id)) setPeople([...people, { id: p.id, name: p.name }]); }} />
     </>
   );
 }
 
 // "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 teachers → 3 participants
-// → 4 review, Save. It is created at the page's nucleus; cluster-notebook sends it to SRP and it appears once SRP
-// confirms it.
-export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }: { nucleus: string; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void; allowNew: boolean }) {
+// → 4 review, Save. It is created at the page's nucleus, or at a locality in no nucleus (#538): a cluster's page asks
+// which of its localities first. cluster-notebook sends it to SRP and it appears once SRP confirms it.
+export function CreateFlow({ owner, code, singular, send, onClose, allowNew, localities }: {
+  owner: OwnerShown; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void; allowNew: boolean;
+  localities?: { id: string; name: string }[];
+}) {
   const [step, setStep] = useState(1);
+  const [localityId, setLocalityId] = useState(localities?.length === 1 ? localities[0].id : '');
+  const locality = localities?.find(l => l.id === localityId);
+  const where = locality?.name ?? ownerName(owner);
+  const ownerQ = ownerParam(owner);
   const [start, setStart] = useState(localToday(new Date()));
   const [studyItems, setStudyItems] = useState<StudyItem[] | null>(null);
   const [studyItem, setStudyItem] = useState('');
@@ -328,10 +338,10 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    apiFetch(`/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${code}&items=1`)
+    apiFetch(`/api/activities?${ownerQ}&type=${code}&items=1`)
       .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
       .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [nucleus, code]);
+  }, [ownerQ, code]);
   const chosen = studyItem || studyItems?.[0]?.name || '';
   const studies = code === 'cc' ? 'Grade' : code === 'jyg' ? 'Text' : 'Book';
   const title = `New ${singular.toLowerCase()}`;
@@ -339,12 +349,13 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
 
   async function save() {
     setSaving(true);
-    const refused = await send({ nucleus, action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
+    const refused = await send({ ...ownerBody(owner), ...(locality ? { locality: locality.id } : {}), action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
     setSaving(false);
     if (refused) setError(refused); else onClose();
   }
 
   const nextStep = () => {
+    if (step === 1 && localities && !locality) { setError('Choose the locality.'); return; }
     if (step === 1 && !start) { setError('Enter the start date.'); return; }
     if (step === 1 && !chosen) { setError(`Choose a ${studies.toLowerCase()}.`); return; }
     setError('');
@@ -356,10 +367,18 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
     : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
   return (
     <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}
-      dirty={step > 1 || start !== startedOn || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
+      dirty={step > 1 || start !== startedOn || (localities?.length !== 1 && localityId !== '') || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
       {step === 1 && (
         <>
-          <div style={{ fontSize: 15, color: '#2d3748' }}>{singular} at <strong>{nucleus}</strong></div>
+          {localities && localities.length > 1 ? (
+            <label style={FIELD}>
+              Locality
+              <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>
+                <option value="">Choose…</option>
+                {localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+            </label>
+          ) : <div style={{ fontSize: 15, color: '#2d3748' }}>{singular} at <strong>{where}</strong></div>}
           <DateField label="Start date" value={start} onChange={setStart} />
           <label style={FIELD}>
             {studies}
@@ -370,12 +389,12 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
           </label>
         </>
       )}
-      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople nucleus={nucleus} people={teachers} setPeople={setTeachers} what="teachers" allowNew={allowNew} /></>}
-      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople nucleus={nucleus} people={participants} setPeople={setParticipants} what="participants" allowNew={allowNew} /></>}
+      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople owner={owner} people={teachers} setPeople={setTeachers} what="teachers" allowNew={allowNew} /></>}
+      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople owner={owner} people={participants} setPeople={setParticipants} what="participants" allowNew={allowNew} /></>}
       {step === 4 && (
         <div style={{ fontSize: 15, color: '#2d3748', lineHeight: 1.7 }}>
           <strong>{chosen}</strong>
-          <div>{nucleus} · starts {formatDate(start)}</div>
+          <div>{where} · starts {formatDate(start)}</div>
           <div>Teachers: {teachers.map(t => t.name).join(', ') || 'none yet'}</div>
           <div>Participants: {participants.map(p => p.name).join(', ') || 'none yet'}</div>
         </div>
@@ -387,11 +406,11 @@ export function CreateFlow({ nucleus, code, singular, send, onClose, allowNew }:
 // The person search for activities. With allowNew (cluster-notebook #235: Activity.canAddPeopleNotInSrp or
 // Nucleus.activityPeopleNotInSrpAllowed), someone not found is added with the one Add person form (Q195), asking for
 // what SRP needs (require 'srp'); without it, only people already in SRP can be found and added (#259).
-export function ActivityPersonSearch({ nucleus, allowNew, onPick, onCancel, placeholder = 'Search everyone in the cluster' }: {
-  nucleus: string; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
+export function ActivityPersonSearch({ owner, allowNew, onPick, onCancel, placeholder = 'Search everyone in the cluster' }: {
+  owner: OwnerShown; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
 }) {
   return (
-    <PersonSearch at={nucleus} hiddenIds={[]} allowCreate={allowNew} require="srp"
+    <PersonSearch at={owner} hiddenIds={[]} allowCreate={allowNew} require="srp"
       placeholder={placeholder} onCancel={onCancel} onPick={p => onPick({ id: p.id, name: p.name })} />
   );
 }

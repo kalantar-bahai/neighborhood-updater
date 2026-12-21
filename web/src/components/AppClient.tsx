@@ -232,10 +232,17 @@ export default function AppClient() {
     setSelectedPage(page);
   }
 
+  // One level up, as pageBack: an activity to its list (#538), anything else to the place's page.
   function placePageBack(id: string) {
     if (pushedRef.current) { window.history.back(); return; }
-    setHref(placeHref(id, placeShow), 'replace');
-    showLoadedPlace(id, null);
+    const up = pageUp(shownRef.current.page);
+    setHref(placeHref(id, placeShow, up), 'replace');
+    showLoadedPlace(id, up);
+  }
+
+  function openPlacePage(id: string, page: string) {
+    setHref(placeHref(id, placeShow, page), 'push');
+    showLoadedPlace(id, page);
   }
 
   // A place page's switches: the same page, so the same history entry, and what that entry knows is kept.
@@ -354,6 +361,28 @@ export default function AppClient() {
             onBack={() => placePageBack(selectedPlace)}
           />
         )}
+        {load.place && space?.kind === 'activities' && (
+          <ActivityListView
+            key={selectedPage}
+            owner={{ place: load.place.id, name: load.place.name, cluster: load.place.cluster.name }}
+            place={{ side: placeShow.side, localities: load.place.type === 'CLUSTER' ? load.place.localities : [{ id: load.place.id, name: load.place.name }] }}
+            code={space.code}
+            includeChildren={false}
+            canWrite={false}
+            onBack={() => placePageBack(selectedPlace)}
+            onOpen={id => openPlacePage(selectedPlace, `activity:${space.code}:${id}`)}
+          />
+        )}
+        {load.place && space?.kind === 'activity' && (
+          <ActivityView
+            key={selectedPage}
+            owner={{ place: load.place.id, name: load.place.name, cluster: load.place.cluster.name }}
+            code={space.code}
+            activityId={space.id}
+            canWrite={load.place.canEditActivities === true}
+            onBack={() => placePageBack(selectedPlace)}
+          />
+        )}
         {load.place ? (
           // Hidden, not unmounted, while a space shows, as with a nucleus: its changes since it loaded stay.
           <div style={selectedPage ? { display: 'none' } : undefined}>
@@ -367,7 +396,8 @@ export default function AppClient() {
             onBack={handleBack}
             onOpenNucleus={name => { setAddress(name, initialData.rows, 'push'); loadNucleus(name); }}
             onOpenPlace={openPlace}
-            onOpenSpace={id => { setHref(placeHref(selectedPlace, placeShow, `space:${id}`), 'push'); showLoadedPlace(selectedPlace, `space:${id}`); }}
+            onOpenSpace={id => openPlacePage(selectedPlace, `space:${id}`)}
+            onOpenActivities={code => openPlacePage(selectedPlace, `activities:${code}`)}
             refreshKey={participationRefresh}
             onSaved={change => setPlaceLoad(l => (l?.place && l.id === selectedPlace ? { ...l, place: { ...l.place, ...change } } : l))}
           />
@@ -406,7 +436,7 @@ export default function AppClient() {
       {shownPage?.kind === 'activities' && (
         <ActivityListView
           key={selectedPage}
-          nucleus={selectedNucleus}
+          owner={{ nucleus: selectedNucleus }}
           code={shownPage.code}
           includeChildren={readScope(deviceStore()) === 'including'}
           canWrite={permissions.canWrite}
@@ -417,7 +447,7 @@ export default function AppClient() {
       {shownPage?.kind === 'activity' && (
         <ActivityView
           key={selectedPage}
-          nucleus={selectedNucleus}
+          owner={{ nucleus: selectedNucleus }}
           code={shownPage.code}
           activityId={shownPage.id}
           canWrite={permissions.canWrite}

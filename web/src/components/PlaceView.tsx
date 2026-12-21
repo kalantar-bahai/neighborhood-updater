@@ -28,13 +28,13 @@ import { averageText } from '@/lib/participation';
 import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
 import { PlaceContact, PlaceNarrative, PlaceOrganization, PlaceTotal } from './place/PlaceEdit';
-import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
+import { PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
 // A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards.
 // Its cards sit, open and work as a nucleus page's do (#518). Which are open lives in AppClient, by the place's id, so coming back finds the page as it was.
 
-export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, refreshKey, onSaved }: {
+export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, onOpenActivities, refreshKey, onSaved }: {
   place: PlaceData;
   // Whom the page shows, kept in the address.
   show: PlaceShow;
@@ -47,6 +47,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   onOpenNucleus: (name: string) => void;
   onOpenPlace: (id: string) => void;
   onOpenSpace: (id: string) => void;
+  // A kind of activity's list (#538): cc, jyg or sc.
+  onOpenActivities: (code: string) => void;
   // Changes when a gathering may have been recorded on a space's page: the counts and averages are read again.
   refreshKey: number;
   // What an edit changed, as it now is.
@@ -197,8 +199,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </>
         ))}
         {card('activities', activitiesTitle(row), <>
-          {activityTotals && <GroupActivitiesTable totals={activityTotals} />}
-          <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />
+          {/* A kind opens its list, as on a nucleus (#538). */}
+          {activityTotals && <GroupActivitiesTable totals={activityTotals} onOpen={onOpenActivities} />}
         </>)}
         {everyone && (
           <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}

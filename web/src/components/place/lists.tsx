@@ -5,7 +5,7 @@ import type { PlaceShow } from '@/lib/nucleusUrl';
 import { AGE_FILTERS, placeFilters } from '@/lib/people';
 import { individualDisplayName } from '@/lib/personName';
 import type { PlaceData } from '@/lib/place';
-import type { PlaceActivity, PlaceFamily, PlacePerson } from '@/lib/placeLists';
+import type { ActivityType, PlaceActivity, PlaceFamily, PlacePerson } from '@/lib/placeLists';
 import { PersonName } from '../PersonName';
 import { AddPerson } from '../people/AddPerson';
 import { PeopleListBar, PeopleListRow } from '../people/PeopleList';
@@ -111,11 +111,20 @@ export function PlaceFamilies({ placeId, show, refreshKey, onOpenPerson }: Props
 }
 
 // Running ones; finished ones are read only when asked for. Not filtered by registration: that describes people.
-export function PlaceActivities({ placeId, side, refreshKey }: { placeId: string; side: PlaceShow['side']; refreshKey: number }) {
+// One kind of a place's activities (#538), running first and the finished ones folded; each opens.
+export function PlaceActivities({ placeId, side, type, refreshKey, onOpen }: {
+  placeId: string; side: PlaceShow['side']; type: ActivityType; refreshKey: number; onOpen: (id: string) => void;
+}) {
   const [finished, setFinished] = useState(false);
   const list = (done: boolean, none: string) => (
-    <PlaceList<PlaceActivity> placeId={placeId} refreshKey={refreshKey} none={none} query={{ kind: 'activities', side, registered: 'ALL', search: '', sort: '', finished: done }}>
-      {a => <div key={a.id} style={LIST_ROW}>{a.line}<span style={SUB}>{a.detail}</span></div>}
+    <PlaceList<PlaceActivity> placeId={placeId} refreshKey={refreshKey} none={none} query={{ kind: 'activities', side, registered: 'ALL', search: '', sort: '', finished: done, type }}>
+      {a => (
+        <button key={a.id} type="button" onClick={() => onOpen(a.id)}
+          style={{ ...LIST_ROW, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+          <span style={{ minWidth: 0 }}>{a.line}<span style={SUB}>{a.detail}</span></span>
+          <span aria-hidden style={{ color: '#a0aec0', flexShrink: 0 }}>›</span>
+        </button>
+      )}
     </PlaceList>
   );
   return (
