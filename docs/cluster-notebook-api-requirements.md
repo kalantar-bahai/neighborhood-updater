@@ -1540,3 +1540,13 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `Place.activityTotals(side)`: ActivityTotals without `byNucleus`, all SRP's. `activities(activityType, side, finished, offset, limit)` lists them a page at a time. `activity(id)` and its changes work at any place.
 - `Place.canEditActivities` (Administrators and CSOs) gates "+ New" and every change from a place's page. `Place.activityPeopleNotInSrpAllowed` is as on a nucleus. `Place.pendingActivityCreates` is the nucleus's `[ActivityChange]` with Undo and Dismiss; a cluster's lists all its localities'.
 - `createActivity` takes exactly one of `nucleusId` and `placeId` (a locality; a cluster is NOT_A_LOCALITY). A missing value and null both mean "not given". `ActivityChange.placeId` says where a create was made.
+
+## One People and one Families card for a nucleus and a place, confirmed with cluster-notebook 2026-12-20 (issue #542)
+
+The place page now mounts the nucleus page's own cards; only where the rows come from differs. No API change was needed:
+
+- `place(id).people` rows are `NucleusPerson`, the type a nucleus's `people` returns, so the app selects them with the same fields (`NUCLEUS_PERSON_SELECTION`) and maps them with the same code. On a place `hidden` is always false and `hide` null.
+- `place(id).families` rows are the same `Household` type (`srpState`, `srpProblem`, `leaving` and the rest can be selected), so they are selected as a nucleus's families are (`NAMED_HOUSEHOLD_FIELDS`).
+- `limit` is clamped to 1–100. The People card's "x of y" and "N more match without the filters" read `total` with `limit: 1`.
+- An LSA's rights (their #569, PR #572) come through the existing flags (`canAddPerson`, `canStartFamily`, `Household.canChange`); there is no new field.
+- `inSpaces` and `people(filter: "participating")` on a place also count the place's own spaces: a locality's, and for a cluster its own and its localities' (their PR #574). No change to the API's shape.

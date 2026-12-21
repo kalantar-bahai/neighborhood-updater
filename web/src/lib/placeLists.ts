@@ -1,11 +1,9 @@
 import { dateRange, summaryLine, type SummaryActivity } from './activityView';
-import type { HouseholdMember } from './clusterNotebook/households';
+import type { Household } from './clusterNotebook/households';
 import type { NucleusPerson } from './clusterNotebook/people';
-import type { PersonName } from './clusterNotebook/types';
-import { familyTitle } from './households';
+import { familyEntries, type FamilyEntry } from './households';
 import type { PlaceShow } from './nucleusUrl';
-import { familyFirstName, type PersonRow } from './people';
-import { individualDisplayName } from './personName';
+import { toPersonRow, type PersonRow } from './people';
 
 // The People, Families and Activities of a locality's or cluster's page (#495): a page at a time, searched and sorted
 // by cluster-notebook. Browser-safe: no server imports.
@@ -19,7 +17,8 @@ export type ListFilters = { filter?: string; age?: string };
 // type: one kind of activity (#538), for a place's list of children's classes, groups or study circles.
 export type ActivityType = 'cc' | 'jyg' | 'sc';
 export type ListQuery = PlaceShow & ListFilters & { kind: ListKind; search: string; sort: string; finished: boolean; type?: ActivityType | null };
-export type ListParams = ListQuery & { id: string; offset: number; filter: string; age: string };
+// countOnly: one row, for its total (#542: the People card's "x of y" and "N more without filters").
+export type ListParams = ListQuery & { id: string; offset: number; filter: string; age: string; countOnly?: boolean };
 const TYPES: ActivityType[] = ['cc', 'jyg', 'sc'];
 const AGES = ['all', 'CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'] as const;
 
@@ -65,43 +64,28 @@ export function listParams(p: URLSearchParams): ListParams | null {
     search: p.get('search')?.trim() ?? '', sort: one<string>('sort', SORTS[kind]), finished: p.get('finished') === '1',
     filter: p.get('filter')?.trim() || 'all', age: one<string>('age', AGES), type: TYPES.find(t => t === p.get('type')) ?? null,
     offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
+    ...(p.get('count') === '1' ? { countOnly: true } : {}),
   };
 }
 
 // Confirmed with cluster-notebook 2026-12-19 (their #536). nucleus: where they live, else one of the place's nuclei where
 // they hold a role. canOpenDetails: whether personDetails answers for them; never for an ABM or ABM-Assistant.
-export type PlacePersonAnswer = Pick<NucleusPerson, 'roles' | 'isResident' | 'ageCategory' | 'devotionalHost' | 'cautionWarning' | 'participates' | 'facilitates'> & {
-  individual: PersonName & { inSrp: boolean; placeSync: PersonRow['placeSync']; household: { id?: string; size: number; contact?: PersonName | null } | null };
-  nucleus: { name: string } | null; isRegistered: boolean | null; canOpenDetails: boolean | null;
-};
-export type PlacePerson = Pick<PersonRow, 'id' | 'name' | 'familyFirst' | 'inSrp' | 'placeSync' | 'roles' | 'isResident' | 'ageCategory' | 'devotionalHost' | 'cautionWarning' | 'participates' | 'facilitates' | 'hidden'>
-  // household: their family, for the family picker (#538): moving them out of it asks first.
-  & { nucleus: string | null; householdSize: number; canOpen: boolean; household: { id: string; title: string } | null };
+// The row itself is a nucleus's (NucleusPerson; confirmed 2026-12-20 for #542), so both pages show the same card.
+export type PlacePersonAnswer = NucleusPerson & { nucleus: { name: string } | null; isRegistered: boolean | null; canOpenDetails: boolean | null };
+export type PlacePerson = PersonRow & { canOpen: boolean };
 
 export function personRow(p: PlacePersonAnswer): PlacePerson {
-  const ind = p.individual;
-  return {
-    id: ind.id, name: individualDisplayName(ind), familyFirst: familyFirstName(ind), inSrp: ind.inSrp, placeSync: ind.placeSync,
-    roles: p.roles, isResident: p.isResident, ageCategory: p.ageCategory, devotionalHost: p.devotionalHost, cautionWarning: p.cautionWarning,
-    participates: p.participates, facilitates: p.facilitates, hidden: false,
-    nucleus: p.nucleus?.name ?? null, householdSize: ind.household?.size ?? 0, canOpen: p.canOpenDetails === true,
-    household: ind.household?.id ? { id: ind.household.id, title: familyTitle({ size: ind.household.size, contact: ind.household.contact ?? null, members: [] }) } : null,
-  };
+  return { ...toPersonRow(p), ...(p.nucleus ? { nucleus: p.nucleus.name } : {}), hidden: false, hide: null, canOpen: p.canOpenDetails === true };
 }
 
-// openableMemberIds: the members personDetails answers for, by the same rule as canOpenDetails (their #545).
-export type PlaceFamilyAnswer = { id: string; contact: HouseholdMember | null; members: HouseholdMember[]; size: number; address: string | null; nucleus: { name: string } | null; openableMemberIds: string[]; canChange?: boolean | null };
-// canChange: whether this caller may change the family here (#538): all its members in no nucleus, and allowed.
-export type PlaceFamily = {
-  id: string; title: string; address: string | null; size: number; hidden: number; nucleus: string | null; canChange: boolean;
-  members: { id: string; name: string; inSrp: boolean; isContact: boolean; canOpen: boolean }[];
-};
+// The same Household as a nucleus's families (#542). canChange: whether this caller may change the family here (#538):
+// all its members in no nucleus, and allowed.
+export type PlaceFamilyAnswer = Household & { nucleus: { name: string } | null; canChange?: boolean | null };
+export type PlaceFamily = FamilyEntry & { id: string; canChange: boolean };
 
 export function familyRow(h: PlaceFamilyAnswer): PlaceFamily {
-  return {
-    id: h.id, title: familyTitle(h), address: h.address?.trim() || null, size: h.size, hidden: h.size - h.members.length, nucleus: h.nucleus?.name ?? null, canChange: h.canChange === true,
-    members: h.members.map(m => ({ id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact: m.id === h.contact?.id, canOpen: h.openableMemberIds.includes(m.id) })),
-  };
+  const [entry] = familyEntries([{ ...h, nucleus: h.nucleus ?? undefined }], []);
+  return { ...entry, id: h.id, canChange: h.canChange === true };
 }
 
 // placeName is the nucleus's name when there is a nucleusId, else the place SRP holds it at (already in the title).

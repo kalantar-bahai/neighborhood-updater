@@ -28,7 +28,9 @@ import { averageText } from '@/lib/participation';
 import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
 import { PlaceContact, PlaceNarrative, PlaceOrganization, PlaceTotal } from './place/PlaceEdit';
-import { PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
+import type { OpenPerson } from './place/lists';
+import FamiliesList from './FamiliesList';
+import PeopleCard from './PeopleCard';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
 // A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards.
@@ -191,11 +193,11 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
           {...ringFigures({ value: key => (key !== 'totalPop' ? figure(key) : place.population === null ? '' : String(place.population)), residing: totals })}
         />
-        {card('people', listTitle('People', row?.people), <PlacePeople place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onAdded={() => closePerson(true)} />)}
+        {card('people', listTitle('People', row?.people), <PeopleCard key={`${place.id}|${show.side}|${show.registered}`} place={place} show={show} refreshKey={peopleChanges} onOpenNucleus={onOpenNucleus} onPeopleChanged={() => setPeopleChanges(n => n + 1)} />)}
         {card('families', listTitle('Families', row?.families), (
           <>
             {totals && <div className="field-grid-2"><PlaceTotal place={place} field="households" label="Total Households" onSaved={onSaved} /></div>}
-            <PlaceFamilies place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onChanged={() => setPeopleChanges(n => n + 1)} />
+            <FamiliesList key={`${place.id}|${show.side}|${show.registered}`} place={place} show={show} refreshKey={peopleChanges} onChanged={() => setPeopleChanges(n => n + 1)} />
           </>
         ))}
         {card('activities', activitiesTitle(row), <>

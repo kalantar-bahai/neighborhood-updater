@@ -5,6 +5,13 @@ import { useEffect, useRef, useState } from 'react';
 import { PersonView, detailsLoad, personBeforeDetails, personFromDetails } from './PersonView';
 import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
 import PersonSearch from './PersonSearch';
+import { AddPerson } from './people/AddPerson';
+import { usePlaceList } from './usePlaceList';
+import type { PlacePerson } from '@/lib/placeLists';
+import { useSettled } from './place/PlaceList';
+import { localityValue } from '@/lib/addPerson';
+import type { PlaceData } from '@/lib/place';
+import { SHOW_ALL, type PlaceShow } from '@/lib/nucleusUrl';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
 import { BirthdateFix } from './people/BirthdateFix';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
@@ -17,7 +24,7 @@ import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addre
 import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import {
   AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving,
-  moreWithoutFilters, peopleCountLabel, peopleFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
+  moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
   type PersonRow,
 } from '@/lib/people';
 
@@ -27,24 +34,32 @@ import {
 // any reader can open: the person's activities, then their details when cluster-notebook lets the caller see them.
 // Its state is all here; the requests and the panel's pieces are in people/.
 
-interface Props {
+// The same card on a locality's or cluster's page (#542): only where the rows come from differs. A place's are searched,
+// filtered and paged by cluster-notebook (usePlacePeople); there are no roles or residence of its own to change, no
+// hiding, no sort by address (owner 2026-12-20), and + Add makes someone new there (canAddPerson).
+type Props = Shared & (NucleusProps | { place: PlaceData; show: PlaceShow });
+
+interface Shared {
+  onOpenNucleus?: (name: string) => void;
+  refreshKey: number;
+  // Called after anything here that may change who the nucleus's members (or residents) are: a save, a hide or an
+  // unhide, so the page can re-read its member count.
+  onPeopleChanged: () => void;
+}
+
+interface NucleusProps {
   nucleus: string;
   // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs. A child's
   // person's details, hide and the rest come from the server for that person (the person menu, Q191); roles and
   // residence are changed on the child's page (onOpenNucleus), whose roles, home and moves they depend on.
   includeChildren?: boolean;
-  onOpenNucleus?: (name: string) => void;
   // Switches the page to "This neighbourhood only", where this nucleus's roles for anyone listed are changed.
   onShowOwn?: () => void;
   isHome: boolean;
   permissions: PermissionSet;
-  refreshKey: number;
   // Called with the roles that were written here (even after a partial failure), so the page can
   // re-read those name lists.
   onRolesChanged: (roles: string[]) => void;
-  // Called after anything here that may change who the nucleus's members (or residents) are: a save, a hide or an
-  // unhide, so the page can re-read its member count.
-  onPeopleChanged: () => void;
   // The filter the user chose, kept by the page: the card is remounted when children are switched on or off (#189),
   // and the choice holds through that (owner 2026-12-14). key: the nucleus and its type, so another starts afresh.
   chosenFilter: ChosenFilter | null;
@@ -54,24 +69,35 @@ interface Props {
 export type ChosenFilter = { key: string; value: string };
 
 const POLL_MS = 10_000;
+const NONE: PermissionSet = { canRead: true, canWrite: false, canChangeIdentity: false, canDelete: false, canAssignRoles: false, assignableRoles: [], createableEntityTypes: [] };
+const PLACE_FILTERS = placeFilters();
+const NO_ROLES = () => {};
 
-export default function PeopleCard({ nucleus, includeChildren = false, onOpenNucleus, onShowOwn, isHome, permissions, refreshKey, onRolesChanged, onPeopleChanged, chosenFilter: chosen, onChooseFilter: setChosen }: Props) {
-  const [rows, setRows] = useState<PersonRow[] | null>(null);
+export default function PeopleCard(props: Props) {
+  const { onOpenNucleus, refreshKey, onPeopleChanged } = props;
+  const nuc = 'nucleus' in props ? props : null;
+  const at = 'place' in props ? props : null;
+  const nucleus = nuc?.nucleus ?? '';
+  const { includeChildren = false, onShowOwn, isHome = false, permissions = NONE, onRolesChanged = NO_ROLES } = nuc ?? {};
+  const [placeFilter, setPlaceFilter] = useState('all');
+  const chosen = nuc ? nuc.chosenFilter : { key: '', value: placeFilter };
+  const setChosen = nuc ? nuc.onChooseFilter : (c: ChosenFilter) => setPlaceFilter(c.value);
+  const [nucleusRows, setRows] = useState<PersonRow[] | null>(null);
   const [moves, setMoves] = useState<Moves>({ here: null, out: null, srpAt: null });
   const [loadError, setLoadError] = useState('');
   // The first filter (owner 2026-12-14). It starts on Resident (home) or Member, decided once when the people first load
   // for this nucleus, type and children choice (defaultPeopleFilter; All if that would show nobody); re-reads never
   // change it. The user's own choice (chosen, kept by the page) holds on this nucleus and type, children on or off.
-  const typeKey = `${nucleus}|${isHome}`;
+  const typeKey = nuc ? `${nucleus}|${isHome}` : '';
   const startKey = `${typeKey}|${includeChildren}`;
   const [start, setStart] = useState<{ key: string; value: string } | null>(null);
-  const filter = chosen?.key === typeKey ? chosen.value : start?.key === startKey ? start.value : isHome ? 'resident' : 'member';
+  const filter = !nuc ? placeFilter : chosen?.key === typeKey ? chosen.value : start?.key === startKey ? start.value : isHome ? 'resident' : 'member';
   const setFilter = (value: string) => setChosen({ key: typeKey, value });
   // Someone just added or given a role here: when the list is read again, show them even if the filters would not.
   const reveal = useRef<string | null>(null);
   const shownBy = useRef({ filter, age: 'all' as 'all' | AgeCategory });
   const [age, setAge] = useState<'all' | AgeCategory>('all');
-  const [search, setSearch] = useState('');
+  const [search, setSearch, settledSearch] = useSettled();
   // By name, or grouped by street and building (stage 4a).
   const [sortBy, setSortBy] = useState<'name' | 'address'>('name');
   const [book, setBook] = useState<AddressBook>({ streets: [], buildings: [] });
@@ -92,7 +118,12 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   // readOnly: opened with Inspect (Q191), the same screen as Edit details.
   const [detailsFor, setDetailsFor] = useState<{ id: string; nucleus: string | null; inSrp: boolean; householdSize: number; readOnly: boolean } | null>(null);
 
+  // A place's people, a page at a time (#542); nothing is read for a nucleus.
+  const placePeople = usePlaceList<PlacePerson>('people', at?.place.id ?? null, at?.show ?? SHOW_ALL, { filter, age, search: settledSearch, sort: 'FIRST_NAME' }, refreshKey + reloads);
+  const rows: PersonRow[] | null = nuc ? nucleusRows : placePeople.rows;
+
   useEffect(() => {
+    if (!nuc) return;
     let live = true;
     fetchPeople(nucleus, includeChildren)
       .then(data => {
@@ -109,7 +140,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       })
       .catch((e: unknown) => { reveal.current = null; if (live) setLoadError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
-  }, [nucleus, includeChildren, refreshKey, reloads, isHome, startKey, typeKey, setChosen]);
+  }, [nuc ? nucleus : null, includeChildren, refreshKey, reloads, isHome, startKey, typeKey, setChosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the list shows now, for the re-read after a save (reveal).
   useEffect(() => { shownBy.current = { filter, age }; });
@@ -172,8 +203,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   }
 
   // The nucleus a person's row belongs to, and the rights there (#189).
-  const nucleusOf = (personId: string) => rows?.find(r => r.id === personId)?.nucleus ?? nucleus;
-  const fromChild = (personId: string) => nucleusOf(personId) !== nucleus;
+  // On a place's page there is no nucleus to read them at: their details are cluster-notebook's rule for the person.
+  const nucleusOf = (personId: string): string | null => (nuc ? rows?.find(r => r.id === personId)?.nucleus ?? nucleus : null);
+  const fromChild = (personId: string) => !!nuc && nucleusOf(personId) !== nucleus;
 
   const fromRow = (r: PersonRow): Editing => ({
     id: r.id, name: r.name, roles: r.roles, isResident: r.isResident, isNew: false,
@@ -307,17 +339,25 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
   }
 
   // Only a first load that fails replaces the card. A failed re-read keeps the list, with a note above it.
+  const listError = nuc ? loadError : placePeople.error;
   if (!rows) {
-    return loadError
-      ? <div style={{ fontSize: 13, color: '#c53030' }}>{loadError}</div>
+    return listError
+      ? <div style={{ fontSize: 13, color: '#c53030' }}>{listError}</div>
       : <div style={{ fontSize: 13, color: '#718096' }}>Loading people…</div>;
   }
 
-  const filters = peopleFilters(rows, isHome);
+  const filters = nuc ? peopleFilters(rows, isHome) : PLACE_FILTERS;
   const activeFilter = filters.some(f => f.key === filter) ? filter : 'all';
-  // Sorting by first name until the owner decides what sort they want (2026-11-21).
-  const shown = sortPeople(filterPeople(rows, activeFilter, search, age, includeChildren), 'first');
-  const more = moreWithoutFilters(rows, activeFilter, age, search, includeChildren);
+  // Sorting by first name until the owner decides what sort they want (2026-11-21). A place's come filtered and sorted.
+  const shown = nuc ? sortPeople(filterPeople(rows, activeFilter, search, age, includeChildren), 'first') : rows;
+  const more = nuc ? moreWithoutFilters(rows, activeFilter, age, search, includeChildren) : placePeople.withoutFilters;
+  // The count line: "12 of 85 people" (a place's numbers are cluster-notebook's, for its switches).
+  const countLabel = nuc
+    ? peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')
+    : peopleCountLabel(placePeople.matching, placePeople.total);
+  const placeName = at?.place.name ?? null;
+  // Whether anyone is here at all: a place's rows are only those the filters let through.
+  const anyone = nuc ? rows.length > 0 : placePeople.total > 0 || rows.length > 0;
 
   const editor = (e: Editing) => (
     <PersonEditor e={e} isHome={isHome} permissions={permissions} roles={editorRoles(e)} residentEnabled={residentEnabled(e)}
@@ -340,14 +380,20 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     return (
       <PersonView person={person} details={detailsLoad(d)} editDisabled={saving}
         onOpenDetails={readOnly => d?.details && setDetailsFor({ id: e.id, nucleus: null, inSrp: d.details.individual.inSrp, householdSize: e.household?.size ?? 0, readOnly })}
-        onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(what, p) => (what === 'sent' ? onPeopleChanged() : personChanged(e.id, p))}
+        onOpenNucleus={onOpenNucleus} here={nuc ? nucleus : null} onChanged={(what, p) => (what === 'sent' ? onPeopleChanged() : personChanged(e.id, p))}
         onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}
         // Where they can be ticked Resident here, that is the way to place them; one way, not two (coordinator, #450).
         offerAdd={!(isHome && residentEnabled(e))}>
-        <div className="pd-section">
-          <div className="pd-section-label">In this nucleus</div>
-          {editor(e)}
-        </div>
+        {nuc ? (
+          <div className="pd-section">
+            <div className="pd-section-label">In this nucleus</div>
+            {editor(e)}
+          </div>
+        ) : (
+          <div className="pd-section" style={{ alignItems: 'flex-start' }}>
+            <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
+          </div>
+        )}
       </PersonView>
     );
   };
@@ -356,8 +402,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
     <PersonView person={{ id: r.id, name: r.name, inSrp: r.inSrp, archived: false, placeSync: r.placeSync, participation: r.participation, nucleus: r.place?.homeNucleus ?? null }}
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
-      onOpenNucleus={onOpenNucleus} here={nucleus} onChanged={(what, person) => (what === 'sent' ? onPeopleChanged() : personChanged(r.id, person))}
-      nameExtra={<ChildTag page={nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? askClose : undefined} onNotesDirty={d => { notesDirty.current = d; }}>
+      onOpenNucleus={onOpenNucleus} here={nuc ? nucleus : null} onChanged={(what, person) => (what === 'sent' ? onPeopleChanged() : personChanged(r.id, person))}
+      nameExtra={<ChildTag page={placeName ?? nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? askClose : undefined} onNotesDirty={d => { notesDirty.current = d; }}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>
@@ -384,9 +430,9 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
 
   return (
     <div>
-      {loadError && (
+      {listError && (
         <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span>Couldn&apos;t refresh this list: {loadError}</span>
+          <span>Couldn&apos;t refresh this list: {listError}</span>
           <button type="button" onClick={() => setReloads(n => n + 1)} style={btn('white', '#4a5568', '#cbd5e0')}>Try again</button>
         </div>
       )}
@@ -395,14 +441,23 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
         filters={[
           { label: 'Filter people', value: activeFilter, options: filters, onChange: setFilter },
           { label: 'Filter by age', value: age, options: AGE_FILTERS, onChange: v => setAge(v as 'all' | AgeCategory) },
-          { label: 'Sort people', value: sortBy, options: [{ key: 'name', label: 'By name' }, { key: 'address', label: 'By address' }], onChange: v => setSortBy(v as 'name' | 'address') },
+          { label: 'Sort people', value: sortBy, options: nuc ? [{ key: 'name', label: 'By name' }, { key: 'address', label: 'By address' }] : [{ key: 'name', label: 'By name' }], onChange: v => setSortBy(v as 'name' | 'address') },
         ]}
-        action={canAdd && (
+        action={(nuc ? canAdd : at?.place.canAddPerson) && (
           <button type="button" disabled={saving} onClick={() => { setAdding(a => !a); close(); }} style={btn('#3182ce', 'white')}>+ Add</button>
         )} />
 
       {cardError && <div style={{ fontSize: 12, color: '#c53030', marginBottom: 6 }}>{cardError}</div>}
-      {adding && (
+      {/* + Add on a place's page: someone new, in a locality here and no nucleus; on a cluster the form asks which (#538).
+          Someone already recorded is opened, as from the list. */}
+      {adding && at && (
+        <AddPerson clusters={[at.place.cluster.name]} startNucleus={at.place.type === 'CLUSTER' ? null : localityValue(at.place.id)}
+          atLocalities={at.place.type === 'CLUSTER' ? at.place.localities.map(l => ({ id: l.id, name: l.name })) : [{ id: at.place.id, name: at.place.name }]}
+          onClose={() => setAdding(false)}
+          onMade={d => { setAdding(false); setReloads(n => n + 1); onPeopleChanged(); startEdit({ id: d.individual.id, name: individualDisplayName(d.individual), roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: null, unhideFirst: false, household: null }); }}
+          onExisting={m => { setAdding(false); startEdit({ id: m.id, name: m.name, roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: m.nucleus ?? null, unhideFirst: false, household: null }); }} />
+      )}
+      {adding && nuc && (
         <PersonSearch
           at={nucleus}
           hiddenIds={rows.filter(r => r.hidden).map(r => r.id)}
@@ -431,8 +486,8 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
       )}
       {editing?.isNew && <div style={{ marginBottom: 8 }}>{newPanel(editing)}</div>}
 
-      {rows.length === 0 ? (
-        <div style={{ fontSize: 13, color: '#718096' }}>No one is connected to this nucleus yet.</div>
+      {!anyone ? (
+        <div style={{ fontSize: 13, color: '#718096' }}>{nuc ? 'No one is connected to this nucleus yet.' : 'No one.'}</div>
       ) : (
         <PeopleListScroll openKey={editing && !editing.isNew ? editing.id : null}
           openReady={Boolean(editing && details?.personId === editing.id && details.status !== 'loading')}>
@@ -445,7 +500,7 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
                 return (
                   <div key={r.id} data-list-open={open ? '' : undefined} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
                     {!open && (
-                      <PeopleListRow name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={nucleus} row={r} />} marks={<RoleMarks row={r} isHome={isHome} />}
+                      <PeopleListRow name={r.name} inSrp={r.inSrp} nameExtra={<ChildTag page={placeName ?? nucleus} row={r} />} marks={<RoleMarks row={r} isHome={isHome} />}
                         onPick={!saving ? () => startEdit(fromRow(r)) : undefined} />
                     )}
                     {note?.tone === 'error' && <div style={{ fontSize: 12, color: '#c53030' }}>{note.text}</div>}
@@ -460,14 +515,17 @@ export default function PeopleCard({ nucleus, includeChildren = false, onOpenNuc
             </div>
           ))}
           {shown.length === 0 && <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>}
+          {/* A place's list comes a page at a time. */}
+          {placePeople.seeMore && (
+            <button type="button" disabled={placePeople.loadingMore} onClick={placePeople.seeMore}
+              style={{ fontSize: 14, color: '#2b6cb0', background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, padding: '0 4px' }}>
+              {placePeople.loadingMore ? 'Loading…' : 'See more'}
+            </button>
+          )}
         </PeopleListScroll>
       )}
       {/* Outside the scrolling list, so it stays put (owner, 2026-11-21). */}
-      {rows.length > 0 && (
-        <PeopleListCount>
-          {peopleCountLabel(shown.length, rows.filter(r => r.hidden === (activeFilter === 'hidden')).length, activeFilter === 'hidden')}
-        </PeopleListCount>
-      )}
+      {anyone && <PeopleListCount>{countLabel}</PeopleListCount>}
       {/* Someone matching the search whom the filters leave out doesn't look missing (as on Admin → Roles). */}
       {more > 0 && <MoreWithoutFilters count={more} onClear={() => { setFilter('all'); setAge('all'); }} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
