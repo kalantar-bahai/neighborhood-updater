@@ -54,6 +54,12 @@ export type PlaceData = {
   narrative?: string | null;
   // Whether the user may edit the population, households and narrative (#496): cluster-notebook's own rule.
   canEditFields?: boolean;
+  // Whether + Add person is offered (#538; cluster-notebook #564).
+  canAddPerson?: boolean;
+  // Whether a family may be started here among people in no nucleus (#538).
+  canStartFamily?: boolean;
+  // Whether its activities may be added and changed here (#538): Administrators and CSOs.
+  canEditActivities?: boolean;
   // What SRP holds, read only; null when SRP has not been read for this place.
   srp: { readAt: string; comments: string | null; facts: PlaceFact[] } | null;
 };

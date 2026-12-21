@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCountRow } from './placeCounts';
+import { activitiesTitle, activityTotalsFor, countsFor, listTitle, placeFigures, type PlaceCountRow } from './placeCounts';
 
 const row = (side: PlaceCountRow['side'], registered: PlaceCountRow['registered'], n: number): PlaceCountRow => ({
   side, registered, people: 12, families: 3, activitiesRunning: 1200, inConversation: n, inCommunityActivities: 2, protagonists: 3, devotionalHosts: 4, inEducationalActivities: 5,
@@ -23,5 +23,17 @@ describe('a place’s counts', () => {
     expect(activitiesTitle(null)).toBe('Activities');
     expect(activitiesTitle(row('EVERYONE', 'ALL', 1))).toBe('Activities · 1,200');
     expect(activitiesTitle(row('EVERYONE', 'REGISTERED', 1))).toBe('Activities · 1,200, registered or not');
+  });
+});
+
+describe('a place’s activities table (#538)', () => {
+  const c = (n: number | null) => ({ number: n, participants: n, participantsFof: n });
+  const t = (n: number | null) => ({ devotionalGathering: c(n), childrensClasses: c(1), juniorYouthGroups: c(2), studyCircles: c(3) });
+  const counts = { counts: [], feastAverage: null, holyDayAverage: null, everyone: t(5), notInNucleus: t(null) };
+  it('is the side the page shows, null figures kept as not recorded', () => {
+    expect(activityTotalsFor(counts, 'EVERYONE')?.devotionalGathering.number).toBe(5);
+    expect(activityTotalsFor(counts, 'NOT_IN_NUCLEUS')?.devotionalGathering.number).toBeNull();
+    expect(activityTotalsFor(null, 'EVERYONE')).toBeNull();
+    expect(activityTotalsFor({ ...counts, everyone: undefined }, 'EVERYONE')).toBeNull();
   });
 });

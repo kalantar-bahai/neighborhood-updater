@@ -42,6 +42,9 @@ describe('keepStart', () => {
   test('kept when the choices failed to load: the server decides', () => {
     expect(keepStart('Cedar Walk', 'Cedar Walk', 'failed')).toBe('Cedar Walk');
   });
+  test('a locality is kept, as it isn’t one of the neighborhoods listed (#538)', () => {
+    expect(keepStart(localityValue('l1'), localityValue('l1'), [])).toBe('locality:l1');
+  });
   test('dropped only when the loaded list really lacks it', () => {
     expect(keepStart('Example Network', 'Example Network', ['Cedar Walk'])).toBeNull();
     expect(keepStart('Cedar Walk', 'Cedar Walk', ['Cedar Walk'])).toBe('Cedar Walk');

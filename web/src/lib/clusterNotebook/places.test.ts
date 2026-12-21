@@ -18,7 +18,11 @@ test('asks for the place by id, and is null when there is none to open', async (
 test('asks for all the counts at once, and is null when there is no place to open', async () => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null } } }));
   expect(await getPlaceCounts('p1')).toEqual({ counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null });
-  expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('counts { side registered');
+  const query = JSON.parse(mockFetch.mock.calls[0][1].body as string).query;
+  expect(query).toContain('counts { side registered');
+  // Both sides of the activities table at once (#538), as the counts are.
+  expect(query).toMatch(/everyone: activityTotals\(side: EVERYONE\) \{ devotionalGathering \{ number participants participantsFof \}/);
+  expect(query).toContain('notInNucleus: activityTotals(side: NOT_IN_NUCLEUS)');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceCounts('p1')).toBeNull();
 });
@@ -43,13 +47,13 @@ test("asks for a place's shapes and its towns' outlines, and is null when there 
 });
 
 test('asks for one page of a list, with only the filters that list has', async () => {
-  const q = { id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: '', sort: 'NAME', finished: true, offset: 50 } as const;
+  const q = { id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: '', sort: 'NAME', finished: true, offset: 50, filter: 'resident', age: 'all', type: null } as const;
   mockFetch.mockImplementation(async () => jsonResponse({ data: { place: { list: { total: 0, activities: [] } } } }));
   expect(await getPlaceList({ ...q, kind: 'families' })).toEqual({ total: 0, rows: [] });
   await getPlaceList({ ...q, kind: 'activities' });
   const [families, activities] = mockFetch.mock.calls.map(c => JSON.parse(c[1].body as string));
-  expect(families.variables).toEqual({ id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: null, sort: 'NAME', offset: 50, limit: 50 });
-  expect(activities.variables).toEqual({ id: 'p1', side: 'EVERYONE', finished: true, offset: 50, limit: 50 });
+  expect(families.variables).toEqual({ id: 'p1', side: 'EVERYONE', registered: 'REGISTERED', search: null, sort: 'NAME', offset: 50, limit: 50, filter: 'RESIDENT', ageCategory: null });
+  expect(activities.variables).toEqual({ id: 'p1', side: 'EVERYONE', finished: true, activityType: null, offset: 50, limit: 50 });
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceList({ ...q, kind: 'people' })).toBeNull();
 });

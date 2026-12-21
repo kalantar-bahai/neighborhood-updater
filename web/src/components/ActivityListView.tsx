@@ -9,14 +9,21 @@ import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
 import { CreateFlow } from './ActivityFlows';
 import AppHeader from './AppHeader';
+import { PlaceActivities } from './place/lists';
+import type { OwnerShown } from '@/lib/participation';
+import type { PlaceShow } from '@/lib/nucleusUrl';
+import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 interface Props {
-  nucleus: string;
+  // A nucleus's, or a locality's or cluster's (#538): then `place` says whose activities count (the page's switch) and
+  // where a new one may be.
+  owner: OwnerShown;
+  place?: { side: PlaceShow['side']; localities: { id: string; name: string }[] };
   // cluster-notebook's activity type: cc, jyg or sc.
   code: string;
   // The page's "Including" switch: the group's activities, grouped by neighbourhood.
   includeChildren: boolean;
-  // Edit access to the nucleus: Undo and Dismiss on queued creates (#259).
+  // Edit access to the nucleus: Undo and Dismiss on queued creates (#259). A place's comes with its list (canEditActivities).
   canWrite: boolean;
   onBack: () => void;
   onOpen: (activityId: string) => void;
@@ -29,23 +36,27 @@ const ROW: React.CSSProperties = {
 };
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 
-type Data = { nuclei: { id: string; name: string }[]; activities: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean; peopleNotInSrpAllowed?: boolean };
+type Data = { nuclei?: { id: string; name: string }[]; activities?: Activity[]; pendingCreates?: ActivityChange[]; createAllowed?: boolean; peopleNotInSrpAllowed?: boolean };
 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
-// each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood.
-export default function ActivityListView({ nucleus, code, includeChildren, canWrite, onBack, onOpen }: Props) {
+// each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood. On a place's page (#538)
+// the same screen, its activities a page at a time.
+export default function ActivityListView({ owner, place, code, includeChildren, canWrite: nucleusWrite, onBack, onOpen }: Props) {
   const kind = activityTypeFromParam(code);
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState('');
   const [openCompleted, setOpenCompleted] = useState<Record<string, boolean>>({});
   const [creating, setCreating] = useState(false);
   const [changeError, setChangeError] = useState('');
+  const [listChanges, setListChanges] = useState(0);
+  const atPlace = 'place' in owner;
 
-  const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}${includeChildren ? '&includeChildren=1' : ''}`;
+  const url = `/api/activities?${ownerParam(owner)}&type=${encodeURIComponent(code)}${includeChildren && !atPlace ? '&includeChildren=1' : ''}`;
   function load() {
     return apiFetch(url).then(r => readJsonLenient(r, 'Could not load the activities.'))
-      .then((d: Data) => { setData(d); setLoadError(''); }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
+      .then((d: Data) => { setData(d); setLoadError(''); setListChanges(n => n + 1); }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   }
+  const canWrite = atPlace ? !!data?.createAllowed : nucleusWrite;
   useEffect(() => { void load(); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A new activity waiting for SRP: re-read every 10 seconds, as the activity page does.
@@ -58,7 +69,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
 
   if (creating && kind) {
     return (
-      <CreateFlow nucleus={nucleus} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
+      <CreateFlow owner={owner} localities={place?.localities} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
         send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
     );
   }
@@ -66,7 +77,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
   const title = kind?.plural ?? 'Activities';
   const header = (
     <AppHeader title={title} onBack={onBack}>
-      <div className="meta">{nucleus}</div>
+      <div className="meta">{ownerName(owner)}</div>
     </AppHeader>
   );
 
@@ -86,7 +97,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
     );
   }
 
-  const groups = groupByNucleus(data.activities, data.nuclei);
+  const groups = atPlace ? [] : groupByNucleus(data.activities ?? [], data.nuclei ?? []);
   // New activities waiting for SRP, drawn from cluster-notebook's records as plain list rows (#270, #274).
   const waitingNew = (data.pendingCreates ?? []).filter(c => c.status === 'PENDING' || c.status === 'SENDING').map(c => ({ id: c.id, line: pendingCreateLine(c) }));
   const row = (a: Activity) => (
@@ -111,7 +122,7 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
               <span>{b.text}</span>
               {canWrite && (
                 <button type="button" style={BTN} onClick={async () => {
-                  const r = await sendActivityChange({ nucleus, action: 'dismiss', changeId: c.id });
+                  const r = await sendActivityChange({ ...ownerBody(owner), action: 'dismiss', changeId: c.id });
                   setChangeError(r.ok ? '' : r.error);
                   void load();
                 }}>Dismiss</button>
@@ -133,7 +144,12 @@ export default function ActivityListView({ nucleus, code, includeChildren, canWr
             {waitingNew.map(n => <div key={n.id} style={{ ...ROW, cursor: 'default' }}>{n.line}</div>)}
           </div></div>
         )}
-        {groups.length === 0 && waitingNew.length === 0 && (
+        {atPlace && kind && (
+          <div className="card"><div className="card-body">
+            <PlaceActivities placeId={owner.place} side={place?.side ?? 'EVERYONE'} type={kind.code} refreshKey={listChanges} onOpen={onOpen} />
+          </div></div>
+        )}
+        {!atPlace && groups.length === 0 && waitingNew.length === 0 && (
           <div className="card"><div className="card-body"><div style={MUTED}>None recorded here.</div></div></div>
         )}
         {groups.map(g => {

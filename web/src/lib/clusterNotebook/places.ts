@@ -4,8 +4,10 @@ import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData, PlacePatch } from '../place';
 import type { PlaceCounts } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
-import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
+import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
+import { ACTIVITY_COUNTS } from './nuclei';
+import { ACTIVITY_CHANGE, type ActivityChange } from './activities';
 import { PERSON_NAME_SELECTION } from './types';
 
 const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } sync { status code requestedAt } }`;
@@ -14,7 +16,7 @@ const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
-    localities { id name nucleiCount } narrative canEditFields canEditSpaces
+    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson canEditActivities canStartFamily
     organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource
     contactEmailSync { status code requestedAt } contactPhoneSync { status code requestedAt } canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }
@@ -48,11 +50,13 @@ export async function changeAssembly(c: AssemblyChange): Promise<Assembly | null
 
 // Every combination of the two switches at once, so changing one asks for nothing. Confirmed with cluster-notebook
 // 2026-12-19: find a row by side and registered, not by its position; someone whose registration isn't known is in ALL only.
+const TOTALS = ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles'].map(k => `${k} ${ACTIVITY_COUNTS}`).join(' ');
 export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
   const data = await request<{ place: PlaceCounts | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
     counts { side registered people families activitiesRunning inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
       educationalFacilitators helpingOthers accompanying }
     feastAverage holyDayAverage
+    everyone: activityTotals(side: EVERYONE) { ${TOTALS} } notInNucleus: activityTotals(side: NOT_IN_NUCLEUS) { ${TOTALS} }
   } }`, { id });
   return data.place;
 }
@@ -77,16 +81,18 @@ export async function getOpenablePlaces(): Promise<OpenablePlace[]> {
 const MEMBER = `${PERSON_NAME_SELECTION} inSrp`;
 const LISTS = {
   people: {
-    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, ',
-    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { size } }
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
+    vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, $filter: String, $ageCategory: AgeCategory, ',
+    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { id size contact { ${PERSON_NAME_SELECTION} } } }
       roles isResident ageCategory devotionalHost cautionWarning participates facilitates nucleus { name } isRegistered canOpenDetails }`,
   },
   families: {
-    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, ',
-    rows: `families { id size address openableMemberIds nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
+    vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, $filter: String, $ageCategory: AgeCategory, ',
+    rows: `families { id size address openableMemberIds canChange nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
   },
   activities: {
-    args: 'side: $side, finished: $finished, ', vars: '$finished: Boolean!, ',
+    args: 'side: $side, finished: $finished, activityType: $activityType, ', vars: '$finished: Boolean!, $activityType: String, ',
     rows: `activities { id title startDate endDate completed nucleusId placeName currentStudyItem { startDate }
       participants { total } facilitators { people { firstName familyName } } }`,
   },
@@ -101,8 +107,17 @@ export async function getPlaceList(p: ListParams): Promise<{ total: number; rows
     `query PlaceList($id: String!, $side: PlaceSide!, ${vars}$offset: Int!, $limit: Int!) { place(id: $id) {
       list: ${p.kind}(${args}offset: $offset, limit: $limit) { total ${rows} }
     } }`,
-    p.kind === 'activities' ? { ...shared, finished: p.finished } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort });
+    p.kind === 'activities' ? { ...shared, finished: p.finished, activityType: p.type } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort, ...filterArgs(p) });
   const list = data.place?.list;
   if (!list) return null;
   return { total: list.total, rows: [...(list.people ?? []).map(personRow), ...(list.families ?? []).map(familyRow), ...(list.activities ?? []).map(activityRow)] };
+}
+
+// What a place's list of one kind of activity needs besides the activities (#538; cluster-notebook #564, confirmed
+// 2026-12-20): the new ones waiting for SRP (a cluster's are all its localities'), whether the caller may add or change
+// them, and whether people not in SRP may be added. Null when there is no place to open.
+export async function getPlaceActivityMeta(id: string): Promise<{ pendingCreates: ActivityChange[]; createAllowed: boolean; peopleNotInSrpAllowed: boolean } | null> {
+  const { place } = await request<{ place: { pendingActivityCreates: ActivityChange[]; canEditActivities: boolean; activityPeopleNotInSrpAllowed: boolean } | null }>(
+    `query PlaceActivityMeta($id: String!) { place(id: $id) { pendingActivityCreates { ${ACTIVITY_CHANGE} } canEditActivities activityPeopleNotInSrpAllowed } }`, { id });
+  return place && { pendingCreates: place.pendingActivityCreates, createAllowed: place.canEditActivities === true, peopleNotInSrpAllowed: place.activityPeopleNotInSrpAllowed === true };
 }

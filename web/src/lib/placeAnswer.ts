@@ -44,6 +44,9 @@ export type PlaceAnswer = {
   assembly?: AssemblyAnswer | null;
   canEditSpaces?: boolean;
   canEditFields?: boolean;
+  canAddPerson?: boolean;
+  canStartFamily?: boolean;
+  canEditActivities?: boolean;
   narrative?: string | null;
   clusterSrp: ClusterSrp | null;
   localitySrp: LocalitySrp | null;
@@ -106,7 +109,7 @@ export function placeData(a: PlaceAnswer): PlaceData {
     canEditOrganization: a.canEditOrganization === true, canEditContact: a.canEditContact === true,
     assembly: a.assembly ? assemblyData(a.assembly) : null,
     canEditSpaces: a.canEditSpaces === true,
-    canEditFields: a.canEditFields === true,
+    canEditFields: a.canEditFields === true, canAddPerson: a.canAddPerson === true, canEditActivities: a.canEditActivities === true, canStartFamily: a.canStartFamily === true,
     narrative: a.narrative ?? null,
     srp: srp && {
       readAt: srp.readAt, comments: srp.comments,

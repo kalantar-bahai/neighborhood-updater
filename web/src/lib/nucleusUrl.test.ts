@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp, placeHref, placeIdFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow } from './nucleusUrl';
+import { nucleusIdFromSearch, pageFromSearch, nucleusHref, nucleusFromUrl, viewKey, addressTarget, parsePage, pageUp, placeHref, placeIdFromSearch, placePageFromSearch, placeShowFromSearch, SHOW_ALL, type PlaceShow } from './nucleusUrl';
 
 const rows = [
   { id: 'id-a', nucleus: 'Riverside' },
@@ -158,14 +158,19 @@ describe("a place page's switches in the address", () => {
 describe("a gathering space of a place (#496)", () => {
   it('has its own address, which keeps the switches', () => {
     expect(placeHref('p1', SHOW_ALL, 'space:s1')).toBe('/?place=p1&space=s1');
+    // A place's activities of one kind and one of them (#538), as a nucleus's.
+    expect(placeHref('p1', SHOW_ALL, 'activities:cc')).toBe('/?place=p1&activities=cc');
+    expect(placeHref('p1', SHOW_ALL, 'activity:jyg:a1')).toBe('/?place=p1&activities=jyg&activity=a1');
+    expect(placePageFromSearch('?place=p1&activities=jyg&activity=a1')).toBe('activity:jyg:a1');
+    expect(placePageFromSearch('?place=p1&activities=sc')).toBe('activities:sc');
     const show: PlaceShow = { side: 'EVERYONE', registered: 'REGISTERED' };
     expect(placeShowFromSearch(placeHref('p1', show, 'space:s1').slice(1))).toEqual(show);
     expect(viewKey({ nucleus: null, page: 'space:s1', place: 'p1' })).toBe('place:p1#space:s1');
   });
-  it("is the only page a place has, and going between the two keeps the place loaded", () => {
+  it("a place's pages, and going between them keeps the place loaded", () => {
     expect(addressTarget('?place=p1&space=s1', [], { nucleus: null, page: null, place: 'p1' })).toEqual({ kind: 'place', id: 'p1', page: 'space:s1', refetch: false });
     expect(addressTarget('?place=p1', [], { nucleus: null, page: 'space:s1', place: 'p1' })).toEqual({ kind: 'place', id: 'p1', page: null, refetch: false });
     expect(addressTarget('?place=p2&space=s1', [], { nucleus: null, page: null, place: 'p1' })).toEqual({ kind: 'place', id: 'p2', page: 'space:s1', refetch: true });
-    expect(addressTarget('?place=p1&activities=cc', [], { nucleus: null, page: null, place: 'p2' })).toEqual({ kind: 'place', id: 'p1', page: null, refetch: true });
+    expect(addressTarget('?place=p1&activities=cc', [], { nucleus: null, page: null, place: 'p2' })).toEqual({ kind: 'place', id: 'p1', page: 'activities:cc', refetch: true });
   });
 });

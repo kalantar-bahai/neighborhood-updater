@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { getActivity, getActivityList, getStudyItems } from '@/lib/clusterNotebook';
+import { getActivity, getActivityList, getPlaceActivityMeta, getStudyItems } from '@/lib/clusterNotebook';
+import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { activityTypeFromParam } from '@/lib/activityView';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
@@ -15,10 +16,27 @@ export async function GET(req: NextRequest) {
 
   const params = req.nextUrl.searchParams;
   const nucleus = params.get('nucleus');
-  if (!nucleus) return bad('Missing nucleus');
+  const place = params.get('place');
+  if (!nucleus && !place) return bad('Missing nucleus');
   const type = activityTypeFromParam(params.get('type'));
   if (!type) return bad('Unknown activity type');
   const activityId = params.get('activity');
+  // A locality's or cluster's page (#538): its activities themselves come a page at a time from /api/place/list;
+  // here what waits for SRP and who may add. cluster-notebook answers only for what the caller may see.
+  if (!nucleus && place) {
+    try {
+      if (params.get('items') === '1') return NextResponse.json({ studyItems: await getStudyItems(type.code) });
+      if (activityId) {
+        const activity = await getActivity(activityId);
+        return activity ? NextResponse.json({ activity }) : NextResponse.json({ error: "That activity wasn't found." }, { status: 404 });
+      }
+      const meta = await getPlaceActivityMeta(place);
+      return meta ? NextResponse.json(meta) : NextResponse.json({ error: 'Place not found' }, { status: 404 });
+    } catch (e: unknown) {
+      return clusterNotebookErrorResponse(e);
+    }
+  }
+  if (!nucleus) return bad('Missing nucleus');
   const includeChildren = params.get('includeChildren') === '1';
 
   return withPermission(nucleus, 'read', async () => {

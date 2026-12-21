@@ -8,12 +8,13 @@ import { assemblyWaiting } from '@/lib/assembly';
 import { nucleiLabel, placeIdentity, showsTotals, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts } from '@/lib/placeCounts';
+import { activitiesTitle, activityTotalsFor, countsFor, listTitle, placeFigures, type PlaceCounts } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
 import { ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
+import { GroupActivitiesTable } from './detail/activityRows';
 import { Field } from './detail/fields';
 import { ColorDot } from './SrpBadge';
 import { FROM_SRP_DOT } from '@/lib/srp';
@@ -27,13 +28,13 @@ import { averageText } from '@/lib/participation';
 import ParticipationCard from './ParticipationCard';
 import AssemblyCard from './place/AssemblyCard';
 import { PlaceContact, PlaceNarrative, PlaceOrganization, PlaceTotal } from './place/PlaceEdit';
-import { PlaceActivities, PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
+import { PlaceFamilies, PlacePeople, type OpenPerson } from './place/lists';
 import { NucleusGroupRows, type AddChild, type OpenState } from './NucleusGroup';
 
 // A locality's or cluster's page (#492): its own page type, drawn with the nucleus page's cards.
 // Its cards sit, open and work as a nucleus page's do (#518). Which are open lives in AppClient, by the place's id, so coming back finds the page as it was.
 
-export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, refreshKey, onSaved }: {
+export default function PlaceView({ place, show, onShow, rows, openState, addChild, onBack, onOpenNucleus, onOpenPlace, onOpenSpace, onOpenActivities, refreshKey, onSaved }: {
   place: PlaceData;
   // Whom the page shows, kept in the address.
   show: PlaceShow;
@@ -46,6 +47,8 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   onOpenNucleus: (name: string) => void;
   onOpenPlace: (id: string) => void;
   onOpenSpace: (id: string) => void;
+  // A kind of activity's list (#538): cc, jyg or sc.
+  onOpenActivities: (code: string) => void;
   // Changes when a gathering may have been recorded on a space's page: the counts and averages are read again.
   refreshKey: number;
   // What an edit changed, as it now is.
@@ -105,6 +108,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   }, [waiting, place.id, place.contactEmailSync?.requestedAt, place.contactPhoneSync?.requestedAt, assemblyAsked]);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const totals = showsTotals(show);
+  const activityTotals = activityTotalsFor(counts, show.side);
   const countsNote = countsError
     ? <p role="alert" style={{ fontSize: 13, color: '#c53030', margin: '8px 0 0' }}>{countsError}{' '}
         <button type="button" onClick={() => { setCountsError(''); setAttempt(n => n + 1); }}
@@ -187,14 +191,17 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
           {...ringFigures({ value: key => (key !== 'totalPop' ? figure(key) : place.population === null ? '' : String(place.population)), residing: totals })}
         />
-        {card('people', listTitle('People', row?.people), <PlacePeople placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
+        {card('people', listTitle('People', row?.people), <PlacePeople place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onAdded={() => closePerson(true)} />)}
         {card('families', listTitle('Families', row?.families), (
           <>
             {totals && <div className="field-grid-2"><PlaceTotal place={place} field="households" label="Total Households" onSaved={onSaved} /></div>}
-            <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />
+            <PlaceFamilies place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onChanged={() => setPeopleChanges(n => n + 1)} />
           </>
         ))}
-        {card('activities', activitiesTitle(row), <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />)}
+        {card('activities', activitiesTitle(row), <>
+          {/* A kind opens its list, as on a nucleus (#538). */}
+          {activityTotals && <GroupActivitiesTable totals={activityTotals} onOpen={onOpenActivities} />}
+        </>)}
         {everyone && (
           <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}
             open={isOpen('gatherings')} onOpenChange={setOpen('gatherings')}

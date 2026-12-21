@@ -111,7 +111,8 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
 const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp } others outsideRegion total }';
-const CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
+export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
+const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName rostersReadAt linkedHere
@@ -213,14 +214,15 @@ export async function suspendActivity(activityId: string, endDate: string): Prom
   return (await request<{ suspendActivity: ActivityChange }>(query, { activityId, endDate })).suspendActivity;
 }
 
-export type CreateInput = { activityType: ActivityTypeCode; nucleusId: string; startDate: string; studyItem: string; facilitators: string[]; participants: string[] };
+export type CreateInput = { activityType: ActivityTypeCode; nucleusId?: string; placeId?: string; startDate: string; studyItem: string; facilitators: string[]; participants: string[] };
 
 export async function createActivity(input: CreateInput): Promise<ActivityChange> {
-  const query = `mutation CreateActivity($activityType: String!, $nucleusId: String!, $startDate: Date!, $studyItem: String!,
+  // At a nucleus, or at a locality in no nucleus (#538; cluster-notebook #564, confirmed 2026-12-20): exactly one of the two.
+  const query = `mutation CreateActivity($activityType: String!, $nucleusId: String, $placeId: String, $startDate: Date!, $studyItem: String!,
     $facilitators: [String!]!, $participants: [String!]!) {
-    createActivity(activityType: $activityType, nucleusId: $nucleusId, startDate: $startDate, studyItem: $studyItem,
+    createActivity(activityType: $activityType, nucleusId: $nucleusId, placeId: $placeId, startDate: $startDate, studyItem: $studyItem,
       facilitators: $facilitators, participants: $participants) { ${CHANGE} } }`;
-  return (await request<{ createActivity: ActivityChange }>(query, input)).createActivity;
+  return (await request<{ createActivity: ActivityChange }>(query, { ...input, nucleusId: input.nucleusId ?? null, placeId: input.placeId ?? null })).createActivity;
 }
 
 // A completed item's mark for one participant. Confirmed with cluster-notebook 2026-12-03: true or false changes their

@@ -48,6 +48,8 @@ export function addScope(cluster: string | null, clusterAllows: boolean, nucleus
 // server decides (coordinator's review of #412). Any other pick is the user's own and is kept.
 export function keepStart(chosen: string | null, start: string | null, choices: string[] | null | 'failed'): string | null {
   if (!chosen || chosen !== start || !Array.isArray(choices)) return chosen;
+  // A locality (a place page's Add person, #538) is never among the neighborhoods listed.
+  if (chosen.startsWith(LOCALITY)) return chosen;
   return choices.includes(chosen) ? chosen : null;
 }
 

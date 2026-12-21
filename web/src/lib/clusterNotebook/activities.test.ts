@@ -131,9 +131,15 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { createActivity: change } }));
     const created = { activityType: 'cc' as const, nucleusId: 'n1', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: ['i2'] };
     await createActivity(created);
-    expect(lastCall().vars).toEqual(created);
+    expect(lastCall().vars).toEqual({ ...created, placeId: null });
     expect(lastCall().q).toContain('$activityType: String!');
     expect(lastCall().q).toContain('$startDate: Date!');
+    // At a locality in no nucleus (#538; cluster-notebook #564): exactly one of the two.
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { createActivity: change } }));
+    await createActivity({ ...created, nucleusId: undefined, placeId: 'l1' });
+    expect(lastCall().vars).toEqual({ ...created, nucleusId: null, placeId: 'l1' });
+    expect(lastCall().q).toContain('$nucleusId: String, $placeId: String');
     vi.clearAllMocks();
     mockFetch.mockResolvedValue(jsonResponse({ data: { correctCompletedItem: change } }));
     await correctCompletedItem({ activityId: 'a1', studyItem: 'Grade 1', itemStartDate: '2025-09-07', individualId: 'i1', completed: false });

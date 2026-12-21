@@ -1,4 +1,5 @@
 import type { PlaceShow } from './nucleusUrl';
+import type { ActivityTotals } from './clusterNotebook/nuclei';
 import type { EstimateKey } from '@/components/detail/shared';
 
 // The counts of a locality's or cluster's page (#494): people on record, each once, never estimates.
@@ -28,4 +29,14 @@ export function activitiesTitle(row: PlaceCountRow | null): string {
 
 // With the counts, since a new record changes them too (#496): the average at each Feast over 3 months and Holy Day over
 // 12, over the place and every nucleus in it. Null when nothing is recorded.
-export type PlaceCounts = { counts: PlaceCountRow[]; feastAverage: number | null; holyDayAverage: number | null };
+// The activities table's figures (#538; cluster-notebook #564, confirmed 2026-12-20): ActivityTotals without byNucleus, all
+// SRP's, for each side of the page's switch. Devotional gatherings come from SRP's locality record, null under Not in a nucleus.
+export type PlaceActivityTotals = Pick<ActivityTotals, 'devotionalGathering' | 'childrensClasses' | 'juniorYouthGroups' | 'studyCircles'>;
+export type PlaceCounts = {
+  counts: PlaceCountRow[]; feastAverage: number | null; holyDayAverage: number | null;
+  everyone?: PlaceActivityTotals; notInNucleus?: PlaceActivityTotals;
+};
+
+export function activityTotalsFor(c: PlaceCounts | null, side: PlaceShow['side']): PlaceActivityTotals | null {
+  return (side === 'EVERYONE' ? c?.everyone : c?.notInNucleus) ?? null;
+}

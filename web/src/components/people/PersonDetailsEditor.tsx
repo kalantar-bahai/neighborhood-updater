@@ -52,6 +52,9 @@ const describe = (f: keyof FormErrors, error: string | undefined) => ({ 'aria-de
 
 
 // readOnly: Inspect (Q191), the same screen with nothing to change, and Edit at the top when the server says canEdit.
+// A place page's Add person (#538): no neighborhood offered. One list, so it never changes the effects that read it.
+const NO_NEIGHBORHOODS: string[] = [];
+
 export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, addressBook, readOnly = false, onSaved, onClose, onMoved, create, needs, fixBirthdate = false }: {
   // null: opened from Home's search (#220), read and saved without a nucleus.
   nucleus: string | null; details: PersonDetails; inSrp: boolean;
@@ -76,6 +79,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     // Q201: the neighborhoods they may add into, when a role on a neighborhood is all that lets them add (a place is
     // then required, and nothing else is offered); null or left out for anywhere in the cluster.
     only?: string[] | null;
+    // A locality's or cluster's page (#538): only these localities, one required, in no nucleus.
+    atLocalities?: { id: string; name: string }[];
     // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
     belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode;
     // Called before onClose, so Add person can stay to ask how they're known (HowKnown).
@@ -117,8 +122,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const markOf = (n: SrpNeed) => (needs?.includes(n) || (needSrp && n !== 'familyName') ? ' *' : '');
   const [hoodError, setHoodError] = useState('');
   // ...and the cluster's localities under the neighborhoods, as NewPersonForm allowed (coordinator 2026-12-12).
-  const [localities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
-  const only = create?.only ?? null;
+  const [fetchedLocalities, setLocalities] = useState<{ id: string; name: string }[] | undefined>(undefined);
+  const localities = create?.atLocalities ?? fetchedLocalities;
+  // On a place page no neighborhood is offered: only its localities.
+  const only = create?.only ?? (create?.atLocalities ? NO_NEIGHBORHOODS : null);
   const srpCluster = needSrp && !only ? create?.cluster ?? null : null;
   useEffect(() => {
     if (!srpCluster) return;

@@ -52,11 +52,15 @@ export function pageFromSearch(search: string): string | null {
 export function nucleusHref(id: string | null, pageKey?: string | null): string {
   if (!id) return '/';
   const params = new URLSearchParams({ [PARAM]: id });
-  const page = parsePage(pageKey ?? null);
+  setPage(params, pageKey ?? null);
+  return `/?${params}`;
+}
+
+function setPage(params: URLSearchParams, pageKey: string | null) {
+  const page = parsePage(pageKey);
   if (page?.kind === 'space') params.set(SPACE_PARAM, page.id);
   if (page?.kind === 'activities' || page?.kind === 'activity') params.set(ACTIVITIES_PARAM, page.code);
   if (page?.kind === 'activity') params.set(ACTIVITY_PARAM, page.id);
-  return `/?${params}`;
 }
 
 // A locality's or cluster's page (#493): /?place=<id>. A nucleus in the same address wins.
@@ -65,10 +69,9 @@ export function placeIdFromSearch(search: string): string | null {
   return new URLSearchParams(search).get(PLACE_PARAM)?.trim() || null;
 }
 
-// A place's only pages are its gathering spaces (#496).
+// A place's pages: its gathering spaces (#496), and its activities of one kind and one of them (#538), as a nucleus's.
 export function placePageFromSearch(search: string): string | null {
-  const key = pageFromSearch(search);
-  return parsePage(key)?.kind === 'space' ? key : null;
+  return pageFromSearch(search);
 }
 
 // Whom a place's page shows (#494): everyone, or only those in no nucleus; and by registration. In the address, so
@@ -85,11 +88,10 @@ export function placeShowFromSearch(search: string): PlaceShow {
   };
 }
 
-// page: a gathering space of the place (#496), the only page under one.
+// page: a gathering space of the place (#496), or its activities (#538).
 export function placeHref(id: string, show: PlaceShow = SHOW_ALL, pageKey: string | null = null): string {
   const params = new URLSearchParams({ [PLACE_PARAM]: id });
-  const page = parsePage(pageKey);
-  if (page?.kind === 'space') params.set(SPACE_PARAM, page.id);
+  setPage(params, pageKey);
   if (show.side === 'NOT_IN_NUCLEUS') params.set('show', 'no-nucleus');
   if (show.registered !== 'ALL') params.set('registered', show.registered === 'REGISTERED' ? 'yes' : 'no');
   return `/?${params}`;

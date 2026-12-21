@@ -18,9 +18,11 @@ import type { PersonDetails } from '@/lib/clusterNotebook';
 import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
 import { PersonName } from './PersonName';
 import AppHeader from './AppHeader';
+import type { OwnerShown } from '@/lib/participation';
+import { ownerBody, ownerName, ownerNucleus, ownerParam } from '@/lib/activityOwner';
 
 interface Props {
-  nucleus: string;
+  owner: OwnerShown;
   code: string;
   activityId: string;
   // Edit access to the nucleus (Q60): Dismiss on its refused changes. Which changes it may start comes from
@@ -99,7 +101,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 // One children's class, junior youth group or study circle: who teaches and takes part now, what it studies, and (not
 // for study circles, which keep no history) what it completed before (#257). With edit access, the guided changes
 // (#259): add and remove people now; each change shows until SRP confirms it.
-export default function ActivityView({ nucleus, code, activityId, canWrite, onBack }: Props) {
+export default function ActivityView({ owner, code, activityId, canWrite, onBack }: Props) {
   const kind = activityTypeFromParam(code);
   const [loaded, setActivity] = useState<Activity | null>(null);
   // Changes waiting for SRP drawn on it, from cluster-notebook's records (owner 2026-12-03, no indicator; #270, #274).
@@ -110,7 +112,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   const [busy, setBusy] = useState(false);
   const [changeError, setChangeError] = useState('');
 
-  const url = `/api/activities?nucleus=${encodeURIComponent(nucleus)}&type=${encodeURIComponent(code)}&activity=${encodeURIComponent(activityId)}`;
+  const url = `/api/activities?${ownerParam(owner)}&type=${encodeURIComponent(code)}&activity=${encodeURIComponent(activityId)}`;
   function load() {
     return apiFetch(url).then(async r => {
       if (r.status === 404) { setNotFound(true); return; }
@@ -145,7 +147,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 
   const header = (
     <AppHeader title={activity?.title ?? kind?.singular ?? 'Activity'} onBack={onBack}>
-      <div className="meta">{activity?.placeName ?? nucleus}</div>
+      <div className="meta">{activity?.placeName ?? ownerName(owner)}</div>
       {activity && <div className="meta" style={{ fontSize: 12 }}>{activityListAsOf(activity.rostersReadAt, new Date())}</div>}
     </AppHeader>
   );
@@ -174,23 +176,23 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
   // Each change shows only when cluster-notebook says this caller may ask for it (allowedActions).
   const allowed = allowedActions(activity);
   const remove = (role: ActivityRole) => (individualId: string) =>
-    void pageChange({ nucleus, action: 'remove', activityId: activity.id, individualId, role });
+    void pageChange({ ...ownerBody(owner), action: 'remove', activityId: activity.id, individualId, role });
 
   const send: Send = async body => (await change(body))?.error ?? null;
   const close = () => setFlow(null);
-  if (flow?.kind === 'complete' && activity.currentStudyItem) return <CompleteFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
-  if (flow?.kind === 'suspend') return <SuspendFlow nucleus={nucleus} activity={activity} send={send} onClose={close} />;
-  if (flow?.kind === 'correct') return <CorrectFlow nucleus={nucleus} activity={activity} itemIndex={flow.index} send={send} onClose={close} />;
+  if (flow?.kind === 'complete' && activity.currentStudyItem) return <CompleteFlow owner={owner} activity={activity} send={send} onClose={close} />;
+  if (flow?.kind === 'suspend') return <SuspendFlow owner={owner} activity={activity} send={send} onClose={close} />;
+  if (flow?.kind === 'correct') return <CorrectFlow owner={owner} activity={activity} itemIndex={flow.index} send={send} onClose={close} />;
 
   if (flow?.kind === 'add') {
     const role = flow.role;
     const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
     return (
-      <AddPerson nucleus={nucleus} role={role} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
+      <AddPerson owner={owner} role={role} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
         onCancel={() => setFlow(null)}
         onAdd={async id => {
-          const refused = await change({ nucleus, action: 'add', activityId: activity.id, individualId: id, role });
+          const refused = await change({ ...ownerBody(owner), action: 'add', activityId: activity.id, individualId: id, role });
           if (!refused) { setFlow(null); return null; }
           return refused;
         }} busy={busy} />
@@ -212,7 +214,7 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
               <span>{b.text}</span>
               {b.action && canWrite && (
                 <button type="button" disabled={busy} style={BTN}
-                  onClick={() => void pageChange({ nucleus, action: 'dismiss', changeId: c.id })}>
+                  onClick={() => void pageChange({ ...ownerBody(owner), action: 'dismiss', changeId: c.id })}>
                   Dismiss
                 </button>
               )}
@@ -247,8 +249,8 @@ export default function ActivityView({ nucleus, code, activityId, canWrite, onBa
 
 // "+ Add" for teachers or participants: the cluster search, without creating anyone (an activity takes only people in
 // SRP; creating someone in SRP comes later, cluster-notebook #226). One tap adds; a refusal stays on this screen.
-function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
-  nucleus: string; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
+function AddPerson({ owner, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
+  owner: OwnerShown; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
   onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
 }) {
   const [error, setError] = useState('');
@@ -271,15 +273,15 @@ function AddPerson({ nucleus, role, title, currentIds, onAdd, onCancel, busy, al
       <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
       {missing && (
         <button type="button" style={BTN} onClick={async () => {
-          const d = await fetchDetails(nucleus, missing.id).catch(() => null);
+          const d = await fetchDetails(ownerNucleus(owner), missing.id).catch(() => null);
           if (d?.status === 'ok' && d.details) setEditing(d.details); else setError(d?.error || "Couldn't load their details.");
         }}>Add {missing.name}&apos;s details</button>
       )}
       {editing && missing && (
-        <PersonDetailsEditor nucleus={nucleus} details={editing} inSrp={editing.individual.inSrp} householdSize={1}
+        <PersonDetailsEditor nucleus={ownerNucleus(owner)} details={editing} inSrp={editing.individual.inSrp} householdSize={1}
           onSaved={() => { setEditing(null); void add(missing); }} onClose={() => setEditing(null)} />
       )}
-      <ActivityPersonSearch nucleus={nucleus} allowNew={allowNew} onPick={p => void add(p)} />
+      <ActivityPersonSearch owner={owner} allowNew={allowNew} onPick={p => void add(p)} />
     </FlowScreen>
   );
 }

@@ -14,7 +14,7 @@ const place: PlaceData = {
 const ALL: PlaceShow = { side: 'EVERYONE', registered: 'ALL' };
 const html = (show: PlaceShow = ALL, open: Record<string, boolean> = {}, p: Partial<PlaceData> = {}) => renderToStaticMarkup(
   <PlaceView place={{ ...place, ...p }} show={show} onShow={() => {}} rows={[]} openState={{ open, onOpenChange: () => {} }} addChild={{ can: () => false, open: () => {} }}
-    onBack={() => {}} onOpenNucleus={() => {}} onOpenPlace={() => {}} onOpenSpace={() => {}} refreshKey={0} onSaved={() => {}} />);
+    onBack={() => {}} onOpenNucleus={() => {}} onOpenPlace={() => {}} onOpenSpace={() => {}} onOpenActivities={() => {}} refreshKey={0} onSaved={() => {}} />);
 // Each card: its title and what is under it.
 const cards = (h: string) => h.split('<div class="card"').slice(1).map(c => ({ title: /[▼▶]<\/span>([^<]*)/.exec(c)![1], open: c.includes('card-body'), body: c }));
 const body = (h: string, title: string) => cards(h).find(c => c.title.startsWith(title))!.body;
@@ -84,5 +84,24 @@ describe('a place’s page, as a nucleus’s', () => {
     const total = (h: string) => /Total Households<\/label>.*?<input[^>]*>/.exec(h)![0];
     expect(total(html())).not.toContain('readOnly');
     expect(total(html(ALL, {}, { canEditFields: false }))).toContain('readOnly');
+  });
+});
+
+describe('a place’s People card, as a nucleus’s (#538)', () => {
+  it('has the nucleus bar: who, age, sort and the search', () => {
+    const h = body(html(), 'People');
+    for (const label of ['Filter people', 'Filter by age', 'Sort people', 'Search names']) expect(h).toContain(`aria-label="${label}"`);
+    expect(h).toContain('<option value="resident">Resident</option>');
+    expect(h).not.toMatch(/value="(member|hidden)"/);
+  });
+  it('Families has the same bar, and Start a family only for whoever may (#538)', () => {
+    const h = body(html(ALL, {}, { canStartFamily: true }), 'Families');
+    for (const label of ['Filter families', 'Filter by age', 'Sort families', 'Search names']) expect(h).toContain(`aria-label="${label}"`);
+    expect(h).toContain('>Start a family</button>');
+    expect(body(html(ALL, {}, { canStartFamily: false }), 'Families')).not.toContain('Start a family');
+  });
+  it('offers + Add only to whoever may add a person here', () => {
+    expect(body(html(ALL, {}, { canAddPerson: true }), 'People')).toContain('>+ Add</button>');
+    expect(body(html(ALL, {}, { canAddPerson: false }), 'People')).not.toContain('+ Add');
   });
 });
