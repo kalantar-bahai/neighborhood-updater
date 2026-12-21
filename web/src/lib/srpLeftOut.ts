@@ -9,7 +9,8 @@ const KIND: Record<string, string> = {
   NEIGHBOURHOOD: 'Neighborhood', CHILDRENS_CLASS: "Children's class", JUNIOR_YOUTH_GROUP: 'Junior youth group', STUDY_CIRCLE: 'Study circle',
 };
 
-export type LeftOutRecord = { id: string; text: string; same: { id: string; name: string; inSrp: boolean } | null };
+// srpMessage: SRP's own words about this record (#545), when it gave any. It can name people: shown only here, never logged.
+export type LeftOutRecord = { id: string; text: string; srpMessage: string | null; same: { id: string; name: string; inSrp: boolean } | null };
 export type LeftOutLocality = { locality: string; count: number; reasons: { code: string; reason: string; records: LeftOutRecord[] }[] };
 
 // Enough to find it in SRP, and nothing more (coordinator 2026-12-19): no birthdate or contact details.
@@ -32,7 +33,7 @@ export function leftOutByLocality(list: SrpLeftOut[]): LeftOutLocality[] {
         return {
           code, reason: records[0].reason,
           records: records.map(r => ({
-            id: r.id, text: recordText(r),
+            id: r.id, text: recordText(r), srpMessage: r.srpMessage?.trim() || null,
             same: r.possibleDuplicate && { id: r.possibleDuplicate.id, name: individualDisplayName(r.possibleDuplicate), inSrp: r.possibleDuplicate.inSrp },
           })),
         };

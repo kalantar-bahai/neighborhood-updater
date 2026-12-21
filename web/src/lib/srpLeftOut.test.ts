@@ -7,7 +7,7 @@ const TWO_DATES = 'SRP holds two different birthdates for them.', SAME = 'Someon
 let n = 0;
 const rec = (over: Partial<SrpLeftOut> = {}): SrpLeftOut => ({
   id: `r${++n}`, locality: 'Maple Grove', kind: 'PERSON', name: 'Max Example', neighbourhood: 'Birch Row', startDate: null,
-  code: 'birthdate_mismatch', reason: TWO_DATES, possibleDuplicate: null, alike: 1, ...over,
+  code: 'birthdate_mismatch', reason: TWO_DATES, srpMessage: null, possibleDuplicate: null, alike: 1, ...over,
 });
 
 describe('leftOutByLocality', () => {
@@ -30,6 +30,13 @@ describe('leftOutByLocality', () => {
     expect(g.count).toBe(4);
     expect(g.reasons[0].records[0].text).toBe('Study circle · Birch Row · 3 that look the same');
     expect(leftOutTotal(list)).toBe(4);
+  });
+  // #545: SRP's own words for each record, when it gave any, and the code to find it by (a made-up message here).
+  test("SRP's own message for each record, verbatim, and its code", () => {
+    const [r] = leftOutByLocality([rec({ code: 'O067', srpMessage: '  The record is incomplete. ' }), rec({ code: 'O067' })])[0].reasons;
+    expect(r.code).toBe('O067');
+    expect(r.records.map(x => x.srpMessage)).toEqual(['The record is incomplete.', null]);
+    expect(leftOutByLocality([rec({ srpMessage: '   ' })])[0].reasons[0].records[0].srpMessage).toBeNull();
   });
   test('who it may be, to open them', () => {
     const possibleDuplicate = { id: 'p1', firstName: 'Ana', familyName: 'Sample', middleNames: null, nickname: null, inSrp: false } as SrpLeftOut['possibleDuplicate'];

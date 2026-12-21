@@ -436,14 +436,16 @@ export async function getItemTagsToFix(clusterName: string): Promise<ItemTagToFi
 // an Administrator (any cluster) or a CSO (their clusters); empty for anyone else. Sorted by locality, kind, name.
 // reason: a full sentence, ready to show, that depends only on the code. name: null for an activity. alike: how many
 // records in SRP look the same (one entry here). possibleDuplicate: the person here with the same name.
+// Confirmed with cluster-notebook 2026-12-21 (their PR #583, for #545): srpMessage is SRP's own text for the record, verbatim,
+// null when SRP gave none. It can name people.
 export interface SrpLeftOut {
   id: string; locality: string; kind: 'PERSON' | 'NEIGHBOURHOOD' | 'CHILDRENS_CLASS' | 'JUNIOR_YOUTH_GROUP' | 'STUDY_CIRCLE';
-  name: string | null; neighbourhood: string | null; startDate: string | null; code: string; reason: string;
+  name: string | null; neighbourhood: string | null; startDate: string | null; code: string; reason: string; srpMessage: string | null;
   possibleDuplicate: PersonSummary | null; alike: number;
 }
 export async function getSrpLeftOut(cluster: string): Promise<SrpLeftOut[]> {
   const query = `query SrpLeftOut($cluster: String) {
-    srpLeftOut(cluster: $cluster) { id locality kind name neighbourhood startDate code reason alike possibleDuplicate { ${PERSON_SUMMARY_SELECTION} } }
+    srpLeftOut(cluster: $cluster) { id locality kind name neighbourhood startDate code reason srpMessage alike possibleDuplicate { ${PERSON_SUMMARY_SELECTION} } }
   }`;
   return (await request<{ srpLeftOut: SrpLeftOut[] }>(query, { cluster })).srpLeftOut;
 }
