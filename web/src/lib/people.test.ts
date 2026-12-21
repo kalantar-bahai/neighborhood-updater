@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placeCluster, placePath, roleLabel, canEditRole, peopleFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placeCluster, placePath, roleLabel, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
@@ -56,6 +56,10 @@ describe('peopleFilters', () => {
   const rows = [row('Ana', ['contact']), row('Ben', ['promoter', 'cso']), row('Cy', [], true)];
   test('home nucleus: the Overview card\'s order, then contact, unknown roles last', () => {
     expect(peopleFilters(rows, true).map(f => f.key)).toEqual(['all', 'resident', 'promoter', 'devotional-host', 'educational', 'participating', 'facilitating', 'protagonist', 'accompanier', 'contact', 'cso', 'hidden']);
+  });
+  test('a place: Resident, the role filters, no Member or Hidden (#538)', () => {
+    expect(placeFilters().map(f => f.key).slice(0, 9)).toEqual(['all', 'resident', 'promoter', 'devotional-host', 'educational', 'participating', 'facilitating', 'protagonist', 'accompanier']);
+    expect(placeFilters().some(f => f.key === 'member' || f.key === 'hidden')).toBe(false);
   });
   test('non-home nucleus has no resident filter', () => {
     expect(peopleFilters(rows, false).map(f => f.key)).toEqual(['all', 'member', 'promoter', 'devotional-host', 'educational', 'participating', 'facilitating', 'protagonist', 'accompanier', 'contact', 'cso', 'hidden']);

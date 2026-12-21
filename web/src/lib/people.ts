@@ -119,6 +119,12 @@ export function peopleFilters(rows: PersonRow[], isHome: boolean): { key: string
   ];
 }
 
+// A locality's or cluster's People card (#538, owner Q250): Resident means lives in this place; no Member, no Hidden.
+// The same list on every place, as a nucleus's is.
+export function placeFilters(): { key: string; label: string }[] {
+  return peopleFilters([], true).filter(f => f.key !== 'hidden');
+}
+
 // The second filter: age category, every one always listed, youngest first.
 export const AGE_FILTERS: { key: 'all' | AgeCategory; label: string }[] = [
   { key: 'all', label: 'All ages' },

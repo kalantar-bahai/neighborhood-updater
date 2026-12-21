@@ -1,9 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { localityValue } from '@/lib/addPerson';
 import { hiddenText, sizeText } from '@/lib/households';
 import type { PlaceShow } from '@/lib/nucleusUrl';
+import { AGE_FILTERS, placeFilters } from '@/lib/people';
+import { individualDisplayName } from '@/lib/personName';
+import type { PlaceData } from '@/lib/place';
 import type { PlaceActivity, PlaceFamily, PlacePerson } from '@/lib/placeLists';
 import { PersonName } from '../PersonName';
+import { AddPerson } from '../people/AddPerson';
+import { PeopleListBar, PeopleListRow } from '../people/PeopleList';
 import { RoleMarks } from '../people/RoleMarks';
+import { btn } from '../people/shared';
 import PlaceList, { LIST_ROW, ListControls, MUTED } from './PlaceList';
 
 // What opens in the person popup, the one Home's search uses.
@@ -13,27 +20,51 @@ type Props = { placeId: string; show: PlaceShow; refreshKey: number; onOpenPerso
 
 const SUB: React.CSSProperties = { display: 'block', fontSize: 12, color: '#718096' };
 
-export function PlacePeople({ placeId, show, refreshKey, onOpenPerson }: Props) {
+// What is typed, and what to ask for once the typing settles.
+function useSettled(delay = 300): [string, (v: string) => void, string] {
+  const [text, setText] = useState('');
+  const [settled, setSettled] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [text, v => { setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => setSettled(v.trim()), delay); }, settled];
+}
+
+const PLACE_FILTERS = placeFilters();
+const PEOPLE_SORTS = [{ key: 'FAMILY_NAME', label: 'Family name' }, { key: 'FIRST_NAME', label: 'First name' }];
+
+// A locality's or cluster's People (#538, owner Q250): the nucleus card's bar and rows, a page at a time from
+// cluster-notebook. + Add makes someone in a locality here, in no nucleus; on a cluster the form asks which.
+export function PlacePeople({ place, show, refreshKey, onOpenPerson, onAdded }: Omit<Props, 'placeId'> & { place: PlaceData; onAdded: () => void }) {
+  const [filter, setFilter] = useState('all');
+  const [age, setAge] = useState('all');
   const [sort, setSort] = useState('FAMILY_NAME');
-  const [search, setSearch] = useState('');
+  const [text, setText, search] = useSettled();
+  const [adding, setAdding] = useState(false);
+  const localities = place.type === 'CLUSTER' ? place.localities.map(l => ({ id: l.id, name: l.name })) : [{ id: place.id, name: place.name }];
   return (
     <>
-      <ListControls label="people" placeholder="Name…" sort={sort} onSort={setSort} onSearch={setSearch} sorts={[['FAMILY_NAME', 'Family name'], ['FIRST_NAME', 'First name']]} />
-      <PlaceList<PlacePerson> placeId={placeId} refreshKey={refreshKey} query={{ kind: 'people', ...show, search, sort, finished: false }} none={search ? 'No matches.' : 'No one.'}>
-        {p => {
-          const body = (
-            <>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span><PersonName name={sort === 'FAMILY_NAME' ? p.familyFirst : p.name} inSrp={p.inSrp} /></span>
-                <RoleMarks row={p} isHome={false} />
-              </span>
-              {p.nucleus && <span style={SUB}>{p.nucleus}</span>}
-            </>
-          );
-          return p.canOpen
-            ? <button key={p.id} type="button" style={{ ...LIST_ROW, cursor: 'pointer' }} onClick={() => onOpenPerson(p)}>{body}</button>
-            : <div key={p.id} style={LIST_ROW}>{body}</div>;
-        }}
+      <PeopleListBar search={text} onSearch={setText}
+        filters={[
+          { label: 'Filter people', value: filter, options: PLACE_FILTERS, onChange: setFilter },
+          { label: 'Filter by age', value: age, options: AGE_FILTERS, onChange: setAge },
+          { label: 'Sort people', value: sort, options: PEOPLE_SORTS, onChange: setSort },
+        ]}
+        action={place.canAddPerson && <button type="button" onClick={() => setAdding(true)} style={btn('#3182ce', 'white')}>+ Add</button>} />
+      {adding && (
+        <AddPerson clusters={[place.cluster.name]} atLocalities={localities} startNucleus={place.type === 'CLUSTER' ? null : localityValue(place.id)}
+          onClose={() => setAdding(false)}
+          onMade={d => { setAdding(false); onAdded(); onOpenPerson({ id: d.individual.id, name: individualDisplayName(d.individual), nucleus: null, householdSize: 0, inSrp: d.individual.inSrp }); }}
+          // Someone already recorded: opened, not added (no "find and add here" on a place).
+          onExisting={m => { setAdding(false); onOpenPerson({ id: m.id, name: m.name, nucleus: m.nucleus ?? null, householdSize: 0, inSrp: m.inSrp }); }} />
+      )}
+      <PlaceList<PlacePerson> placeId={place.id} refreshKey={refreshKey} query={{ kind: 'people', ...show, search, sort, finished: false, filter, age }}
+        none={search || filter !== 'all' || age !== 'all' ? 'No matches.' : 'No one.'}>
+        {p => (
+          <div key={p.id} style={{ borderBottom: '1px solid #f7fafc', padding: '6px 0' }}>
+            <PeopleListRow name={sort === 'FAMILY_NAME' ? p.familyFirst : p.name} inSrp={p.inSrp} marks={<RoleMarks row={p} isHome={false} />}
+              second={p.nucleus && <span style={SUB}>{p.nucleus}</span>} onPick={p.canOpen ? () => onOpenPerson(p) : undefined} />
+          </div>
+        )}
       </PlaceList>
     </>
   );

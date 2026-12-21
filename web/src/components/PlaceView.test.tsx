@@ -86,3 +86,16 @@ describe('a place’s page, as a nucleus’s', () => {
     expect(total(html(ALL, {}, { canEditFields: false }))).toContain('readOnly');
   });
 });
+
+describe('a place’s People card, as a nucleus’s (#538)', () => {
+  it('has the nucleus bar: who, age, sort and the search', () => {
+    const h = body(html(), 'People');
+    for (const label of ['Filter people', 'Filter by age', 'Sort people', 'Search names']) expect(h).toContain(`aria-label="${label}"`);
+    expect(h).toContain('<option value="resident">Resident</option>');
+    expect(h).not.toMatch(/value="(member|hidden)"/);
+  });
+  it('offers + Add only to whoever may add a person here', () => {
+    expect(body(html(ALL, {}, { canAddPerson: true }), 'People')).toContain('>+ Add</button>');
+    expect(body(html(ALL, {}, { canAddPerson: false }), 'People')).not.toContain('+ Add');
+  });
+});

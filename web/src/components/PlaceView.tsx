@@ -187,7 +187,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           diagramType={diagramType} setDiagramType={setDiagramType} groupNoteLine={countsNote}
           {...ringFigures({ value: key => (key !== 'totalPop' ? figure(key) : place.population === null ? '' : String(place.population)), residing: totals })}
         />
-        {card('people', listTitle('People', row?.people), <PlacePeople placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />)}
+        {card('people', listTitle('People', row?.people), <PlacePeople place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onAdded={() => closePerson(true)} />)}
         {card('families', listTitle('Families', row?.families), (
           <>
             {totals && <div className="field-grid-2"><PlaceTotal place={place} field="households" label="Total Households" onSaved={onSaved} /></div>}

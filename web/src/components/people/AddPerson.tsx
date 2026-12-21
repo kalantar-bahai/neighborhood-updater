@@ -57,8 +57,9 @@ function Matches({ name, onPick }: { name: { firstName: string; familyName: stri
 
 // require 'srp': a class, group or study circle, where SRP needs more (Q195).
 // only (Q201): the neighborhoods they may add into when that's all they may do; null for anywhere in the cluster.
-export function AddPerson({ clusters, only = null, startName = '', startNucleus = null, require, onMade, onExisting, onClose }: {
+export function AddPerson({ clusters, only = null, startName = '', startNucleus = null, require, atLocalities, onMade, onExisting, onClose }: {
   clusters: string[]; only?: string[] | null; startName?: string; startNucleus?: string | null; require?: 'srp';
+  atLocalities?: { id: string; name: string }[];
   onMade: (d: PersonDetails) => void; onExisting: (m: Match) => void; onClose: () => void;
 }) {
   const [cluster, setCluster] = useState(clusters[0] ?? '');
@@ -117,7 +118,7 @@ export function AddPerson({ clusters, only = null, startName = '', startNucleus 
     <PersonDetailsEditor key={cluster} nucleus={null} details={form.details} inSrp={false} householdSize={0}
       onSaved={() => {}} onClose={closeEditor}
       create={{
-        cluster, only, start: startName.trim() ? splitStartName(startName) : undefined, startNucleus, require, top: top || undefined,
+        cluster, only, start: startName.trim() ? splitStartName(startName) : undefined, startNucleus, require, top: top || undefined, atLocalities,
         // recheck: asked again after a create whose answer was lost. Opening someone drops what was typed beyond the name: ask.
         belowName: (name, recheck) => <Matches key={recheck} name={name} onPick={m => { if (!discardOk('beyondName')) return; onClose(); onExisting(m); }} />,
         onMade: made, onEntered,

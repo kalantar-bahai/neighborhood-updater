@@ -13,11 +13,23 @@ export const PAGE = 50;
 
 const SORTS = { people: ['FAMILY_NAME', 'FIRST_NAME'], families: ['NAME', 'ADDRESS'], activities: [''] } as const;
 export type ListKind = keyof typeof SORTS;
-export type ListQuery = PlaceShow & { kind: ListKind; search: string; sort: string; finished: boolean };
-export type ListParams = ListQuery & { id: string; offset: number };
+// filter and age (#538): the People card's, 'all' when left out. A filter is a key of placeFilters (lib/people), passed on
+// as it is, since cluster-notebook matches nobody for one it doesn't know; an age is an AgeCategory.
+export type ListFilters = { filter?: string; age?: string };
+export type ListQuery = PlaceShow & ListFilters & { kind: ListKind; search: string; sort: string; finished: boolean };
+export type ListParams = ListQuery & { id: string; offset: number; filter: string; age: string };
+const AGES = ['all', 'CHILD', 'JUNIOR_YOUTH', 'YOUTH', 'ADULT'] as const;
 
 export function listQuery(id: string, q: ListQuery): string {
-  return new URLSearchParams({ id, kind: q.kind, side: q.side, registered: q.registered, search: q.search, sort: q.sort, ...(q.finished ? { finished: '1' } : {}) }).toString();
+  const filter: Record<string, string> = q.filter && q.filter !== 'all' ? { filter: q.filter } : {};
+  const age: Record<string, string> = q.age && q.age !== 'all' ? { age: q.age } : {};
+  return new URLSearchParams({ id, kind: q.kind, side: q.side, registered: q.registered, search: q.search, sort: q.sort, ...(q.finished ? { finished: '1' } : {}), ...filter, ...age }).toString();
+}
+
+// cluster-notebook's names for them (their #564, confirmed 2026-12-20): ALL and RESIDENT in capitals, a role key as it is.
+export function filterArgs(q: ListFilters): { filter: string; ageCategory: string | null } {
+  const f = q.filter ?? 'all';
+  return { filter: f === 'all' || f === 'resident' ? f.toUpperCase() : f, ageCategory: !q.age || q.age === 'all' ? null : q.age };
 }
 
 // Rows added to those shown, nobody twice: someone added meanwhile moves the pages along.
@@ -48,6 +60,7 @@ export function listParams(p: URLSearchParams): ListParams | null {
   return {
     id, kind, side: one('side', ['EVERYONE', 'NOT_IN_NUCLEUS']), registered: one('registered', ['ALL', 'REGISTERED', 'NOT_REGISTERED']),
     search: p.get('search')?.trim() ?? '', sort: one<string>('sort', SORTS[kind]), finished: p.get('finished') === '1',
+    filter: p.get('filter')?.trim() || 'all', age: one<string>('age', AGES),
     offset: Number.isInteger(offset) && offset > 0 ? offset : 0,
   };
 }

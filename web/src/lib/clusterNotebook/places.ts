@@ -4,7 +4,7 @@ import type { OpenablePlace } from '../homePlaces';
 import type { PlaceData, PlacePatch } from '../place';
 import type { PlaceCounts } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
-import { activityRow, familyRow, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
+import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
 import { PERSON_NAME_SELECTION } from './types';
 
@@ -14,7 +14,7 @@ const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
-    localities { id name nucleiCount } narrative canEditFields canEditSpaces
+    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson
     organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource
     contactEmailSync { status code requestedAt } contactPhoneSync { status code requestedAt } canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }
@@ -77,13 +77,15 @@ export async function getOpenablePlaces(): Promise<OpenablePlace[]> {
 const MEMBER = `${PERSON_NAME_SELECTION} inSrp`;
 const LISTS = {
   people: {
-    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, ',
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
+    vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, $filter: String, $ageCategory: AgeCategory, ',
     rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { size } }
       roles isResident ageCategory devotionalHost cautionWarning participates facilitates nucleus { name } isRegistered canOpenDetails }`,
   },
   families: {
-    args: 'side: $side, registered: $registered, search: $search, sort: $sort, ', vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, ',
-    rows: `families { id size address openableMemberIds nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
+    args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
+    vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, $filter: String, $ageCategory: AgeCategory, ',
+    rows: `families { id size address openableMemberIds canChange nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
   },
   activities: {
     args: 'side: $side, finished: $finished, ', vars: '$finished: Boolean!, ',
@@ -101,7 +103,7 @@ export async function getPlaceList(p: ListParams): Promise<{ total: number; rows
     `query PlaceList($id: String!, $side: PlaceSide!, ${vars}$offset: Int!, $limit: Int!) { place(id: $id) {
       list: ${p.kind}(${args}offset: $offset, limit: $limit) { total ${rows} }
     } }`,
-    p.kind === 'activities' ? { ...shared, finished: p.finished } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort });
+    p.kind === 'activities' ? { ...shared, finished: p.finished } : { ...shared, registered: p.registered, search: p.search || null, sort: p.sort, ...filterArgs(p) });
   const list = data.place?.list;
   if (!list) return null;
   return { total: list.total, rows: [...(list.people ?? []).map(personRow), ...(list.families ?? []).map(familyRow), ...(list.activities ?? []).map(activityRow)] };
