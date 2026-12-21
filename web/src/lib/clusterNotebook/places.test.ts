@@ -18,7 +18,11 @@ test('asks for the place by id, and is null when there is none to open', async (
 test('asks for all the counts at once, and is null when there is no place to open', async () => {
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: { counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null } } }));
   expect(await getPlaceCounts('p1')).toEqual({ counts: [{ side: 'EVERYONE' }], feastAverage: 4.5, holyDayAverage: null });
-  expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).query).toContain('counts { side registered');
+  const query = JSON.parse(mockFetch.mock.calls[0][1].body as string).query;
+  expect(query).toContain('counts { side registered');
+  // Both sides of the activities table at once (#538), as the counts are.
+  expect(query).toMatch(/everyone: activityTotals\(side: EVERYONE\) \{ devotionalGathering \{ number participants participantsFof \}/);
+  expect(query).toContain('notInNucleus: activityTotals(side: NOT_IN_NUCLEUS)');
   mockFetch.mockResolvedValueOnce(jsonResponse({ data: { place: null } }));
   expect(await getPlaceCounts('p1')).toBeNull();
 });

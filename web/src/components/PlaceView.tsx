@@ -8,12 +8,13 @@ import { assemblyWaiting } from '@/lib/assembly';
 import { nucleiLabel, placeIdentity, showsTotals, srpCardTitle, srpReadLine, type AssignedHere, type PlaceData } from '@/lib/place';
 import { apiFetch, readJson } from '@/lib/apiClient';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { activitiesTitle, countsFor, listTitle, placeFigures, type PlaceCounts } from '@/lib/placeCounts';
+import { activitiesTitle, activityTotalsFor, countsFor, listTitle, placeFigures, type PlaceCounts } from '@/lib/placeCounts';
 import { placeNuclei } from '@/lib/placeNuclei';
 import { ringFigures } from '@/lib/ringFigures';
 import AppHeader from './AppHeader';
 import CollapsibleCard from './CollapsibleCard';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
+import { GroupActivitiesTable } from './detail/activityRows';
 import { Field } from './detail/fields';
 import { ColorDot } from './SrpBadge';
 import { FROM_SRP_DOT } from '@/lib/srp';
@@ -105,6 +106,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
   }, [waiting, place.id, place.contactEmailSync?.requestedAt, place.contactPhoneSync?.requestedAt, assemblyAsked]);
   const [diagramType, setDiagramType] = useState<'simple' | 'aligned' | 'rainbow'>('rainbow');
   const totals = showsTotals(show);
+  const activityTotals = activityTotalsFor(counts, show.side);
   const countsNote = countsError
     ? <p role="alert" style={{ fontSize: 13, color: '#c53030', margin: '8px 0 0' }}>{countsError}{' '}
         <button type="button" onClick={() => { setCountsError(''); setAttempt(n => n + 1); }}
@@ -194,7 +196,10 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
             <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />
           </>
         ))}
-        {card('activities', activitiesTitle(row), <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />)}
+        {card('activities', activitiesTitle(row), <>
+          {activityTotals && <GroupActivitiesTable totals={activityTotals} />}
+          <PlaceActivities placeId={place.id} side={show.side} refreshKey={peopleChanges} />
+        </>)}
         {everyone && (
           <ParticipationCard owner={{ place: place.id, name: place.name, cluster: place.cluster.name }} canWrite={place.canEditSpaces === true}
             open={isOpen('gatherings')} onOpenChange={setOpen('gatherings')}

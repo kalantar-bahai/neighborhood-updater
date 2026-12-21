@@ -60,7 +60,8 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
 
 // The activities card's group view on a parent page (#189): cluster-notebook's sums over this nucleus and its child
 // neighbourhoods, read only; the card puts the caption under it. Blank means no nucleus in the group has that figure.
-export function GroupActivitiesTable({ totals, onOpen }: { totals: ActivityTotals; onOpen?: (code: string) => void }) {
+// Also a place's (#538): the same table over its activities and its nuclei's, all SRP's.
+export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<ActivityTotals, 'devotionalGathering' | 'childrensClasses' | 'juniorYouthGroups' | 'studyCircles'>; onOpen?: (code: string) => void }) {
   const educational = [totals.childrensClasses, totals.juniorYouthGroups, totals.studyCircles];
   const row = (label: string, c: ActivityCounts, total = false, code?: string) => (
     <tr className={total ? 'total-row' : undefined}>

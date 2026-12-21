@@ -6,6 +6,7 @@ import type { PlaceCounts } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
+import { ACTIVITY_COUNTS } from './nuclei';
 import { PERSON_NAME_SELECTION } from './types';
 
 const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } sync { status code requestedAt } }`;
@@ -48,11 +49,13 @@ export async function changeAssembly(c: AssemblyChange): Promise<Assembly | null
 
 // Every combination of the two switches at once, so changing one asks for nothing. Confirmed with cluster-notebook
 // 2026-12-19: find a row by side and registered, not by its position; someone whose registration isn't known is in ALL only.
+const TOTALS = ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles'].map(k => `${k} ${ACTIVITY_COUNTS}`).join(' ');
 export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
   const data = await request<{ place: PlaceCounts | null }>(`query PlaceCounts($id: String!) { place(id: $id) {
     counts { side registered people families activitiesRunning inConversation inCommunityActivities protagonists devotionalHosts inEducationalActivities
       educationalFacilitators helpingOthers accompanying }
     feastAverage holyDayAverage
+    everyone: activityTotals(side: EVERYONE) { ${TOTALS} } notInNucleus: activityTotals(side: NOT_IN_NUCLEUS) { ${TOTALS} }
   } }`, { id });
   return data.place;
 }
