@@ -16,7 +16,7 @@ const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
-    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson canEditActivities
+    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson canEditActivities canStartFamily
     organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource
     contactEmailSync { status code requestedAt } contactPhoneSync { status code requestedAt } canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }
@@ -83,7 +83,7 @@ const LISTS = {
   people: {
     args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
     vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, $filter: String, $ageCategory: AgeCategory, ',
-    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { size } }
+    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { id size contact { ${PERSON_NAME_SELECTION} } } }
       roles isResident ageCategory devotionalHost cautionWarning participates facilitates nucleus { name } isRegistered canOpenDetails }`,
   },
   families: {

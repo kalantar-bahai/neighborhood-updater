@@ -231,6 +231,19 @@ describe('families POST refusal text', () => {
     const res = await families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' }));
     expect(await res.json()).toEqual({ error: "You can't change this family." });
   });
+
+  it('from a place’s page (#538): cluster-notebook checks each person, and its refusal is worded the same', async () => {
+    vi.mocked(cn.createHousehold).mockResolvedValue({ id: 'h9' } as never);
+    const res = await families.POST(send('families', 'POST', { place: 'l1', action: 'create', contactId: 'i1', memberIds: ['i2'] }));
+    expect(res.status).toBe(200);
+    expect(cn.createHousehold).toHaveBeenCalledWith('i1', ['i2']);
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+    vi.mocked(cn.removeHouseholdMember).mockRejectedValue(new cn.ClusterNotebookForbiddenError('x'));
+    const refused = await families.POST(send('families', 'POST', { place: 'l1', action: 'remove', householdId: 'h1', individualId: 'i2' }));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: "You can't change this family." });
+    expect((await families.POST(send('families', 'POST', { place: 'l1', nucleus: 'Alpha', action: 'retry', householdId: 'h1' }))).status).toBe(400);
+  });
 });
 
 // The permission is held on the nucleus's cluster, and only the nucleus record says which cluster that is,

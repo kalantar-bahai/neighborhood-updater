@@ -195,7 +195,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
         {card('families', listTitle('Families', row?.families), (
           <>
             {totals && <div className="field-grid-2"><PlaceTotal place={place} field="households" label="Total Households" onSaved={onSaved} /></div>}
-            <PlaceFamilies placeId={place.id} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} />
+            <PlaceFamilies place={place} show={show} refreshKey={peopleChanges} onOpenPerson={setPerson} onChanged={() => setPeopleChanges(n => n + 1)} />
           </>
         ))}
         {card('activities', activitiesTitle(row), <>

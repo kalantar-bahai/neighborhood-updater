@@ -11,7 +11,8 @@ import {
   takeSrpHousehold,
 } from '@/lib/clusterNotebook';
 import { familyEntries } from '@/lib/households';
-import { isId, parseAction, parsePersonName } from '@/lib/familyActions';
+import { isId, parseAction, parsePersonName, type FamilyAction } from '@/lib/familyActions';
+import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
 // The Families card's list: one entry per household, plus one per visible resident with no household. includeChildren=1
@@ -52,32 +53,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
   }
   const record = body as Record<string, unknown>;
-  if (!isId(record.nucleus)) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
+  // A nucleus's page, or a locality's or cluster's (#538), never both.
+  if (isId(record.nucleus) === isId(record.place)) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
   const parsed = parseAction(record);
   if (typeof parsed === 'string') return NextResponse.json({ error: parsed }, { status: 400 });
+  const errors = { forbidden: FORBIDDEN_TEXT, name: parsePersonName(record.personName) };
 
-  return withPermission(record.nucleus, 'write', async () => {
-    let household;
-    switch (parsed.action) {
-      case 'create':
-        household = await createHousehold(parsed.contactId, parsed.memberIds);
-        break;
-      case 'add':
-        household = await addHouseholdMember(parsed.householdId, parsed.individualId, parsed.fromHouseholdId);
-        break;
-      case 'remove':
-        household = await removeHouseholdMember(parsed.householdId, parsed.individualId);
-        break;
-      case 'contact':
-        household = await setHouseholdContact(parsed.householdId, parsed.individualId);
-        break;
-      case 'retry':
-        household = await retryHouseholdSrp(parsed.householdId);
-        break;
-      case 'take':
-        household = await takeSrpHousehold(parsed.householdId);
-        break;
+  // From a place's page there is no nucleus to check: cluster-notebook checks each person, as for a move
+  // (confirmed with cluster-notebook 2026-12-20), and its FORBIDDEN gets the same words.
+  if (!isId(record.nucleus)) {
+    try {
+      return NextResponse.json({ household: await change(parsed) });
+    } catch (e: unknown) {
+      return clusterNotebookErrorResponse(e, errors);
     }
-    return NextResponse.json({ household });
-  }, { denied: FORBIDDEN_TEXT, errors: { forbidden: FORBIDDEN_TEXT, name: parsePersonName(record.personName) } });
+  }
+  return withPermission(record.nucleus, 'write', async () => NextResponse.json({ household: await change(parsed) }), { denied: FORBIDDEN_TEXT, errors });
+}
+
+// One change to a family, as the Families card asks for it.
+async function change(parsed: FamilyAction) {
+  switch (parsed.action) {
+    case 'create': return createHousehold(parsed.contactId, parsed.memberIds);
+    case 'add': return addHouseholdMember(parsed.householdId, parsed.individualId, parsed.fromHouseholdId);
+    case 'remove': return removeHouseholdMember(parsed.householdId, parsed.individualId);
+    case 'contact': return setHouseholdContact(parsed.householdId, parsed.individualId);
+    case 'retry': return retryHouseholdSrp(parsed.householdId);
+    case 'take': return takeSrpHousehold(parsed.householdId);
+  }
 }

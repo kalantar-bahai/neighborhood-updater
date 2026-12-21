@@ -94,6 +94,12 @@ describe('a place’s People card, as a nucleus’s (#538)', () => {
     expect(h).toContain('<option value="resident">Resident</option>');
     expect(h).not.toMatch(/value="(member|hidden)"/);
   });
+  it('Families has the same bar, and Start a family only for whoever may (#538)', () => {
+    const h = body(html(ALL, {}, { canStartFamily: true }), 'Families');
+    for (const label of ['Filter families', 'Filter by age', 'Sort families', 'Search names']) expect(h).toContain(`aria-label="${label}"`);
+    expect(h).toContain('>Start a family</button>');
+    expect(body(html(ALL, {}, { canStartFamily: false }), 'Families')).not.toContain('Start a family');
+  });
   it('offers + Add only to whoever may add a person here', () => {
     expect(body(html(ALL, {}, { canAddPerson: true }), 'People')).toContain('>+ Add</button>');
     expect(body(html(ALL, {}, { canAddPerson: false }), 'People')).not.toContain('+ Add');

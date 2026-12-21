@@ -71,11 +71,12 @@ export function listParams(p: URLSearchParams): ListParams | null {
 // Confirmed with cluster-notebook 2026-12-19 (their #536). nucleus: where they live, else one of the place's nuclei where
 // they hold a role. canOpenDetails: whether personDetails answers for them; never for an ABM or ABM-Assistant.
 export type PlacePersonAnswer = Pick<NucleusPerson, 'roles' | 'isResident' | 'ageCategory' | 'devotionalHost' | 'cautionWarning' | 'participates' | 'facilitates'> & {
-  individual: PersonName & { inSrp: boolean; placeSync: PersonRow['placeSync']; household: { size: number } | null };
+  individual: PersonName & { inSrp: boolean; placeSync: PersonRow['placeSync']; household: { id?: string; size: number; contact?: PersonName | null } | null };
   nucleus: { name: string } | null; isRegistered: boolean | null; canOpenDetails: boolean | null;
 };
 export type PlacePerson = Pick<PersonRow, 'id' | 'name' | 'familyFirst' | 'inSrp' | 'placeSync' | 'roles' | 'isResident' | 'ageCategory' | 'devotionalHost' | 'cautionWarning' | 'participates' | 'facilitates' | 'hidden'>
-  & { nucleus: string | null; householdSize: number; canOpen: boolean };
+  // household: their family, for the family picker (#538): moving them out of it asks first.
+  & { nucleus: string | null; householdSize: number; canOpen: boolean; household: { id: string; title: string } | null };
 
 export function personRow(p: PlacePersonAnswer): PlacePerson {
   const ind = p.individual;
@@ -84,19 +85,21 @@ export function personRow(p: PlacePersonAnswer): PlacePerson {
     roles: p.roles, isResident: p.isResident, ageCategory: p.ageCategory, devotionalHost: p.devotionalHost, cautionWarning: p.cautionWarning,
     participates: p.participates, facilitates: p.facilitates, hidden: false,
     nucleus: p.nucleus?.name ?? null, householdSize: ind.household?.size ?? 0, canOpen: p.canOpenDetails === true,
+    household: ind.household?.id ? { id: ind.household.id, title: familyTitle({ size: ind.household.size, contact: ind.household.contact ?? null, members: [] }) } : null,
   };
 }
 
 // openableMemberIds: the members personDetails answers for, by the same rule as canOpenDetails (their #545).
-export type PlaceFamilyAnswer = { id: string; contact: HouseholdMember | null; members: HouseholdMember[]; size: number; address: string | null; nucleus: { name: string } | null; openableMemberIds: string[] };
+export type PlaceFamilyAnswer = { id: string; contact: HouseholdMember | null; members: HouseholdMember[]; size: number; address: string | null; nucleus: { name: string } | null; openableMemberIds: string[]; canChange?: boolean | null };
+// canChange: whether this caller may change the family here (#538): all its members in no nucleus, and allowed.
 export type PlaceFamily = {
-  id: string; title: string; address: string | null; size: number; hidden: number; nucleus: string | null;
+  id: string; title: string; address: string | null; size: number; hidden: number; nucleus: string | null; canChange: boolean;
   members: { id: string; name: string; inSrp: boolean; isContact: boolean; canOpen: boolean }[];
 };
 
 export function familyRow(h: PlaceFamilyAnswer): PlaceFamily {
   return {
-    id: h.id, title: familyTitle(h), address: h.address?.trim() || null, size: h.size, hidden: h.size - h.members.length, nucleus: h.nucleus?.name ?? null,
+    id: h.id, title: familyTitle(h), address: h.address?.trim() || null, size: h.size, hidden: h.size - h.members.length, nucleus: h.nucleus?.name ?? null, canChange: h.canChange === true,
     members: h.members.map(m => ({ id: m.id, name: individualDisplayName(m), inSrp: m.inSrp, isContact: m.id === h.contact?.id, canOpen: h.openableMemberIds.includes(m.id) })),
   };
 }

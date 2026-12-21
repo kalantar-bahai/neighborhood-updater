@@ -101,3 +101,12 @@ export function ListControls({ sorts, sort, onSort, label, placeholder, onSearch
     </div>
   );
 }
+
+// What is typed, and what to ask for once the typing settles.
+export function useSettled(delay = 300): [string, (v: string) => void, string] {
+  const [text, setText] = useState('');
+  const [settled, setSettled] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return [text, v => { setText(v); clearTimeout(timer.current); timer.current = setTimeout(() => setSettled(v.trim()), delay); }, settled];
+}

@@ -52,12 +52,16 @@ describe('the rows', () => {
       devotionalHost: null, cautionWarning: null, participates: true, facilitates: false, nucleus: { name: 'Maple Court' }, isRegistered: null, canOpenDetails: null,
     };
     expect(personRow(p)).toMatchObject({ id: '1', name: 'Ana Example', familyFirst: 'Example, Ana', nucleus: 'Maple Court', householdSize: 3, canOpen: false });
-    expect(personRow({ ...p, nucleus: null, canOpenDetails: true, individual: { ...p.individual, household: null } })).toMatchObject({ nucleus: null, householdSize: 0, canOpen: true });
+    expect(personRow({ ...p, nucleus: null, canOpenDetails: true, individual: { ...p.individual, household: null } })).toMatchObject({ nucleus: null, householdSize: 0, canOpen: true, household: null });
+    // Their family, for the family picker (#538): moving them asks first.
+    const inFamily = { ...p, individual: { ...p.individual, household: { id: 'h1', size: 3, contact: name('9', 'Cy', 'Sample') } } };
+    expect(personRow(inFamily).household).toEqual({ id: 'h1', title: 'Sample household' });
   });
   it('a family: the contact marked, and how many the user can’t see', () => {
     const ana = { ...name('1', 'Ana', 'Example'), inSrp: true }, bo = { ...name('2', 'Bo', 'Example'), inSrp: false };
     const f: PlaceFamilyAnswer = { id: 'h1', contact: ana, members: [ana, bo], size: 4, address: ' ', nucleus: null, openableMemberIds: ['2'] };
-    expect(familyRow(f)).toEqual({ id: 'h1', title: 'Example household', address: null, size: 4, hidden: 2, nucleus: null, members: [
+    expect(familyRow({ ...f, canChange: true }).canChange).toBe(true);
+    expect(familyRow(f)).toEqual({ id: 'h1', title: 'Example household', address: null, size: 4, hidden: 2, nucleus: null, canChange: false, members: [
       { id: '1', name: 'Ana Example', inSrp: true, isContact: true, canOpen: false }, { id: '2', name: 'Bo Example', inSrp: false, isContact: false, canOpen: true }] });
   });
   it('an activity: its line, and its nucleus or that it has none', () => {
