@@ -18,6 +18,14 @@ describe('parseActivityChange', () => {
     expect(error({ nucleus: 'Maple Court', action: 'delete' })).toBe('Unknown action');
   });
 
+  test('or a place, never both (#538); a cluster’s create names its locality', () => {
+    expect(ok({ place: 'l1', action: 'dismiss', changeId: 'c1' })).toEqual({ place: 'l1', action: 'dismiss', changeId: 'c1' });
+    expect(error({ nucleus: 'Maple Court', place: 'l1', action: 'dismiss', changeId: 'c1' })).toBe('Missing nucleus');
+    const create = { action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: [], participants: [] };
+    expect(ok({ place: 'c1', locality: 'l2', ...create })).toMatchObject({ place: 'c1', locality: 'l2', action: 'create' });
+    expect(ok({ place: 'l1', locality: 'l2', action: 'dismiss', changeId: 'c1' })).toEqual({ place: 'l1', action: 'dismiss', changeId: 'c1' });
+  });
+
   test('add and remove: an activity, a person and a role', () => {
     expect(ok({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' }))
       .toEqual({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' });

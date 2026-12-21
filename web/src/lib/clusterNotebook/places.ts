@@ -15,7 +15,7 @@ const PLACE = `
     id name type cluster { id name } groupOfClusters population populationSource households householdsSource
     roles { role heldAt { id } holders { roleId person { ${PERSON_NAME_SELECTION} inSrp } } }
     nuclei { id }
-    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson
+    localities { id name nucleiCount } narrative canEditFields canEditSpaces canAddPerson canEditActivities
     organization organizationSource contactEmail contactEmailSource contactPhone contactPhoneSource
     contactEmailSync { status code requestedAt } contactPhoneSync { status code requestedAt } canEditOrganization canEditContact
     assembly { ${ASSEMBLY} }

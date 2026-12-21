@@ -86,6 +86,20 @@ describe('activities/changes POST', () => {
     expect(cn.createActivity).toHaveBeenCalledWith({ activityType: 'cc', nucleusId: 'n-maple', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] });
   });
 
+  it('on a place page (#538): only for whoever may change its activities, and a create at its locality', async () => {
+    vi.mocked(cn.getPlace).mockResolvedValue({ canEditActivities: false } as never);
+    expect((await post({ place: 'l1', action: 'dismiss', changeId: 'c1' })).status).toBe(403);
+    expect(cn.dismissActivityChange).not.toHaveBeenCalled();
+    vi.mocked(cn.getPlace).mockResolvedValue({ canEditActivities: true } as never);
+    vi.mocked(cn.createActivity).mockResolvedValue(change as never);
+    const create = { action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] };
+    expect((await post({ place: 'c1', locality: 'l2', ...create })).status).toBe(200);
+    expect(cn.createActivity).toHaveBeenCalledWith({ activityType: 'cc', placeId: 'l2', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: ['i1'], participants: [] });
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+    vi.mocked(cn.getPlace).mockResolvedValue(null);
+    expect((await post({ place: 'gone', action: 'dismiss', changeId: 'c1' })).status).toBe(404);
+  });
+
   it('refuses a bad body before asking anyone', async () => {
     const res = await post({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'TEACHER' });
     expect(res.status).toBe(400);
