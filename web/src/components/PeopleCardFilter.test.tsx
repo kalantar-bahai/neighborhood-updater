@@ -19,8 +19,9 @@ describe('People card: the starting filter', () => {
     expect(src('./detail/PeopleSectionCard.tsx')).toContain('chosenFilter={chosenFilter} onChooseFilter={onChooseFilter}');
   });
   test("the user's choice holds on this nucleus and type, with children on or off; another nucleus starts again", () => {
-    expect(card).toContain('const typeKey = `${nucleus}|${isHome}`;');
-    expect(card).toContain("const filter = chosen?.key === typeKey ? chosen.value : start?.key === startKey ? start.value : isHome ? 'resident' : 'member';");
+    expect(card).toContain("const typeKey = nuc ? `${nucleus}|${isHome}` : '';");
+    // On a place's page (#542) the card keeps the choice itself: there is no type to start from.
+    expect(card).toContain("const filter = !nuc ? placeFilter : chosen?.key === typeKey ? chosen.value : start?.key === startKey ? start.value : isHome ? 'resident' : 'member';");
   });
   test('with children, Resident and Member count each row by its own nucleus', () => {
     expect(card).toContain('filterPeople(rows, activeFilter, search, age, includeChildren)');

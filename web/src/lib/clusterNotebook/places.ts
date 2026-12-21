@@ -8,6 +8,8 @@ import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, t
 import { request } from './request';
 import { ACTIVITY_COUNTS } from './nuclei';
 import { ACTIVITY_CHANGE, type ActivityChange } from './activities';
+import { NAMED_HOUSEHOLD_FIELDS } from './households';
+import { NUCLEUS_PERSON_SELECTION } from './people';
 import { PERSON_NAME_SELECTION } from './types';
 
 const ASSEMBLY = `canEdit members { individual { ${PERSON_NAME_SELECTION} inSrp } canOpenDetails offices { office title } sync { status code requestedAt } }`;
@@ -78,18 +80,17 @@ export async function getOpenablePlaces(): Promise<OpenablePlace[]> {
 
 // One page of a place's people, families or activities (their #536), with the total for what was asked. Null when there
 // is no place to open. Activities don't follow `registered`: it describes people.
-const MEMBER = `${PERSON_NAME_SELECTION} inSrp`;
 const LISTS = {
   people: {
     args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
     vars: '$registered: RegisteredFilter!, $search: String, $sort: PlacePeopleSort!, $filter: String, $ageCategory: AgeCategory, ',
-    rows: `people { individual { ${MEMBER} placeSync { status code birthdatePerson { ${PERSON_NAME_SELECTION} } } household { id size contact { ${PERSON_NAME_SELECTION} } } }
-      roles isResident ageCategory devotionalHost cautionWarning participates facilitates nucleus { name } isRegistered canOpenDetails }`,
+    // A nucleus's row (NucleusPerson), so the one People card shows both (#542).
+    rows: `people { ${NUCLEUS_PERSON_SELECTION} nucleus { name } isRegistered canOpenDetails }`,
   },
   families: {
     args: 'side: $side, registered: $registered, search: $search, sort: $sort, filter: $filter, ageCategory: $ageCategory, ',
     vars: '$registered: RegisteredFilter!, $search: String, $sort: PlaceFamilySort!, $filter: String, $ageCategory: AgeCategory, ',
-    rows: `families { id size address openableMemberIds canChange nucleus { name } contact { ${MEMBER} } members { ${MEMBER} } }`,
+    rows: `families { ${NAMED_HOUSEHOLD_FIELDS} canChange nucleus { name } }`,
   },
   activities: {
     args: 'side: $side, finished: $finished, activityType: $activityType, ', vars: '$finished: Boolean!, $activityType: String, ',
@@ -102,7 +103,8 @@ type ListAnswer = { total: number; people?: PlacePersonAnswer[]; families?: Plac
 
 export async function getPlaceList(p: ListParams): Promise<{ total: number; rows: (PlacePerson | PlaceFamily | PlaceActivity)[] } | null> {
   const { args, vars, rows } = LISTS[p.kind];
-  const shared = { id: p.id, side: p.side, offset: p.offset, limit: PAGE };
+  // cluster-notebook clamps limit to 1–100 (confirmed 2026-12-20): a count reads one row and its total.
+  const shared = { id: p.id, side: p.side, offset: p.offset, limit: p.countOnly ? 1 : PAGE };
   const data = await request<{ place: { list: ListAnswer } | null }>(
     `query PlaceList($id: String!, $side: PlaceSide!, ${vars}$offset: Int!, $limit: Int!) { place(id: $id) {
       list: ${p.kind}(${args}offset: $offset, limit: $limit) { total ${rows} }

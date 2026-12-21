@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { NucleusDetail, NucleusRow } from '@/types';
 import type { PermissionSet } from '@/lib/access';
-import PeopleCard from '../PeopleCard';
+import PeopleCard, { type ChosenFilter } from '../PeopleCard';
 import type { SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
 
@@ -18,10 +18,10 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
   onShowOwn: () => void;
   peopleRefresh: number;
   participationRefresh: number;
-  refreshRoleLists: ComponentProps<typeof PeopleCard>['onRolesChanged'];
+  refreshRoleLists: (roles: string[]) => void;
   handlePeopleChanged: ComponentProps<typeof PeopleCard>['onPeopleChanged'];
-  chosenFilter: ComponentProps<typeof PeopleCard>['chosenFilter'];
-  onChooseFilter: ComponentProps<typeof PeopleCard>['onChooseFilter'];
+  chosenFilter: ChosenFilter | null;
+  onChooseFilter: (c: ChosenFilter) => void;
 }) {
   return (
     <CollapsibleCard

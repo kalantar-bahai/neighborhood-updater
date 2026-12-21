@@ -12,10 +12,16 @@ import { leavingText } from '@/lib/leaving';
 import { individualDisplayName } from '@/lib/personName';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { fetchDetails } from './people/api';
+import { usePlaceList } from './usePlaceList';
+import { useSettled } from './place/PlaceList';
+import { SHOW_ALL, type PlaceShow } from '@/lib/nucleusUrl';
+import type { PlaceData } from '@/lib/place';
+import type { PlaceFamily } from '@/lib/placeLists';
 import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
 
 // The Families card's list: households (and people with no household), searchable by anyone in them.
-type PickerState = { entry: FamilyEntry; mode: 'add' | 'start' };
+// 'new' (a place's page, which lists no one-person entries): choose the contact, then who joins them.
+type PickerState = { entry: FamilyEntry; mode: 'add' | 'start' } | { mode: 'new'; contact: Candidate | null };
 type FamilyAction =
   | { action: 'create'; contactId: string; memberIds: string[] }
   | { action: 'add'; householdId: string; individualId: string; fromHouseholdId?: string }
@@ -24,6 +30,7 @@ type FamilyAction =
   | { action: 'retry'; householdId: string }
   | { action: 'take'; householdId: string };
 
+const NEW = '';
 const smallBtn = (disabled: boolean) => ({ minHeight: 44, padding: '4px 12px', borderRadius: 6, fontSize: 13, cursor: disabled ? 'default' : 'pointer', border: '1px solid #cbd5e0', background: 'white', color: disabled ? '#a0aec0' : '#2a4365' }) as const;
 
 // includeChildren: a parent page's "including" view (#189), each entry saying which nucleus it belongs to.
@@ -34,38 +41,61 @@ const refusedLeaving = (f: FamilyEntry) => (f.leaving ?? []).flatMap(l =>
 
 const sameProblem = (f: FamilyEntry, l: LeavingHousehold) => !!l.code && l.code === f.srpProblem;
 
-export default function FamiliesList({ nucleus, includeChildren = false, allPermissions, refreshKey, canEdit: canEditHere, onChanged, onCount }: { nucleus: string; includeChildren?: boolean; allPermissions?: Record<string, PermissionSet>; refreshKey: number; canEdit: boolean; onChanged: () => void; onCount?: (n: number) => void }) {
-  const [families, setFamilies] = useState<FamilyEntry[] | null>(null);
+// The same card on a locality's or cluster's page (#542): only where the families come from differs. A place's are
+// searched, sorted and paged by cluster-notebook; each says whether it may be changed here (canChange: all its members in
+// no nucleus), and Start a family takes two people in no nucleus, since a place lists no one-person entries.
+type Props = { refreshKey: number; onChanged: () => void }
+  & ({ nucleus: string; includeChildren?: boolean; allPermissions?: Record<string, PermissionSet>; canEdit: boolean; onCount?: (n: number) => void } | { place: PlaceData; show: PlaceShow });
+
+export default function FamiliesList(props: Props) {
+  const { refreshKey, onChanged } = props;
+  const nuc = 'nucleus' in props ? props : null;
+  const at = 'place' in props ? props : null;
+  const nucleus = nuc?.nucleus ?? '';
+  const { includeChildren = false, allPermissions, canEdit: canEditHere = false, onCount } = nuc ?? {};
+  const [nucleusFamilies, setFamilies] = useState<FamilyEntry[] | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [query, setQuery] = useState('');
+  const [query, setQuery, asked] = useSettled();
   const [sortBy, setSortBy] = useState<FamilySort>('name');
+  const [placeChanges, setPlaceChanges] = useState(0);
+  const placeFamilies = usePlaceList<PlaceFamily>('families', at?.place.id ?? null, at?.show ?? SHOW_ALL,
+    { filter: 'all', age: 'all', search: asked, sort: sortBy === 'address' ? 'ADDRESS' : 'NAME' }, refreshKey + placeChanges);
+  const families: FamilyEntry[] | null = nuc ? nucleusFamilies : placeFamilies.rows;
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set());
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
-  const [editing, setEditing] = useState<{ key: string; nucleus: string; details: PersonDetails } | null>(null);
+  const [editing, setEditing] = useState<{ key: string; nucleus: string | null; details: PersonDetails } | null>(null);
 
-  // The nucleus an entry belongs to: a child's on a parent page, else this one. Its changes are checked there.
-  const entryNucleus = (key: string) => families?.find(f => f.key === key)?.nucleus ?? nucleus;
-  const canEditEntry = (f: FamilyEntry) => (f.nucleus && f.nucleus !== nucleus && allPermissions
+  // The nucleus an entry belongs to: a child's on a parent page, else this one. Its changes are checked there. On a
+  // place's page none: cluster-notebook checks each person (#538).
+  const entryNucleus = (key: string): string | null => (nuc ? families?.find(f => f.key === key)?.nucleus ?? nucleus : null);
+  const canEditEntry = (f: FamilyEntry) => (!nuc ? (f as PlaceFamily).canChange === true : f.nucleus && f.nucleus !== nucleus && allPermissions
     ? itemPermissions(f.nucleus, allPermissions).canWrite : canEditHere);
 
   async function run(key: string, body: FamilyAction, personName?: string) {
     setSavingKey(key);
     setErrors(prev => ({ ...prev, [key]: '' }));
     try {
-      const res = await sendJson('/api/families', 'POST', { nucleus: entryNucleus(key), ...(personName ? { personName } : {}), ...body });
+      const res = await sendJson('/api/families', 'POST', { ...(nuc ? { nucleus: entryNucleus(key) } : { place: at!.place.id }), ...(personName ? { personName } : {}), ...body });
       await readJsonLenient(res, 'Could not save that change.');
       onChanged();
     } catch (e: unknown) {
       setErrors(prev => ({ ...prev, [key]: e instanceof Error ? e.message : String(e) }));
       onChanged();
     }
+    if (!nuc) { setSavingKey(null); setPlaceChanges(n => n + 1); }
     // The busy key stays set until the list re-reads (see the fetch effect), so buttons never act on stale data.
   }
 
   function pick(c: Candidate) {
     if (!picker || !families) return;
+    if (picker.mode === 'new') {
+      if (!picker.contact) { setPicker({ mode: 'new', contact: c }); return; }
+      setPicker(null);
+      run(NEW, { action: 'create', contactId: picker.contact.id, memberIds: [c.id] });
+      return;
+    }
     const { entry, mode } = picker;
     setPicker(null);
     if (mode === 'start') {
@@ -77,6 +107,7 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
   }
 
   useEffect(() => {
+    if (!nuc) return;
     let live = true;
     apiFetch(`/api/families?nucleus=${encodeURIComponent(nucleus)}${includeChildren ? '&includeChildren=1' : ''}`)
       .then(async res => {
@@ -85,12 +116,15 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
       })
       .catch((e: unknown) => { if (live) { setLoadError(e instanceof Error ? e.message : String(e)); setSavingKey(null); } });
     return () => { live = false; };
-  }, [nucleus, includeChildren, refreshKey, onCount]);
+  }, [nuc ? nucleus : null, includeChildren, refreshKey, onCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loadError) return <div style={{ fontSize: 13, color: '#c53030', marginTop: 12 }}>{loadError}</div>;
+  const listError = nuc ? loadError : placeFamilies.error;
+  if (listError && !families) return <div style={{ fontSize: 13, color: '#c53030', marginTop: 12 }}>{listError}</div>;
   if (!families) return <div style={{ fontSize: 13, color: '#718096', marginTop: 12 }}>Loading families…</div>;
 
-  const shown = sortFamilies(filterFamilies(families, query), sortBy);
+  // A place's come searched and sorted (#542).
+  const shown = nuc ? sortFamilies(filterFamilies(families, query), sortBy) : families;
+  const countLabel = nuc ? familiesCountLabel(shown.length, families.length) : familiesCountLabel(placeFamilies.matching, placeFamilies.total);
 
   return (
     <div style={{ marginTop: 16 }}>
@@ -100,12 +134,17 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
           {FAMILY_SORTS.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
         </select>
         <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name or address…" aria-label="Search names or addresses" style={{ flex: 1, minWidth: 120 }} />
+        {at?.place.canStartFamily && (
+          <button type="button" onClick={() => setPicker({ mode: 'new', contact: null })} style={{ ...smallBtn(false), background: '#3182ce', color: 'white', border: 'none' }}>Start a family</button>
+        )}
       </div>
+      {errors[NEW] && <div role="alert" style={{ color: '#c53030', fontSize: 13 }}>{errors[NEW]}</div>}
+      {listError && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{listError}</div>}
       {shown.length === 0 && query.trim() && (
         <div style={{ fontSize: 13, color: '#718096' }}>No matches.</div>
       )}
       {families.length === 0 && !query.trim() && (
-        <div style={{ fontSize: 13, color: '#718096' }}>No people in this nucleus yet.</div>
+        <div style={{ fontSize: 13, color: '#718096' }}>{nuc ? 'No people in this nucleus yet.' : 'None.'}</div>
       )}
       {/* Same height as the People card's list: about 10 rows, then it scrolls (owner, 2026-11-27). */}
       <div style={{ maxHeight: 360, overflowY: 'auto' }}>
@@ -219,14 +258,38 @@ export default function FamiliesList({ nucleus, includeChildren = false, allPerm
             </div>
           );
         })}
+        {/* A place's list comes a page at a time. */}
+        {placeFamilies.seeMore && (
+          <button type="button" disabled={placeFamilies.loadingMore} onClick={placeFamilies.seeMore}
+            style={{ fontSize: 14, color: '#2b6cb0', background: 'none', border: 'none', cursor: 'pointer', minHeight: 44, padding: '0 4px' }}>
+            {placeFamilies.loadingMore ? 'Loading…' : 'See more'}
+          </button>
+        )}
       </div>
       {/* Outside the scrolling list, like the People card's count. */}
       {families.length > 0 && (
         <div style={{ fontSize: 12, color: '#718096', borderTop: '1px solid #e2e8f0', paddingTop: 4, marginTop: 2 }}>
-          {familiesCountLabel(shown.length, families.length)}
+          {countLabel}
         </div>
       )}
-      {picker && (
+      {picker?.mode === 'new' && at && (
+        <FamilyPicker
+          note="Only people not yet in a family can be chosen."
+          title={picker.contact ? `Start a family with ${picker.contact.name}` : 'Start a family'}
+          place={{ placeId: at.place.id, keep: c => c.fromHouseholdId === null && c.id !== picker.contact?.id }}
+          onPick={pick}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker && picker.mode === 'add' && at && (
+        <FamilyPicker
+          title="Add someone"
+          place={{ placeId: at.place.id, keep: c => c.fromHouseholdId !== picker.entry.householdId }}
+          onPick={pick}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker && picker.mode !== 'new' && nuc && (
         <FamilyPicker
           note={picker.mode === 'start' ? 'Only people not yet in a family are listed.' : undefined}
           title={picker.mode === 'add' ? 'Add someone' : `Start a family with ${picker.entry.title}`}
