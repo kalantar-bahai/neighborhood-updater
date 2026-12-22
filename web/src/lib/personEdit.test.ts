@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { birthdateAgain } from './personEdit';
 import { HELD_TEXT } from './people';
 import {
-  CODE_FIELD, CONTACT_NAME_MAX, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, goAheadWithCreate, splitName, srpText, toForm, validateForm,
+  CODE_FIELD, CONTACT_NAME_MAX, sentRow, CONTACT_VALUE_MAX, SaveError, itemSyncNote, ageText, emptyContact, validateContacts, askToDiscard, diffForm, hostChoice, fieldSyncNote, hasChanges, isPending, saveAnswerError, saveFailureMessage, goAheadWithCreate, splitName, srpText, toForm, validateForm,
   type PersonFieldSync, type PersonForm, type PersonFormSource, type PersonItem,
 } from './personEdit';
 
@@ -243,6 +243,7 @@ describe('saveFailureMessage', () => {
     expect(CODE_FIELD.ADDRESS_REQUIRED).toBe('address');
     expect(CODE_FIELD.FIRST_NAME_REQUIRED).toBe('firstName');
     expect(CODE_FIELD.SEX_REQUIRED).toBe('sex');
+    expect(CODE_FIELD.BAD_PHONE).toBe('phones');
     expect(CODE_FIELD.FORBIDDEN).toBeUndefined();
   });
 });
@@ -262,6 +263,22 @@ describe('saveAnswerError', () => {
     expect(saveAnswerError(400, { error: 'Unknown field: nickname' })).toMatchObject({ kind: 'refused', message: 'Unknown field: nickname' });
     expect(saveAnswerError(403, { error: "You can't edit this person." })?.kind).toBe('refused');
     expect(saveAnswerError(502, { error: 'x', code: 'SOMETHING_NEW' })?.kind).toBe('refused');
+  });
+});
+
+describe('saveAnswerError index (#547)', () => {
+  it("keeps the refused phone's index", () => {
+    expect(saveAnswerError(400, { error: 'Only digits', code: 'BAD_PHONE', index: 2 })).toMatchObject({ kind: 'refused', code: 'BAD_PHONE', index: 2 });
+    expect(saveAnswerError(400, { error: 'x', code: 'BAD_PHONE' })?.index).toBeUndefined();
+  });
+});
+
+// The save sends phones trimmed, without blanks or repeats; the refusal's index is in that list.
+describe('sentRow (#547)', () => {
+  it('finds the row the person typed the sent value in', () => {
+    expect(sentRow(['919-555-0100', '555*0142'], 1)).toBe(1);
+    expect(sentRow(['', ' 919-555-0100 ', '919-555-0100', '  ', '555*0142'], 1)).toBe(4);
+    expect(sentRow(['919-555-0100'], 3)).toBe(-1);
   });
 });
 

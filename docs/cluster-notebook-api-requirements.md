@@ -1555,3 +1555,8 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 
 - On a cluster, `Place.outline` has the same shape as a locality's: `geometry` is a MultiPolygon of its counties' outer border, merged into one; `name` is the cluster's name; `source` is the import's. It is null until the owner runs the import.
 - A cluster's map draws only that border, never its localities' outlines. A locality's map keeps its town limits.
+
+## A phone SRP would refuse, confirmed with cluster-notebook 2026-12-21 (their #582, PR #589; issue #547)
+
+- A person save whose new or changed phone has a character other than a digit, hyphen, parentheses, space or "+" fails with `extensions: {code: "BAD_PHONE", field: "phones", index: n}`. `index` is the phone's place in the `phones` list as sent. Both updatePersonDetails and createPerson return it, and so does startMerge's `keeper` patch. Stored phones, including the other person's in a merge, are never checked.
+- The app shows "Only digits, spaces, - ( ) and + are allowed." under that phone and keeps what was typed. Its routes pass `index` on with `{ error, code }`.

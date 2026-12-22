@@ -330,7 +330,8 @@ export function fieldSyncNote(s: Pick<PersonFieldSync, 'status' | 'code'> | unde
 // offline: nothing was sent. unconfirmed: sent, but no answer came back (it may have been saved; sending the
 // same patch again is harmless, confirmed with cluster-notebook 2026-11-29). refused: the server said no.
 export class SaveError extends Error {
-  constructor(public kind: 'offline' | 'unconfirmed' | 'refused', message = '', public code?: string) {
+  // index: which item of a list was refused (BAD_PHONE: its place in the phones sent).
+  constructor(public kind: 'offline' | 'unconfirmed' | 'refused', message = '', public code?: string, public index?: number) {
     super(message);
   }
 }
@@ -360,15 +361,24 @@ export const CODE_FIELD: Partial<Record<string, keyof FormErrors>> = {
   CONTACT_NAME_TOO_LONG: 'contacts',
   CONTACT_VALUE_TOO_LONG: 'contacts',
   CONTACT_NOT_FOUND: 'contacts',
+  BAD_PHONE: 'phones',
 };
+
+// The row of the form a sent list's item came from: a save sends a list trimmed, without blanks or repeats
+// (cleanList). -1 when there is no such item.
+export function sentRow(list: string[], index: number): number {
+  const sent = cleanList(list);
+  const value = sent[index];
+  return value === undefined ? -1 : list.findIndex(v => v.trim() === value);
+}
 
 // What a save's answer means. A server failure without a code (a 5xx: a timeout or a lost connection on the
 // way to cluster-notebook) may come after the save went through, so it is unconfirmed, not refused.
-export function saveAnswerError(status: number, data: { details?: unknown; error?: string; code?: string } | null): SaveError | null {
+export function saveAnswerError(status: number, data: { details?: unknown; error?: string; code?: string; index?: number } | null): SaveError | null {
   const ok = status >= 200 && status < 300;
   if (ok && data?.details) return null;
   if (ok || (status >= 500 && !data?.code)) return new SaveError('unconfirmed');
-  return new SaveError('refused', data?.error ?? '', data?.code);
+  return new SaveError('refused', data?.error ?? '', data?.code, typeof data?.index === 'number' ? data.index : undefined);
 }
 
 // Whether there is anything to save, counting an emptied sex or age, or a bad estimated age: diffForm sends nothing for those, but
