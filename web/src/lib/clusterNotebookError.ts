@@ -227,6 +227,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   ARCHIVE_OPEN: { status: 409, message: null },
   MERGE_OPEN: { status: 409, message: null },
   PERSON_ARCHIVED: { status: 409, message: null },
+  // Confirmed with cluster-notebook 2026-12-21 (their #582, PR #589, for #547): a new or changed phone SRP would refuse.
+  // `index` (passed on) is its place in the phones that were sent.
+  BAD_PHONE: { status: 400, message: 'Only digits, spaces, - ( ) and + are allowed.' },
   PART_OF_MERGE: { status: 409, message: 'This change is part of a merge. Stop the merge under Merge people on the Admin page instead.' },
 };
 
@@ -251,7 +254,7 @@ export function clusterNotebookErrorResponse(
     const own = opts.messages?.[e.code] ?? mappedText;
     const text = own != null ? fill(own) : mapped ? e.upstreamMessage : message;
     return NextResponse.json(
-      { error: text, code: e.code },
+      { error: text, code: e.code, ...(typeof e.extensions.index === 'number' ? { index: e.extensions.index } : {}) },
       { status: mapped?.status ?? 502 },
     );
   }

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Links, Shown, telHref } from './Shown';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import {
-  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, birthdateAgain, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
+  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, birthdateAgain, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, sentRow, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
   type FieldNote, type FormErrors, type PersonField, type PersonForm,
 } from '@/lib/personEdit';
 import { individualDisplayName } from '@/lib/personName';
@@ -19,6 +19,7 @@ import { EntriesField } from './EntriesField';
 import { Note } from './FieldNote';
 import { CommentSegments } from './CommentSegments';
 import { btn } from './shared';
+import { ListField, rowInputId } from './ListField';
 import { ContactsField, contactInputId } from './ContactsField';
 import { CautionField } from './CautionField';
 import { ArchivedBanner } from './ArchiveField';
@@ -107,6 +108,10 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const [errors, setErrors] = useState<FormErrors>({});
   // Each contact row's problem, by index (validateContacts).
   const [contactErrors, setContactErrors] = useState<Record<number, string>>({});
+  // The phone row a save refused (BAD_PHONE, #547), so its words show under that row.
+  const [badPhone, setBadPhone] = useState<number | null>(null);
+  // The input a refused save brings into view, focused once Save has finished (inputs are disabled while saving).
+  const focusAfterSave = useRef<string | null>(null);
   const [failure, setFailure] = useState('');
   const [saving, setSaving] = useState(false);
   // "Saved." after a save, until the next change (#173).
@@ -221,10 +226,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
   const beyondName = Boolean(create) && (hasChanges(baseline, { ...form, firstName: baseline.firstName, familyName: baseline.familyName }, localToday()) || moving);
   const onEntered = create?.onEntered;
   useEffect(() => { onEntered?.({ any: dirty, beyondName }); }, [onEntered, dirty, beyondName]);
+  useEffect(() => {
+    if (saving || !focusAfterSave.current) return;
+    document.getElementById(focusAfterSave.current)?.focus();
+    focusAfterSave.current = null;
+  }, [saving]);
   const set = <K extends keyof PersonForm>(key: K, value: PersonForm[K]) => {
     setForm(f => ({ ...f, [key]: value }));
     if (key !== 'items') setErrors(e => ({ ...e, [key]: undefined }));
     if (key === 'contacts') setContactErrors({});
+    if (key === 'phones') setBadPhone(null);
     setJustSaved(false);
   };
 
@@ -325,6 +336,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     if (Object.keys(found).length > 0 || firstBadContact !== undefined) {
       setErrors(found);
       setContactErrors(badContacts);
+      setBadPhone(null);
       const first = ORDER.find(f => found[f] || (f === 'contacts' && firstBadContact !== undefined));
       if (first === 'contacts') document.getElementById(contactInputId(inputId('contacts'), firstBadContact))?.focus();
       else if (first) document.getElementById(inputId(first))?.focus();
@@ -333,6 +345,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     sending.current = true;
     setSaving(true);
     setFailure('');
+    setBadPhone(null);
     setJustSaved(false);
     try {
       const moveTo = moving ? hood.moveTo : null;
@@ -370,11 +383,16 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       if (err.kind === 'unconfirmed' && create) { createUnconfirmed.current = true; setRecheck(n => n + 1); }
       else if (err.kind === 'unconfirmed') unconfirmed.current = true;
       const field = err.kind === 'refused' && err.code ? CODE_FIELD[err.code] : undefined;
-      if (field) {
+      const phoneRow = err.code === 'BAD_PHONE' && err.index !== undefined ? sentRow(form.phones, err.index) : -1;
+      if (phoneRow >= 0) {
+        setBadPhone(phoneRow);
+        setErrors(x => ({ ...x, phones: saveFailureMessage(err) }));
+        focusAfterSave.current = rowInputId('phones', phoneRow);
+      } else if (field) {
         const shown = field === 'birthdate' ? AGE_FIELD[form.ageMode] : field;
         setErrors(x => ({ ...x, [shown]: saveFailureMessage(err, { create: Boolean(create) }) }));
         // Bring it into view: on a phone the field may be scrolled away from the Save bar.
-        setTimeout(() => document.getElementById(inputId(shown))?.focus(), 0);
+        focusAfterSave.current = inputId(shown);
       } else {
         setFailure(saveFailureMessage(err, { create: Boolean(create) }));
       }
@@ -386,19 +404,9 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
 
   const split = form.familyName.trim() ? null : splitName(form.firstName);
   const list = (key: 'phones' | 'emails', type: 'tel' | 'email', addLabel: string, removeLabel: string) => (
-    <>
-      {form[key].map((v, i) => (
-        <div key={i} style={{ display: 'flex', gap: 6 }}>
-          <input id={i === 0 ? inputId(key) : undefined} type={type} value={v} disabled={saving} autoComplete="off"
-            aria-label={`${key === 'phones' ? 'Phone' : 'Email'} ${i + 1}`} style={INPUT}
-            onChange={ev => set(key, form[key].map((x, j) => (j === i ? ev.target.value : x)))} />
-          <button type="button" disabled={saving} aria-label={`${removeLabel} ${i + 1}`} onClick={() => set(key, form[key].filter((_, j) => j !== i))}
-            style={{ ...btn('white', '#4a5568', '#cbd5e0'), minWidth: 40 }}>✕</button>
-        </div>
-      ))}
-      <button type="button" disabled={saving} onClick={() => set(key, [...form[key], ''])}
-        style={{ ...btn('white', '#3182ce', '#bee3f8'), alignSelf: 'flex-start' }}>{addLabel}</button>
-    </>
+    <ListField name={key} type={type} label={key === 'phones' ? 'Phone' : 'Email'} values={form[key]} disabled={saving}
+      addLabel={addLabel} removeLabel={removeLabel} inputStyle={INPUT} onChange={v => set(key, v)}
+      bad={key === 'phones' && badPhone !== null && errors.phones ? { row: badPhone, error: errors.phones } : null} />
   );
 
   return (
@@ -547,7 +555,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={LABEL}>Phones</div>
           {list('phones', 'tel', '+ Add phone', 'Remove phone')}
-          <Note id={noteId('phones')} error={errorFor('phones')} note={noteFor('phones')} />
+          <Note id={noteId('phones')} error={badPhone === null ? errorFor('phones') : undefined} note={noteFor('phones')} />
         </div>
         )}
 

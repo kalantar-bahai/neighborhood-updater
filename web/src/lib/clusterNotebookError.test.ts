@@ -104,6 +104,13 @@ describe('clusterNotebookErrorResponse', () => {
     expect(await res.json()).toEqual({ error, code });
   });
 
+  // #547 (cluster-notebook #582): which phone SRP would refuse, by its place in the list that was sent.
+  test('BAD_PHONE says what is allowed and passes on the phone\'s index', async () => {
+    const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('m', 'BAD_PHONE', 'u', { field: 'phones', index: 1 }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'Only digits, spaces, - ( ) and + are allowed.', code: 'BAD_PHONE', index: 1 });
+  });
+
   test('MOVE_REFUSED counts the people from extensions.people', async () => {
     const err = new ClusterNotebookCodedError('m', 'MOVE_REFUSED', 'u', { people: [{ id: 'p1', code: 'FORBIDDEN' }, { id: 'p2', code: 'OTHER_CLUSTER' }] });
     const res = clusterNotebookErrorResponse(err);
