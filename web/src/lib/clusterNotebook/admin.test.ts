@@ -272,8 +272,17 @@ describe('SRP read requests (#311, cluster-notebook #289)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpRead: one } }));
     expect(await requestSrpRead('North', 'Carrboro', 'ACTIVITIES')).toEqual(one);
     const { vars, q } = (() => { const b = JSON.parse(mockFetch.mock.calls[0][1].body as string); return { vars: b.variables, q: (b.query as string).replace(/\s+/g, ' ') }; })();
-    expect(vars).toEqual({ cluster: 'North', locality: 'Carrboro', what: 'ACTIVITIES' });
-    expect(q).toContain(`requestSrpRead(cluster: $cluster, locality: $locality, what: $what) { ${REQ} }`);
+    expect(vars).toEqual({ cluster: 'North', locality: 'Carrboro', what: 'ACTIVITIES', fullRosters: false });
+    expect(q).toContain('$fullRosters: Boolean!');
+    expect(q).toContain(`requestSrpRead(cluster: $cluster, locality: $locality, what: $what, fullRosters: $fullRosters) { ${REQ} }`);
+  });
+
+  // #551: administrators read "Everything" as a full read, so its rosters are all read; "Participants only" stays
+  // incremental (lists SRP changed since the last read).
+  test.each([['EVERYTHING', true], ['ROSTERS', false], ['NEIGHBOURHOODS', false]] as const)('requestSrpRead %s: fullRosters %s', async (what, full) => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpRead: one } }));
+    await requestSrpRead('North', 'Carrboro', what);
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables.fullRosters).toBe(full);
   });
 
   test('requestSrpCount asks for a count of one locality', async () => {
