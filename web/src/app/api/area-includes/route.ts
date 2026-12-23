@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { addAreaIncludes, ClusterNotebookCodedError, getAreaIncludes, removeAreaIncludes } from '@/lib/clusterNotebook';
+import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
+import { requireSignedIn, withPermission } from '@/lib/routeAuth';
+
+// What an Area includes, and what the caller may add (#550). cluster-notebook decides who may add what: candidates
+// are the nuclei the caller may add now, and both the Area and each nucleus must be editable by them.
+export async function GET(req: NextRequest) {
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
+  const name = req.nextUrl.searchParams.get('nucleus');
+  if (!name) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
+  return withPermission(name, 'read', async () => {
+    const area = await getAreaIncludes(name);
+    if (!area) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
+    return NextResponse.json({ includes: area.includes, candidates: area.candidates });
+  });
+}
+
+// The refusals that name a nucleus (extensions.nucleusId); "{name}" is filled with its name.
+const NAMED = {
+  AREA_IN_AREA: '{name} is an Area or holds one.',
+  NOT_IN_AREA_PLACE: "{name} isn't in this Area's locality.",
+  OTHER_CLUSTER: '{name} is in another cluster.',
+};
+const ids = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : []);
+
+// Add first, then remove: each is its own call (adding is all or none), and the answer is a fresh read.
+export async function POST(req: NextRequest) {
+  const signedOut = await requireSignedIn();
+  if (signedOut) return signedOut;
+  const body = await req.json().catch(() => ({})) as { nucleus?: unknown; add?: unknown; remove?: unknown };
+  const name = typeof body.nucleus === 'string' ? body.nucleus : '';
+  const add = ids(body.add), remove = ids(body.remove);
+  if (!name) return NextResponse.json({ error: 'Missing nucleus' }, { status: 400 });
+  if (add.length === 0 && remove.length === 0) return NextResponse.json({ error: 'Nothing to change' }, { status: 400 });
+  return withPermission(name, 'write', async () => {
+    const area = await getAreaIncludes(name);
+    if (!area) return NextResponse.json({ error: `Not found: ${name}` }, { status: 404 });
+    try {
+      if (add.length) await addAreaIncludes(area.id, add);
+      if (remove.length) await removeAreaIncludes(area.id, remove);
+    } catch (e: unknown) {
+      const id = e instanceof ClusterNotebookCodedError ? e.extensions.nucleusId : undefined;
+      const named = [...area.candidates, ...area.includes.nuclei].find(n => n.id === id)?.name;
+      return clusterNotebookErrorResponse(e, { name: named ?? 'One of them', messages: NAMED, forbidden: "You can't change what this Area includes." });
+    }
+    const next = await getAreaIncludes(name);
+    return NextResponse.json({ includes: next?.includes ?? area.includes, candidates: next?.candidates ?? [] });
+  }, { denied: "You can't change what this Area includes." });
+}

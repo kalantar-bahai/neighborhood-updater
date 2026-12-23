@@ -18,3 +18,13 @@ export function ownerName(owner: OwnerShown): string {
 export function ownerNucleus(owner: OwnerShown): string | null {
   return 'nucleus' in owner ? owner.nucleus : null;
 }
+
+// A new activity on an Area's page (#550; confirmed with cluster-notebook 2026-12-22): the drop-down's value is
+// "nucleus:<name>" (one it includes, created there as on its own page), "locality:<id>" (a cluster Area's locality,
+// created at that place) or '' (none). None on a locality Area is the Area itself, which cluster-notebook puts at its
+// locality; on a cluster Area it must be chosen (null: ask).
+export function areaChoiceBody(choice: string, area: { nucleus: string }, clusterArea: boolean): { nucleus: string } | { place: string } | null {
+  if (choice.startsWith('nucleus:')) return { nucleus: choice.slice('nucleus:'.length) };
+  if (choice.startsWith('locality:')) return { place: choice.slice('locality:'.length) };
+  return clusterArea ? null : { nucleus: area.nucleus };
+}

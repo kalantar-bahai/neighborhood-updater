@@ -14,7 +14,8 @@ export type CreatePreset = { cluster: string; locality?: string; localityId?: st
 // Confirmed with cluster-notebook 2026-11-27). A parent with no locality leaves the choice to the user.
 export function childPreset(rows: NucleusSummary[], parentName: string): CreatePreset | null {
   const parent = rows.find(r => r.nucleus === parentName);
-  if (!parent) return null;
+  // An Area includes nuclei; nothing may be its child (#550, PARENT_IS_AREA).
+  if (!parent || parent.nucleusType === 'Area') return null;
   const locality = (parent.locality || '').trim();
   const preset: CreatePreset = { cluster: parent.cluster, parent: parentName, parentId: parent.id };
   if (locality) {

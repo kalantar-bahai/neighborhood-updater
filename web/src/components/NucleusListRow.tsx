@@ -38,17 +38,20 @@ export function NameSrpDot({ r }: { r: NucleusSummary }) {
 // One nucleus in a list: name and SRP dot, stage badge, and "+ Add" (a child of this nucleus) where the user may create
 // one, the same as on a parent bar (owner, 2026-12-01). A tap opens the nucleus. The locality shows only where the row
 // isn't already under its locality's heading (search results).
-export default function NucleusListRow({ r, onSelect, addChild, showLocality = false }: {
+// where: the nucleus an Area's included one really sits in (#550, "A - N (in A)").
+export default function NucleusListRow({ r, onSelect, addChild, showLocality = false, where }: {
   r: NucleusSummary;
   onSelect: (name: string) => void;
   addChild?: AddChild;
   showLocality?: boolean;
+  where?: string | null;
 }) {
   return (
     <div className="picker-item" onClick={() => onSelect(r.nucleus)}>
       <div>
         <div className="name">
           <span>{r.nucleus}</span>
+          {where && <span style={{ color: '#718096', fontWeight: 400 }}>(in {where})</span>}
           <NameSrpDot r={r} />
           {addChild?.can(r.nucleus) && <AddHere where={r.nucleus} onClick={() => addChild.open(r.nucleus)} />}
         </div>

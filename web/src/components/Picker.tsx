@@ -79,7 +79,7 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
   function toggle(key: string) { openState.onOpenChange(key, !openState.open[key]); }
 
   // The nuclei at the top of a cluster or locality: each a row, or a bar over its children (any depth, see childTree,
-  // taken from the whole cluster so an Area's children come along wherever they are listed).
+  // taken from the whole cluster so a cluster-level parent's children come along wherever they are listed).
   type Top = { row: NucleusSummary; nodes: ChildNode[] };
   function renderTops(tops: Top[], keyPrefix: string) {
     return tops.map(t => t.nodes.length === 0
@@ -96,7 +96,7 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
 
   // Inside a cluster (owner, 2026-12-02, #246): first the nuclei with neither a locality nor a parent, straight under
   // the cluster heading; then the localities alphabetically. Every nucleus appears inside its parent; one with a
-  // locality whose parent has none (an Area) also appears at the top of its locality, with its children (homeTop).
+  // locality whose parent has none (one at the cluster) also appears at the top of its locality, with its children (homeTop).
   // The same nucleus can so show twice; open-state keys carry the cluster or locality prefix, so each place keeps its own.
   function renderLocalityGroups(clusterRows: NucleusSummary[], keyPrefix: string, clusterName: string) {
     const atCluster: Top[] = [];

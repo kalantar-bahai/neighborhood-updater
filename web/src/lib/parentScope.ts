@@ -41,8 +41,17 @@ export function scopeSwitchLabel(count: number): string | null {
   return count > 0 ? `Including ${neighbourhoods(count)}` : null;
 }
 
-export function totalsCaption(count: number): string {
+// area (#550): an Area's totals are over what it includes, and never count up to its locality or cluster.
+export function totalsCaption(count: number, area = false): string {
+  // count is the server's childCount: what it includes and the neighbourhoods under them.
+  if (area) return `Totals for ${count} neighbourhood${count === 1 ? '' : 's'} · not added to the locality or cluster`;
   return `Totals for this and ${neighbourhoods(count)} · read only`;
+}
+
+// Whether a page shows its group (#189): on the switch's "including" side, when it has child neighbourhoods. An Area's
+// page (#550) is always over what it includes: it has no switch, and holds nothing of its own.
+export function isIncluding(nucleusType: string, scope: Scope, childTotal: number): boolean {
+  return childTotal > 0 && (nucleusType === 'Area' || scope === 'including');
 }
 
 // After the name of an item that belongs to a child: " · Maple Annex". Nothing for the page's own items.
@@ -75,13 +84,12 @@ export function groupEstimate(key: EstimateFormKey, totals: EstimateFigures): st
 type EstimateFormKey = 'totalPop' | Exclude<keyof EstimateFigures, 'population' | 'households' | 'connectedPopulation' | 'connectedHouseholds'>;
 
 // The child count the Home list suggests, so a parent page opens in "including" without first loading its own lists:
-// Neighborhood descendants of a Neighborhood or an Area, walking through Neighborhoods only (the server's rule, which
-// then gives the real count).
+// Neighborhood descendants of a Neighborhood, walking through Neighborhoods only (the server's rule, which then gives
+// the real count). An Area includes nuclei instead (#550), which Home's rows don't show: the server counts them.
 export function likelyChildCount(rows: { nucleus: string; parentNucleus: string; nucleusType: string }[], name: string): number {
   const isHood = (r: { nucleusType: string }) => r.nucleusType === 'Neighborhood';
   const self = rows.find(r => r.nucleus === name);
-  // An Area (#199) groups Neighborhoods across localities: its page counts them as a Neighborhood parent's does.
-  if (!self || !(isHood(self) || self.nucleusType === 'Area')) return 0;
+  if (!self || !isHood(self)) return 0;
   let count = 0;
   const walk = (parent: string) => {
     for (const r of rows) if (r.parentNucleus === parent && isHood(r)) { count++; walk(r.nucleus); }

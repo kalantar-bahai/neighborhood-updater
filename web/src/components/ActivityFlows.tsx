@@ -12,7 +12,7 @@ import { formatDate } from '@/lib/people';
 import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
 import type { OwnerShown } from '@/lib/participation';
-import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
+import { areaChoiceBody, ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 // Sends one change; resolves to the words of a refusal, or null when it went through.
 export type Send = (body: ActivityChangeBody) => Promise<string | null>;
@@ -319,14 +319,21 @@ function PickPeople({ owner, people, setPeople, what, allowNew }: { allowNew: bo
 // "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 teachers → 3 participants
 // → 4 review, Save. It is created at the page's nucleus, or at a locality in no nucleus (#538): a cluster's page asks
 // which of its localities first. cluster-notebook sends it to SRP and it appears once SRP confirms it.
-export function CreateFlow({ owner, code, singular, send, onClose, allowNew, localities }: {
+// area (#550): an Area's page. Where it goes: one of the nuclei it includes; else, on a locality Area, its locality
+// (localityName); on a cluster Area one of its cluster's localities must be chosen.
+export type AreaPlaces = { nuclei: string[]; localityName: string | null; localities: { id: string; name: string }[] | null };
+export function CreateFlow({ owner, code, singular, send, onClose, allowNew, localities, area }: {
   owner: OwnerShown; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void; allowNew: boolean;
-  localities?: { id: string; name: string }[];
+  localities?: { id: string; name: string }[]; area?: AreaPlaces;
 }) {
+  const [areaChoice, setAreaChoice] = useState('');
+  const clusterArea = Boolean(area?.localities);
+  const areaBody = area && 'nucleus' in owner ? areaChoiceBody(areaChoice, owner, clusterArea) : null;
   const [step, setStep] = useState(1);
   const [localityId, setLocalityId] = useState(localities?.length === 1 ? localities[0].id : '');
   const locality = localities?.find(l => l.id === localityId);
-  const where = locality?.name ?? ownerName(owner);
+  const areaWhere = areaBody && ('nucleus' in areaBody ? (areaChoice ? areaBody.nucleus : area?.localityName) : area?.localities?.find(l => l.id === areaBody.place)?.name);
+  const where = locality?.name ?? areaWhere ?? ownerName(owner);
   const ownerQ = ownerParam(owner);
   const [start, setStart] = useState(localToday(new Date()));
   const [studyItems, setStudyItems] = useState<StudyItem[] | null>(null);
@@ -349,13 +356,14 @@ export function CreateFlow({ owner, code, singular, send, onClose, allowNew, loc
 
   async function save() {
     setSaving(true);
-    const refused = await send({ ...ownerBody(owner), ...(locality ? { locality: locality.id } : {}), action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
+    const refused = await send({ ...(areaBody ?? ownerBody(owner)), ...(locality ? { locality: locality.id } : {}), action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
     setSaving(false);
     if (refused) setError(refused); else onClose();
   }
 
   const nextStep = () => {
     if (step === 1 && localities && !locality) { setError('Choose the locality.'); return; }
+    if (step === 1 && area && !areaBody) { setError('Choose one of its nuclei or a locality.'); return; }
     if (step === 1 && !start) { setError('Enter the start date.'); return; }
     if (step === 1 && !chosen) { setError(`Choose a ${studies.toLowerCase()}.`); return; }
     setError('');
@@ -367,10 +375,19 @@ export function CreateFlow({ owner, code, singular, send, onClose, allowNew, loc
     : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
   return (
     <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}
-      dirty={step > 1 || start !== startedOn || (localities?.length !== 1 && localityId !== '') || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
+      dirty={step > 1 || start !== startedOn || (localities?.length !== 1 && localityId !== '') || areaChoice !== '' || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
       {step === 1 && (
         <>
-          {localities && localities.length > 1 ? (
+          {area ? (
+            <label style={FIELD}>
+              Where
+              <select value={areaChoice} onChange={e => setAreaChoice(e.target.value)} style={INPUT}>
+                <option value="">{area.localityName ?? 'Choose…'}</option>
+                <optgroup label="Nuclei">{area.nuclei.map(n => <option key={n} value={`nucleus:${n}`}>{n}</option>)}</optgroup>
+                {area.localities && <optgroup label="Localities">{area.localities.map(l => <option key={l.id} value={`locality:${l.id}`}>{l.name}</option>)}</optgroup>}
+              </select>
+            </label>
+          ) : localities && localities.length > 1 ? (
             <label style={FIELD}>
               Locality
               <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>

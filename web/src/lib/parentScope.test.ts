@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, breakdownRows, childTag, groupEstimate, likelyChildCount, shownFigure, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, isIncluding, childTag, groupEstimate, likelyChildCount, shownFigure, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -31,6 +31,20 @@ describe('scopeSwitchLabel', () => {
   it('counts the children', () => {
     expect(scopeSwitchLabel(1)).toBe('Including 1 child neighbourhood');
     expect(scopeSwitchLabel(3)).toBe('Including 3 child neighbourhoods');
+  });
+});
+
+// #550: an Area's page is always over what it includes; its totals never count up to the locality or cluster.
+describe('an Area page', () => {
+  it('is always "including" once it includes any, whatever the switch says', () => {
+    expect(isIncluding('Area', 'only', 3)).toBe(true);
+    expect(isIncluding('Area', 'including', 0)).toBe(false);
+    expect(isIncluding('Neighborhood', 'only', 3)).toBe(false);
+    expect(isIncluding('Neighborhood', 'including', 3)).toBe(true);
+  });
+  it('its totals say they are not added up', () => {
+    expect(totalsCaption(1, true)).toBe('Totals for 1 neighbourhood · not added to the locality or cluster');
+    expect(totalsCaption(3, true)).toBe('Totals for 3 neighbourhoods · not added to the locality or cluster');
   });
 });
 
@@ -102,12 +116,13 @@ describe('likelyChildCount (the first guess, before the server says)', () => {
     expect(likelyChildCount(rows, 'Maple Annex')).toBe(1);
     expect(likelyChildCount(rows, 'Cedar Walk')).toBe(0);
   });
-  it('a nucleus that is not a Neighborhood or an Area has none', () => {
+  it('a nucleus that is not a Neighborhood has none', () => {
     expect(likelyChildCount(rows, 'Example Network')).toBe(0);
   });
-  it("an Area counts its Neighborhood children, in any locality, and theirs (#199)", () => {
-    const withArea = [...rows, row('North Area', '', 'Area'), row('Cedar Walk', 'North Area'), row('Birch Row', 'North Area'), row('Birch Corner', 'Birch Row')];
-    expect(likelyChildCount(withArea, 'North Area')).toBe(3);
+  // #550: an Area includes nuclei (not on Home's rows); its page counts them from the server.
+  it('an Area has none from parent links', () => {
+    const withArea = [...rows, row('North Area', '', 'Area'), row('Cedar Walk', 'North Area')];
+    expect(likelyChildCount(withArea, 'North Area')).toBe(0);
   });
 });
 

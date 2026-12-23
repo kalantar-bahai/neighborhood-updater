@@ -330,10 +330,11 @@ export function editableRoles(p: PermissionSet, rows: PersonRow[]): string[] {
 }
 
 // Shown by the diagram and the Overview when the "(x)" counts cover Neighborhoods under this one (nucleiCounted
-// includes this nucleus itself).
-export function groupCountsNote(nucleiCounted: number | undefined): string | null {
+// includes this nucleus itself). area (#550): an Area's are over what it includes.
+export function groupCountsNote(nucleiCounted: number | undefined, area = false): string | null {
   const below = (nucleiCounted ?? 1) - 1;
   if (below < 1) return null;
+  if (area) return `Counts in parentheses are for the ${below} neighborhood${below === 1 ? '' : 's'} it includes.`;
   return `Counts in parentheses include the ${below} neighborhood${below === 1 ? '' : 's'} under this one.`;
 }
 

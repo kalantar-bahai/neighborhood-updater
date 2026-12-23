@@ -1561,3 +1561,12 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 
 - A person save whose new or changed phone has a character other than a digit, hyphen, parentheses, space or "+" fails with `extensions: {code: "BAD_PHONE", field: "phones", index: n}`. `index` is the phone's place in the `phones` list as sent. Both updatePersonDetails and createPerson return it, and so does startMerge's `keeper` patch. Stored phones, including the other person's in a merge, are never checked.
 - The app shows "Only digits, spaces, - ( ) and + are allowed." under that phone and keeps what was typed. Its routes pass `index` on with `{ error, code }`.
+
+## An Area includes nuclei, confirmed with cluster-notebook 2026-12-22 (their #595, PR #597; issue #550)
+
+- An Area *includes* nuclei; it never parents them. Each included nucleus keeps its own parent and counts up only through it.
+- `Nucleus.includes { nuclei { id name parentName locality } others }`: those the caller may read, by name; `others` counts the rest. `Nucleus.includeCandidates` (same fields): what the caller may add now; empty when they can't edit the Area. `Nucleus.includedIn` lists the Areas a nucleus is in.
+- `addAreaIncludes(areaId, nucleusIds)` is all or none; `removeAreaIncludes(areaId, nucleusIds)` ignores any not included. Refusals: NOT_FOUND, NOT_AN_AREA, FORBIDDEN; adding also AREA_IN_AREA, OTHER_CLUSTER, NOT_IN_AREA_PLACE, each with `extensions.nucleusId`.
+- `group(includeChildren: true)` on an Area covers the included Neighborhoods and their Neighborhood subtrees; `childCount` counts them. The app shows an Area's page always over them, with no switch, and says its totals aren't added to the locality or cluster.
+- Parent changes: PARENT_IS_AREA; updateNucleus also HAS_INCLUDES, AREA_IN_AREA, NOT_IN_AREA_PLACE, INCLUDED_IN_AREA. The app no longer offers an Area as a parent.
+- Adding on an Area's page: a person in a chosen included Neighborhood (moveTo), else at a locality Area's locality, or at the cluster for a cluster Area. An activity in a chosen included nucleus (nucleusId), else the Area's nucleusId (a locality Area: at its locality); a cluster Area needs one of its nuclei or a locality (AREA_NEEDS_PLACE). linkActivity to an Area: AREA_HOLDS_NO_ACTIVITIES.

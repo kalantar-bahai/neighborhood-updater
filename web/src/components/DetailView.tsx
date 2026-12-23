@@ -21,6 +21,9 @@ import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment, renameFragment, typeFragment, typeWithMembersFragment } from '@/lib/savePayloads';
 import ActivitiesCard from './detail/ActivitiesCard';
 import ChildNucleiCard from './detail/ChildNucleiCard';
+import IncludesCard from './detail/IncludesCard';
+import { useAreaIncludes } from './useAreaIncludes';
+import { areaAddPlaces } from '@/lib/areaIncludes';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
@@ -36,7 +39,7 @@ import OverviewCard from './detail/OverviewCard';
 import type { ChosenFilter } from './PeopleCard';
 import PeopleSectionCard from './detail/PeopleSectionCard';
 import ScopeSwitch from './detail/ScopeSwitch';
-import { breakdownRows, deviceStore, likelyChildCount, readScope, shownFigure, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
+import { breakdownRows, deviceStore, isIncluding, likelyChildCount, readScope, shownFigure, writeScope, type GroupTotals, type Scope } from '@/lib/parentScope';
 import { TotalsCaption } from './detail/TotalsBreakdown';
 import type { EstimateFigures } from '@/lib/clusterNotebook';
 type NucleusGroupActivities = GroupTotals['activities'];
@@ -138,7 +141,10 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [childTotal, setChildTotal] = useState(() => likelyChildCount(rows, detail.row.nucleus));
   const [scope, setScopeState] = useState<Scope>(() => readScope(deviceStore()));
   const [groupTotals, setGroupTotals] = useState<GroupTotals | null>(null);
-  const including = scope === 'including' && childTotal > 0;
+  // An Area (#550) includes nuclei instead of parenting them: its page is always over them, with no switch.
+  const isArea = row.nucleusType === 'Area';
+  const including = isIncluding(row.nucleusType, scope, childTotal);
+  const areaIncludes = useAreaIncludes(isArea ? row.nucleus : null);
   // Where this nucleus's own imported figures came from (#307, cluster-notebook #286). Each is gone once its figure is
   // edited here, since cluster-notebook then clears the source; population's is also off the group's totals.
   const populationNote = !including && form.totalPop === row.totalPop ? sourceNote(row.populationSource) : null;
@@ -169,7 +175,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   useEffect(() => { readCounts(countsSide); }, [readCounts, countsSide]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
-  const groupNote = groupCountsNote(named?.nucleiCounted);
+  const groupNote = groupCountsNote(named?.nucleiCounted, isArea);
   const groupNoteLine = groupNote && <p style={{ fontSize: 12, color: '#718096', margin: '4px 0 0' }}>{groupNote}</p>;
   const [showPromotersModal, setShowPromotersModal] = useState(false);
   // Which cards are open lives in AppClient, so an in-place reload (Refresh, Push, Location
@@ -271,19 +277,19 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     ['educationalFacilitators', 'Facilitating'], ['helpingOthers', 'Helping others'], ['accompanying', 'Accompanying'],
   ];
   const overviewNote = totalsPending || showTotals && (
-    <TotalsCaption count={childTotal} title="Overview: each neighbourhood" prompt={totalsPrompt === 'overview'}
+    <TotalsCaption area={isArea} count={childTotal} title="Overview: each neighbourhood" prompt={totalsPrompt === 'overview'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
       rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
   );
   const circleNote = totalsPending || showTotals && (
-    <TotalsCaption count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
+    <TotalsCaption area={isArea} count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
       rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
   );
   const ACTIVITY_COLUMNS = [['childrensClasses', "Children's classes"], ['juniorYouthGroups', 'Junior youth groups'], ['studyCircles', 'Study circles'], ['devotionalGathering', 'Devotional gatherings']] as const;
   const activityFigures = (t: Pick<NucleusGroupActivities, (typeof ACTIVITY_COLUMNS)[number][0]>) => Object.fromEntries(ACTIVITY_COLUMNS.map(([k]) => [k, t[k].number])) as Record<(typeof ACTIVITY_COLUMNS)[number][0], number | null>;
   const activitiesNote = totalsPending || showTotals && (
-    <TotalsCaption count={childTotal} title="Activities: each neighbourhood" prompt={totalsPrompt === 'activities'}
+    <TotalsCaption area={isArea} count={childTotal} title="Activities: each neighbourhood" prompt={totalsPrompt === 'activities'}
       columns={ACTIVITY_COLUMNS.map(([, label]) => `${label} (number)`)}
       rows={breakdownRows(groupTotals.activities.byNucleus.map(r => ({ nucleus: r.nucleus, figures: activityFigures(r) })), activityFigures(groupTotals.activities), ACTIVITY_COLUMNS.map(([k]) => k))} />
   );
@@ -514,6 +520,12 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     nucleusType: row.nucleusType,
   });
   const currentLocalityId = detail.locationOptions.find(l => l.name === form.locality)?.id ?? '';
+  // Add person on an Area's page (#550): one of its Neighborhoods, else its locality, or (a cluster Area) the cluster.
+  const areaLocality = detail.locationOptions.find(l => l.name === row.locality);
+  const areaAdd = isArea && areaIncludes.data ? {
+    cluster: row.cluster,
+    ...areaAddPlaces(areaIncludes.data.includes.nuclei, n => rows.find(r => r.nucleus === n)?.nucleusType, areaLocality ? { id: areaLocality.id, name: areaLocality.name } : null),
+  } : null;
   const locationSetting = row.locationType === 'SETTING'
     ? detail.locationOptions.flatMap(l => l.settings).find(st => st.name === row.locationName)
     : undefined;
@@ -602,7 +614,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
       </AppHeader>
 
       <div className="container">
-        <ScopeSwitch count={childTotal} scope={scope} onChange={setScope} />
+        {!isArea && <ScopeSwitch count={childTotal} scope={scope} onChange={setScope} />}
 
         <IdentityCard
           identityOpen={identityOpen} setIdentityOpen={setIdentityOpen} form={form} detail={detail}
@@ -623,7 +635,11 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         {/* Included nuclei: a card like the others, closed at first, listing the children the way the home page does
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
             count, so "· 0" says there are none yet. */}
-        {(childNodes.length > 0 || canAddChild) && (
+        {isArea ? (
+          <IncludesCard area={row.nucleus} canEdit={canWrite} data={areaIncludes.data} error={areaIncludes.error} rows={rows}
+            open={childrenOpen} setOpen={setChildrenOpen} onOpenNucleus={onOpenNucleus}
+            onSaved={next => { areaIncludes.set(next); handlePeopleChanged(); }} />
+        ) : (childNodes.length > 0 || canAddChild) && (
           <ChildNucleiCard
             childrenOpen={childrenOpen} setChildrenOpen={setChildrenOpen} childNodes={childNodes}
             canAddChild={canAddChild} detail={detail} addChild={addChild} onOpenNucleus={onOpenNucleus}
@@ -642,9 +658,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         <PeopleSectionCard key={including ? 'people-with-children' : 'people-own'}
           peopleOpen={peopleOpen} setPeopleOpen={setPeopleOpen} row={row} detail={detail}
           permissions={permissions} includeChildren={including} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
-          onShowOwn={() => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
+          onShowOwn={isArea ? undefined : () => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
-          chosenFilter={peopleFilter} onChooseFilter={setPeopleFilter}
+          chosenFilter={peopleFilter} onChooseFilter={setPeopleFilter} areaAdd={areaAdd}
         />
 
         <FamiliesCard key={including ? 'families-with-children' : 'families-own'}
