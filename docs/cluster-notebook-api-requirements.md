@@ -1411,8 +1411,9 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   focusNeighbourhoods (names) people untaggedPeople childrensClasses juniorYouthGroups studyCircles }`.
 - `requestSrpRead(cluster, locality, what)`: EVERYTHING, NEIGHBOURHOODS, NEIGHBOURHOODS_AND_PEOPLE, ACTIVITIES (with rosters),
   ROSTERS. New refusals: EARLIER_PART_NEVER_READ (ACTIVITIES needs neighbourhoods and people read before; ROSTERS needs
-  activities too) and HAND_MADE_PLACES. `fullRosters` is left out (false): rosters of activities SRP shows as modified
-  since the last roster read, or all of a type never read there. The schedule does a full one weekly.
+  activities too) and HAND_MADE_PLACES. `fullRosters` is false for every choice but EVERYTHING: rosters of activities SRP
+  shows as modified since the last roster read, or all of a type never read there. The schedule does a full one weekly.
+  EVERYTHING sends `fullRosters: true` (#551; confirmed with cluster-notebook 2026-12-22, signature unchanged): administrators read "Everything" as a full read.
 - `requestSrpCount(cluster, locality)`: writes nothing; any locality held. The result is that locality's `lastCount`.
 - `requestSrpLocalities(cluster)`: a read of the cluster itself. Brings in the localities SRP lists that aren't held, and
   updates what changed. Refusals: FORBIDDEN, READ_OPEN (one is open for that cluster; an open locality read doesn't

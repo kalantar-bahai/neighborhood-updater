@@ -373,11 +373,14 @@ export async function getSrpReadLocalities(cluster: string): Promise<SrpReadLoca
 }
 
 // Each takes the cluster by name (the one the card sits under); one the worker doesn't serve is CLUSTER_NOT_SERVED.
+// #551 (confirmed with cluster-notebook 2026-12-22): "Everything" is a full read, so it reads every roster (fullRosters). Every other choice, "Participants only"
+// too, reads only the rosters SRP changed since the last read.
 export async function requestSrpRead(cluster: string, locality: string, what: SrpReadWhat): Promise<SrpReadRequest> {
-  const query = `mutation RequestSrpRead($cluster: String!, $locality: String!, $what: SrpReadWhat!) {
-    requestSrpRead(cluster: $cluster, locality: $locality, what: $what) { ${SRP_READ_REQUEST} }
+  const query = `mutation RequestSrpRead($cluster: String!, $locality: String!, $what: SrpReadWhat!, $fullRosters: Boolean!) {
+    requestSrpRead(cluster: $cluster, locality: $locality, what: $what, fullRosters: $fullRosters) { ${SRP_READ_REQUEST} }
   }`;
-  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { cluster, locality, what })).requestSrpRead;
+  const fullRosters = what === 'EVERYTHING';
+  return (await request<{ requestSrpRead: SrpReadRequest }>(query, { cluster, locality, what, fullRosters })).requestSrpRead;
 }
 
 export async function requestSrpCount(cluster: string, locality: string): Promise<SrpReadRequest> {
