@@ -1,19 +1,31 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Included } from '@/lib/clusterNotebook';
 import { includeChanges, includeWhere, pickerRows } from '@/lib/areaIncludes';
-import { readJson, sendJson } from '@/lib/apiClient';
+import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import Modal from '../Modal';
 import { useVisibleArea } from '../useVisibleArea';
 import { btn } from '../people/shared';
 
-export type IncludesAnswer = { includes: { nuclei: Included[]; others: number }; candidates: Included[] };
+export type IncludesAnswer = { includes: { nuclei: Included[]; others: number } };
 
 // Change what an Area includes (#550): what it includes, ticked, and the nuclei this user may add (cluster-notebook
-// decides which). Save sends what was added, then what was removed.
-export default function IncludesPicker({ area, included, candidates, onSaved, onClose }: {
-  area: string; included: Included[]; candidates: Included[];
+// decides which), read when it opens. Save sends what was added, then what was removed. If that read fails, what it
+// includes can still be removed.
+export default function IncludesPicker({ area, included, onSaved, onClose }: {
+  area: string; included: Included[];
   onSaved: (next: IncludesAnswer) => void; onClose: () => void;
 }) {
+  const [found, setFound] = useState<{ candidates: Included[] | null; error: string }>({ candidates: null, error: '' });
+  useEffect(() => {
+    let live = true;
+    apiFetch(`/api/area-includes?nucleus=${encodeURIComponent(area)}&candidates=1`)
+      .then(res => readJson(res, "Couldn't load the nuclei you may add."))
+      .then((d: { candidates: Included[] }) => { if (live) setFound({ candidates: d.candidates, error: '' }); })
+      .catch((e: unknown) => { if (live) setFound({ candidates: [], error: e instanceof Error ? e.message : "Couldn't load the nuclei you may add." }); });
+    return () => { live = false; };
+  }, [area]);
+  const candidates = found.candidates ?? [];
+  const loading = found.candidates === null;
   const visible = useVisibleArea();
   const before = included.map(i => i.id);
   const [ticked, setTicked] = useState(() => new Set(before));
@@ -45,7 +57,7 @@ export default function IncludesPicker({ area, included, candidates, onSaved, on
           style={{ minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
       )}
       <div style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        {rows.length === 0 && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>None to choose.</div>}
+        {rows.length === 0 && !loading && !found.error && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>None to choose.</div>}
         {rows.map(r => {
           const where = includeWhere(r);
           return (
@@ -55,7 +67,9 @@ export default function IncludesPicker({ area, included, candidates, onSaved, on
             </label>
           );
         })}
+        {loading && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>Loading…</div>}
       </div>
+      {found.error && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{found.error}</div>}
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{error}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button type="button" disabled={saving} onClick={onClose} style={btn('white', '#4a5568', '#cbd5e0')}>Cancel</button>

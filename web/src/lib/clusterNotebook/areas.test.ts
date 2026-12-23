@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { addAreaIncludes, getAreaIncludes, removeAreaIncludes } from './areas';
+import { addAreaIncludes, getAreaIncludes, getIncludeCandidates, removeAreaIncludes } from './areas';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -18,12 +18,28 @@ const birch = { id: 'n1', name: 'Birch Row - N', parentName: 'Birch Row', locali
 
 // #550 (cluster-notebook #595): what an Area includes, what the caller may add, and changing it.
 describe('area includes', () => {
-  test('reads an Area by name: its id, includes and candidates', async () => {
-    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { id: 'a1', includes: { nuclei: [birch], others: 2 }, includeCandidates: [] } } }));
-    expect(await getAreaIncludes('North Side')).toEqual({ id: 'a1', includes: { nuclei: [birch], others: 2 }, candidates: [] });
+  test('reads an Area by name: its id and includes, without the candidates', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { id: 'a1', includes: { nuclei: [birch], others: 2 } } } }));
+    expect(await getAreaIncludes('North Side')).toEqual({ id: 'a1', includes: { nuclei: [birch], others: 2 } });
     const { query, variables } = body();
     expect(variables).toEqual({ name: 'North Side' });
-    expect(flat(query)).toContain('nucleus(name: $name) { id includes { nuclei { id name parentName locality } others } includeCandidates { id name parentName locality } }');
+    expect(flat(query)).toContain('nucleus(name: $name) { id includes { nuclei { id name parentName locality } others } }');
+    expect(query).not.toContain('includeCandidates');
+  });
+
+  // A failing candidate search must not hide what the Area includes, so it is its own request.
+  test('reads the candidates on their own', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { includeCandidates: [birch] } } }));
+    expect(await getIncludeCandidates('North Side')).toEqual([birch]);
+    const { query, variables } = body();
+    expect(variables).toEqual({ name: 'North Side' });
+    expect(flat(query)).toContain('nucleus(name: $name) { includeCandidates { id name parentName locality } }');
+    expect(query).not.toContain('includes {');
+  });
+
+  test('no candidates for an unknown name', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: null } }));
+    expect(await getIncludeCandidates('Nowhere')).toBeNull();
   });
 
   test('an unknown name is null', async () => {
