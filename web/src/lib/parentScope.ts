@@ -75,13 +75,12 @@ export function groupEstimate(key: EstimateFormKey, totals: EstimateFigures): st
 type EstimateFormKey = 'totalPop' | Exclude<keyof EstimateFigures, 'population' | 'households' | 'connectedPopulation' | 'connectedHouseholds'>;
 
 // The child count the Home list suggests, so a parent page opens in "including" without first loading its own lists:
-// Neighborhood descendants of a Neighborhood or an Area, walking through Neighborhoods only (the server's rule, which
-// then gives the real count).
+// Neighborhood descendants of a Neighborhood, walking through Neighborhoods only (the server's rule, which then gives
+// the real count). An Area includes nuclei instead (#550), which Home's rows don't show: the server counts them.
 export function likelyChildCount(rows: { nucleus: string; parentNucleus: string; nucleusType: string }[], name: string): number {
   const isHood = (r: { nucleusType: string }) => r.nucleusType === 'Neighborhood';
   const self = rows.find(r => r.nucleus === name);
-  // An Area (#199) groups Neighborhoods across localities: its page counts them as a Neighborhood parent's does.
-  if (!self || !(isHood(self) || self.nucleusType === 'Area')) return 0;
+  if (!self || !isHood(self)) return 0;
   let count = 0;
   const walk = (parent: string) => {
     for (const r of rows) if (r.parentNucleus === parent && isHood(r)) { count++; walk(r.nucleus); }

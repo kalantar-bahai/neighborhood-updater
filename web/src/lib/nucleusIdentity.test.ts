@@ -120,6 +120,11 @@ describe('parentOptions', () => {
     expect(parentOptions(rows, 'Child', 'C1', all)).toEqual(['Sibling', 'Top']);
     expect(parentOptions(rows, 'Grandchild', 'C1', all)).toEqual(['Child', 'Sibling', 'Top']);
   });
+  // #550: nothing may be a child of an Area (cluster-notebook refuses PARENT_IS_AREA).
+  it('never offers an Area', () => {
+    const withArea = [...rows, { nucleus: 'North Area', parentNucleus: '', cluster: 'C1', nucleusType: 'Area' }];
+    expect(parentOptions(withArea, 'Sibling', 'C1', all)).toEqual(['Child', 'Grandchild', 'Top']);
+  });
   it('survives a cycle already in the data', () => {
     const loop = [
       { nucleus: 'A', parentNucleus: 'B', cluster: 'C1' },
