@@ -638,7 +638,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
         {isArea ? (
           <IncludesCard area={row.nucleus} canEdit={canWrite} data={areaIncludes.data} error={areaIncludes.error} rows={rows}
             open={childrenOpen} setOpen={setChildrenOpen} onOpenNucleus={onOpenNucleus}
-            onSaved={next => { areaIncludes.set(next); handlePeopleChanged(); }} />
+            onSaved={next => { areaIncludes.set(next); handlePeopleChanged(); }} onRetry={areaIncludes.retry} />
         ) : (childNodes.length > 0 || canAddChild) && (
           <ChildNucleiCard
             childrenOpen={childrenOpen} setChildrenOpen={setChildrenOpen} childNodes={childNodes}

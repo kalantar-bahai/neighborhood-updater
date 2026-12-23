@@ -5,7 +5,7 @@ import type { NucleusSummary } from '@/types';
 const answer = { includes: { nuclei: [
   { id: 'n1', name: 'Alder - N', parentName: 'Alder', locality: 'Elmtown' },
   { id: 'n2', name: 'Birch - N', parentName: null, locality: 'Elmtown' },
-], others: 2 }, candidates: [{ id: 'n3', name: 'Cedar - N', parentName: 'Cedar', locality: 'Elmtown' }] };
+], others: 2 } };
 import IncludesCard from './IncludesCard';
 
 const row = (nucleus: string) => ({ nucleus, cluster: 'C', locality: 'Elmtown', nucleusType: 'Neighborhood' } as NucleusSummary);
@@ -24,5 +24,27 @@ describe('IncludesCard (#550)', () => {
   test('Change only for someone who may edit the Area', () => {
     expect(render(true)).toContain('>Change</button>');
     expect(render(false)).not.toContain('Change');
+  });
+  test('Change on an Area that includes nothing yet: what it may add is read when the picker opens', () => {
+    const html = renderToStaticMarkup(
+      <IncludesCard area="North Side" canEdit data={{ includes: { nuclei: [], others: 0 } }} error="" rows={[]} open={false} setOpen={() => {}}
+        onOpenNucleus={() => {}} onSaved={() => {}} />);
+    expect(html).toContain('Included nuclei · 0');
+    expect(html).toContain('>Change</button>');
+  });
+  test('a failed read shows on a closed card, with Try again, and no count', () => {
+    const html = renderToStaticMarkup(
+      <IncludesCard area="North Side" canEdit data={null} error="Couldn't load what it includes." rows={[]} open={false} setOpen={() => {}}
+        onOpenNucleus={() => {}} onSaved={() => {}} onRetry={() => {}} />);
+    expect(html).toContain('Couldn&#x27;t load what it includes.');
+    expect(html).toContain('>Try again</button>');
+    expect(html).not.toContain('Included nuclei · 0');
+    expect(html).not.toContain('Change');
+  });
+  test('while it loads, no count', () => {
+    const html = renderToStaticMarkup(
+      <IncludesCard area="North Side" canEdit data={null} error="" rows={[]} open={false} setOpen={() => {}} onOpenNucleus={() => {}} onSaved={() => {}} />);
+    expect(html).toContain('Included nuclei');
+    expect(html).not.toContain('Included nuclei · 0');
   });
 });

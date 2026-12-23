@@ -1566,6 +1566,7 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 
 - An Area *includes* nuclei; it never parents them. Each included nucleus keeps its own parent and counts up only through it.
 - `Nucleus.includes { nuclei { id name parentName locality } others }`: those the caller may read, by name; `others` counts the rest. `Nucleus.includeCandidates` (same fields): what the caller may add now; empty when they can't edit the Area. `Nucleus.includedIn` lists the Areas a nucleus is in.
+- The app reads `includes` and `includeCandidates` in separate requests (2026-12-23): the candidates only when the picker opens, so a failure there can't hide what the Area includes.
 - `addAreaIncludes(areaId, nucleusIds)` is all or none; `removeAreaIncludes(areaId, nucleusIds)` ignores any not included. Refusals: NOT_FOUND, NOT_AN_AREA, FORBIDDEN; adding also AREA_IN_AREA, OTHER_CLUSTER, NOT_IN_AREA_PLACE, each with `extensions.nucleusId`.
 - `group(includeChildren: true)` on an Area covers the included Neighborhoods and their Neighborhood subtrees; `childCount` counts them. The app shows an Area's page always over them, with no switch, and says its totals aren't added to the locality or cluster.
 - Parent changes: PARENT_IS_AREA; updateNucleus also HAS_INCLUDES, AREA_IN_AREA, NOT_IN_AREA_PLACE, INCLUDED_IN_AREA. The app no longer offers an Area as a parent.
