@@ -407,6 +407,18 @@ export async function requestSrpClusterRead(cluster: string, what: SrpReadWhat):
   return (await request<{ requestSrpClusterRead: SrpReadGroup }>(query, { cluster, what, fullRosters: what === 'EVERYTHING' })).requestSrpClusterRead;
 }
 
+// Confirmed with cluster-notebook 2026-12-23 (their #604, for #559): what requestSrpClusterRead would file, without
+// filing anything; it makes its selection from the same plan. firstReads: how many of asks are a locality's first read.
+// Administrators only.
+export interface SrpClusterReadPlan { asks: { locality: string; firstRead: boolean }[]; firstReads: number; skipped: SrpReadGroup['skipped'] }
+
+export async function getSrpClusterReadPlan(cluster: string, what: SrpReadWhat): Promise<SrpClusterReadPlan> {
+  const query = `query SrpClusterReadPlan($cluster: String!, $what: SrpReadWhat!) {
+    srpClusterReadPlan(cluster: $cluster, what: $what) { asks { locality firstRead } firstReads skipped { locality reason } }
+  }`;
+  return (await request<{ srpClusterReadPlan: SrpClusterReadPlan }>(query, { cluster, what })).srpClusterReadPlan;
+}
+
 // A cluster's newest cluster reads, newest first.
 export async function getSrpReadGroups(cluster: string, limit: number): Promise<SrpReadGroup[]> {
   const query = `query SrpReadGroups($cluster: String!, $limit: Int!) { srpReadGroups(cluster: $cluster, limit: $limit) { ${SRP_READ_GROUP} } }`;

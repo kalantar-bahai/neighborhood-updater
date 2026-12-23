@@ -37,6 +37,23 @@ describe('admin reads GET', () => {
   });
 });
 
+// #559: how many first reads a read of all localities includes, from cluster-notebook's plan (their #604).
+describe('admin reads GET ?plan=', () => {
+  const plan = (what: string) => reads.GET(get('admin/reads', `?cluster=North&plan=${what}`));
+  it("answers the plan's first reads, and reads nothing else", async () => {
+    vi.mocked(cn.getSrpClusterReadPlan).mockResolvedValue({ asks: [], firstReads: 3, skipped: [] } as never);
+    const res = await plan('NEIGHBOURHOODS');
+    expect(await res.json()).toEqual({ firstReads: 3 });
+    expect(cn.getSrpClusterReadPlan).toHaveBeenCalledWith('North', 'NEIGHBOURHOODS');
+    expect(cn.getLastReads).not.toHaveBeenCalled();
+  });
+  it('refuses a count or an unknown choice', async () => {
+    expect((await plan('COUNT')).status).toBe(400);
+    expect((await plan('BOGUS')).status).toBe(400);
+    expect(cn.getSrpClusterReadPlan).not.toHaveBeenCalled();
+  });
+});
+
 describe('admin reads POST (#311)', () => {
   // na #468: one locality or all of them, and what to read.
   it('asks for one locality, and what to read', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, byName, firstChoice, canAsk, groupRow, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText, skipLines } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, firstReadsText, groupRow, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText, skipLines } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -397,4 +397,12 @@ describe('a cluster read', () => {
     expect(skipLines([{ locality: 'Elm', reason: 'EARLIER_PART_NEVER_READ' }], 'ROSTERS')).toEqual(['Skipped, read neighborhoods, people and activities first: Elm.']);
     expect(skipLines([], 'EVERYTHING')).toEqual([]);
   });
+});
+
+// #559: before a read of all localities, how many of them it reads for the first time (cluster-notebook's plan).
+test('firstReadsText: nothing for none', () => {
+  expect(firstReadsText(3)).toBe('Includes 3 first reads.');
+  expect(firstReadsText(1)).toBe('Includes 1 first read.');
+  expect(firstReadsText(0)).toBeNull();
+  expect(firstReadsText(null)).toBeNull();
 });

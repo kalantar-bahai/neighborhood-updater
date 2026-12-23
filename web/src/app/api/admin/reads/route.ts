@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/adminAccess';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import {
-  abandonSrpRead, ClusterNotebookCodedError, getLastReads, getSrpReadGroups, getSrpReadLocalities, getSrpReadRequests, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, resumeSrpRead,
+  abandonSrpRead, ClusterNotebookCodedError, getLastReads, getSrpClusterReadPlan, getSrpReadGroups, getSrpReadLocalities, getSrpReadRequests, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, resumeSrpRead,
 } from '@/lib/clusterNotebook';
 import { allLocalities, canAsk, earlierPartText, READ_CHOICES, type ReadChoice, skipLines } from '@/lib/srpReads';
 
@@ -15,6 +15,13 @@ export async function GET(req: NextRequest) {
   try {
     const admin = await requireAdmin(cluster);
     if (admin instanceof NextResponse) return admin;
+    // ?plan=<what> (#559): how many first reads a read of all localities would include, from cluster-notebook's plan.
+    const planned = req.nextUrl.searchParams.get('plan');
+    if (planned !== null) {
+      const what = READ_CHOICES.find(c => c.key === planned && c.key !== 'COUNT')?.key;
+      if (!what || what === 'COUNT') return NextResponse.json({ error: 'Choose what to read.' }, { status: 400 });
+      return NextResponse.json({ firstReads: (await getSrpClusterReadPlan(cluster, what)).firstReads });
+    }
     const [reads, requests, localities, groups] = await Promise.all([
       getLastReads(), getSrpReadRequests(cluster, 10), getSrpReadLocalities(cluster), getSrpReadGroups(cluster, 5),
     ]);
