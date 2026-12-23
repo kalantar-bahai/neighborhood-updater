@@ -672,6 +672,8 @@ describe('groupCountsNote', () => {
   test('names how many neighborhoods below are included', () => {
     expect(groupCountsNote(2)).toBe('Counts in parentheses include the 1 neighborhood under this one.');
     expect(groupCountsNote(4)).toBe('Counts in parentheses include the 3 neighborhoods under this one.');
+    // #550: an Area's are over the neighborhoods it includes.
+    expect(groupCountsNote(3, true)).toBe('Counts in parentheses are for the 2 neighborhoods it includes.');
   });
 });
 

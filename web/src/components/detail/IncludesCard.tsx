@@ -29,6 +29,12 @@ export default function IncludesCard({ area, canEdit, data, error, rows, open, s
       </>}
       open={open} onToggle={() => setOpen(o => !o)} titleStyle={{ display: 'flex', alignItems: 'center' }}
       noBody={!error && nuclei.length === 0 && others === 0}
+      after={picking && data && (
+        // The picker opens from the title, so it sits outside the body, which a closed card doesn't draw.
+        <IncludesPicker area={area} included={nuclei} candidates={data.candidates}
+          onClose={() => setPicking(false)}
+          onSaved={next => { setPicking(false); onSaved(next); }} />
+      )}
     >
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{error}</div>}
       {nuclei.map(n => {
@@ -38,11 +44,6 @@ export default function IncludesCard({ area, canEdit, data, error, rows, open, s
           : <div key={n.id} className="nested-group" style={{ padding: '8px 12px' }}>{n.name}{includeWhere(n) && <span style={{ color: '#718096' }}> (in {includeWhere(n)})</span>}</div>;
       })}
       {others > 0 && <div style={{ fontSize: 13, color: '#718096', padding: '6px 12px' }}>+ {others} you can&apos;t see</div>}
-      {picking && data && (
-        <IncludesPicker area={area} included={nuclei} candidates={data.candidates}
-          onClose={() => setPicking(false)}
-          onSaved={next => { setPicking(false); onSaved(next); }} />
-      )}
     </CollapsibleCard>
   );
 }

@@ -43,8 +43,8 @@ describe('an Area page', () => {
     expect(isIncluding('Neighborhood', 'including', 3)).toBe(true);
   });
   it('its totals say they are not added up', () => {
-    expect(totalsCaption(1, true)).toBe('Totals for 1 included neighbourhood · not added to the locality or cluster');
-    expect(totalsCaption(3, true)).toBe('Totals for 3 included neighbourhoods · not added to the locality or cluster');
+    expect(totalsCaption(1, true)).toBe('Totals for 1 neighbourhood · not added to the locality or cluster');
+    expect(totalsCaption(3, true)).toBe('Totals for 3 neighbourhoods · not added to the locality or cluster');
   });
 });
 

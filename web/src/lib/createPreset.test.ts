@@ -8,6 +8,10 @@ const row = (id: string, nucleus: string, cluster: string, locality: string, loc
 const loc = (id: string, name: string): LocalityOption => ({ id, name, settings: [] });
 
 describe('childPreset', () => {
+  // #550: nothing may be a child of an Area, so no "+ Add" under one (cluster-notebook refuses PARENT_IS_AREA).
+  test('none under an Area', () => {
+    expect(childPreset([{ ...row('a-1', 'North Area', 'Orange', 'Carrboro'), nucleusType: 'Area' }], 'North Area')).toBeNull();
+  });
   const rows = [row('n-1', 'Elm Park', 'Orange', 'Carrboro'), row('n-2', 'Oak Net', 'Orange', '')];
   test("cluster, the parent's locality, and the parent with its id", () => {
     expect(childPreset(rows, 'Elm Park')).toEqual({ cluster: 'Orange', locality: 'Carrboro', parent: 'Elm Park', parentId: 'n-1' });

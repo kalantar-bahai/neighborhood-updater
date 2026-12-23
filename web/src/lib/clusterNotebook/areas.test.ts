@@ -39,6 +39,7 @@ describe('area includes', () => {
     await fn('a1', ['n1', 'n2']);
     const { query, variables } = body();
     expect(variables).toEqual({ areaId: 'a1', nucleusIds: ['n1', 'n2'] });
+    expect(flat(query)).toContain('($areaId: String!, $nucleusIds: [String!]!)');
     expect(flat(query)).toContain(`${field}(areaId: $areaId, nucleusIds: $nucleusIds) { id }`);
   });
 });

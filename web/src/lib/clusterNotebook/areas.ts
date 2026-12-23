@@ -23,7 +23,7 @@ export async function getAreaIncludes(name: string): Promise<AreaIncludes | null
 }
 
 async function change(field: 'addAreaIncludes' | 'removeAreaIncludes', areaId: string, nucleusIds: string[]): Promise<void> {
-  const query = `mutation ${field[0].toUpperCase()}${field.slice(1)}($areaId: ID!, $nucleusIds: [ID!]!) {
+  const query = `mutation ${field[0].toUpperCase()}${field.slice(1)}($areaId: String!, $nucleusIds: [String!]!) {
     ${field}(areaId: $areaId, nucleusIds: $nucleusIds) { id }
   }`;
   await request(query, { areaId, nucleusIds });

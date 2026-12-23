@@ -43,7 +43,8 @@ export function scopeSwitchLabel(count: number): string | null {
 
 // area (#550): an Area's totals are over what it includes, and never count up to its locality or cluster.
 export function totalsCaption(count: number, area = false): string {
-  if (area) return `Totals for ${count} included neighbourhood${count === 1 ? '' : 's'} · not added to the locality or cluster`;
+  // count is the server's childCount: what it includes and the neighbourhoods under them.
+  if (area) return `Totals for ${count} neighbourhood${count === 1 ? '' : 's'} · not added to the locality or cluster`;
   return `Totals for this and ${neighbourhoods(count)} · read only`;
 }
 

@@ -175,7 +175,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   useEffect(() => { readCounts(countsSide); }, [readCounts, countsSide]);
   // undefined shows no "(x)".
   const nc = (key: Exclude<keyof NamedCounts, 'nucleiCounted'>) => named?.[key];
-  const groupNote = groupCountsNote(named?.nucleiCounted);
+  const groupNote = groupCountsNote(named?.nucleiCounted, isArea);
   const groupNoteLine = groupNote && <p style={{ fontSize: 12, color: '#718096', margin: '4px 0 0' }}>{groupNote}</p>;
   const [showPromotersModal, setShowPromotersModal] = useState(false);
   // Which cards are open lives in AppClient, so an in-place reload (Refresh, Push, Location
