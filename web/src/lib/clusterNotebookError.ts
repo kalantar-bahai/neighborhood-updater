@@ -230,6 +230,16 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // Confirmed with cluster-notebook 2026-12-21 (their #582, PR #589, for #547): a new or changed phone SRP would refuse.
   // `index` (passed on) is its place in the phones that were sent.
   BAD_PHONE: { status: 400, message: 'Only digits, spaces, - ( ) and + are allowed.' },
+  // Confirmed with cluster-notebook 2026-12-22 (their #595, PR #597, for #550): an Area includes nuclei, never parents
+  // them. The Area includes route names the nucleus for the first three (extensions.nucleusId).
+  AREA_IN_AREA: { status: 409, message: "An Area can't include an Area, or a nucleus with an Area below it." },
+  NOT_IN_AREA_PLACE: { status: 409, message: "What an Area includes must be in its locality. Remove it there first." },
+  NOT_AN_AREA: { status: 409, message: "This nucleus isn't an Area any more. Reload." },
+  PARENT_IS_AREA: { status: 400, message: "An Area can't be a parent, and a nucleus with children can't become an Area." },
+  HAS_INCLUDES: { status: 409, message: 'It includes nuclei. Remove them first.' },
+  INCLUDED_IN_AREA: { status: 409, message: "It's in an Area at this locality. Remove it from that Area first." },
+  AREA_NEEDS_PLACE: { status: 400, message: 'Choose one of its nuclei or a locality.' },
+  AREA_HOLDS_NO_ACTIVITIES: { status: 400, message: 'Choose one of its nuclei.' },
   PART_OF_MERGE: { status: 409, message: 'This change is part of a merge. Stop the merge under Merge people on the Admin page instead.' },
 };
 

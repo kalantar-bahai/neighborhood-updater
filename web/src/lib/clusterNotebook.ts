@@ -14,6 +14,8 @@ export type { ItemTagToFix, LocalityRead, SrpReadRequest, SrpReadPart, SrpReadLo
 export { getSpaceKinds, getParticipationSpaces, getParticipationSpace, createParticipationSpace, updateParticipationSpace, createParticipationRecord, updateParticipationRecord, deleteParticipationRecord } from './clusterNotebook/participation';
 export type { SpaceMode, SpaceKind, ParticipationRecord, ParticipationSpace, SpaceDetail } from './clusterNotebook/participation';
 export { getAddressBook, getNucleusGroup, ESTIMATE_KEYS } from './clusterNotebook/group';
+export { getAreaIncludes, addAreaIncludes, removeAreaIncludes } from './clusterNotebook/areas';
+export type { Included, AreaIncludes } from './clusterNotebook/areas';
 export type { NucleusRef, GroupPerson, GroupHousehold, NucleusGroup, EstimateFigures, NucleusActivityTotals } from './clusterNotebook/group';
 export { addressAliases, mergeAddressNames, recordLocation, searchAddresses, unmergeAddressNames } from './clusterNotebook/addresses';
 export type { AddressAlias, AddressHit, AddressLocation, AddressNameKind } from './clusterNotebook/addresses';

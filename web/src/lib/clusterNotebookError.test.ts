@@ -97,6 +97,11 @@ describe('clusterNotebookErrorResponse', () => {
     ['CONTACT_NOT_FOUND', 409, 'A contact was removed meanwhile. Close and open again.'],
     ['CLERK_USER_EXISTS', 409, 'This email already has a login. Link that login to the person instead of sending an invitation.'],
     ['AREA_AT_CLUSTER', 400, 'An Area sits at the cluster, not in a locality.'],
+    ['PARENT_IS_AREA', 400, "An Area can't be a parent, and a nucleus with children can't become an Area."],
+    ['HAS_INCLUDES', 409, 'It includes nuclei. Remove them first.'],
+    ['INCLUDED_IN_AREA', 409, "It's in an Area at this locality. Remove it from that Area first."],
+    ['AREA_NEEDS_PLACE', 400, 'Choose one of its nuclei or a locality.'],
+    ['AREA_HOLDS_NO_ACTIVITIES', 400, 'Choose one of its nuclei.'],
     ['SOMETHING_NEW', 502, 'cluster-notebook GraphQL error: upstream: 3 groups in use'],
   ])('maps coded error %s to status %i with { error, code }', async (code, status, error) => {
     const res = clusterNotebookErrorResponse(new ClusterNotebookCodedError('cluster-notebook GraphQL error: upstream: 3 groups in use', code, 'upstream: 3 groups in use'));
