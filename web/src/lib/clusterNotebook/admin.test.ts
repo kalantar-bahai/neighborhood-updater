@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -264,7 +264,7 @@ describe('people possibly deleted in SRP (#319, cluster-notebook #310)', () => {
 });
 
 describe('SRP read requests (#311, cluster-notebook #289)', () => {
-  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
+  const REQ = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped } groupId holdsAllReads';
   const one = { id: 'r1', cluster: 'North', locality: 'Carrboro', status: 'pending' };
 
   // na #468 (cluster-notebook #499): what to read, a count that writes nothing, and the localities held.
@@ -283,6 +283,27 @@ describe('SRP read requests (#311, cluster-notebook #289)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpRead: one } }));
     await requestSrpRead('North', 'Carrboro', what);
     expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables.fullRosters).toBe(full);
+  });
+
+  // #554 (cluster-notebook #596/#601): one read of every locality of a cluster, as a group.
+  const GROUP = `id requestedAt requestedBy what fullRosters requests { ${REQ} } skipped { locality reason } counts { pending running paused failed done abandoned } done`;
+  const group = { id: 'g1', requests: [one], skipped: [], done: false };
+  test.each([['EVERYTHING', true], ['ACTIVITIES', false]] as const)('requestSrpClusterRead %s asks for the cluster, fullRosters %s', async (what, full) => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { requestSrpClusterRead: group } }));
+    expect(await requestSrpClusterRead('North', what)).toEqual(group);
+    const b = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(b.variables).toEqual({ cluster: 'North', what, fullRosters: full });
+    const q = (b.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('($cluster: String!, $what: SrpReadWhat!, $fullRosters: Boolean!)');
+    expect(q).toContain(`requestSrpClusterRead(cluster: $cluster, what: $what, fullRosters: $fullRosters) { ${GROUP} }`);
+  });
+
+  test('getSrpReadGroups reads the newest groups of a cluster', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { srpReadGroups: [group] } }));
+    expect(await getSrpReadGroups('North', 5)).toEqual([group]);
+    const b = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(b.variables).toEqual({ cluster: 'North', limit: 5 });
+    expect((b.query as string).replace(/\s+/g, ' ')).toContain(`srpReadGroups(cluster: $cluster, limit: $limit) { ${GROUP} }`);
   });
 
   test('requestSrpCount asks for a count of one locality', async () => {

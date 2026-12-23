@@ -1,7 +1,7 @@
 // The Admin page's "SRP reads" card (#264): per locality, when SRP was last read in full and its rosters, and any read
 // open now. A paused read blocks every read of its locality until it is resumed or abandoned, so it stands out. Since
 // #311 an Administrator can ask for a read, and resume or abandon a paused one, from the card.
-import type { ClusterRead, LocalityRead, SrpCount, SrpReadLocality, SrpReadRequest, SrpReadWhat } from './clusterNotebook/admin';
+import type { ClusterRead, LocalityRead, SrpCount, SrpReadGroup, SrpReadLocality, SrpReadRequest, SrpReadWhat, SrpSkipReason } from './clusterNotebook/admin';
 import { leftOutCount } from './srpLeftOut';
 
 // What can be asked for (#468, owner 2026-12-18): Everything first (the default); a count writes nothing, so it can be
@@ -22,8 +22,10 @@ export const firstChoice = (all: SrpReadLocality[]): string | undefined => {
 };
 export const canAsk = (l: SrpReadLocality, what: ReadChoice) => what === 'COUNT' || l.readable;
 
-// All localities, one after another, those never read too (owner 2026-12-18). Skipped, and said: those not open for
-// reading yet; those with hand-made neighborhoods, to be compared with SRP's first; and those with a request open.
+// All localities, those never read too (owner 2026-12-18). Skipped, and said: those not open for reading yet; those
+// with hand-made neighborhoods, to be compared with SRP's first; and those with a request open. Since #554 a read is one
+// cluster read, which cluster-notebook files and skips (skipLines says what it left out); this is the card's preview,
+// and a count still asks for these one by one.
 export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: string[]; handMade: string[]; open: string[]; notOpen: string[] } {
   const out = { ask: [] as string[], handMade: [] as string[], open: [] as string[], notOpen: [] as string[] };
   for (const l of byName(all)) {
@@ -54,11 +56,9 @@ export const WAITING_MINUTES = 30;
 const WAITING_HINT = 'The worker may be busy sending changes, or suspended.';
 
 // What a pending read is waiting behind. Confirmed with cluster-notebook 2026-12-05: one worker runs one read at a time,
-// across all localities and clusters, oldest first; a paused or failed read doesn't hold the others, except a pause for
-// "tagging stopped", which holds every read until it is resumed or abandoned.
-export type ReadBlocker = { kind: 'running' | 'tagging'; locality: string } | null;
-
-const isTaggingStopped = (reason: string | null) => !!reason?.trim().toLowerCase().startsWith('tagging stopped');
+// across all localities and clusters, oldest first; a paused or failed read doesn't hold the others, except a pause
+// that holds every read (holdsAllReads, cluster-notebook #601, 2026-12-23) until it is resumed or abandoned.
+export type ReadBlocker = { kind: 'running' | 'holding'; locality: string } | null;
 
 // A request's place in words: a read of the cluster itself has a label as its locality.
 const CLUSTER_READ = 'Cluster and localities';
@@ -69,13 +69,13 @@ export function readBlocker(reads: LocalityRead[], requests: SrpReadRequest[]): 
   const running = requests.find(r => r.status === 'running' || (r.status === 'pending' && r.sendingChangesSince));
   const runningAt = running ? placeOf(running) : reads.find(r => r.openStatus === 'running')?.locality;
   if (runningAt) return { kind: 'running', locality: runningAt };
-  const tagging = requests.find(r => r.status === 'paused' && isTaggingStopped(r.pausedReason))?.locality
-    ?? reads.find(r => r.openStatus === 'paused' && isTaggingStopped(r.pausedReason))?.locality;
-  return tagging ? { kind: 'tagging', locality: tagging } : null;
+  const holding = requests.find(r => r.status === 'paused' && r.holdsAllReads)?.locality
+    ?? reads.find(r => r.openStatus === 'paused' && r.holdsAllReads)?.locality;
+  return holding ? { kind: 'holding', locality: holding } : null;
 }
 
 const queuedText = (locality: string) => locality === CLUSTER_READ ? 'starts after the cluster and locality details are updated.' : `starts after the ${locality} read finishes.`;
-const taggingText = (locality: string) => `the ${locality} read is paused (tagging stopped) and must be resumed or abandoned first.`;
+const holdingText = (locality: string) => `the ${locality} read is paused and must be resumed or abandoned first.`;
 // The worker is sending queued changes before this read (#317), for how long so far.
 const sendingText = (since: string, now: Date) => {
   const waited = waitedText(since, now);
@@ -122,7 +122,7 @@ export function openRead(l: SrpReadLocality, reads: LocalityRead[]): LocalityRea
   };
   return {
     ...last, openStatus: open?.status ?? null, pausedReason: open?.pausedReason ?? null, openRequestId: open?.id ?? null,
-    openRequestedAt: open?.requestedAt ?? null, openStartedAt: open?.startedAt ?? null,
+    openRequestedAt: open?.requestedAt ?? null, openStartedAt: open?.startedAt ?? null, holdsAllReads: open?.holdsAllReads ?? false,
   };
 }
 
@@ -133,7 +133,7 @@ export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null,
   const base = { locality: r.locality };
   if (r.openStatus === 'paused') {
     const why = r.pausedReason?.trim() ? `: ${r.pausedReason.trim()}` : '';
-    const held = isTaggingStopped(r.pausedReason) ? 'No reads run, of any locality,' : 'No reads of this locality run';
+    const held = r.holdsAllReads ? 'No reads run, of any locality,' : 'No reads of this locality run';
     return { ...base, tone: 'paused', note: `A read is paused${why}. ${held} until it is resumed or abandoned.` };
   }
   if (r.openStatus === 'running') {
@@ -143,7 +143,7 @@ export function readRow(r: LocalityRead, now: Date, blocker: ReadBlocker = null,
   if (r.openStatus === 'pending' && blocker && blocker.locality !== r.locality) {
     return blocker.kind === 'running'
       ? { ...base, tone: 'ok', note: `A read is queued: it ${queuedText(blocker.locality)}` }
-      : { ...base, tone: 'warn', note: `A read is waiting: ${taggingText(blocker.locality)}` };
+      : { ...base, tone: 'warn', note: `A read is waiting: ${holdingText(blocker.locality)}` };
   }
   if (r.openStatus === 'pending') {
     const waited = r.openStartedAt ? null : waitedText(r.openRequestedAt, now);
@@ -226,14 +226,17 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
     const part = r.sendingChangesSince ? ' · sending queued changes first' : r.currentPart ? ` · ${r.currentPart.replaceAll('-', ' ')}` : '';
     return { ...row, detail: `${done} of ${r.parts.length} parts${part}`, progress: done / r.parts.length };
   }
-  if (r.status === 'paused') return { ...row, tone: 'paused', detail: r.pausedReason?.trim() || null };
+  if (r.status === 'paused') {
+    const detail = [r.pausedReason?.trim(), r.holdsAllReads && 'Holds every read.'].filter(Boolean).join(' · ');
+    return { ...row, tone: 'paused', detail: detail || null };
+  }
   if (r.status === 'failed') return { ...row, tone: 'warn', detail: r.error?.trim() || null };
   // The worker has taken this read up, so it is next whatever else is open.
   if (r.status === 'pending' && r.sendingChangesSince) return { ...row, status: 'Sending changes', detail: sendingText(r.sendingChangesSince, now) };
   if (r.status === 'pending' && blocker && blocker.locality !== placeOf(r)) {
     return blocker.kind === 'running'
       ? { ...row, status: 'Queued', detail: capital(queuedText(blocker.locality)) }
-      : { ...row, tone: 'warn', detail: capital(taggingText(blocker.locality)) };
+      : { ...row, tone: 'warn', detail: capital(holdingText(blocker.locality)) };
   }
   if (r.status === 'pending' && !r.startedAt) {
     const waited = waitedText(r.requestedAt, now);
@@ -241,4 +244,36 @@ export function requestRow(r: SrpReadRequest, now: Date, blocker: ReadBlocker = 
     return minutesSince(r.requestedAt, now) >= WAITING_MINUTES ? { ...row, status, detail: WAITING_HINT } : { ...row, status };
   }
   return row;
+}
+
+// A cluster read (#554, cluster-notebook #596/#601): one row for the group, over its localities' requests. Resume and
+// abandon stay on each locality's own row.
+const firstAt = (g: SrpReadGroup, status: string) => g.requests.find(r => r.status === status)?.locality;
+
+export function groupRow(g: SrpReadGroup, now: Date): RequestRow {
+  const total = g.requests.length;
+  const at = (['running', 'paused', 'failed'] as const).map(s => [s, firstAt(g, s)] as const).find(([, l]) => l);
+  const status = g.done ? 'Done' : g.counts.paused > 0 ? 'Paused' : g.counts.running > 0 ? 'Running' : 'Waiting';
+  const what = READ_CHOICES.find(c => c.key === g.what)?.label ?? 'Read';
+  return {
+    id: g.id, locality: 'All localities', what: g.fullRosters ? `${what}, with full rosters` : what, when: agoText(g.requestedAt, now),
+    by: g.requestedBy || null, status, detail: `${g.counts.done} of ${total} localities done${at ? ` · ${at[0]}: ${at[1]}` : ''}`,
+    tone: g.counts.paused > 0 ? 'paused' : g.counts.failed > 0 ? 'warn' : 'ok',
+    ...(g.done || total === 0 ? {} : { progress: g.counts.done / total }),
+    canResume: false, canAbandon: false, canCancel: false,
+  };
+}
+
+// What a cluster read left out, in the words the card uses before it is asked for: each reason once, with its
+// localities (those not open for reading as a count: there can be many).
+const SKIPPED: Record<SrpSkipReason, (what: ReadChoice) => string> = {
+  REQUEST_OPEN: () => 'already asked for', NOT_READABLE: () => 'not open for reading yet', HAND_MADE_PLACES: () => 'hand-made neighborhoods',
+  EARLIER_PART_NEVER_READ: what => earlierPartText(what).replace(/ first\.$/, ' first').replace(/^R/, 'r'),
+};
+export function skipLines(skipped: SrpReadGroup['skipped'], what: ReadChoice): string[] {
+  return (Object.keys(SKIPPED) as SrpSkipReason[]).flatMap(reason => {
+    const at = skipped.filter(s => s.reason === reason).map(s => s.locality);
+    if (at.length === 0) return [];
+    return [`Skipped, ${SKIPPED[reason](what)}: ${reason === 'NOT_READABLE' ? at.length : at.join(', ')}.`];
+  });
 }
