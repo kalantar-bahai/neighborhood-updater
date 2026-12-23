@@ -438,7 +438,11 @@ export default function AppClient() {
           key={selectedPage}
           owner={{ nucleus: selectedNucleus }}
           code={shownPage.code}
-          includeChildren={readScope(deviceStore()) === 'including'}
+          includeChildren={readScope(deviceStore()) === 'including' || detail.row.nucleusType === 'Area'}
+          area={detail.row.nucleusType === 'Area' ? {
+            localityName: detail.row.locality || null,
+            localities: detail.row.locality ? null : detail.locationOptions.map(l => ({ id: l.id, name: l.name })),
+          } : undefined}
           canWrite={permissions.canWrite}
           onBack={() => pageBack(selectedNucleus)}
           onOpen={id => openPage(selectedNucleus, `activity:${shownPage.code}:${id}`)}

@@ -7,7 +7,8 @@ import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { changeBanner } from '@/lib/activityEdit';
 import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
-import { CreateFlow } from './ActivityFlows';
+import { CreateFlow, type AreaPlaces } from './ActivityFlows';
+import { useAreaIncludes } from './useAreaIncludes';
 import AppHeader from './AppHeader';
 import { PlaceActivities } from './place/lists';
 import type { OwnerShown } from '@/lib/participation';
@@ -27,6 +28,8 @@ interface Props {
   canWrite: boolean;
   onBack: () => void;
   onOpen: (activityId: string) => void;
+  // An Area's page (#550): a new one goes into a nucleus it includes, else its locality, or a locality chosen.
+  area?: Omit<AreaPlaces, 'nuclei'>;
 }
 
 const BTN: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' };
@@ -41,7 +44,8 @@ type Data = { nuclei?: { id: string; name: string }[]; activities?: Activity[]; 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
 // each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood. On a place's page (#538)
 // the same screen, its activities a page at a time.
-export default function ActivityListView({ owner, place, code, includeChildren, canWrite: nucleusWrite, onBack, onOpen }: Props) {
+export default function ActivityListView({ owner, place, code, includeChildren, canWrite: nucleusWrite, onBack, onOpen, area }: Props) {
+  const areaIncludes = useAreaIncludes(area && 'nucleus' in owner ? owner.nucleus : null);
   const kind = activityTypeFromParam(code);
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -69,7 +73,7 @@ export default function ActivityListView({ owner, place, code, includeChildren, 
 
   if (creating && kind) {
     return (
-      <CreateFlow owner={owner} localities={place?.localities} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
+      <CreateFlow owner={owner} localities={place?.localities} area={area && { ...area, nuclei: (areaIncludes.data?.includes.nuclei ?? []).map(n => n.name) }} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
         send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
     );
   }
