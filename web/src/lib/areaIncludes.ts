@@ -1,4 +1,5 @@
 import type { Included } from './clusterNotebook';
+import { localityValue } from './addPerson';
 
 // Where an included nucleus really sits (#550, "A - N (in A)"): its parent, else its locality.
 export function includeWhere(i: Included): string | null {
@@ -19,4 +20,16 @@ export function pickerRows(included: Included[], candidates: Included[], query: 
 // What Save sends, from the ids included before and the ids ticked now.
 export function includeChanges(before: string[], ticked: Set<string>): { add: string[]; remove: string[] } {
   return { add: [...ticked].filter(id => !before.includes(id)), remove: before.filter(id => !ticked.has(id)) };
+}
+
+// Where Add person on an Area's page may put someone (#550; confirmed with cluster-notebook 2026-12-22): one of the
+// Neighborhoods it includes (a person lives in a Neighborhood), else, on a locality Area, its locality (chosen at
+// first); on a cluster Area, nowhere: they go at the cluster, kept out of SRP as today.
+export function areaAddPlaces(included: Included[], typeOf: (name: string) => string | undefined, locality: { id: string; name: string } | null): {
+  only: string[]; atLocalities: { id: string; name: string }[] | undefined; start: string | null; optional: boolean;
+} {
+  const only = included.filter(i => typeOf(i.name) === 'Neighborhood').map(i => i.name).sort((x, y) => x.localeCompare(y));
+  return locality
+    ? { only, atLocalities: [locality], start: localityValue(locality.id), optional: false }
+    : { only, atLocalities: undefined, start: null, optional: true };
 }

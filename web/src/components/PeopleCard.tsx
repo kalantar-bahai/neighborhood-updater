@@ -47,6 +47,8 @@ interface Shared {
   onPeopleChanged: () => void;
 }
 
+export type AreaAdd = { cluster: string; only: string[]; atLocalities: { id: string; name: string }[] | undefined; start: string | null; optional: boolean };
+
 interface NucleusProps {
   nucleus: string;
   // A parent page's "including" view (#189): child neighbourhoods' people too, each tagged with theirs. A child's
@@ -55,6 +57,9 @@ interface NucleusProps {
   includeChildren?: boolean;
   // Switches the page to "This neighbourhood only", where this nucleus's roles for anyone listed are changed.
   onShowOwn?: () => void;
+  // An Area's page (#550): + Add makes someone new in one of its Neighborhoods, else its locality (or the cluster),
+  // as a place page does; it holds no one itself.
+  areaAdd?: AreaAdd | null;
   isHome: boolean;
   permissions: PermissionSet;
   // Called with the roles that were written here (even after a partial failure), so the page can
@@ -78,7 +83,7 @@ export default function PeopleCard(props: Props) {
   const nuc = 'nucleus' in props ? props : null;
   const at = 'place' in props ? props : null;
   const nucleus = nuc?.nucleus ?? '';
-  const { includeChildren = false, onShowOwn, isHome = false, permissions = NONE, onRolesChanged = NO_ROLES } = nuc ?? {};
+  const { includeChildren = false, onShowOwn, isHome = false, permissions = NONE, onRolesChanged = NO_ROLES, areaAdd = null } = nuc ?? {};
   const [placeFilter, setPlaceFilter] = useState('all');
   const chosen = nuc ? nuc.chosenFilter : { key: '', value: placeFilter };
   const setChosen = nuc ? nuc.onChooseFilter : (c: ChosenFilter) => setPlaceFilter(c.value);
@@ -457,7 +462,13 @@ export default function PeopleCard(props: Props) {
           onMade={d => { setAdding(false); setReloads(n => n + 1); onPeopleChanged(); startEdit({ id: d.individual.id, name: individualDisplayName(d.individual), roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: null, unhideFirst: false, household: null }); }}
           onExisting={m => { setAdding(false); startEdit({ id: m.id, name: m.name, roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: m.nucleus ?? null, unhideFirst: false, household: null }); }} />
       )}
-      {adding && nuc && (
+      {adding && areaAdd && (
+        <AddPerson clusters={[areaAdd.cluster]} only={areaAdd.only} startNucleus={areaAdd.start} atLocalities={areaAdd.atLocalities}
+          placeOptional={areaAdd.optional} onClose={() => setAdding(false)}
+          onMade={d => { setAdding(false); setReloads(n => n + 1); onPeopleChanged(); startEdit({ id: d.individual.id, name: individualDisplayName(d.individual), roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: null, unhideFirst: false, household: null }); }}
+          onExisting={m => { setAdding(false); startEdit({ id: m.id, name: m.name, roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: m.nucleus ?? null, unhideFirst: false, household: null }); }} />
+      )}
+      {adding && nuc && !areaAdd && (
         <PersonSearch
           at={nucleus}
           hiddenIds={rows.filter(r => r.hidden).map(r => r.id)}

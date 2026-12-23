@@ -82,6 +82,8 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
     only?: string[] | null;
     // A locality's or cluster's page (#538): only these localities, one required, in no nucleus.
     atLocalities?: { id: string; name: string }[];
+    // A cluster Area's page (#550): `only` is offered, but none need be chosen (they then go at the cluster).
+    placeOptional?: boolean;
     // recheck: goes up when a create's answer was lost, so the list under the name is asked again.
     belowName?: (name: { firstName: string; familyName: string }, recheck: number) => React.ReactNode;
     // Called before onClose, so Add person can stay to ask how they're known (HowKnown).
@@ -325,7 +327,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
       const hoodMiss = needs.includes('neighborhood') ? miss.neighborhood ?? '' : '';
       setHoodError(hoodMiss);
       if (hoodMiss && Object.keys(found).length === 0) return;
-    } else if (only) {
+    } else if (only && !create?.placeOptional) {
       // A place is required (Q201): one of their neighborhoods.
       const miss = srpMissing(form, hood.value).neighborhood ?? '';
       setHoodError(miss);
@@ -548,7 +550,7 @@ export function PersonDetailsEditor({ nucleus, details, inSrp, householdSize, ad
           <NeighborhoodField name={individualDisplayName(saved.individual)} value={hood.value} current={current} here={nucleus} choices={Array.isArray(hoodChoices) ? hoodChoices : []} suggestion={shownSuggestion(suggestion, form.address)}
             alsoMoves={(saved.individual.household?.members ?? []).filter(m => m.id !== saved.individual.id).map(m => m.firstName ?? individualDisplayName(m))}
             oldRoles={oldRoles} keep={keepRoles} disabled={saving} onChoose={n => { setChosen(n); setHoodError(''); setJustSaved(false); }} onKeep={setKeepRoles}
-            required={needSrp || Boolean(only) || Boolean(needs?.includes('neighborhood'))} error={hoodError} localities={localities} />
+            required={needSrp || (Boolean(only) && !create?.placeOptional) || Boolean(needs?.includes('neighborhood'))} error={hoodError} localities={localities} />
         )}
 
         {viewing ? <Shown label="Phones">{form.phones.some(v => v.trim()) && <Links values={form.phones} kind="tel" />}</Shown> : (

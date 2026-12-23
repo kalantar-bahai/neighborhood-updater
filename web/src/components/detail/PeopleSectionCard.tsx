@@ -1,13 +1,13 @@
 import type { ComponentProps } from 'react';
 import type { NucleusDetail, NucleusRow } from '@/types';
 import type { PermissionSet } from '@/lib/access';
-import PeopleCard, { type ChosenFilter } from '../PeopleCard';
+import PeopleCard, { type AreaAdd, type ChosenFilter } from '../PeopleCard';
 import type { SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
 
 // People (2026-11-18): everyone connected to this nucleus -- role holders here, plus
 // residents on a home nucleus.
-export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, onOpenNucleus, onShowOwn, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged, chosenFilter, onChooseFilter }: {
+export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, detail, permissions, includeChildren, onOpenNucleus, onShowOwn, peopleRefresh, participationRefresh, refreshRoleLists, handlePeopleChanged, chosenFilter, onChooseFilter, areaAdd }: {
   peopleOpen: boolean;
   setPeopleOpen: SetOpen;
   row: NucleusRow;
@@ -22,6 +22,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
   handlePeopleChanged: ComponentProps<typeof PeopleCard>['onPeopleChanged'];
   chosenFilter: ChosenFilter | null;
   onChooseFilter: (c: ChosenFilter) => void;
+  areaAdd?: AreaAdd | null;
 }) {
   return (
     <CollapsibleCard
@@ -30,7 +31,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
       onToggle={() => setPeopleOpen(o => !o)}
     >
       <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged}
-        chosenFilter={chosenFilter} onChooseFilter={onChooseFilter} />
+        chosenFilter={chosenFilter} onChooseFilter={onChooseFilter} areaAdd={areaAdd} />
     </CollapsibleCard>
   );
 }

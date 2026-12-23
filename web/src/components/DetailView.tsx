@@ -22,6 +22,8 @@ import { activityFragment, fieldFragment, nucleusSaveBody, parentNucleusFragment
 import ActivitiesCard from './detail/ActivitiesCard';
 import ChildNucleiCard from './detail/ChildNucleiCard';
 import IncludesCard from './detail/IncludesCard';
+import { useAreaIncludes } from './useAreaIncludes';
+import { areaAddPlaces } from '@/lib/areaIncludes';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
 import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
@@ -142,6 +144,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   // An Area (#550) includes nuclei instead of parenting them: its page is always over them, with no switch.
   const isArea = row.nucleusType === 'Area';
   const including = isIncluding(row.nucleusType, scope, childTotal);
+  const areaIncludes = useAreaIncludes(isArea ? row.nucleus : null);
   // Where this nucleus's own imported figures came from (#307, cluster-notebook #286). Each is gone once its figure is
   // edited here, since cluster-notebook then clears the source; population's is also off the group's totals.
   const populationNote = !including && form.totalPop === row.totalPop ? sourceNote(row.populationSource) : null;
@@ -517,6 +520,12 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     nucleusType: row.nucleusType,
   });
   const currentLocalityId = detail.locationOptions.find(l => l.name === form.locality)?.id ?? '';
+  // Add person on an Area's page (#550): one of its Neighborhoods, else its locality, or (a cluster Area) the cluster.
+  const areaLocality = detail.locationOptions.find(l => l.name === row.locality);
+  const areaAdd = isArea && areaIncludes.data ? {
+    cluster: row.cluster,
+    ...areaAddPlaces(areaIncludes.data.includes.nuclei, n => rows.find(r => r.nucleus === n)?.nucleusType, areaLocality ? { id: areaLocality.id, name: areaLocality.name } : null),
+  } : null;
   const locationSetting = row.locationType === 'SETTING'
     ? detail.locationOptions.flatMap(l => l.settings).find(st => st.name === row.locationName)
     : undefined;
@@ -627,8 +636,9 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
             count, so "· 0" says there are none yet. */}
         {isArea ? (
-          <IncludesCard area={row.nucleus} canEdit={canWrite} rows={rows} open={childrenOpen} setOpen={setChildrenOpen}
-            onOpenNucleus={onOpenNucleus} onChanged={handlePeopleChanged} />
+          <IncludesCard area={row.nucleus} canEdit={canWrite} data={areaIncludes.data} error={areaIncludes.error} rows={rows}
+            open={childrenOpen} setOpen={setChildrenOpen} onOpenNucleus={onOpenNucleus}
+            onSaved={next => { areaIncludes.set(next); handlePeopleChanged(); }} />
         ) : (childNodes.length > 0 || canAddChild) && (
           <ChildNucleiCard
             childrenOpen={childrenOpen} setChildrenOpen={setChildrenOpen} childNodes={childNodes}
@@ -650,7 +660,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           permissions={permissions} includeChildren={including} onOpenNucleus={name => { if (!stay()) onOpenNucleus(name); }}
           onShowOwn={isArea ? undefined : () => { setScope('only'); window.scrollTo(0, 0); }} peopleRefresh={peopleRefresh} participationRefresh={participationRefresh}
           refreshRoleLists={refreshRoleLists} handlePeopleChanged={handlePeopleChanged}
-          chosenFilter={peopleFilter} onChooseFilter={setPeopleFilter}
+          chosenFilter={peopleFilter} onChooseFilter={setPeopleFilter} areaAdd={areaAdd}
         />
 
         <FamiliesCard key={including ? 'families-with-children' : 'families-own'}
