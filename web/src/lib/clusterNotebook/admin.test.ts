@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -296,6 +296,18 @@ describe('SRP read requests (#311, cluster-notebook #289)', () => {
     const q = (b.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('($cluster: String!, $what: SrpReadWhat!, $fullRosters: Boolean!)');
     expect(q).toContain(`requestSrpClusterRead(cluster: $cluster, what: $what, fullRosters: $fullRosters) { ${GROUP} }`);
+  });
+
+  // #559 (cluster-notebook #604): what a cluster read would file, without filing anything.
+  test('getSrpClusterReadPlan reads what a cluster read would do', async () => {
+    const plan = { asks: [{ locality: 'Carrboro', firstRead: true }], firstReads: 1, skipped: [] };
+    mockFetch.mockResolvedValue(jsonResponse({ data: { srpClusterReadPlan: plan } }));
+    expect(await getSrpClusterReadPlan('North', 'ACTIVITIES')).toEqual(plan);
+    const b = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(b.variables).toEqual({ cluster: 'North', what: 'ACTIVITIES' });
+    const q = (b.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('($cluster: String!, $what: SrpReadWhat!)');
+    expect(q).toContain('srpClusterReadPlan(cluster: $cluster, what: $what) { asks { locality firstRead } firstReads skipped { locality reason } }');
   });
 
   test('getSrpReadGroups reads the newest groups of a cluster', async () => {

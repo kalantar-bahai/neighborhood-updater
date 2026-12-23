@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadGroup, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, askText, byName, canAsk, firstChoice, groupRow, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, askText, byName, canAsk, firstChoice, firstReadsText, groupRow, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -50,6 +50,8 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   const [note, setNote] = useState('');
   // What a read of all localities left out, said under the note.
   const [skippedNote, setSkippedNote] = useState<string[]>([]);
+  // How many first reads a read of all localities includes (#559), for the plan it was read for.
+  const [plan, setPlan] = useState<{ key: string; firstReads: number } | null>(null);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
@@ -120,6 +122,19 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? firstChoice(localities);
   const one = options.find(l => l.locality === pick);
   const all = allLocalities(localities, what);
+  // All localities and a read: cluster-notebook's plan says how many are first reads. Read again when the open reads
+  // change, as they change what it would file. A failed read of it just shows no line.
+  const planKey = reads && !one && what !== 'COUNT'
+    ? [what, ...localities.map(l => l.openRequest?.id ?? ''), ...groups.map(g => `${g.id}:${g.done}`)].join('|') : null;
+  useEffect(() => {
+    if (!planKey) return;
+    let live = true;
+    void adminRead(`/api/admin/reads?cluster=${encodeURIComponent(cluster)}&plan=${what}`, '').then(({ data, error }) => {
+      if (live && !error && typeof data?.firstReads === 'number') setPlan({ key: planKey, firstReads: data.firstReads });
+    });
+    return () => { live = false; };
+  }, [planKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstReads = firstReadsText(planKey && plan?.key === planKey ? plan.firstReads : null);
   // Why the button is off, or what All leaves out.
   const oneRow = one?.openRequest ? rowOf(one) : null;
   const why = one
@@ -199,6 +214,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
           {/* Once asked, the note says it; the reasons come back with the next choice. */}
           {!note && why && <div style={MUTED}>{why}</div>}
           {!note && skipped.map(line => <div key={String(line)} style={MUTED}>{line}</div>)}
+          {!note && firstReads && <div style={MUTED}>{firstReads}</div>}
           <button type="button" disabled={busy !== '' || why !== null} style={{ ...ASK, opacity: busy !== '' || why !== null ? 0.5 : 1 }}
             onClick={() => void act(START, { action: 'request', what, ...(one ? { locality: one.locality } : { all: true }) })}>
             {busy === START ? 'Asking…' : askText(one ? one.locality : null, what)}

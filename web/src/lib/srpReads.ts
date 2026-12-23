@@ -277,3 +277,9 @@ export function skipLines(skipped: SrpReadGroup['skipped'], what: ReadChoice): s
     return [`Skipped, ${SKIPPED[reason](what)}: ${reason === 'NOT_READABLE' ? at.length : at.join(', ')}.`];
   });
 }
+
+// Before a read of all localities (#559): how many of them it reads for the first time, from cluster-notebook's plan
+// (their #604). Nothing for none, or while it isn't known.
+export function firstReadsText(n: number | null): string | null {
+  return n ? `Includes ${n} first read${n === 1 ? '' : 's'}.` : null;
+}
