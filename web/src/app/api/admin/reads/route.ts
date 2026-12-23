@@ -4,7 +4,7 @@ import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import {
   abandonSrpRead, ClusterNotebookCodedError, getLastReads, getSrpClusterReadPlan, getSrpReadGroups, getSrpReadLocalities, getSrpReadRequests, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, resumeSrpRead,
 } from '@/lib/clusterNotebook';
-import { allLocalities, canAsk, earlierPartText, READ_CHOICES, type ReadChoice, skipLines } from '@/lib/srpReads';
+import { canAsk, countAll, earlierPartText, READ_CHOICES, type ReadChoice, skipLines } from '@/lib/srpReads';
 
 const FORBIDDEN = 'Only an Administrator can ask for reads of SRP.';
 
@@ -15,12 +15,14 @@ export async function GET(req: NextRequest) {
   try {
     const admin = await requireAdmin(cluster);
     if (admin instanceof NextResponse) return admin;
-    // ?plan=<what> (#559): how many first reads a read of all localities would include, from cluster-notebook's plan.
+    // ?plan=<what> (#559, #561): what a read of all localities would do, from cluster-notebook's plan: how many first
+    // reads it includes, how many localities it asks for, and what it skips, in the card's words.
     const planned = req.nextUrl.searchParams.get('plan');
     if (planned !== null) {
       const what = READ_CHOICES.find(c => c.key === planned && c.key !== 'COUNT')?.key;
       if (!what || what === 'COUNT') return NextResponse.json({ error: 'Choose what to read.' }, { status: 400 });
-      return NextResponse.json({ firstReads: (await getSrpClusterReadPlan(cluster, what)).firstReads });
+      const plan = await getSrpClusterReadPlan(cluster, what);
+      return NextResponse.json({ firstReads: plan.firstReads, asks: plan.asks.length, skipped: skipLines(plan.skipped, what) });
     }
     const [reads, requests, localities, groups] = await Promise.all([
       getLastReads(), getSrpReadRequests(cluster, 10), getSrpReadLocalities(cluster), getSrpReadGroups(cluster, 5),
@@ -49,7 +51,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ asked: group.requests.map(r => r.locality), refused: [], skipped: skipLines(group.skipped, what) });
       }
       const localities = await getSrpReadLocalities(cluster);
-      if (body.all === true) return await askAll(cluster, allLocalities(localities, what).ask, what);
+      if (body.all === true) return await askAll(cluster, countAll(localities).ask, what);
       // Only a locality of the cluster this card is for.
       const chosen = localities.find(l => l.locality === body.locality);
       if (!chosen || !canAsk(chosen, what)) return NextResponse.json({ error: 'Choose a locality of this cluster.' }, { status: 400 });

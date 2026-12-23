@@ -22,16 +22,12 @@ export const firstChoice = (all: SrpReadLocality[]): string | undefined => {
 };
 export const canAsk = (l: SrpReadLocality, what: ReadChoice) => what === 'COUNT' || l.readable;
 
-// All localities, those never read too (owner 2026-12-18). Skipped, and said: those not open for reading yet; those
-// with hand-made neighborhoods, to be compared with SRP's first; and those with a request open. Since #554 a read is one
-// cluster read, which cluster-notebook files and skips (skipLines says what it left out); this is the card's preview,
-// and a count still asks for these one by one.
-export function allLocalities(all: SrpReadLocality[], what: ReadChoice): { ask: string[]; handMade: string[]; open: string[]; notOpen: string[] } {
-  const out = { ask: [] as string[], handMade: [] as string[], open: [] as string[], notOpen: [] as string[] };
-  for (const l of byName(all)) {
-    const to = !canAsk(l, what) ? out.notOpen : l.openRequest ? out.open : what !== 'COUNT' && l.handMadePlaces.length > 0 ? out.handMade : out.ask;
-    to.push(l.locality);
-  }
+// A count of all localities (#468): every locality held, but not those with a request open; a count writes nothing,
+// so it goes to any of them. Which localities a read of all of them skips is cluster-notebook's rule, in its plan
+// (srpClusterReadPlan, #561): skipLines words it.
+export function countAll(all: SrpReadLocality[]): { ask: string[]; open: string[] } {
+  const out = { ask: [] as string[], open: [] as string[] };
+  for (const l of byName(all)) (l.openRequest ? out.open : out.ask).push(l.locality);
   return out;
 }
 

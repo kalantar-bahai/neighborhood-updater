@@ -16,9 +16,12 @@ describe('the Locality menu', () => {
   test("one that can't be read: selectable, its button off, and why", () => {
     expect(card).toContain(': !canAsk(one, what) ? NOT_OPEN_TEXT');
   });
-  // Most are closed at first, so a number; the other skipped lines give names (coordinator 2026-12-18).
-  test('All says how many are not open for reading yet', () => {
-    expect(card).toContain('`Skipped, not open for reading yet: ${all.notOpen.length}.`');
+  // #561: what a read of all localities skips is cluster-notebook's plan, in skipLines' words (those not open for
+  // reading as a number: most are closed at first); a count of all is the app's own.
+  test('All takes its skipped lines from the plan, and a count from countAll', () => {
+    expect(card).toContain(': planned?.skipped ?? []');
+    expect(card).toContain("!one && what === 'COUNT' ? countAll(localities) : null");
+    expect(card).not.toContain('allLocalities');
   });
 });
 
