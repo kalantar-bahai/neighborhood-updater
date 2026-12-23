@@ -2,21 +2,23 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/adminAccess';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import {
-  abandonSrpRead, ClusterNotebookCodedError, getLastReads, getSrpReadLocalities, getSrpReadRequests, requestSrpCount, requestSrpLocalities, requestSrpRead, resumeSrpRead,
+  abandonSrpRead, ClusterNotebookCodedError, getLastReads, getSrpReadGroups, getSrpReadLocalities, getSrpReadRequests, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, resumeSrpRead,
 } from '@/lib/clusterNotebook';
-import { allLocalities, canAsk, earlierPartText, READ_CHOICES, type ReadChoice } from '@/lib/srpReads';
+import { allLocalities, canAsk, earlierPartText, READ_CHOICES, type ReadChoice, skipLines } from '@/lib/srpReads';
 
 const FORBIDDEN = 'Only an Administrator can ask for reads of SRP.';
 
 // How current our copy of SRP is for one cluster's localities (Admin page, "SRP reads" card, #264), and the cluster's
-// newest read requests (#311) and every locality held (#468).
+// newest read requests (#311), every locality held (#468), and its newest cluster reads (#554).
 export async function GET(req: NextRequest) {
   const cluster = req.nextUrl.searchParams.get('cluster') ?? '';
   try {
     const admin = await requireAdmin(cluster);
     if (admin instanceof NextResponse) return admin;
-    const [reads, requests, localities] = await Promise.all([getLastReads(), getSrpReadRequests(cluster, 10), getSrpReadLocalities(cluster)]);
-    return NextResponse.json({ reads: reads.filter(r => r.cluster === cluster), requests, localities });
+    const [reads, requests, localities, groups] = await Promise.all([
+      getLastReads(), getSrpReadRequests(cluster, 10), getSrpReadLocalities(cluster), getSrpReadGroups(cluster, 5),
+    ]);
+    return NextResponse.json({ reads: reads.filter(r => r.cluster === cluster), requests, localities, groups });
   } catch (e: unknown) {
     return clusterNotebookErrorResponse(e);
   }
@@ -34,6 +36,11 @@ export async function POST(req: NextRequest) {
     if (body.action === 'request') {
       const what = READ_CHOICES.find(c => c.key === body.what)?.key;
       if (!what) return NextResponse.json({ error: 'Choose what to read.' }, { status: 400 });
+      // All localities (#554): one cluster read, which cluster-notebook files and skips; a count stays one per locality.
+      if (body.all === true && what !== 'COUNT') {
+        const group = await requestSrpClusterRead(cluster, what);
+        return NextResponse.json({ asked: group.requests.map(r => r.locality), refused: [], skipped: skipLines(group.skipped, what) });
+      }
       const localities = await getSrpReadLocalities(cluster);
       if (body.all === true) return await askAll(cluster, allLocalities(localities, what).ask, what);
       // Only a locality of the cluster this card is for.
@@ -61,7 +68,7 @@ export async function POST(req: NextRequest) {
 const askOne = (cluster: string, locality: string, what: ReadChoice) =>
   what === 'COUNT' ? requestSrpCount(cluster, locality) : requestSrpRead(cluster, locality, what);
 
-// One request per locality, in order (the worker reads them one after another). A refusal is about its own locality, so
+// A count of all localities: one request per locality, in order (the worker reads them one after another). A refusal is about its own locality, so
 // the rest are still asked for; anything else (no connection, not allowed) ends it.
 async function askAll(cluster: string, localities: string[], what: ReadChoice) {
   const asked: string[] = [];

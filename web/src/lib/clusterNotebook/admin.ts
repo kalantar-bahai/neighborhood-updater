@@ -298,6 +298,8 @@ export interface LocalityRead {
   // Confirmed with cluster-notebook 2026-12-05 (#289): the open read's id (for Resume/Abandon), when it was asked for,
   // and when the worker took it up (null while it waits, e.g. while the worker is suspended).
   openRequestId: string | null; openRequestedAt: string | null; openStartedAt: string | null;
+  // Not read from lastReads: openRead sets it from the locality's open request (#554), so a paused row says what it holds.
+  holdsAllReads?: boolean;
   // Confirmed with cluster-notebook 2026-12-06 (their #312): when this locality's rosters were last read (the finish of
   // the latest read whose rosters part completed); null if never. lastDoneAt is later when a read skipped rosters.
   lastRostersReadAt: string | null;
@@ -343,8 +345,23 @@ export interface SrpReadRequest {
   kind?: 'READ' | 'COUNT' | 'LOCALITY_IMPORT' | 'SCOPED'; what?: SrpReadWhat | null;
   // What a read of the cluster changed; null until it is done, and for every other kind.
   clusterRead?: ClusterRead | null;
+  // Confirmed with cluster-notebook 2026-12-23 (their #596/#601, for #554): groupId, the cluster read (SrpReadGroup) it
+  // belongs to, or null. holdsAllReads: true when its stop holds every read (O044); false when only it waits.
+  groupId?: string | null; holdsAllReads?: boolean;
 }
-const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped }';
+
+// Confirmed with cluster-notebook 2026-12-23 (their #596/#601, for #554): one read of every locality of a cluster,
+// Administrators only. requests: one per locality filed, oldest first. skipped: those left out, with why. counts: its
+// requests by status. done: none pending, running or paused. Resume and abandon stay per request. Refusals: FORBIDDEN,
+// CLUSTER_NOT_SERVED, NOTHING_TO_READ (every locality skipped). EVERYTHING is a full read (fullRosters), as for one.
+export type SrpSkipReason = 'REQUEST_OPEN' | 'NOT_READABLE' | 'HAND_MADE_PLACES' | 'EARLIER_PART_NEVER_READ';
+export interface SrpReadGroup {
+  id: string; requestedAt: string; requestedBy: string | null; what: SrpReadWhat; fullRosters: boolean;
+  requests: SrpReadRequest[]; skipped: { locality: string; reason: SrpSkipReason }[];
+  counts: { pending: number; running: number; paused: number; failed: number; done: number; abandoned: number }; done: boolean;
+}
+const SRP_READ_REQUEST = 'id cluster locality fullRosters status pausedReason error requestedAt startedAt finishedAt requestedBy currentPart parts { name done leftOut } sendingChangesSince kind what clusterRead { added updated clusterUpdated notInSrp skipped } groupId holdsAllReads';
+const SRP_READ_GROUP = `id requestedAt requestedBy what fullRosters requests { ${SRP_READ_REQUEST} } skipped { locality reason } counts { pending running paused failed done abandoned } done`;
 
 // Confirmed with cluster-notebook 2026-12-18 (their #499, for #468), Administrator only (an empty list for anyone else):
 // every locality held in a cluster. readable: a read may be asked for. firstReadDone: neighbourhoods, people and
@@ -381,6 +398,19 @@ export async function requestSrpRead(cluster: string, locality: string, what: Sr
   }`;
   const fullRosters = what === 'EVERYTHING';
   return (await request<{ requestSrpRead: SrpReadRequest }>(query, { cluster, locality, what, fullRosters })).requestSrpRead;
+}
+
+export async function requestSrpClusterRead(cluster: string, what: SrpReadWhat): Promise<SrpReadGroup> {
+  const query = `mutation RequestSrpClusterRead($cluster: String!, $what: SrpReadWhat!, $fullRosters: Boolean!) {
+    requestSrpClusterRead(cluster: $cluster, what: $what, fullRosters: $fullRosters) { ${SRP_READ_GROUP} }
+  }`;
+  return (await request<{ requestSrpClusterRead: SrpReadGroup }>(query, { cluster, what, fullRosters: what === 'EVERYTHING' })).requestSrpClusterRead;
+}
+
+// A cluster's newest cluster reads, newest first.
+export async function getSrpReadGroups(cluster: string, limit: number): Promise<SrpReadGroup[]> {
+  const query = `query SrpReadGroups($cluster: String!, $limit: Int!) { srpReadGroups(cluster: $cluster, limit: $limit) { ${SRP_READ_GROUP} } }`;
+  return (await request<{ srpReadGroups: SrpReadGroup[] }>(query, { cluster, limit })).srpReadGroups;
 }
 
 export async function requestSrpCount(cluster: string, locality: string): Promise<SrpReadRequest> {

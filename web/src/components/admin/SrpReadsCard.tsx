@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { LocalityRead, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
+import type { LocalityRead, SrpReadGroup, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, askText, byName, canAsk, firstChoice, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
+import { allLocalities, askText, byName, canAsk, firstChoice, groupRow, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -42,10 +42,14 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   const [requests, setRequests] = useState<SrpReadRequest[]>([]);
   const [loadError, setLoadError] = useState('');
   const [localities, setLocalities] = useState<SrpReadLocality[]>([]);
+  // The cluster's newest reads of all localities (#554), each one group row.
+  const [groups, setGroups] = useState<SrpReadGroup[]>([]);
   // null: not chosen yet (firstChoice).
   const [chosen, setChosen] = useState<string | null>(null);
   const [what, setWhat] = useState<ReadChoice>('EVERYTHING');
   const [note, setNote] = useState('');
+  // What a read of all localities left out, said under the note.
+  const [skippedNote, setSkippedNote] = useState<string[]>([]);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
@@ -62,7 +66,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
       const done = ((data.requests ?? []) as SrpReadRequest[]).filter(r => r.status === 'done').map(r => r.id).join();
       if (doneIds.current !== null && done !== doneIds.current) onReadDone();
       doneIds.current = done;
-      setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []);
+      setReads(data.reads); setRequests(data.requests ?? []); setLocalities(data.localities ?? []); setGroups(data.groups ?? []);
       setChosen(c => c ?? firstChoice(data.localities ?? []) ?? null);
     }
   };
@@ -70,7 +74,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   // changes state only once its answer is in.)
   useEffect(() => { void Promise.resolve().then(load); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const following = open && (requests.some(r => isOpen(r.status)) || localities.some(l => l.openRequest && isOpen(l.openRequest.status)));
+  const following = open && (requests.some(r => isOpen(r.status)) || localities.some(l => l.openRequest && isOpen(l.openRequest.status)) || groups.some(g => !g.done));
   useEffect(() => {
     if (!following) return;
     const timer = setInterval(() => { void load(); }, FOLLOW_MS);
@@ -88,6 +92,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
     setBusy(key);
     setActionError(null);
     setNote('');
+    setSkippedNote([]);
     setConfirmAbandon('');
     const { data, error } = await adminWrite('/api/admin/reads', 'POST', { cluster, ...body }, "Couldn't reach the server");
     setBusy('');
@@ -95,14 +100,17 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
     const refused: { locality: string; error: string }[] = data?.refused ?? [];
     if (refused.length) setActionError({ key, text: refusalLines(refused).join(' ') });
     if (data?.asked?.length) setNote(`Asked for: ${data.asked.join(', ')}.`);
+    setSkippedNote(data?.skipped ?? []);
     await load();
   }
 
   const now = new Date();
-  // What any waiting read is behind: the worker runs one read at a time.
-  const blocker = readBlocker(reads ?? [], requests);
+  // What any waiting read is behind: the worker runs one read at a time. Each locality's open request carries whether
+  // its pause holds every read (#554).
+  const blocker = readBlocker(localities.map(l => openRead(l, reads ?? [])), [...requests, ...localities.flatMap(l => l.openRequest ? [l.openRequest] : [])]);
   const rowOf = (l: SrpReadLocality) => readRow(openRead(l, reads ?? []), now, blocker, l.openRequest?.sendingChangesSince ?? null);
   const held = localities.filter(l => l.openRequest?.status === 'paused').map(l => ({ ...rowOf(l), id: l.openRequest!.id }));
+  const groupRows = groups.map(g => groupRow(g, now));
   const recent = requests.map(r => requestRow(r, now, blocker, localities.find(l => l.locality === r.locality)?.lastCount));
   // A paused read's Resume and Abandon sit in its box above; the list offers them only for others (e.g. a failed one).
   const shownAbove = new Set(held.map(r => r.id));
@@ -126,7 +134,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   ].filter(Boolean);
   // Asks SRP for the cluster's localities and what changed (owner 2026-12-18); new ones show once it is done.
   const clusterOpen = requests.some(r => r.kind === 'LOCALITY_IMPORT' && (isOpen(r.status) || r.status === 'paused'));
-  const choose = (change: () => void) => { change(); setNote(''); setActionError(null); };
+  const choose = (change: () => void) => { change(); setNote(''); setSkippedNote([]); setActionError(null); };
   const errorFor = (key: string) => actionError?.key === key ? <div role="alert" style={{ ...ERROR, marginTop: 4 }}>{actionError.text}</div> : null;
 
   // For a waiting request: one tap, as nothing has started and it can be asked for again (#481).
@@ -196,6 +204,7 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
             {busy === START ? 'Asking…' : askText(one ? one.locality : null, what)}
           </button>
           {note && <div role="status" style={{ fontSize: 13, color: '#276749' }}>{note}</div>}
+          {skippedNote.map(line => <div key={line} style={MUTED}>{line}</div>)}
           {errorFor(START)}
         </div>
       )}
@@ -208,9 +217,11 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
           {errorFor(CLUSTER)}
         </div>
       )}
-      {recent.length > 0 && (
+      {recent.length + groupRows.length > 0 && (
         <>
           <div style={{ fontWeight: 600, fontSize: 13, color: '#4a5568', marginTop: 14 }}>Recent requests</div>
+          {/* A read of all localities: its progress; each locality's own row below keeps its buttons. */}
+          {groupRows.map(q => <RequestLine key={q.id} q={q} actions={null} error={null} />)}
           {recent.map(q => <RequestLine key={q.id} q={q} onLeftOut={q.locality && leftOutAt.includes(q.locality) ? () => onShowLeftOut(q.locality!) : undefined} actions={q.canCancel ? cancel(q) : (q.canResume || q.canAbandon) && !shownAbove.has(q.id) ? resumeAbandon(q.id, q.canResume, q.canAbandon) : null} error={shownAbove.has(q.id) ? null : errorFor(q.id)} />)}
         </>
       )}

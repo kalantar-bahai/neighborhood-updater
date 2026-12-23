@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, byName, firstChoice, canAsk, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText } from './srpReads';
+import { agoText, allLocalities, byName, firstChoice, canAsk, groupRow, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText, skipLines } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -104,8 +104,15 @@ describe('requestRow', () => {
   });
 
   test('a paused read gives its reason, and can be resumed or abandoned', () => {
-    expect(requestRow(req({ status: 'paused', pausedReason: 'tagging stopped', finishedAt: null }), now))
-      .toEqual(expect.objectContaining({ status: 'Paused', detail: 'tagging stopped', tone: 'paused', canResume: true, canAbandon: true }));
+    expect(requestRow(req({ status: 'paused', pausedReason: 'SRP did not answer', finishedAt: null }), now))
+      .toEqual(expect.objectContaining({ status: 'Paused', detail: 'SRP did not answer', tone: 'paused', canResume: true, canAbandon: true }));
+  });
+
+  // #554 (cluster-notebook #601): holdsAllReads says whether its stop holds every read, or only it waits.
+  test('a paused read that holds every read says so', () => {
+    expect(requestRow(req({ status: 'paused', pausedReason: 'Tagging stopped', holdsAllReads: true, finishedAt: null }), now).detail)
+      .toBe('Tagging stopped · Holds every read.');
+    expect(requestRow(req({ status: 'paused', pausedReason: null, holdsAllReads: true, finishedAt: null }), now).detail).toBe('Holds every read.');
   });
 
   test('a failed read gives its error, and can be resumed', () => {
@@ -146,7 +153,7 @@ describe('requestRow', () => {
 });
 
 // Confirmed with cluster-notebook 2026-12-05: one worker runs one read at a time, across all localities and clusters, oldest
-// first. A pause for "tagging stopped" blocks every read until it is resumed or abandoned.
+// first. A pause that holds every read (holdsAllReads, cluster-notebook #601) blocks them all until resumed or abandoned.
 describe('a pending read behind another (#313)', () => {
   const pending = { openStatus: 'pending', openRequestedAt: '2026-12-03T19:40:00Z', openStartedAt: null };
   const req = (over: object = {}) => ({
@@ -160,15 +167,16 @@ describe('a pending read behind another (#313)', () => {
     expect(readBlocker([row({ openStatus: 'running' })], [])).toEqual({ kind: 'running', locality: 'Carrboro' });
   });
 
-  test('readBlocker finds a tagging-stopped pause, but not other pauses', () => {
-    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'tagging stopped: SRP refused a tag' })], []))
-      .toEqual({ kind: 'tagging', locality: 'Carrboro' });
-    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'SRP did not answer' })], [])).toBeNull();
+  test('readBlocker finds a pause that holds every read, but not other pauses', () => {
+    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'Tagging stopped', holdsAllReads: true })], []))
+      .toEqual({ kind: 'holding', locality: 'Carrboro' });
+    expect(readBlocker([], [req({ locality: 'Carrboro', status: 'paused', holdsAllReads: true })])).toEqual({ kind: 'holding', locality: 'Carrboro' });
+    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'tagging stopped' })], [])).toBeNull();
     expect(readBlocker([row()], [req()])).toBeNull();
   });
 
-  test('a running read wins over a tagging-stopped pause', () => {
-    expect(readBlocker([row({ openStatus: 'paused', pausedReason: 'tagging stopped' }), row({ locality: 'Durham', openStatus: 'running' })], []))
+  test('a running read wins over a pause that holds every read', () => {
+    expect(readBlocker([row({ openStatus: 'paused', holdsAllReads: true }), row({ locality: 'Durham', openStatus: 'running' })], []))
       .toEqual({ kind: 'running', locality: 'Durham' });
   });
 
@@ -180,17 +188,25 @@ describe('a pending read behind another (#313)', () => {
       .toEqual(expect.objectContaining({ status: 'Queued', detail: 'Starts after the Carrboro read finishes.', tone: 'ok' }));
   });
 
-  test('held by a tagging-stopped pause: says which read must be resumed or abandoned', () => {
-    const blocker = { kind: 'tagging' as const, locality: 'Carrboro' };
+  test('held by a pause that holds every read: says which read must be resumed or abandoned', () => {
+    const blocker = { kind: 'holding' as const, locality: 'Carrboro' };
     expect(readRow(row({ locality: 'Chapel Hill', ...pending }), now, blocker))
-      .toEqual(expect.objectContaining({ tone: 'warn', note: 'A read is waiting: the Carrboro read is paused (tagging stopped) and must be resumed or abandoned first.' }));
+      .toEqual(expect.objectContaining({ tone: 'warn', note: 'A read is waiting: the Carrboro read is paused and must be resumed or abandoned first.' }));
     expect(requestRow(req(), now, blocker))
-      .toEqual(expect.objectContaining({ status: 'Waiting', detail: 'The Carrboro read is paused (tagging stopped) and must be resumed or abandoned first.', tone: 'warn' }));
+      .toEqual(expect.objectContaining({ status: 'Waiting', detail: 'The Carrboro read is paused and must be resumed or abandoned first.', tone: 'warn' }));
   });
 
-  test('a tagging-stopped pause says it holds every read, not just its locality', () => {
-    expect(readRow(row({ openStatus: 'paused', pausedReason: 'tagging stopped: SRP refused a tag' }), now).note)
-      .toBe('A read is paused: tagging stopped: SRP refused a tag. No reads run, of any locality, until it is resumed or abandoned.');
+  test('a pause that holds every read says so; another holds only its locality', () => {
+    expect(readRow(row({ openStatus: 'paused', pausedReason: 'Tagging stopped', holdsAllReads: true }), now).note)
+      .toBe('A read is paused: Tagging stopped. No reads run, of any locality, until it is resumed or abandoned.');
+    expect(readRow(row({ openStatus: 'paused', pausedReason: 'tagging stopped' }), now).note)
+      .toBe('A read is paused: tagging stopped. No reads of this locality run until it is resumed or abandoned.');
+  });
+
+  test('openRead carries the open request\'s holdsAllReads', () => {
+    const l = { locality: 'Carrboro', readable: true, firstReadDone: true, handMadePlaces: [], lastCount: null,
+      openRequest: req({ locality: 'Carrboro', status: 'paused', holdsAllReads: true }) };
+    expect(openRead(l, []).holdsAllReads).toBe(true);
   });
 
   test('nothing ahead of it: says how long it has waited', () => {
@@ -330,5 +346,55 @@ describe('the localities to ask for', () => {
     // A later count replaced this one's result.
     expect(requestRow(done as never, now, null, { ...count, requestId: 'r9' })).toMatchObject({ status: 'Done', what: 'Count' });
     expect(requestRow(request({ kind: 'COUNT', status: 'running' }) as never, now)).toMatchObject({ status: 'Running', what: 'Count', detail: null });
+  });
+});
+
+// #554 (cluster-notebook #596/#601): a read of every locality of a cluster, as one group.
+describe('a cluster read', () => {
+  const counts = { pending: 0, running: 0, paused: 0, failed: 0, done: 0, abandoned: 0 };
+  const r = (locality: string, status: string) => ({
+    id: `q-${locality}`, cluster: 'C', locality, fullRosters: true, status, pausedReason: null, error: null,
+    requestedAt: '2026-12-03T19:40:00Z', startedAt: null, finishedAt: null, requestedBy: 'Ada Example', currentPart: null, parts: [], groupId: 'g1',
+  });
+  const group = (over: object = {}) => ({
+    id: 'g1', requestedAt: '2026-12-03T19:40:00Z', requestedBy: 'Ada Example', what: 'EVERYTHING' as const, fullRosters: true,
+    requests: [r('Alder', 'done'), r('Birch', 'running'), r('Cedar', 'pending')], skipped: [],
+    counts: { ...counts, done: 1, running: 1, pending: 1 }, done: false, ...over,
+  });
+
+  test('its progress: localities done, and which is running', () => {
+    expect(groupRow(group(), now)).toEqual(expect.objectContaining({
+      id: 'g1', locality: 'All localities', what: 'Everything, with full rosters', status: 'Running', when: '20 min ago', by: 'Ada Example',
+      detail: '1 of 3 localities done · running: Birch', progress: 1 / 3, tone: 'ok', canResume: false, canAbandon: false, canCancel: false,
+    }));
+  });
+
+  test('a paused or failed locality shows on the group', () => {
+    const paused = group({ requests: [r('Alder', 'done'), r('Birch', 'paused'), r('Cedar', 'pending')], counts: { ...counts, done: 1, paused: 1, pending: 1 } });
+    expect(groupRow(paused, now)).toEqual(expect.objectContaining({ status: 'Paused', detail: '1 of 3 localities done · paused: Birch', tone: 'paused' }));
+    const failed = group({ requests: [r('Alder', 'done'), r('Birch', 'failed')], counts: { ...counts, done: 1, failed: 1 }, done: true });
+    expect(groupRow(failed, now)).toEqual(expect.objectContaining({ status: 'Done', detail: '1 of 2 localities done · failed: Birch', tone: 'warn' }));
+    expect(groupRow(failed, now).progress).toBeUndefined();
+  });
+
+  test('waiting, and done', () => {
+    expect(groupRow(group({ requests: [r('Alder', 'pending')], counts: { ...counts, pending: 1 } }), now))
+      .toEqual(expect.objectContaining({ status: 'Waiting', detail: '0 of 1 localities done' }));
+    expect(groupRow(group({ what: 'ACTIVITIES', fullRosters: false, requests: [r('Alder', 'done')], counts: { ...counts, done: 1 }, done: true }), now))
+      .toEqual(expect.objectContaining({ status: 'Done', what: 'Activities', detail: '1 of 1 localities done', tone: 'ok' }));
+  });
+
+  test('what it left out, each reason once with its localities', () => {
+    expect(skipLines([
+      { locality: 'Alder', reason: 'REQUEST_OPEN' }, { locality: 'Birch', reason: 'NOT_READABLE' }, { locality: 'Cedar', reason: 'REQUEST_OPEN' },
+      { locality: 'Dogwood', reason: 'HAND_MADE_PLACES' }, { locality: 'Elm', reason: 'EARLIER_PART_NEVER_READ' },
+    ], 'ACTIVITIES')).toEqual([
+      'Skipped, already asked for: Alder, Cedar.',
+      'Skipped, not open for reading yet: 1.',
+      'Skipped, hand-made neighborhoods: Dogwood.',
+      'Skipped, read neighborhoods and people first: Elm.',
+    ]);
+    expect(skipLines([{ locality: 'Elm', reason: 'EARLIER_PART_NEVER_READ' }], 'ROSTERS')).toEqual(['Skipped, read neighborhoods, people and activities first: Elm.']);
+    expect(skipLines([], 'EVERYTHING')).toEqual([]);
   });
 });

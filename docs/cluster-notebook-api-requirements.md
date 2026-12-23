@@ -1428,6 +1428,7 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
   it only for the last-read line, by name, and `openRequest` for anything open.
 - All localities: one `requestSrpRead` per locality, in order; no bulk call. The app leaves out those with an open
   request or hand-made places. First reads no longer pause for a person (owner 2026-12-18).
+  Since #554 a read of all localities is one cluster read (see "Reading every locality of a cluster"); a count still goes one by one.
 
 ## Two birthdates in SRP, confirmed with cluster-notebook 2026-12-19 (their #515 and #518, for #486)
 
@@ -1571,3 +1572,12 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - `group(includeChildren: true)` on an Area covers the included Neighborhoods and their Neighborhood subtrees; `childCount` counts them. The app shows an Area's page always over them, with no switch, and says its totals aren't added to the locality or cluster.
 - Parent changes: PARENT_IS_AREA; updateNucleus also HAS_INCLUDES, AREA_IN_AREA, NOT_IN_AREA_PLACE, INCLUDED_IN_AREA. The app no longer offers an Area as a parent.
 - Adding on an Area's page: a person in a chosen included Neighborhood (moveTo), else at a locality Area's locality, or at the cluster for a cluster Area. An activity in a chosen included nucleus (nucleusId), else the Area's nucleusId (a locality Area: at its locality); a cluster Area needs one of its nuclei or a locality (AREA_NEEDS_PLACE). linkActivity to an Area: AREA_HOLDS_NO_ACTIVITIES.
+
+## Reading every locality of a cluster, confirmed with cluster-notebook 2026-12-23 (their #596, PR #601; issue #554)
+
+- `requestSrpClusterRead(cluster: String!, what: SrpReadWhat!, fullRosters: Boolean!): SrpReadGroup!`, Administrators only. cluster-notebook picks the localities: it files one request per locality and skips the rest, with why. EVERYTHING is a full read (`fullRosters: true`), as for one locality. Refusals: `FORBIDDEN`, `CLUSTER_NOT_SERVED`, `NOTHING_TO_READ` (every locality skipped).
+- `srpReadGroups(cluster: String!, limit: Int!)`: newest first. `SrpReadGroup { id requestedAt requestedBy what fullRosters requests skipped { locality reason } counts { pending running paused failed done abandoned } done }`. `requests` are oldest first; `done` means none pending, running or paused.
+- Skip reasons: `REQUEST_OPEN`, `NOT_READABLE`, `HAND_MADE_PLACES`, `EARLIER_PART_NEVER_READ` (ACTIVITIES needs neighbourhoods and people read first; ROSTERS needs all five tagged parts).
+- `SrpReadRequest.groupId` (the group, or null) and `SrpReadRequest.holdsAllReads`: true when its stop holds every read (O044), false when only it waits. `srpReadLocalities.openRequest` carries both.
+- Resume and abandon stay per locality request. A count of all localities is still one `requestSrpCount` per locality from the app.
+- A first read: a filed locality where the read covers a tagged part (neighbourhoods, people, children's classes, junior youth groups, study circles) never read there. A roster-only read is never one. A preview query that runs the same selection without filing anything is coming, and the app will show its first-read count before the read is asked for.
