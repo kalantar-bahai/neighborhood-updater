@@ -41,8 +41,16 @@ export function scopeSwitchLabel(count: number): string | null {
   return count > 0 ? `Including ${neighbourhoods(count)}` : null;
 }
 
-export function totalsCaption(count: number): string {
+// area (#550): an Area's totals are over what it includes, and never count up to its locality or cluster.
+export function totalsCaption(count: number, area = false): string {
+  if (area) return `Totals for ${count} included neighbourhood${count === 1 ? '' : 's'} · not added to the locality or cluster`;
   return `Totals for this and ${neighbourhoods(count)} · read only`;
+}
+
+// Whether a page shows its group (#189): on the switch's "including" side, when it has child neighbourhoods. An Area's
+// page (#550) is always over what it includes: it has no switch, and holds nothing of its own.
+export function isIncluding(nucleusType: string, scope: Scope, childTotal: number): boolean {
+  return childTotal > 0 && (nucleusType === 'Area' || scope === 'including');
 }
 
 // After the name of an item that belongs to a child: " · Maple Annex". Nothing for the page's own items.

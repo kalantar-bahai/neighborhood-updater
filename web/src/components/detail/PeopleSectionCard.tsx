@@ -15,7 +15,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
   permissions: PermissionSet;
   includeChildren: boolean;
   onOpenNucleus: (name: string) => void;
-  onShowOwn: () => void;
+  onShowOwn?: () => void;
   peopleRefresh: number;
   participationRefresh: number;
   refreshRoleLists: (roles: string[]) => void;

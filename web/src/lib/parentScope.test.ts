@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionSet } from './clusterNotebook';
-import { NO_ACCESS, breakdownRows, childTag, groupEstimate, likelyChildCount, shownFigure, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
+import { NO_ACCESS, breakdownRows, isIncluding, childTag, groupEstimate, likelyChildCount, shownFigure, itemPermissions, readScope, scopeSwitchLabel, totalsCaption, writeScope } from './parentScope';
 
 const throwing = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
 
@@ -31,6 +31,20 @@ describe('scopeSwitchLabel', () => {
   it('counts the children', () => {
     expect(scopeSwitchLabel(1)).toBe('Including 1 child neighbourhood');
     expect(scopeSwitchLabel(3)).toBe('Including 3 child neighbourhoods');
+  });
+});
+
+// #550: an Area's page is always over what it includes; its totals never count up to the locality or cluster.
+describe('an Area page', () => {
+  it('is always "including" once it includes any, whatever the switch says', () => {
+    expect(isIncluding('Area', 'only', 3)).toBe(true);
+    expect(isIncluding('Area', 'including', 0)).toBe(false);
+    expect(isIncluding('Neighborhood', 'only', 3)).toBe(false);
+    expect(isIncluding('Neighborhood', 'including', 3)).toBe(true);
+  });
+  it('its totals say they are not added up', () => {
+    expect(totalsCaption(1, true)).toBe('Totals for 1 included neighbourhood · not added to the locality or cluster');
+    expect(totalsCaption(3, true)).toBe('Totals for 3 included neighbourhoods · not added to the locality or cluster');
   });
 });
 
