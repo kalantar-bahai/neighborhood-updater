@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { SrpReadLocality } from './clusterNotebook/admin';
-import { agoText, allLocalities, byName, firstChoice, canAsk, firstReadsText, groupRow, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText, skipLines } from './srpReads';
+import { agoText, countAll, byName, firstChoice, canAsk, firstReadsText, groupRow, lastReadLine, openRead, readBlocker, readRow, refusalLines, askText, requestRow, sinceText, skipLines } from './srpReads';
 
 const now = new Date('2026-12-03T20:00:00Z');
 const row = (over: object = {}) => ({
@@ -268,13 +268,13 @@ describe('the localities to ask for', () => {
   });
   const all = [place('Carrboro'), place('Durham', { firstReadDone: false }), place('Hillsborough', { handMadePlaces: ['Oak Glen'] }), place('Apex', { readable: false, firstReadDone: false })];
 
-  test('all localities: those never read too, but not those with hand-made neighborhoods', () => {
-    expect(allLocalities(all, 'EVERYTHING')).toEqual({ ask: ['Carrboro', 'Durham'], handMade: ['Hillsborough'], open: [], notOpen: ['Apex'] });
+  // Which localities a read of all of them skips is cluster-notebook's plan (#561); a count of all is the app's.
+  test('a count of all localities: every one held, not open for reading or with hand-made neighborhoods too', () => {
+    expect(countAll(all)).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], open: [] });
   });
-  test('all localities: not the ones with a request open, for a count too', () => {
+  test('a count of all localities: not the ones with a request open', () => {
     const open = [place('Carrboro', { openRequest: request({}) as never }), place('Chapel Hill')];
-    expect(allLocalities(open, 'EVERYTHING')).toEqual({ ask: ['Chapel Hill'], handMade: [], open: ['Carrboro'], notOpen: [] });
-    expect(allLocalities(open, 'COUNT')).toEqual({ ask: ['Chapel Hill'], handMade: [], open: ['Carrboro'], notOpen: [] });
+    expect(countAll(open)).toEqual({ ask: ['Chapel Hill'], open: ['Carrboro'] });
   });
   // cluster-notebook #500: what was asked for; null when only the worker's command could have asked for it.
   test('a request says what was asked for', () => {
@@ -293,7 +293,6 @@ describe('the localities to ask for', () => {
     expect(firstChoice([])).toBeUndefined();
   });
   test('a count: every locality held', () => {
-    expect(allLocalities(all, 'COUNT')).toEqual({ ask: ['Apex', 'Carrboro', 'Durham', 'Hillsborough'], handMade: [], open: [], notOpen: [] });
     expect(canAsk(all[3], 'COUNT')).toBe(true);
     expect(canAsk(all[3], 'ROSTERS')).toBe(false);
   });

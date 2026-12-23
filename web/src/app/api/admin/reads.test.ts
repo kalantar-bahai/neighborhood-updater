@@ -40,11 +40,15 @@ describe('admin reads GET', () => {
 // #559: how many first reads a read of all localities includes, from cluster-notebook's plan (their #604).
 describe('admin reads GET ?plan=', () => {
   const plan = (what: string) => reads.GET(get('admin/reads', `?cluster=North&plan=${what}`));
-  it("answers the plan's first reads, and reads nothing else", async () => {
-    vi.mocked(cn.getSrpClusterReadPlan).mockResolvedValue({ asks: [], firstReads: 3, skipped: [] } as never);
-    const res = await plan('NEIGHBOURHOODS');
-    expect(await res.json()).toEqual({ firstReads: 3 });
-    expect(cn.getSrpClusterReadPlan).toHaveBeenCalledWith('North', 'NEIGHBOURHOODS');
+  // #561: and what it would skip, in the card's words, and how many it would ask for: cluster-notebook's rule.
+  it("answers the plan's first reads, what it asks for and what it skips, and reads nothing else", async () => {
+    vi.mocked(cn.getSrpClusterReadPlan).mockResolvedValue({
+      asks: [{ locality: 'A', firstRead: true }, { locality: 'B', firstRead: false }], firstReads: 1,
+      skipped: [{ locality: 'C', reason: 'EARLIER_PART_NEVER_READ' }, { locality: 'D', reason: 'NOT_READABLE' }],
+    } as never);
+    const res = await plan('ACTIVITIES');
+    expect(await res.json()).toEqual({ firstReads: 1, asks: 2, skipped: ['Skipped, not open for reading yet: 1.', 'Skipped, read neighborhoods and people first: C.'] });
+    expect(cn.getSrpClusterReadPlan).toHaveBeenCalledWith('North', 'ACTIVITIES');
     expect(cn.getLastReads).not.toHaveBeenCalled();
   });
   it('refuses a count or an unknown choice', async () => {

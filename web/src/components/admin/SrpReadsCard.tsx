@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalityRead, SrpReadGroup, SrpReadLocality, SrpReadRequest } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
-import { allLocalities, askText, byName, canAsk, firstChoice, firstReadsText, groupRow, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
+import { askText, countAll, byName, canAsk, firstChoice, firstReadsText, groupRow, HAND_MADE_TEXT, lastReadLine, NOT_OPEN_TEXT, openRead, READ_CHOICES, readBlocker, readRow, requestRow, type ReadChoice, refusalLines, type RequestRow } from '@/lib/srpReads';
 import CollapsibleCard from '../CollapsibleCard';
 import { BLUE, INPUT, ROW_BTN, SMALL_ACTION } from './styles';
 
@@ -50,8 +50,9 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   const [note, setNote] = useState('');
   // What a read of all localities left out, said under the note.
   const [skippedNote, setSkippedNote] = useState<string[]>([]);
-  // How many first reads a read of all localities includes (#559), for the plan it was read for.
-  const [plan, setPlan] = useState<{ key: string; firstReads: number } | null>(null);
+  // What a read of all localities would do (#559, #561), for the plan it was read for: its first reads, how many it
+  // asks for, and what it skips, in the card's words.
+  const [plan, setPlan] = useState<{ key: string; firstReads: number; asks: number; skipped: string[] } | null>(null);
   const [busy, setBusy] = useState('');
   const [actionError, setActionError] = useState<{ key: string; text: string } | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState('');
@@ -121,32 +122,33 @@ export default function SrpReadsCard({ cluster, leftOutAt, onShowLeftOut, onRead
   const options = byName(localities);
   const pick = chosen === ALL && options.length > 1 ? ALL : options.find(l => l.locality === chosen)?.locality ?? firstChoice(localities);
   const one = options.find(l => l.locality === pick);
-  const all = allLocalities(localities, what);
-  // All localities and a read: cluster-notebook's plan says how many are first reads. Read again when the open reads
-  // change, as they change what it would file. A failed read of it just shows no line.
+  // All localities and a read: cluster-notebook's plan says what it would ask for and skip, and how many are first
+  // reads. Read again when the open reads change, as they change what it would file. A failed read of it shows no lines.
+  // A count of all localities is the app's own: every one without a request open.
   const planKey = reads && !one && what !== 'COUNT'
     ? [what, ...localities.map(l => l.openRequest?.id ?? ''), ...groups.map(g => `${g.id}:${g.done}`)].join('|') : null;
   useEffect(() => {
     if (!planKey) return;
     let live = true;
     void adminRead(`/api/admin/reads?cluster=${encodeURIComponent(cluster)}&plan=${what}`, '').then(({ data, error }) => {
-      if (live && !error && typeof data?.firstReads === 'number') setPlan({ key: planKey, firstReads: data.firstReads });
+      if (live && !error && typeof data?.firstReads === 'number') {
+        setPlan({ key: planKey, firstReads: data.firstReads, asks: data.asks ?? 0, skipped: data.skipped ?? [] });
+      }
     });
     return () => { live = false; };
   }, [planKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const firstReads = firstReadsText(planKey && plan?.key === planKey ? plan.firstReads : null);
+  const planned = planKey && plan?.key === planKey ? plan : null;
+  const firstReads = firstReadsText(planned?.firstReads ?? null);
+  const counting = !one && what === 'COUNT' ? countAll(localities) : null;
   // Why the button is off, or what All leaves out.
   const oneRow = one?.openRequest ? rowOf(one) : null;
   const why = one
     ? oneRow ? oneRow.tone === 'paused' ? 'Resume or abandon its read first.' : oneRow.note
       : !canAsk(one, what) ? NOT_OPEN_TEXT
       : what !== 'COUNT' && one.handMadePlaces.length > 0 ? HAND_MADE_TEXT : null
-    : all.ask.length === 0 ? 'Nothing to ask for.' : null;
-  const skipped = one ? [] : [
-    all.open.length > 0 && `Skipped, already asked for: ${all.open.join(', ')}.`,
-    all.notOpen.length > 0 && `Skipped, not open for reading yet: ${all.notOpen.length}.`,
-    all.handMade.length > 0 && `Skipped, hand-made neighborhoods: ${all.handMade.join(', ')}.`,
-  ].filter(Boolean);
+    : (counting ? counting.ask.length : planned?.asks ?? 1) === 0 ? 'Nothing to ask for.' : null;
+  const skipped = counting ? (counting.open.length > 0 ? [`Skipped, already asked for: ${counting.open.join(', ')}.`] : [])
+    : planned?.skipped ?? [];
   // Asks SRP for the cluster's localities and what changed (owner 2026-12-18); new ones show once it is done.
   const clusterOpen = requests.some(r => r.kind === 'LOCALITY_IMPORT' && (isOpen(r.status) || r.status === 'paused'));
   const choose = (change: () => void) => { change(); setNote(''); setSkippedNote([]); setActionError(null); };
