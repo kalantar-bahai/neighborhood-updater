@@ -8,7 +8,7 @@ import type { Household } from './households';
 import type { AddressLocation } from './addresses';
 import { CAUTION_SELECTION, type Caution } from './cautions';
 import type { NucleusRef } from './group';
-import type { AddressParts, DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '@kalantar-bahai/activity-ui';
+import type { AddressParts, DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex, StudyPlace } from '@kalantar-bahai/activity-ui';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -134,6 +134,10 @@ export interface PersonDetails extends PersonValues {
   canMove?: boolean; hideAt?: NucleusRef[]; unhideAt?: NucleusRef[]; deleteRefusal?: string | null;
   // Notes (Q194; confirmed with cluster-notebook 2026-12-12): how many this caller may see, and whether they may add one.
   noteCount?: number; canAddNote?: boolean;
+  // Confirmed with cluster-notebook 2026-12-24 (their #628): true when the form is a tutor's, adding someone where they
+  // tutor (always sent; Boolean! on every PersonDetails). The person editor then asks for a place and offers no address
+  // help or note.
+  addsAsTutor?: boolean;
   // Confirmed with cluster-notebook 2026-12-12 (#367): their saved activities, built by the same code as
   // NucleusPerson.participation (same entries, order and read dates), so the popup shows what the People card shows.
   participation?: Participation[];
@@ -153,7 +157,7 @@ const PERSON_DETAILS_SELECTION = `
         homeNucleus { id name }
         comment { segments { text definitionId } }
         participation { ${PARTICIPATION_SELECTION} }
-        canMove hideAt { id name } unhideAt { id name } deleteRefusal noteCount canAddNote
+        canMove hideAt { id name } unhideAt { id name } deleteRefusal noteCount canAddNote addsAsTutor
         hides { nucleus { id name } hiddenAt hiddenBy { ${PERSON_SUMMARY_SELECTION} } reason } rolesAt { nucleus { id name } roles changeable }
         archivedAt archivedIn canArchive archive { ${ARCHIVE_SELECTION} } archiveEffects { ${ARCHIVE_EFFECTS_SELECTION} }`;
 
@@ -405,6 +409,19 @@ export async function newPersonTemplate(cluster: string): Promise<PersonDetails>
     }
   `;
   return (await request<{ newPersonTemplate: PersonDetails }>(query, { cluster })).newPersonTemplate;
+}
+
+// Where a tutor may add someone (confirmed with cluster-notebook 2026-12-24, their #628 and #635): every nucleus and
+// locality in the clusters the caller tutors in, with the cluster each is in. locationId is what createPerson takes as
+// moveTo; null for a nucleus at its cluster, which can't be sent (the form leaves those out). No arguments: it reads the
+// caller's own places.
+export async function circleCreatePlaces(): Promise<StudyPlace[]> {
+  const query = `
+    query CircleCreatePlaces {
+      circleCreatePlaces { id name kind locationId clusterName }
+    }
+  `;
+  return (await request<{ circleCreatePlaces: StudyPlace[] }>(query, {})).circleCreatePlaces;
 }
 
 // createPerson: makes the person with every field of the patch, all or nothing; moveTo (a Location.id in the cluster)

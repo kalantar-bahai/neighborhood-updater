@@ -5,7 +5,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import { individualDisplayName } from '@kalantar-bahai/activity-ui';
-import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { circleCreatePlaces, checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -437,7 +437,7 @@ describe('person notes', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personDetails: { canEdit: true } } }));
     await getPersonDetails('7', null);
     const q = (JSON.parse(mockFetch.mock.calls[0][1].body as string).query as string).replace(/\s+/g, ' ');
-    expect(q).toContain('noteCount canAddNote');
+    expect(q).toContain('noteCount canAddNote addsAsTutor');
   });
   test('getPersonNotes: newest first, ten at a time, older than the last shown', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { personNotes: { notes: [], more: false } } }));
@@ -463,5 +463,21 @@ describe('person notes', () => {
     const body = JSON.parse(mockFetch.mock.calls[1][1].body as string);
     expect(body.variables).toEqual({ noteId: 'x' });
     expect(body.query).toContain('deletePersonNote(noteId: $noteId)');
+  });
+});
+
+// A tutor's Add person (confirmed with cluster-notebook 2026-12-24, their #628 and #635).
+describe('tutor adding someone', () => {
+  const sent = () => (JSON.parse(mockFetch.mock.calls[0][1].body as string).query as string).replace(/\s+/g, ' ');
+  test('newPersonTemplate and createPerson ask whether the form is a tutor\'s', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { newPersonTemplate: { canEdit: true } } }));
+    await newPersonTemplate('Test Cluster');
+    expect(sent()).toContain('canAddNote addsAsTutor');
+  });
+  test('circleCreatePlaces: the caller\'s own places, each with its cluster, no arguments', async () => {
+    const places = [{ id: 's1', name: 'Maple Court', kind: 'NUCLEUS', locationId: 'l1', clusterName: 'Test Cluster' }];
+    mockFetch.mockResolvedValue(jsonResponse({ data: { circleCreatePlaces: places } }));
+    expect(await circleCreatePlaces()).toEqual(places);
+    expect(sent()).toContain('circleCreatePlaces { id name kind locationId clusterName }');
   });
 });

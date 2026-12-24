@@ -1,7 +1,7 @@
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { personHit } from '@/lib/personSearch';
 import type { PersonDetails, PersonMatch } from '@/lib/clusterNotebook';
-import { SaveError, placeOf, saveAnswerError, type ActivityClient, type EntryChoice, type Match, type PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
+import { SaveError, placeOf, saveAnswerError, type ActivityClient, type EntryChoice, type Match, type PersonDetailsPatch, type StudyPlace } from '@kalantar-bahai/activity-ui';
 import { fetchDetails, fetchMoveChoices, writeRole } from './people/api';
 
 // The person editor's calls (activity-ui's ActivityClient), through this app's own routes.
@@ -36,7 +36,7 @@ async function entryQuickFill<T>(query: string, key: 'years' | 'choices'): Promi
 }
 
 export const personClient: Pick<ActivityClient, 'personDetails' | 'saveDetails' | 'newPersonTemplate' | 'createPerson' | 'moveChoices' | 'addressNucleus'
-  | 'localities' | 'entryYears' | 'entryChoices' | 'findPeople' | 'writeRole'> = {
+  | 'localities' | 'entryYears' | 'entryChoices' | 'findPeople' | 'writeRole' | 'circleCreatePlaces'> = {
   personDetails: fetchDetails,
   saveDetails,
   // Add person: the form for someone not made yet in a cluster (Add person, coordinator 2026-12-12).
@@ -90,4 +90,9 @@ export const personClient: Pick<ActivityClient, 'personDetails' | 'saveDetails' 
     return d.people.map(m => ({ ...personHit(m) }));
   },
   writeRole,
+  // Where a tutor may add someone (a tutor's Add person; this app's own users are editors, but the client is whole).
+  circleCreatePlaces: async () => {
+    const res = await apiFetch('/api/person-new/places');
+    return (await readJson(res, "Couldn't load the places.") as { places: StudyPlace[] }).places;
+  },
 };
