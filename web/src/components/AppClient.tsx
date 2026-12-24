@@ -21,6 +21,9 @@ import { childPreset, type CreatePreset } from '@/lib/createPreset';
 import { NO_ACCESS, deviceStore, normName as norm, readScope } from '@/lib/parentScope';
 import { HeaderProvider } from './AppHeader';
 import { apiFetch } from '@/lib/apiClient';
+import type { ActivityChange } from '@/lib/clusterNotebook';
+import { linkCreateTarget, linkEntryFromSearch, returnHref, type LinkEntry } from '@/lib/returnTo';
+import CreateFromLink from './CreateFromLink';
 
 // Marks a history entry we pushed (kept in history.state, which Next merges its own keys into), so returning to it
 // by browser Back or Forward still knows the in-app Back can step back rather than replace.
@@ -35,6 +38,15 @@ export default function AppClient() {
   // (/?nucleus=<id>&space=<id>) or its activities (#257). The nucleus page stays mounted underneath, hidden, so coming
   // back finds it as it was: the edits autosaved since it loaded, its open cards and its scroll (final review 2026-11-27).
   const [selectedPage, setSelectedPage] = useState<string | null>(null);
+  // Opened by another app's link (#570): new=1, returnTo and places, read once from the first address, with the page it
+  // opened on. Cleared once that page or its new activity's steps are left without a returnTo.
+  const [link, setLink] = useState<(LinkEntry & { search: string; page: string | null }) | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const search = window.location.search;
+    const entry = linkEntryFromSearch(search);
+    if (!entry.create && !entry.returnTo) return null;
+    return { ...entry, search, page: placeIdFromSearch(search) ? placePageFromSearch(search) : pageFromSearch(search) };
+  });
   // A locality's or cluster's page (#493): the place's id, then its data once loaded, or why it couldn't be.
   const [selectedPlace, setSelectedPlace] = useState<string | null>(null);
   const [placeShow, setPlaceShow] = useState<PlaceShow>(SHOW_ALL);
@@ -269,8 +281,20 @@ export default function AppClient() {
 
   // In-app Back (and a nucleus that has gone): if we pushed this entry, step back so the history stays tidy;
   // the popstate handler then shows the list. Otherwise (arrived by refresh or link) just clear the address.
+  // Back to the app that linked here, or on in this one when it gave no returnTo.
+  function leaveLink(change: ActivityChange | null) {
+    if (link?.returnTo) { window.location.assign(returnHref(link.returnTo, { activity: change?.activityId, change: change?.id })); return; }
+    setLink(null);
+  }
+  const fromLink = (page: string | null) => !!link && page === link.page;
+  const linkBack = (page: string | null, back: () => void) => (fromLink(page) && link?.returnTo ? () => leaveLink(null) : back);
+  const linkCreate = (page: string | null) => (fromLink(page) && link?.create
+    ? { startCreating: true, onCreateClosed: leaveLink }
+    : {});
+
   // The nucleus page's Home button: the list, as a new history entry so the browser's Back returns here.
   function goHome() {
+    setLink(null);
     setAddress(null, rowsRef.current, 'push');
     showList();
   }
@@ -345,6 +369,15 @@ export default function AppClient() {
     open: parent => { const p = childPreset(initialData.rows, parent); if (p) setCreating({ preset: p }); },
   };
 
+  const createTarget = link ? linkCreateTarget(link.search, initialData.rows) : null;
+  if (createTarget) {
+    return (
+      <HeaderProvider isAdmin={initialData.isAdmin} onHome={goHome}>
+        <CreateFromLink {...createTarget} onDone={leaveLink} />
+      </HeaderProvider>
+    );
+  }
+
   if (selectedPlace) {
     const load = placeLoad?.id === selectedPlace ? placeLoad : null;
     if (!load) return <div className="loading-state">Loading...</div>;
@@ -369,7 +402,8 @@ export default function AppClient() {
             code={space.code}
             includeChildren={false}
             canWrite={false}
-            onBack={() => placePageBack(selectedPlace)}
+            {...linkCreate(selectedPage)}
+            onBack={linkBack(selectedPage, () => placePageBack(selectedPlace))}
             onOpen={id => openPlacePage(selectedPlace, `activity:${space.code}:${id}`)}
           />
         )}
@@ -380,7 +414,7 @@ export default function AppClient() {
             code={space.code}
             activityId={space.id}
             canWrite={load.place.canEditActivities === true}
-            onBack={() => placePageBack(selectedPlace)}
+            onBack={linkBack(selectedPage, () => placePageBack(selectedPlace))}
           />
         )}
         {load.place ? (
@@ -444,7 +478,8 @@ export default function AppClient() {
             localities: detail.row.locality ? null : detail.locationOptions.map(l => ({ id: l.id, name: l.name })),
           } : undefined}
           canWrite={permissions.canWrite}
-          onBack={() => pageBack(selectedNucleus)}
+          {...linkCreate(selectedPage)}
+          onBack={linkBack(selectedPage, () => pageBack(selectedNucleus))}
           onOpen={id => openPage(selectedNucleus, `activity:${shownPage.code}:${id}`)}
         />
       )}
@@ -455,7 +490,7 @@ export default function AppClient() {
           code={shownPage.code}
           activityId={shownPage.id}
           canWrite={permissions.canWrite}
-          onBack={() => pageBack(selectedNucleus)}
+          onBack={linkBack(selectedPage, () => pageBack(selectedNucleus))}
         />
       )}
       {/* Hidden, not unmounted, while another page shows: DetailView builds its form from `detail` only once, so a

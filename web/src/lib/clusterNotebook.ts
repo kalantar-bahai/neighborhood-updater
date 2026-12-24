@@ -25,11 +25,11 @@ export { setCaution, clearCaution } from './clusterNotebook/cautions';
 export type { Caution } from './clusterNotebook/cautions';
 export {
   getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity, getStudyItems, addActivityPerson, removeActivityPerson,
-  completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, dismissActivityChange,
+  completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, dismissActivityChange, getCreatePlaces,
 } from './clusterNotebook/activities';
 export type {
   Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson, ActivityChange, ActivityChangeKind, ActivityChangeStatus, ActivityRole, StudyItem,
-  CompleteInput, CreateInput, CorrectInput,
+  CompleteInput, CreateInput, CorrectInput, CreatePlace,
 } from './clusterNotebook/activities';
 export { canMergePeople, getMergePreview, startMerge, getPersonMerge, getPersonMerges, abandonMerge, retryMerge, recheckMerge } from './clusterNotebook/merge';
 export type {

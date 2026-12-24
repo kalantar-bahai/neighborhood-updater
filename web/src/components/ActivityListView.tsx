@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Activity, ActivityChange } from '@/lib/clusterNotebook';
 import { activityTypeFromParam, groupByNucleus, summaryLine } from '@/lib/activityView';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
@@ -30,6 +30,10 @@ interface Props {
   onOpen: (activityId: string) => void;
   // An Area's page (#550): a new one goes into a nucleus it includes, else its locality, or a locality chosen.
   area?: Omit<AreaPlaces, 'nuclei'>;
+  // Opened by a link with new=1 (#570): the new activity's steps open once the list says this caller may start one.
+  // onCreateClosed hears how they ended: the change made, or null when left.
+  startCreating?: boolean;
+  onCreateClosed?: (change: ActivityChange | null) => void;
 }
 
 const BTN: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRadius: 6, fontSize: 13, cursor: 'pointer', border: '1px solid #cbd5e0', background: 'white', color: '#2a4365' };
@@ -44,7 +48,7 @@ type Data = { nuclei?: { id: string; name: string }[]; activities?: Activity[]; 
 // A nucleus's children's classes, junior youth groups or study circles (#257, read only): running first, one line
 // each, completed ones folded. On a parent or Area in "Including", one card per neighbourhood. On a place's page (#538)
 // the same screen, its activities a page at a time.
-export default function ActivityListView({ owner, place, code, includeChildren, canWrite: nucleusWrite, onBack, onOpen, area }: Props) {
+export default function ActivityListView({ owner, place, code, includeChildren, canWrite: nucleusWrite, onBack, onOpen, area, startCreating, onCreateClosed }: Props) {
   const areaIncludes = useAreaIncludes(area && 'nucleus' in owner ? owner.nucleus : null);
   const kind = activityTypeFromParam(code);
   const [data, setData] = useState<Data | null>(null);
@@ -54,11 +58,16 @@ export default function ActivityListView({ owner, place, code, includeChildren, 
   const [changeError, setChangeError] = useState('');
   const [listChanges, setListChanges] = useState(0);
   const atPlace = 'place' in owner;
+  const linkPending = useRef(!!startCreating);
+  const created = useRef<ActivityChange | null>(null);
 
   const url = `/api/activities?${ownerParam(owner)}&type=${encodeURIComponent(code)}${includeChildren && !atPlace ? '&includeChildren=1' : ''}`;
   function load() {
     return apiFetch(url).then(r => readJsonLenient(r, 'Could not load the activities.'))
-      .then((d: Data) => { setData(d); setLoadError(''); setListChanges(n => n + 1); }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
+      .then((d: Data) => {
+        setData(d); setLoadError(''); setListChanges(n => n + 1);
+        if (linkPending.current) { linkPending.current = false; if (d.createAllowed) setCreating(true); }
+      }, (e: unknown) => setLoadError(e instanceof Error ? e.message : String(e)));
   }
   const canWrite = atPlace ? !!data?.createAllowed : nucleusWrite;
   useEffect(() => { void load(); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,8 +82,8 @@ export default function ActivityListView({ owner, place, code, includeChildren, 
 
   if (creating && kind) {
     return (
-      <CreateFlow owner={owner} localities={place?.localities} area={area && { ...area, nuclei: (areaIncludes.data?.includes.nuclei ?? []).map(n => n.name) }} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { setCreating(false); void load(); }}
-        send={async body => { const r = await sendActivityChange(body); return r.ok ? null : r.error; }} />
+      <CreateFlow owner={owner} localities={place?.localities} area={area && { ...area, nuclei: (areaIncludes.data?.includes.nuclei ?? []).map(n => n.name) }} code={kind.code} singular={kind.singular} allowNew={!!data?.peopleNotInSrpAllowed} onClose={() => { const change = created.current; created.current = null; onCreateClosed?.(change); setCreating(false); void load(); }}
+        send={async body => { const r = await sendActivityChange(body); if (!r.ok) return r.error; created.current = r.change; return null; }} />
     );
   }
 
