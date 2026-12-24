@@ -2,7 +2,7 @@ import { describe, test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@clerk/nextjs/server', () => ({ auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })) }));
 
-import { foldWaiting, getActivitySummaries, updateActivitySummary } from './nuclei';
+import { foldOffSrp, getActivitySummaries, updateActivitySummary } from './nuclei';
 import { getNucleusGroup } from './group';
 import { getPlaceCounts } from './places';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -11,18 +11,18 @@ beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('fetch', mockFetch); });
 const query = () => JSON.parse(mockFetch.mock.calls[0][1].body as string).query as string;
 
 // #563, agreed with cluster-notebook 2026-12-23 (their #612): `waiting` already follows the overrides, so count + waiting.
-describe('foldWaiting (#563)', () => {
+describe("foldOffSrp: waiting (#563)", () => {
   test('adds what waits for SRP to the count, and says it waits', () => {
-    expect(foldWaiting({ number: 2, participants: 9, participantsFof: 3, waiting: { number: 1, participants: 4 } }))
-      .toEqual({ number: 3, participants: 13, participantsFof: 3, waiting: true });
+    expect(foldOffSrp({ number: 2, participants: 9, participantsFof: 3, waiting: { number: 1, participants: 4 } }))
+      .toEqual({ number: 3, participants: 13, participantsFof: 3, offSrp: true });
   });
   test('a figure not recorded becomes what waits', () => {
-    expect(foldWaiting({ number: null, participants: null, participantsFof: null, waiting: { number: 1, participants: 0 } }))
-      .toEqual({ number: 1, participants: 0, participantsFof: null, waiting: true });
+    expect(foldOffSrp({ number: null, participants: null, participantsFof: null, waiting: { number: 1, participants: 0 } }))
+      .toEqual({ number: 1, participants: 0, participantsFof: null, offSrp: true });
   });
   test('nothing waiting leaves the figures as they are, nulls kept', () => {
-    expect(foldWaiting({ number: null, participants: 5, participantsFof: null, waiting: null }))
-      .toEqual({ number: null, participants: 5, participantsFof: null, waiting: false });
+    expect(foldOffSrp({ number: null, participants: 5, participantsFof: null, waiting: null }))
+      .toEqual({ number: null, participants: 5, participantsFof: null, offSrp: false });
   });
 });
 
@@ -34,7 +34,7 @@ describe('the reads ask for waiting and count it', () => {
     } } }));
     const s = await getActivitySummaries('Alpha');
     expect(query()).toContain('waiting { number participants }');
-    expect(s?.studyCircles).toMatchObject({ number: 1, participants: 4, waiting: true });
+    expect(s?.studyCircles).toMatchObject({ number: 1, participants: 4, offSrp: true });
     expect(s?.devotionalGathering).toBeNull();
   });
 
@@ -45,7 +45,7 @@ describe('the reads ask for waiting and count it', () => {
     } } }));
     const s = await updateActivitySummary('Alpha', 'STUDY_CIRCLE', { participantsFof: null });
     expect(query()).toContain('waiting { number participants }');
-    expect(s?.studyCircles).toMatchObject({ number: 3, participants: 13, waiting: true });
+    expect(s?.studyCircles).toMatchObject({ number: 3, participants: 13, offSrp: true });
   });
 
   test("a group's totals and each nucleus's row", async () => {
@@ -55,10 +55,10 @@ describe('the reads ask for waiting and count it', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { group: { childCount: 1, nuclei: [],
       activities: { nucleiCounted: 2, ...kinds, byNucleus: [{ nucleus: { id: 'n1', name: 'Maple Court' }, ...kinds }] } } } } }));
     const g = await getNucleusGroup('Maple Court', true, { counts: true });
-    expect(query()).toContain('studyCircles { number participants participantsFof waiting { number participants } }');
-    expect(g?.activities?.studyCircles).toEqual({ number: 3, participants: 13, participantsFof: 1, waiting: true });
-    expect(g?.activities?.byNucleus[0].studyCircles).toEqual({ number: 3, participants: 13, participantsFof: 1, waiting: true });
-    expect(g?.activities?.devotionalGathering.waiting).toBe(false);
+    expect(query()).toContain('studyCircles { number participants participantsFof waiting { number participants }');
+    expect(g?.activities?.studyCircles).toEqual({ number: 3, participants: 13, participantsFof: 1, offSrp: true });
+    expect(g?.activities?.byNucleus[0].studyCircles).toEqual({ number: 3, participants: 13, participantsFof: 1, offSrp: true });
+    expect(g?.activities?.devotionalGathering.offSrp).toBe(false);
     expect(g?.activities?.nucleiCounted).toBe(2);
   });
 
@@ -69,8 +69,8 @@ describe('the reads ask for waiting and count it', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { place: { counts: [], feastAverage: null, holyDayAverage: null, everyone: side({ number: 2, participants: 3 }), notInNucleus: side(null) } } }));
     const p = await getPlaceCounts('p1');
     expect(query()).toContain('waiting { number participants }');
-    expect(p?.everyone?.studyCircles).toEqual({ number: 7, participants: 23, participantsFof: 2, waiting: true });
-    expect(p?.notInNucleus?.studyCircles).toEqual({ number: 5, participants: 20, participantsFof: 2, waiting: false });
+    expect(p?.everyone?.studyCircles).toEqual({ number: 7, participants: 23, participantsFof: 2, offSrp: true });
+    expect(p?.notInNucleus?.studyCircles).toEqual({ number: 5, participants: 20, participantsFof: 2, offSrp: false });
   });
 });
 
@@ -78,8 +78,8 @@ describe("the nucleus's grid row (#563)", () => {
   test('a waiting summary becomes a waiting row, its figures as given', async () => {
     const { activitiesFromClusterNotebook } = await import('../data');
     const a = activitiesFromClusterNotebook({ devotionalGathering: null, childrensClasses: null, juniorYouthGroups: null,
-      studyCircles: { number: 3, participants: 13, participantsFof: null, isOverridden: false, facilitators: null, facilitatorNames: null, waiting: true } });
-    expect(a.scs).toEqual({ act: '3', part: '13', fof: '', isOverridden: false, waiting: true });
-    expect(a.ccs).toEqual({ act: '', part: '', fof: '', isOverridden: false, waiting: false });
+      studyCircles: { number: 3, participants: 13, participantsFof: null, isOverridden: false, facilitators: null, facilitatorNames: null, offSrp: true } });
+    expect(a.scs).toEqual({ act: '3', part: '13', fof: '', isOverridden: false, offSrp: true });
+    expect(a.ccs).toEqual({ act: '', part: '', fof: '', isOverridden: false, offSrp: false });
   });
 });

@@ -6,9 +6,9 @@ import type { Activity } from '@/types';
 const FIELDS = ['number', 'participants', 'participantsFof'] as const;
 
 // Field-wise sum for the group view's total rows. Null means not recorded, so a field stays null unless at least
-// one input has a value for it. A total that includes a waiting row waits too, so it is amber as well (#563).
+// one input has a value for it. A total that includes an offSrp row is amber as well (#563, #568).
 export function sumCounts(list: ActivityCounts[]): ActivityCounts {
-  const out: ActivityCounts = { number: null, participants: null, participantsFof: null, waiting: list.some(c => !!c.waiting) };
+  const out: ActivityCounts = { number: null, participants: null, participantsFof: null, offSrp: list.some(c => !!c.offSrp) };
   for (const counts of list) {
     for (const f of FIELDS) {
       const v = counts[f];
@@ -31,5 +31,5 @@ export function actTotal(acts: (Activity | undefined)[]) {
     part: acc.part + n(a?.part),
     fof:  acc.fof  + n(a?.fof),
   }), { act: 0, part: 0, fof: 0 });
-  return { ...sums, waiting: acts.some(a => !!a?.waiting) };
+  return { ...sums, offSrp: acts.some(a => !!a?.offSrp) };
 }

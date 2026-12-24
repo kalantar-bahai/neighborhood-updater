@@ -221,8 +221,8 @@ describe('merging an activity reply', () => {
     const { queue } = setup();
     queue.edited(PART);
     const stamp = await replyAfter(queue, PART, () => {});
-    const ccs = queue.takeActivities({ ...form({ act: '3' }), ccs: { ...form({ act: '3' }).ccs, waiting: true } }, stamp)(form({ act: '2' })).ccs;
-    expect(ccs.waiting).toBe(true);
+    const ccs = queue.takeActivities({ ...form({ act: '3' }), ccs: { ...form({ act: '3' }).ccs, offSrp: true } }, stamp)(form({ act: '2' })).ccs;
+    expect(ccs.offSrp).toBe(true);
     expect(ccs.act).toBe('3');
   });
 
