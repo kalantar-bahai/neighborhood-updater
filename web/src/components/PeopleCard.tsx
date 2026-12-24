@@ -18,7 +18,6 @@ import { childTag } from '@/lib/parentScope';
 import { afterAddPick } from '@/lib/addPick';
 import { type Details, type Editing, type Moves, type PendingMove } from './people/shared';
 import { AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving, moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, sortPeople, syncNote, type PersonRow } from '@/lib/people';
-import { editorParts, addPersonParts } from './people/editorParts';
 
 // People card. Everyone connected to the nucleus: role holders
 // here, plus residents on a home nucleus. Ticking Resident moves someone here; unticking moves them out.
@@ -448,14 +447,14 @@ export default function PeopleCard(props: Props) {
       {/* + Add on a place's page: someone new, in a locality here and no nucleus; on a cluster the form asks which (#538).
           Someone already recorded is opened, as from the list. */}
       {adding && at && (
-        <AddPerson {...addPersonParts} clusters={[at.place.cluster.name]} startNucleus={at.place.type === 'CLUSTER' ? null : localityValue(at.place.id)}
+        <AddPerson clusters={[at.place.cluster.name]} startNucleus={at.place.type === 'CLUSTER' ? null : localityValue(at.place.id)}
           atLocalities={at.place.type === 'CLUSTER' ? at.place.localities.map(l => ({ id: l.id, name: l.name })) : [{ id: at.place.id, name: at.place.name }]}
           onClose={() => setAdding(false)}
           onMade={d => { setAdding(false); setReloads(n => n + 1); onPeopleChanged(); startEdit({ id: d.individual.id, name: individualDisplayName(d.individual), roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: null, unhideFirst: false, household: null }); }}
           onExisting={m => { setAdding(false); startEdit({ id: m.id, name: m.name, roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: m.nucleus ?? null, unhideFirst: false, household: null }); }} />
       )}
       {adding && areaAdd && (
-        <AddPerson {...addPersonParts} clusters={[areaAdd.cluster]} only={areaAdd.only} startNucleus={areaAdd.start} atLocalities={areaAdd.atLocalities}
+        <AddPerson clusters={[areaAdd.cluster]} only={areaAdd.only} startNucleus={areaAdd.start} atLocalities={areaAdd.atLocalities}
           placeOptional={areaAdd.optional} onClose={() => setAdding(false)}
           onMade={d => { setAdding(false); setReloads(n => n + 1); onPeopleChanged(); startEdit({ id: d.individual.id, name: individualDisplayName(d.individual), roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: null, unhideFirst: false, household: null }); }}
           onExisting={m => { setAdding(false); startEdit({ id: m.id, name: m.name, roles: [], isResident: false, isNew: true, placePath: '', homeNucleus: m.nucleus ?? null, unhideFirst: false, household: null }); }} />
@@ -533,7 +532,7 @@ export default function PeopleCard(props: Props) {
       {more > 0 && <MoreWithoutFilters count={more} onClear={() => { setFilter('all'); setAge('all'); }} />}
       {/* Outside the list, so a changed name that no longer matches the search doesn't close it. */}
       {detailsFor && details?.personId === detailsFor.id && details.details && (
-        <PersonDetailsEditor {...editorParts} nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
+        <PersonDetailsEditor nucleus={detailsFor.nucleus} details={details.details} inSrp={detailsFor.inSrp} householdSize={detailsFor.householdSize} addressBook={book}
           readOnly={detailsFor.readOnly}
           onClose={() => setDetailsFor(null)}
           // A move saved in Edit details: as after Move (the panel closes, the people and the name lists re-read).

@@ -4,7 +4,6 @@ import { PersonView, detailsLoad, personBeforeDetails, personFromDetails, type P
 import { fetchDetails } from './people/api';
 import type { Details } from './people/shared';
 import { Modal, closeGuard, btn, PersonDetailsEditor } from '@kalantar-bahai/activity-ui';
-import { editorParts } from './people/editorParts';
 
 // A person found by Home's search (#220): the same details and Edit details as on the People card, and a link to their
 // nucleus when they have one. No moves from here (owner, 2026-12-02): those stay on the nucleus's People card.
@@ -51,7 +50,7 @@ export function PersonPopup({ person, onOpenNucleus, onClose }: {
       </Modal>
       {/* A sibling, not a child: Escape in Edit details must not also close this popup. */}
       {editing && details && (
-        <PersonDetailsEditor {...editorParts} nucleus={null} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize} readOnly={editing.readOnly}
+        <PersonDetailsEditor nucleus={null} details={details} inSrp={details.individual.inSrp} householdSize={person.householdSize} readOnly={editing.readOnly}
           onSaved={next => { setChanged(true); setLoaded({ personId: person.id, status: 'ok', details: next }); }} onClose={() => setEditing(null)} />
       )}
     </>

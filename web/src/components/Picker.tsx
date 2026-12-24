@@ -21,7 +21,6 @@ import { PEOPLE_FIRST, PEOPLE_MORE, personHit } from '@/lib/personSearch';
 import { PersonMenu } from './PersonMenu';
 import { addMenu } from '@/lib/personActions';
 import { individualDisplayName, AddPerson } from '@kalantar-bahai/activity-ui';
-import { addPersonParts } from './people/editorParts';
 
 const ADD: React.CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer', whiteSpace: 'nowrap' };
 
@@ -219,7 +218,7 @@ export default function Picker({ rows, email, onSelect, places, onOpenPlace, ope
       )}
 
       {addingPerson && (
-        <AddPerson {...addPersonParts} clusters={personClusters} onClose={() => setAddingPerson(false)}
+        <AddPerson clusters={personClusters} onClose={() => setAddingPerson(false)}
           // Made, or already here: show them in the person popup.
           onMade={d => setOpenPerson({ id: d.individual.id, name: individualDisplayName(d.individual), nucleus: d.homeNucleus?.name ?? null, householdSize: 0, inSrp: d.individual.inSrp })}
           onExisting={m => setOpenPerson({ id: m.id, name: m.name, nucleus: m.nucleus ?? null, householdSize: 0, inSrp: m.inSrp })} />

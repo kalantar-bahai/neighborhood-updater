@@ -7,7 +7,7 @@ import { Modal, btn } from '@kalantar-bahai/activity-ui';
 // How Add person asks "How do you know Ben?": a small popup right after Save, the owner's chosen design (Q197, in place
 // of a box at the end of the form). Save fills in their "Added." note ("Added: <text>", fillAddedNote); Skip, Escape
 // and a tap outside go on. onDone runs once, however it closes; the person is already saved, so it never makes them
-// again. One caller: Add person (activity-ui's, through addPersonParts).
+// again. One caller: Add person (activity-ui's, given as its AfterCreate slot).
 
 export function HowKnown({ firstName, individualId, onDone }: { firstName: string; individualId: string; onDone: () => void }) {
   const [text, setText] = useState('');
