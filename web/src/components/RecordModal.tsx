@@ -6,7 +6,7 @@ import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNoteb
 import { individualDisplayName } from '@/lib/personName';
 import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, spaceOwner, type OwnerShown, type RecordForm } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
-import PersonSearch from './PersonSearch';
+import { PersonSearch } from '@kalantar-bahai/activity-ui';
 import Modal from './Modal';
 
 interface Props {

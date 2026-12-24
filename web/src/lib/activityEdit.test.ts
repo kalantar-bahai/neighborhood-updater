@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
-  allowedActions, changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, nextItemChoices, removeLabel, validateCompletion,
+  allowedActions, changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, nextItemChoices, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
@@ -84,15 +84,6 @@ describe('completeSummary', () => {
     expect(completeSummary('Grade 2', { next: 'Grade 2', again: true, start: '2026-12-04' })).toBe('Grade 2 completed; Grade 2 again from Dec 4, 2026');
     expect(completeSummary('Grade 2', { next: 'Grade 3', again: false, start: '2026-12-04' })).toBe('Grade 2 completed; Grade 3 from Dec 4, 2026');
     expect(completeSummary('Grade 2', null)).toBe('Grade 2 completed; the class ended');
-  });
-});
-
-describe('removeLabel', () => {
-  test('says what the − does, for screen readers', () => {
-    expect(removeLabel('Cara Example', 'participant', 'sc')).toBe('Remove Cara Example (no longer attending)');
-    expect(removeLabel('Ada Example', 'facilitator', 'cc')).toBe('Remove Ada Example (no longer teaching)');
-    expect(removeLabel('Ada Example', 'facilitator', 'sc')).toBe('Remove Ada Example (no longer tutoring)');
-    expect(removeLabel('Ada Example', 'facilitator', 'jyg')).toBe('Remove Ada Example (no longer animating)');
   });
 });
 

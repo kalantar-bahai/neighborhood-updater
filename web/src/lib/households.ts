@@ -127,11 +127,6 @@ export function sizeText(n: number): string {
   return n === 1 ? '1 person' : `${n} people`;
 }
 
-export function hiddenText(n: number): string | null {
-  if (n <= 0) return null;
-  return n === 1 ? "and 1 other you can't see" : `and ${n} others you can't see`;
-}
-
 export type HouseholdMove = { others: string[]; hidden: number; total: number };
 
 export function householdMove(h: Household | null | undefined, movingId: string): HouseholdMove | null {

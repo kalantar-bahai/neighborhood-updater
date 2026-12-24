@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { apiFetch, readJsonStrict } from '@/lib/apiClient';
 import { ownerQuery, type SpaceOwner } from '@/lib/participation';
-import { createSearchSchedule } from '@/lib/searchSchedule';
+import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
 
 // Searches the cluster's people 250ms after the input settles; only the latest search reports. What the box
 // shows, and clears while typing, is the caller's.

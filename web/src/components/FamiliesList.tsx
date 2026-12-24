@@ -17,7 +17,8 @@ import { useSettled } from './place/PlaceList';
 import { SHOW_ALL, type PlaceShow } from '@/lib/nucleusUrl';
 import type { PlaceData } from '@/lib/place';
 import type { PlaceFamily } from '@/lib/placeLists';
-import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, hiddenText, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
+import { addCandidates, familiesCountLabel, FAMILY_SORTS, moveConfirmText, canRemoveMember, filterFamilies, sizeText, sortFamilies, householdNote, srpBadge, startCandidates, type Candidate, type FamilyEntry, type FamilySort } from '@/lib/households';
+import { hiddenText } from '@kalantar-bahai/activity-ui';
 
 // The Families card's list: households (and people with no household), searchable by anyone in them.
 // 'new' (a place's page, which lists no one-person entries): choose the contact, then who joins them.

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { apiFetch, readJsonStrict } from '@/lib/apiClient';
-import { createSearchSchedule } from '@/lib/searchSchedule';
+import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
 import { mergeAddressHits } from '@/lib/addressSearch';
 import type { AddressHit } from '@/lib/clusterNotebook';
 

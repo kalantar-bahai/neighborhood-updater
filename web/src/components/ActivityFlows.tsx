@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityTypeCode, StudyItem } from '@/lib/clusterNotebook';
-import { DateField, facilitatorWords, FlowScreen, localToday, ownerBody, ownerParam, participantWords, type ActivityChangeBody, type Send } from '@kalantar-bahai/activity-ui';
+import { ActivityPersonSearch, DateField, facilitatorWords, FlowScreen, localToday, ownerBody, ownerParam, participantWords, type ActivityChangeBody, type Send } from '@kalantar-bahai/activity-ui';
 import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
-import PersonSearch from './PersonSearch';
 import type { OwnerShown } from '@/lib/participation';
 
 
@@ -280,17 +279,5 @@ export function CorrectFlow({ owner, activity, itemIndex, send, onClose }: { own
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
         teachers={[]} withTeachers={false} allowNew={activity.canAddPeopleNotInSrp} />
     </FlowScreen>
-  );
-}
-
-// The person search for activities. With allowNew (cluster-notebook #235: Activity.canAddPeopleNotInSrp or
-// Nucleus.activityPeopleNotInSrpAllowed), someone not found is added with the one Add person form (Q195), asking for
-// what SRP needs (require 'srp'); without it, only people already in SRP can be found and added (#259).
-export function ActivityPersonSearch({ owner, allowNew, onPick, onCancel, placeholder = 'Search everyone in the cluster' }: {
-  owner: OwnerShown; allowNew: boolean; onPick: (p: { id: string; name: string }) => void; onCancel?: () => void; placeholder?: string;
-}) {
-  return (
-    <PersonSearch at={owner} hiddenIds={[]} allowCreate={allowNew} require="srp"
-      placeholder={placeholder} onCancel={onCancel} onPick={p => onPick({ id: p.id, name: p.name })} />
   );
 }

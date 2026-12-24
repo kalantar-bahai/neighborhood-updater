@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createSearchSchedule } from './searchSchedule';
+import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
 import { isSearchPending } from './saveGate';
 
 beforeEach(() => { vi.useFakeTimers(); });
