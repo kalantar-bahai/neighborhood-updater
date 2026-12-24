@@ -15,6 +15,30 @@ export function activityTypeFromParam(param: string | null): (typeof ACTIVITY_TY
   return ACTIVITY_TYPES.find(t => t.code === param) ?? null;
 }
 
+// What an activity's facilitators are called (owner, Q279): a study circle's tutors, a children's class's teachers, a
+// junior youth group's animators.
+export type FacilitatorWords = { one: string; a: string; many: string; Many: string; doing: string };
+const FACILITATOR_WORDS: Record<ActivityTypeCode, FacilitatorWords> = {
+  sc: { one: 'tutor', a: 'a tutor', many: 'tutors', Many: 'Tutors', doing: 'tutoring' },
+  cc: { one: 'teacher', a: 'a teacher', many: 'teachers', Many: 'Teachers', doing: 'teaching' },
+  jyg: { one: 'animator', a: 'an animator', many: 'animators', Many: 'Animators', doing: 'animating' },
+};
+export function facilitatorWords(code: ActivityTypeCode | null | undefined): FacilitatorWords {
+  return FACILITATOR_WORDS[code ?? 'cc'] ?? FACILITATOR_WORDS.cc;
+}
+
+// What its participants are called on the complete steps: a study circle's participants, a junior youth group's junior
+// youth, a children's class's children (coordinator 2026-12-24, with Q279).
+export type ParticipantWords = { a: string; many: string; Many: string };
+const PARTICIPANT_WORDS: Record<ActivityTypeCode, ParticipantWords> = {
+  sc: { a: 'a participant', many: 'participants', Many: 'Participants' },
+  jyg: { a: 'a junior youth', many: 'junior youth', Many: 'Junior youth' },
+  cc: { a: 'a child', many: 'children', Many: 'Children' },
+};
+export function participantWords(code: ActivityTypeCode | null | undefined): ParticipantWords {
+  return PARTICIPANT_WORDS[code ?? 'cc'] ?? PARTICIPANT_WORDS.cc;
+}
+
 export function personName(p: Pick<RosterPerson, 'firstName' | 'familyName'> & Partial<RosterPerson>): string {
   return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');
 }

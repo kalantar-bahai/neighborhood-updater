@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
-import type { Activity, ActivityRole, ActivityStudyItem, Roster } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
+import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode, Roster } from '@/lib/clusterNotebook';
+import { activityTypeFromParam, dateRange, facilitatorWords, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
 import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
@@ -43,7 +43,7 @@ type Flow = null | { kind: 'add'; role: ActivityRole } | { kind: 'complete' } | 
 
 // Named people, one per line (✓ completed, ✗ not, when `marks`), then who else there is. With `onRemove`, a round
 // "−" beside each person with a record here (#259).
-function People({ roster, marks = false, onRemove, role }: { roster: Roster; marks?: boolean; onRemove?: (id: string) => void; role?: 'teacher' | 'participant' }) {
+function People({ roster, marks = false, onRemove, role, code }: { roster: Roster; marks?: boolean; onRemove?: (id: string) => void; role?: 'facilitator' | 'participant'; code?: ActivityTypeCode }) {
   const others = othersLines(roster);
   if (roster.people.length === 0 && others.length === 0) return <div style={MUTED}>No one recorded.</div>;
   return (
@@ -55,7 +55,7 @@ function People({ roster, marks = false, onRemove, role }: { roster: Roster; mar
           <div key={p.individualId ?? `srp-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: onRemove ? 44 : undefined }}>
             <span><PersonName name={name} inSrp={p.inSrp ?? true} archived={Boolean(p.archivedAt)} />{p.possibleMatch && <PossibleMatchTag />}{mark}</span>
             {onRemove && p.individualId && (
-              <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant')} title={removeLabel(name, role ?? 'participant')}
+              <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant', code)} title={removeLabel(name, role ?? 'participant', code)}
                 onClick={() => onRemove(p.individualId!)}>−</button>
             )}
           </div>
@@ -67,7 +67,7 @@ function People({ roster, marks = false, onRemove, role }: { roster: Roster; mar
 }
 
 // With onCorrect, a "Correct" link opens the screen to fix who completed it (#259).
-function CompletedItem({ item, onCorrect }: { item: ActivityStudyItem; onCorrect?: () => void }) {
+function CompletedItem({ item, code, onCorrect }: { item: ActivityStudyItem; code: ActivityTypeCode; onCorrect?: () => void }) {
   const dates = dateRange(item.startDate, item.endDate);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid #edf2f7' }}>
@@ -76,7 +76,7 @@ function CompletedItem({ item, onCorrect }: { item: ActivityStudyItem; onCorrect
         {onCorrect && <button type="button" onClick={onCorrect} style={{ ...BTN, minHeight: 36 }}>Correct</button>}
       </div>
       <div style={MUTED}>{[dates, `${item.completedCount} completed`].filter(Boolean).join(' · ')}</div>
-      <div style={LABEL}>Teachers then</div>
+      <div style={LABEL}>{facilitatorWords(code).Many} then</div>
       <People roster={item.facilitators} />
       <div style={LABEL}>Participants then</div>
       <People roster={item.participants} marks />
@@ -186,7 +186,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
     const role = flow.role;
     const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
     return (
-      <AddPerson owner={owner} role={role} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
+      <AddPerson owner={owner} role={role} code={activity.activityType} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
         onCancel={() => setFlow(null)}
         onAdd={async id => {
@@ -245,25 +245,25 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   );
 }
 
-// "+ Add" for teachers or participants: the cluster search. One tap adds; a refusal stays on this screen. With allowNew,
+// "+ Add" for facilitators (tutors, teachers or animators) or participants: the cluster search. One tap adds; a refusal stays on this screen. With allowNew,
 // someone not found can be added with the Add person form; SRP doesn't have them, so they are kept on the activity
 // here only (code KEPT_HERE, done at once: cluster-notebook #616, owner's #567) and marked not in SRP on the roster.
-function AddPerson({ owner, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
-  owner: OwnerShown; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
+function AddPerson({ owner, role, code, title, currentIds, onAdd, onCancel, busy, allowNew }: {
+  owner: OwnerShown; role: ActivityRole; code: ActivityTypeCode; title: string; currentIds: string[]; allowNew: boolean;
   onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
 }) {
   const [error, setError] = useState('');
-  const who = role === 'FACILITATOR' ? 'teacher' : 'participant';
+  const who = role === 'FACILITATOR' ? facilitatorWords(code).a : 'a participant';
 
   async function add(p: { id: string; name: string }) {
     if (busy) return;
-    if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
+    if (currentIds.includes(p.id)) { setError(`${p.name} is already ${who}.`); return; }
     const refused = await onAdd(p.id);
     setError(refused?.error ?? '');
   }
 
   return (
-    <FlowScreen title={`Add a ${who}`} onBack={onCancel} error={error}>
+    <FlowScreen title={`Add ${who}`} onBack={onCancel} error={error}>
       <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
       <ActivityPersonSearch owner={owner} allowNew={allowNew} onPick={p => void add(p)} />
     </FlowScreen>
@@ -293,19 +293,19 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
           {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
         </div></div>
 
-        <Section title="Teachers" action={teachersAction}>
-          <People roster={activity.facilitators} role="teacher" onRemove={onRemove?.('FACILITATOR')} />
+        <Section title={facilitatorWords(activity.activityType).Many} action={teachersAction}>
+          <People roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} />
         </Section>
 
         <Section title={participantsHeading(activity)} action={participantsAction}>
-          <People roster={activity.participants} role="participant" onRemove={onRemove?.('PARTICIPANT')} />
+          <People roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} />
         </Section>
 
         {actions}
 
         {history.length > 0 && (
           <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
-            {history.map((item, i) => <CompletedItem key={i} item={item} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
+            {history.map((item, i) => <CompletedItem key={i} item={item} code={activity.activityType} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
           </CollapsibleCard>
         )}
 

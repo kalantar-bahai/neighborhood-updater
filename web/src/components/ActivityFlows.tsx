@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { Activity, ActivityRole, StudyItem } from '@/lib/clusterNotebook';
+import type { Activity, ActivityRole, ActivityTypeCode, StudyItem } from '@/lib/clusterNotebook';
+import { facilitatorWords, participantWords } from '@/lib/activityView';
 import type { ActivityChangeBody } from '@/lib/activityChangeBody';
 import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
@@ -32,8 +33,8 @@ type Added = { id: string; name: string; role: ActivityRole };
 
 // "Who completed it", shared by completing an item and correcting a completed one: tick boxes for people with a
 // record here, read-only rows for the rest, the people the user can't see, and "+ Add … who wasn't recorded".
-function WhoCompleted({ owner, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers, allowNew }: {
-  allowNew: boolean; owner: OwnerShown; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
+function WhoCompleted({ owner, code, item, choices, ticks, setTick, added, setAdded, others, teachers, withTeachers, allowNew }: {
+  allowNew: boolean; code: ActivityTypeCode; owner: OwnerShown; item: string; choices: CompletionChoice[]; ticks: Record<string, boolean>; setTick: (key: string, on: boolean) => void;
   added: Added[]; setAdded: (a: Added[]) => void; others: number; teachers: string[]; withTeachers: boolean;
 }) {
   const [searching, setSearching] = useState<ActivityRole | null>(null);
@@ -70,15 +71,15 @@ function WhoCompleted({ owner, item, choices, ticks, setTick, added, setAdded, o
       {searching === 'PARTICIPANT'
         ? <ActivityPersonSearch owner={owner} allowNew={allowNew} onCancel={() => setSearching(null)}
             onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'PARTICIPANT' }]); setSearching(null); }} />
-        : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add a child who took part but wasn&apos;t recorded</button>}
+        : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add {participantWords(code).a} who took part but wasn&apos;t recorded</button>}
       {withTeachers && (
         <div>
-          <div style={HEAD}>Teachers during {item}</div>
+          <div style={HEAD}>{facilitatorWords(code).Many} during {item}</div>
           {[...teachers, ...added.filter(a => a.role === 'FACILITATOR').map(a => `${a.name} (added now)`)].map(t => <div key={t} style={{ ...ROW, minHeight: 32 }}>{t}</div>)}
           {searching === 'FACILITATOR'
             ? <ActivityPersonSearch owner={owner} allowNew={allowNew} onCancel={() => setSearching(null)}
                 onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'FACILITATOR' }]); setSearching(null); }} />
-            : <button type="button" style={LINK} onClick={() => setSearching('FACILITATOR')}>+ Add a teacher who wasn&apos;t recorded</button>}
+            : <button type="button" style={LINK} onClick={() => setSearching('FACILITATOR')}>+ Add {facilitatorWords(code).a} who wasn&apos;t recorded</button>}
         </div>
       )}
     </>
@@ -195,7 +196,7 @@ export function CompleteFlow({ owner, activity, send, onClose }: { owner: OwnerS
         primary={isCircle
           ? { label: saving ? 'Saving…' : `Save: ${itemName} completed, the circle ends`, onClick: () => void save(false), disabled: saving }
           : { label: 'Next: what happens now', onClick: () => { setError(''); setStep(3); } }}>
-        <WhoCompleted owner={owner} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
+        <WhoCompleted owner={owner} code={activity.activityType} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
           added={added} setAdded={setAdded} others={item.participants.others}
           teachers={itemPeople(item.facilitators).map(p => p.name)} withTeachers allowNew={activity.canAddPeopleNotInSrp} />
       </FlowScreen>
@@ -215,10 +216,10 @@ export function CompleteFlow({ owner, activity, send, onClose }: { owner: OwnerS
       <DateField label="Starting" value={start} onChange={setNextStart} />
       <div>
         <div style={HEAD}>Continuing</div>
-        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>Teachers</div>
-        {carryTeachers.length === 0 && <div style={NOTE}>No teacher is current.</div>}
+        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{facilitatorWords(activity.activityType).Many}</div>
+        {carryTeachers.length === 0 && <div style={NOTE}>No {facilitatorWords(activity.activityType).one} is current.</div>}
         {carryTeachers.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
-        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>Children</div>
+        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{participantWords(activity.activityType).Many}</div>
         {carry.length === 0 && !hiddenCarry && <div style={NOTE}>No one is current.</div>}
         {carry.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
         {hiddenCarry && <div style={{ ...NOTE, fontSize: 13, padding: '6px 0' }}>{hiddenCarry}</div>}
@@ -250,7 +251,7 @@ export function SuspendFlow({ owner, activity, send, onClose }: { owner: OwnerSh
       <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
         <strong>Suspending this {what} will:</strong>
         <div>• add #suspended to its comments</div>
-        {itemName && <div>• end {itemName} without marking anyone as completed (children SRP holds only by name keep SRP&apos;s mark)</div>}
+        {itemName && <div>• end {itemName} without marking anyone as completed ({participantWords(activity.activityType).many} SRP holds only by name keep SRP&apos;s mark)</div>}
         <div>• mark the {what} completed</div>
       </div>
       <DateField label="Date" value={date} onChange={setDate} />
@@ -291,7 +292,7 @@ export function CorrectFlow({ owner, activity, itemIndex, send, onClose }: { own
   return (
     <FlowScreen title={`Correct ${itemName}`} onBack={onClose} error={error} dirty={Object.keys(ticks).length > 0 || added.length > 0}
       primary={{ label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving }}>
-      <WhoCompleted owner={owner} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
+      <WhoCompleted owner={owner} code={activity.activityType} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
         teachers={[]} withTeachers={false} allowNew={activity.canAddPeopleNotInSrp} />
     </FlowScreen>
@@ -316,7 +317,7 @@ function PickPeople({ owner, people, setPeople, what, allowNew }: { allowNew: bo
   );
 }
 
-// "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 teachers → 3 participants
+// "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 tutors, teachers or animators → 3 participants
 // → 4 review, Save. It is created at the page's nucleus, or at a locality in no nucleus (#538): a cluster's page asks
 // which of its localities first. cluster-notebook sends it to SRP and it appears once SRP confirms it.
 // area (#550): an Area's page. Where it goes: one of the nuclei it includes; else, on a locality Area, its locality
@@ -369,7 +370,8 @@ export function CreateFlow({ owner, code, singular, send, onClose, allowNew, loc
     setError('');
     setStep(step + 1);
   };
-  const labels = ['Next: teachers', 'Next: participants', 'Next: review'];
+  const words = facilitatorWords(code);
+  const labels = [`Next: ${words.many}`, 'Next: participants', 'Next: review'];
   const primary = step < 4
     ? { label: labels[step - 1], onClick: nextStep }
     : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
@@ -406,13 +408,13 @@ export function CreateFlow({ owner, code, singular, send, onClose, allowNew, loc
           </label>
         </>
       )}
-      {step === 2 && <><div style={HEAD}>Teachers</div><PickPeople owner={owner} people={teachers} setPeople={setTeachers} what="teachers" allowNew={allowNew} /></>}
+      {step === 2 && <><div style={HEAD}>{words.Many}</div><PickPeople owner={owner} people={teachers} setPeople={setTeachers} what={words.many} allowNew={allowNew} /></>}
       {step === 3 && <><div style={HEAD}>Participants</div><PickPeople owner={owner} people={participants} setPeople={setParticipants} what="participants" allowNew={allowNew} /></>}
       {step === 4 && (
         <div style={{ fontSize: 15, color: '#2d3748', lineHeight: 1.7 }}>
           <strong>{chosen}</strong>
           <div>{where} · starts {formatDate(start)}</div>
-          <div>Teachers: {teachers.map(t => t.name).join(', ') || 'none yet'}</div>
+          <div>{words.Many}: {teachers.map(t => t.name).join(', ') || 'none yet'}</div>
           <div>Participants: {participants.map(p => p.name).join(', ') || 'none yet'}</div>
         </div>
       )}
