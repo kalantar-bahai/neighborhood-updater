@@ -217,6 +217,15 @@ describe('merging an activity reply', () => {
     expect(queue.needsSend(PART, '12', '')).toBe(true);
   });
 
+  test("the server's waiting flag comes across with isOverridden (#563)", async () => {
+    const { queue } = setup();
+    queue.edited(PART);
+    const stamp = await replyAfter(queue, PART, () => {});
+    const ccs = queue.takeActivities({ ...form({ act: '3' }), ccs: { ...form({ act: '3' }).ccs, waiting: true } }, stamp)(form({ act: '2' })).ccs;
+    expect(ccs.waiting).toBe(true);
+    expect(ccs.act).toBe('3');
+  });
+
   test('untouched cells take the server values, which become the baseline', async () => {
     const { queue } = setup();
     queue.edited(NUMBER);

@@ -1581,3 +1581,13 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - `SrpReadRequest.groupId` (the group, or null) and `SrpReadRequest.holdsAllReads`: true when its stop holds every read (O044), false when only it waits. `srpReadLocalities.openRequest` carries both.
 - Resume and abandon stay per locality request. A count of all localities is still one `requestSrpCount` per locality from the app.
 - A first read: a filed locality where the read covers a tagged part (neighbourhoods, people, children's classes, junior youth groups, study circles) never read there. A roster-only read is never one. `srpClusterReadPlan(cluster: String!, what: SrpReadWhat!): { asks { locality firstRead } firstReads skipped { locality reason } }` (their #604, 2026-12-23) runs the same selection without filing anything, Administrators only; requestSrpClusterRead selects from it. The card shows "Includes N first reads." above the button from `firstReads`, and nothing for 0 (#559). Its "Skipped, …" lines and "Nothing to ask for." come from the plan's `skipped` and `asks` too (#561); the app keeps no copy of the rule, except for a count of all localities (every one without a request open).
+
+## Activities waiting for SRP count at once (#563), confirmed with cluster-notebook 2026-12-23 (their #612)
+
+- `ActivityWaiting { number: Int! participants: Int! }`: activities created here that are pending or being sent to SRP; participants are the people named as participants. Refused and failed creates never count.
+- A nullable `waiting` on `ActivitySummary` and on `ActivityCounts`: a nucleus's summaries, a group's `activities` and its `byNucleus` rows, and `Place.activityTotals`. It is null when nothing waits.
+- It follows the overrides field by field, everywhere. A nucleus's typed `number` or `participants` for a type gets nothing added. So the app shows `count + waiting` as given and never checks `isOverridden` for it.
+- An `ActivitySummary` that was null can come back as an object with a null `number` and a `waiting` set.
+- No count includes a waiting create. At DONE it moves from `waiting` into the count in the same commit, so the number doesn't dip. Participants then become SRP's figure. A create SRP took whose read-back failed is FAILED (NOT_READ_BACK) and shows at the next read.
+- A create at a locality counts at that locality (`Place.activityTotals`), not on any nucleus.
+- The app shows a cell that includes waiting activities in amber, as it does a typed number. The owner, 2026-12-23: amber means "doesn't match SRP".

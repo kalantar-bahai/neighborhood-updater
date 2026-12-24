@@ -40,7 +40,7 @@ export default function ActivitiesCard({ activitiesOpen, setActivitiesOpen, grou
         </>
       ) : <>
       <div className="sync-note">
-        Numbers come from cluster-notebook. Amber rows are manually overridden.
+        Numbers come from cluster-notebook. Amber: doesn&apos;t match SRP.
       </div>
       {/* A group total typed into a parent's own cells would be counted twice (cluster-notebook, 2026-11-27). */}
       {childTotal > 0 && (

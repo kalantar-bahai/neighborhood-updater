@@ -1,6 +1,6 @@
 import { request } from './request';
 import { NAMED_HOUSEHOLD_FIELDS, type Household } from './households';
-import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, type ActivityTotals, type NamedCounts } from './nuclei';
+import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, foldKinds, type ActivityTotals, type NamedCounts } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
 import type { AddressBook } from '../addressGroups';
 
@@ -53,7 +53,10 @@ export async function getNucleusGroup(
     }
   `;
   const data = await request<{ nucleus: { group: NucleusGroup } | null }>(query, { name, includeChildren });
-  return data.nucleus?.group ?? null;
+  const group = data.nucleus?.group ?? null;
+  // What waits for SRP counts at once (#563): cluster-notebook's waiting is folded into each figure here.
+  const a = group?.activities;
+  return group && a ? { ...group, activities: { ...foldKinds(a), byNucleus: a.byNucleus.map(r => foldKinds(r)) } } : group;
 }
 
 

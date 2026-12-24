@@ -6,7 +6,7 @@ import type { PlaceCounts } from '../placeCounts';
 import { placeData, type PlaceAnswer } from '../placeAnswer';
 import { activityRow, familyRow, filterArgs, PAGE, personRow, type ListParams, type PlaceActivity, type PlaceActivityAnswer, type PlaceFamily, type PlaceFamilyAnswer, type PlacePerson, type PlacePersonAnswer } from '../placeLists';
 import { request } from './request';
-import { ACTIVITY_COUNTS } from './nuclei';
+import { ACTIVITY_COUNTS, foldKinds } from './nuclei';
 import { ACTIVITY_CHANGE, type ActivityChange } from './activities';
 import { NAMED_HOUSEHOLD_FIELDS } from './households';
 import { NUCLEUS_PERSON_SELECTION } from './people';
@@ -60,7 +60,9 @@ export async function getPlaceCounts(id: string): Promise<PlaceCounts | null> {
     feastAverage holyDayAverage
     everyone: activityTotals(side: EVERYONE) { ${TOTALS} } notInNucleus: activityTotals(side: NOT_IN_NUCLEUS) { ${TOTALS} }
   } }`, { id });
-  return data.place;
+  // What waits for SRP counts at once (#563), on both sides.
+  const p = data.place;
+  return p && { ...p, ...(p.everyone ? { everyone: foldKinds(p.everyone) } : {}), ...(p.notInNucleus ? { notInNucleus: foldKinds(p.notInNucleus) } : {}) };
 }
 
 // The shapes of the nuclei in a place, a cluster's localities included (#497), for its map card. Confirmed with
