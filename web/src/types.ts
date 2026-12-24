@@ -10,8 +10,8 @@ export interface Activity {
   // ActivitySummary.isOverridden — true means a human entered these values rather
   // than SRP deriving them. Not present for SRP-sourced or totals-only Activity uses.
   isOverridden?: boolean;
-  // #563: act and part include activities made here that wait for SRP (cluster-notebook's `waiting`); shown amber too.
-  waiting?: boolean;
+  // #563, #568: act and part include activities waiting for SRP and people kept here only (offSrp); shown amber too.
+  offSrp?: boolean;
 }
 
 export interface NucleusSummary {

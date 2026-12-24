@@ -11,15 +11,13 @@ import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import FlowScreen from './FlowScreen';
 import { sendActivityChange } from './activityApi';
-import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { CommentText } from './people/CommentSegments';
-import { fetchDetails } from './people/api';
-import type { PersonDetails } from '@/lib/clusterNotebook';
 import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
 import { PersonName } from './PersonName';
+import { PossibleMatchTag } from './PossibleMatchTag';
 import AppHeader from './AppHeader';
 import type { OwnerShown } from '@/lib/participation';
-import { ownerBody, ownerName, ownerNucleus, ownerParam } from '@/lib/activityOwner';
+import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 interface Props {
   owner: OwnerShown;
@@ -55,7 +53,7 @@ function People({ roster, marks = false, onRemove, role }: { roster: Roster; mar
         const mark = marks && p.completed !== null ? (p.completed ? ' ✓' : ' ✗') : '';
         return (
           <div key={p.individualId ?? `srp-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: onRemove ? 44 : undefined }}>
-            <span><PersonName name={name} inSrp={p.inSrp ?? true} archived={Boolean(p.archivedAt)} />{mark}</span>
+            <span><PersonName name={name} inSrp={p.inSrp ?? true} archived={Boolean(p.archivedAt)} />{p.possibleMatch && <PossibleMatchTag />}{mark}</span>
             {onRemove && p.individualId && (
               <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant')} title={removeLabel(name, role ?? 'participant')}
                 onClick={() => onRemove(p.individualId!)}>−</button>
@@ -247,40 +245,26 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   );
 }
 
-// "+ Add" for teachers or participants: the cluster search, without creating anyone (an activity takes only people in
-// SRP; creating someone in SRP comes later, cluster-notebook #226). One tap adds; a refusal stays on this screen.
+// "+ Add" for teachers or participants: the cluster search. One tap adds; a refusal stays on this screen. With allowNew,
+// someone not found can be added with the Add person form; SRP doesn't have them, so they are kept on the activity
+// here only (code KEPT_HERE, done at once: cluster-notebook #616, owner's #567) and marked not in SRP on the roster.
 function AddPerson({ owner, role, title, currentIds, onAdd, onCancel, busy, allowNew }: {
   owner: OwnerShown; role: ActivityRole; title: string; currentIds: string[]; allowNew: boolean;
   onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
 }) {
   const [error, setError] = useState('');
-  // Someone SRP needs more details for (PERSON_DETAILS_MISSING, cluster-notebook #235): their details, then try again.
-  const [missing, setMissing] = useState<{ id: string; name: string } | null>(null);
-  const [editing, setEditing] = useState<PersonDetails | null>(null);
   const who = role === 'FACILITATOR' ? 'teacher' : 'participant';
 
   async function add(p: { id: string; name: string }) {
     if (busy) return;
     if (currentIds.includes(p.id)) { setError(`${p.name} is already a ${who}.`); return; }
-    setMissing(null);
     const refused = await onAdd(p.id);
     setError(refused?.error ?? '');
-    if (refused?.code === 'PERSON_DETAILS_MISSING') setMissing(p);
   }
 
   return (
     <FlowScreen title={`Add a ${who}`} onBack={onCancel} error={error}>
       <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
-      {missing && (
-        <button type="button" style={BTN} onClick={async () => {
-          const d = await fetchDetails(ownerNucleus(owner), missing.id).catch(() => null);
-          if (d?.status === 'ok' && d.details) setEditing(d.details); else setError(d?.error || "Couldn't load their details.");
-        }}>Add {missing.name}&apos;s details</button>
-      )}
-      {editing && missing && (
-        <PersonDetailsEditor nucleus={ownerNucleus(owner)} details={editing} inSrp={editing.individual.inSrp} householdSize={1}
-          onSaved={() => { setEditing(null); void add(missing); }} onClose={() => setEditing(null)} />
-      )}
       <ActivityPersonSearch owner={owner} allowNew={allowNew} onPick={p => void add(p)} />
     </FlowScreen>
   );

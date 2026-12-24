@@ -18,15 +18,15 @@ export interface ActivitySummary {
   // SRP-derived when unset, unlike number/participants/participantsFof.
   facilitators: number | null;
   facilitatorNames: string | null;
-  // #563: number and participants include what waits for SRP; true while something does (foldWaiting).
-  waiting?: boolean;
+  // #563, #568: number and participants include what waits for SRP and people kept here only; true when they do (foldOffSrp).
+  offSrp?: boolean;
 }
 
 // ActivityType enum values are singular (CHILDRENS_CLASS, not CHILDRENS_CLASSES),
 // confirmed against cluster-notebook's schema 2026-09-14.
 export type ActivityType = 'DEVOTIONAL_GATHERING' | 'CHILDRENS_CLASS' | 'JUNIOR_YOUTH_GROUP' | 'STUDY_CIRCLE';
 
-const ACTIVITY_SUMMARY_SELECTION = 'number participants participantsFof isOverridden facilitators facilitatorNames waiting { number participants }';
+const ACTIVITY_SUMMARY_SELECTION = 'number participants participantsFof isOverridden facilitators facilitatorNames waiting { number participants } notInSrp { participants facilitators }';
 
 interface ClusterFields {
   name: string;
@@ -79,27 +79,42 @@ export const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationa
 
 // Activity totals: each figure sums every nucleus's effective value (override, else SRP-derived); null when no nucleus
 // has one (cluster-notebook 2026-11-27, their #61). Read for a parent page through Nucleus.group (#189).
-export interface ActivityCounts { number: number | null; participants: number | null; participantsFof: number | null; waiting?: boolean }
+// offSrp: the figure includes what SRP doesn't have (activities waiting for it, people kept here only), so it is amber.
+export interface ActivityCounts { number: number | null; participants: number | null; participantsFof: number | null; offSrp?: boolean }
 // #563, agreed with cluster-notebook 2026-12-23 (their #612): activities created here and not yet in SRP, as counts.
 // It follows the overrides, field by field, wherever it is given (a typed number gets nothing added), so the app shows
 // count + waiting as given and never checks isOverridden for it. Null when nothing waits. At DONE it moves into the
 // count in the same commit; participants then become SRP's figure. A FAILED NOT_READ_BACK create shows at the next read.
 export interface ActivityWaiting { number: number; participants: number }
-// A figure as cluster-notebook sends it, before foldWaiting.
-export type WaitingFromCn<T extends ActivityCounts> = Omit<T, 'waiting'> & { waiting?: ActivityWaiting | null };
-export function foldWaiting<T extends ActivityCounts>(c: WaitingFromCn<T>): T {
-  const w = c.waiting ?? null;
-  if (!w) return { ...c, waiting: false } as T;
-  return { ...c, number: (c.number ?? 0) + w.number, participants: (c.participants ?? 0) + w.participants, waiting: true } as T;
+// #568, confirmed with cluster-notebook 2026-12-24 (their #616 part 2): people kept on open activities here only (SRP
+// doesn't have them), who are on them now; never inside SRP's figures. Wherever `waiting` is; never on devotionals. 0
+// for a part whose value is typed in, so figure + notInSrp as given. Null when none. A possible match isn't counted.
+export interface ActivityNotInSrp { participants: number; facilitators: number }
+// A figure as cluster-notebook sends it, before foldOffSrp.
+export type CountsFromCn<T extends ActivityCounts> = Omit<T, 'offSrp'> & { waiting?: ActivityWaiting | null; notInSrp?: ActivityNotInSrp | null };
+// Adds both to the figures. Amber when a figure the app shows grew: facilitators (a summary's) aren't shown as a figure.
+export function foldOffSrp<T extends ActivityCounts>(c: CountsFromCn<T>): T {
+  const { waiting: w, notInSrp: n, ...rest } = c;
+  const out = { ...rest } as Record<string, unknown> & ActivityCounts;
+  if (w) {
+    out.number = (out.number ?? 0) + w.number;
+    out.participants = (out.participants ?? 0) + w.participants;
+  }
+  if (n) {
+    if (n.participants) out.participants = (out.participants ?? 0) + n.participants;
+    if (n.facilitators && 'facilitators' in out) out.facilitators = ((out.facilitators as number | null) ?? 0) + n.facilitators;
+  }
+  out.offSrp = !!w || !!n?.participants;
+  return out as T;
 }
 const KIND_KEYS = ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles'] as const;
 // Each of the four kinds folded, the rest kept; a kind that is null stays null. `o` is typed as the app sees it, but
-// arrives as cluster-notebook sends it (each kind's waiting an ActivityWaiting): this is where one becomes the other.
+// arrives as cluster-notebook sends it (CountsFromCn): this is where one becomes the other.
 export function foldKinds<T extends object>(o: T): T {
   const out = { ...o } as Record<string, unknown>;
   for (const k of KIND_KEYS) {
-    const c = out[k] as WaitingFromCn<ActivityCounts> | null | undefined;
-    if (c) out[k] = foldWaiting(c);
+    const c = out[k] as CountsFromCn<ActivityCounts> | null | undefined;
+    if (c) out[k] = foldOffSrp(c);
   }
   return out as T;
 }
@@ -108,7 +123,7 @@ export interface ActivityTotals {
   devotionalGathering: ActivityCounts; childrensClasses: ActivityCounts;
   juniorYouthGroups: ActivityCounts; studyCircles: ActivityCounts;
 }
-export const ACTIVITY_COUNTS = '{ number participants participantsFof waiting { number participants } }';
+export const ACTIVITY_COUNTS = '{ number participants participantsFof waiting { number participants } notInSrp { participants facilitators } }';
 
 const SRP_SELECTION = 'inSrp srpName srpAction { action status requestedAt error individuals activities srpChanged }';
 

@@ -22,8 +22,13 @@ export type RosterPerson = {
   // rosters, listed by name to anyone who may see the roster. Only their person page is limited to an Administrator or CSO.
   archivedAt?: string | null;
   // Confirmed with cluster-notebook 2026-12-12 (their #424): as PersonSummary.inSrp; true for someone SRP lists whom we
-  // hold no record of. For the SRP dot after the name (#371).
+  // hold no record of. For the SRP dot after the name (#371). False for someone kept on the activity here only
+  // (cluster-notebook #616, owner's #567): SRP took the activity without them.
   inSrp?: boolean;
+  // Confirmed with cluster-notebook 2026-12-24 (their #616 part 2): a here-only entry with the same name and role as
+  // someone SRP lists on this activity whom we hold no record of. Both are shown, nothing is merged, and it is left out
+  // of notInSrp so nobody counts twice. Shown with PossibleMatchTag (#568).
+  possibleMatch?: boolean;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -110,7 +115,7 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 // A grade, text or book, in SRP's order. Its `name` is what a change names it by.
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp } others outsideRegion total }';
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch } others outsideRegion total }';
 export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
 const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
@@ -172,7 +177,7 @@ export async function unlinkActivity(activityId: string): Promise<Activity> {
 
 // Guided changes (#259). Each returns the queued ActivityChange. Refusals at request time: FORBIDDEN, NOT_FOUND,
 // PERSON_NOT_IN_SRP, ACTIVITY_NOT_IN_SRP, NOT_WRITABLE, ACTIVITY_COMPLETED, NO_CURRENT_ITEM, NO_NEXT_FOR_STUDY_CIRCLE,
-// UNKNOWN_STUDY_ITEM, BAD_DATE, NOT_ON_ITEM, NUCLEUS_OTHER_CLUSTER, END_WITH_TEACHER_NOT_CURRENT, PERSON_DETAILS_MISSING.
+// UNKNOWN_STUDY_ITEM, BAD_DATE, NOT_ON_ITEM, NUCLEUS_OTHER_CLUSTER, END_WITH_TEACHER_NOT_CURRENT. Someone SRP lacks is kept here at once (DONE, KEPT_HERE; cluster-notebook #616).
 
 export async function getStudyItems(activityType: ActivityTypeCode): Promise<StudyItem[]> {
   const query = 'query StudyItems($activityType: String!) { studyItems(activityType: $activityType) { name shortName title sequence } }';

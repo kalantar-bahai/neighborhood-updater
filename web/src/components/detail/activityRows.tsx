@@ -13,7 +13,7 @@ import { isValidInt, type ActivityNumericField } from './shared';
 // waiting to be reconciled, just a value on its way there. The other three activity
 // types have no such write-back yet, so they keep the amber cue.
 // Amber means "doesn't match SRP" (owner 2026-12-23, #563): a typed number, or an activity made here that waits for
-// SRP. A waiting row is amber whatever highlightOverrides says.
+// SRP, or people kept on an activity here only (#568). Such a row (offSrp) is amber whatever highlightOverrides says.
 // A row name that opens its list of activities (#257): a link-styled button, so the figures beside it stay inputs.
 function RowLabel({ label, onOpen }: { label: string; onOpen?: () => void }) {
   if (!onOpen) return <>{label}</>;
@@ -33,7 +33,7 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
   readonly?: boolean;
   highlightOverrides?: boolean;
 }) {
-  const highlighted = (highlightOverrides && !!userVals.isOverridden) || !!userVals.waiting;
+  const highlighted = (highlightOverrides && !!userVals.isOverridden) || !!userVals.offSrp;
 
   function cls(val: string) {
     return [readonly ? 'ro' : '', highlighted ? 'overridden' : '', !readonly && !isValidInt(val) ? 'error' : ''].filter(Boolean).join(' ') || undefined;
@@ -65,9 +65,9 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
 // Also a place's (#538): the same table over its activities and its nuclei's, all SRP's.
 export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<ActivityTotals, 'devotionalGathering' | 'childrensClasses' | 'juniorYouthGroups' | 'studyCircles'>; onOpen?: (code: string) => void }) {
   const educational = [totals.childrensClasses, totals.juniorYouthGroups, totals.studyCircles];
-  const anyWaiting = [...educational, totals.devotionalGathering].some(c => c.waiting);
+  const anyOffSrp = [...educational, totals.devotionalGathering].some(c => c.offSrp);
   const row = (label: string, c: ActivityCounts, total = false, code?: string) => {
-    const cls = c.waiting ? 'plain overridden' : 'plain';
+    const cls = c.offSrp ? 'plain overridden' : 'plain';
     return (
     <tr className={total ? 'total-row' : undefined}>
       <td className="row-label" style={total ? undefined : { textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}>
@@ -98,12 +98,12 @@ export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<Activity
         </tbody>
       </table>
     </div>
-    {anyWaiting && <div className="sync-note">Amber: doesn&apos;t match SRP.</div>}
+    {anyOffSrp && <div className="sync-note">Amber: doesn&apos;t match SRP.</div>}
   </>;
 }
 
-export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number; waiting?: boolean } }) {
-  const cls = totals.waiting ? 'plain overridden' : 'plain';
+export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number; offSrp?: boolean } }) {
+  const cls = totals.offSrp ? 'plain overridden' : 'plain';
   return (
     <tr className="total-row">
       <td className="row-label">{label}</td>
