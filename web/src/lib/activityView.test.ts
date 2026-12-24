@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
   ACTIVITY_TYPES, activityTypeFromParam, dateRange, groupByNucleus, itemLabel, othersLines, participantsHeading,
-  personName, splitRunning, studyingText, summaryLine, teacherNames, facilitatorWords,
+  personName, splitRunning, studyingText, summaryLine, teacherNames, facilitatorWords, participantWords,
 } from './activityView';
 
 const roster = (names: string[], others = 0, outsideRegion = 0): Roster => ({
@@ -132,5 +132,13 @@ describe('facilitatorWords (owner, Q279)', () => {
     expect(facilitatorWords('sc')).toEqual({ one: 'tutor', a: 'a tutor', many: 'tutors', Many: 'Tutors', doing: 'tutoring' });
     expect(facilitatorWords('cc')).toEqual({ one: 'teacher', a: 'a teacher', many: 'teachers', Many: 'Teachers', doing: 'teaching' });
     expect(facilitatorWords('jyg')).toEqual({ one: 'animator', a: 'an animator', many: 'animators', Many: 'Animators', doing: 'animating' });
+  });
+});
+
+describe('participantWords (coordinator 2026-12-24, Q279)', () => {
+  test("a study circle's participants, a junior youth group's junior youth, a children's class's children", () => {
+    expect(participantWords('sc')).toEqual({ a: 'a participant', many: 'participants', Many: 'Participants' });
+    expect(participantWords('jyg')).toEqual({ a: 'a junior youth', many: 'junior youth', Many: 'Junior youth' });
+    expect(participantWords('cc')).toEqual({ a: 'a child', many: 'children', Many: 'Children' });
   });
 });

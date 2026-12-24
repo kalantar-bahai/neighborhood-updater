@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityTypeCode, StudyItem } from '@/lib/clusterNotebook';
-import { facilitatorWords } from '@/lib/activityView';
+import { facilitatorWords, participantWords } from '@/lib/activityView';
 import type { ActivityChangeBody } from '@/lib/activityChangeBody';
 import {
   completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
@@ -71,7 +71,7 @@ function WhoCompleted({ owner, code, item, choices, ticks, setTick, added, setAd
       {searching === 'PARTICIPANT'
         ? <ActivityPersonSearch owner={owner} allowNew={allowNew} onCancel={() => setSearching(null)}
             onPick={p => { if (!known.has(p.id)) setAdded([...added, { id: p.id, name: p.name, role: 'PARTICIPANT' }]); setSearching(null); }} />
-        : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add a child who took part but wasn&apos;t recorded</button>}
+        : <button type="button" style={LINK} onClick={() => setSearching('PARTICIPANT')}>+ Add {participantWords(code).a} who took part but wasn&apos;t recorded</button>}
       {withTeachers && (
         <div>
           <div style={HEAD}>{facilitatorWords(code).Many} during {item}</div>
@@ -219,7 +219,7 @@ export function CompleteFlow({ owner, activity, send, onClose }: { owner: OwnerS
         <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{facilitatorWords(activity.activityType).Many}</div>
         {carryTeachers.length === 0 && <div style={NOTE}>No {facilitatorWords(activity.activityType).one} is current.</div>}
         {carryTeachers.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
-        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>Children</div>
+        <div style={{ ...NOTE, fontSize: 13, fontWeight: 600, margin: '8px 0 0' }}>{participantWords(activity.activityType).Many}</div>
         {carry.length === 0 && !hiddenCarry && <div style={NOTE}>No one is current.</div>}
         {carry.map(k => <ContinuingRow key={k.key} k={k} on={continuing[k.key] ?? k.on} set={on => setContinuing({ ...continuing, [k.key]: on })} />)}
         {hiddenCarry && <div style={{ ...NOTE, fontSize: 13, padding: '6px 0' }}>{hiddenCarry}</div>}
@@ -251,7 +251,7 @@ export function SuspendFlow({ owner, activity, send, onClose }: { owner: OwnerSh
       <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
         <strong>Suspending this {what} will:</strong>
         <div>• add #suspended to its comments</div>
-        {itemName && <div>• end {itemName} without marking anyone as completed (children SRP holds only by name keep SRP&apos;s mark)</div>}
+        {itemName && <div>• end {itemName} without marking anyone as completed ({participantWords(activity.activityType).many} SRP holds only by name keep SRP&apos;s mark)</div>}
         <div>• mark the {what} completed</div>
       </div>
       <DateField label="Date" value={date} onChange={setDate} />
