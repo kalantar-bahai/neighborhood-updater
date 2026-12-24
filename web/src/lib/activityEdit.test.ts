@@ -90,8 +90,10 @@ describe('completeSummary', () => {
 
 describe('removeLabel', () => {
   test('says what the − does, for screen readers', () => {
-    expect(removeLabel('Cara Example', 'participant')).toBe('Remove Cara Example (no longer attending)');
-    expect(removeLabel('Ada Example', 'teacher')).toBe('Remove Ada Example (no longer teaching)');
+    expect(removeLabel('Cara Example', 'participant', 'sc')).toBe('Remove Cara Example (no longer attending)');
+    expect(removeLabel('Ada Example', 'facilitator', 'cc')).toBe('Remove Ada Example (no longer teaching)');
+    expect(removeLabel('Ada Example', 'facilitator', 'sc')).toBe('Remove Ada Example (no longer tutoring)');
+    expect(removeLabel('Ada Example', 'facilitator', 'jyg')).toBe('Remove Ada Example (no longer animating)');
   });
 });
 

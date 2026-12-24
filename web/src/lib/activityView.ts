@@ -15,6 +15,18 @@ export function activityTypeFromParam(param: string | null): (typeof ACTIVITY_TY
   return ACTIVITY_TYPES.find(t => t.code === param) ?? null;
 }
 
+// What an activity's facilitators are called (owner, Q279): a study circle's tutors, a children's class's teachers, a
+// junior youth group's animators.
+export type FacilitatorWords = { one: string; a: string; many: string; Many: string; doing: string };
+const FACILITATOR_WORDS: Record<ActivityTypeCode, FacilitatorWords> = {
+  sc: { one: 'tutor', a: 'a tutor', many: 'tutors', Many: 'Tutors', doing: 'tutoring' },
+  cc: { one: 'teacher', a: 'a teacher', many: 'teachers', Many: 'Teachers', doing: 'teaching' },
+  jyg: { one: 'animator', a: 'an animator', many: 'animators', Many: 'Animators', doing: 'animating' },
+};
+export function facilitatorWords(code: ActivityTypeCode | null | undefined): FacilitatorWords {
+  return FACILITATOR_WORDS[code ?? 'cc'] ?? FACILITATOR_WORDS.cc;
+}
+
 export function personName(p: Pick<RosterPerson, 'firstName' | 'familyName'> & Partial<RosterPerson>): string {
   return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');
 }

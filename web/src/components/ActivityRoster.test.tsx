@@ -32,3 +32,18 @@ describe('activity roster markers (#568)', () => {
     expect(html).not.toContain('Possible match');
   });
 });
+
+// #572 (owner, Q279): the facilitators' card and their "−" say the type's word.
+describe('facilitator words by type (#572)', () => {
+  const withFacilitator = (activityType: Activity['activityType']): Activity => ({ ...activity([]), activityType, facilitators: roster([person('Ada')]) });
+  const html = (a: Activity) => renderToStaticMarkup(<ActivityCards activity={a} onRemove={() => () => {}} />);
+  test('a study circle has tutors', () => {
+    expect(html(withFacilitator('sc'))).toContain('>Tutors<');
+    expect(html(withFacilitator('sc'))).toContain('aria-label="Remove Ada Example (no longer tutoring)"');
+  });
+  test("a children's class has teachers, a junior youth group animators", () => {
+    expect(html(withFacilitator('cc'))).toContain('>Teachers<');
+    expect(html(withFacilitator('jyg'))).toContain('>Animators<');
+    expect(html(withFacilitator('jyg'))).toContain('(no longer animating)');
+  });
+});
