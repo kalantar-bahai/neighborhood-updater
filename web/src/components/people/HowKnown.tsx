@@ -7,18 +7,7 @@ import { Modal, btn } from '@kalantar-bahai/activity-ui';
 // How Add person asks "How do you know Ben?": a small popup right after Save, the owner's chosen design (Q197, in place
 // of a box at the end of the form). Save fills in their "Added." note ("Added: <text>", fillAddedNote); Skip, Escape
 // and a tap outside go on. onDone runs once, however it closes; the person is already saved, so it never makes them
-// again. One caller: AddPerson.
-
-// Asked after every Save that makes a person, unless they may have no notes.
-export function askHowKnown(canAddNote: boolean | undefined): boolean {
-  return canAddNote !== false;
-}
-
-// A function that runs only the first time it's called.
-export function once(fn: () => void): () => void {
-  let done = false;
-  return () => { if (!done) { done = true; fn(); } };
-}
+// again. One caller: Add person (activity-ui's, through addPersonParts).
 
 export function HowKnown({ firstName, individualId, onDone }: { firstName: string; individualId: string; onDone: () => void }) {
   const [text, setText] = useState('');

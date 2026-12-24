@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import { AddPerson, type Match } from './AddPerson';
 import { apiFetch } from '@/lib/apiClient';
-import { individualDisplayName, type AddScope } from '@kalantar-bahai/activity-ui';
+import { individualDisplayName, type AddScope, AddPerson, type Match } from '@kalantar-bahai/activity-ui';
+import { addPersonParts } from './editorParts';
 
 // Q195 (owner: yes, 2026-12-12): one way to add someone who isn't found, wherever people are picked. Search first;
 // when they aren't there, "Add “name”…" opens Add person with the typed name and the page's nucleus as the starting
@@ -55,7 +55,7 @@ export function AddPersonDialog({ scope, name, nucleus = null, require, onPicked
   scope: AddScope; name: string; nucleus?: string | null; require?: 'srp'; onPicked: (p: Picked) => void; onClose: () => void;
 }) {
   return (
-    <AddPerson clusters={[scope.cluster]} only={scope.only} startName={name} startNucleus={nucleus} require={require} onClose={onClose}
+    <AddPerson {...addPersonParts} clusters={[scope.cluster]} only={scope.only} startName={name} startNucleus={nucleus} require={require} onClose={onClose}
       onMade={d => onPicked(picked.made(d))} onExisting={m => onPicked(picked.existing(m))} />
   );
 }

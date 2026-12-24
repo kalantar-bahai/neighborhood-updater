@@ -10,6 +10,7 @@ import { PersonName } from './PersonName';
 import PersonChoice from './PersonChoice';
 import { PossibleMatchTag } from './PossibleMatchTag';
 import { AddPersonButton } from './people/AddPersonButton';
+import { personClient } from './personClient';
 
 // activity-ui's screens in this app's page: its header, then a card (#575).
 export function ActivityScreen({ title, onBack, backLabel, stay, meta, children }: ScreenProps) {
@@ -53,6 +54,7 @@ export const activityClient: ActivityUi['client'] = {
     apiFetch(`/api/individuals?${ownerParam(owner)}&search=${encodeURIComponent(query)}`)
       .then(r => readJsonStrict(r, 'Search failed'))
       .then(d => ({ people: d.individuals, more: Boolean(d.more) })),
+  ...personClient,
 };
 
 const UI: ActivityUi = {

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { fetchDetails } from './api';
-import { PersonDetailsEditor } from './PersonDetailsEditor';
-import { btn } from '@kalantar-bahai/activity-ui';
+import { btn, PersonDetailsEditor } from '@kalantar-bahai/activity-ui';
+import { editorParts } from './editorParts';
 
 // "Check <name>'s birthdate" (#486): beside a change SRP refused because it holds two birthdates for someone. Opens
 // Edit details, where the date can be corrected, or sent again as it is.
@@ -26,7 +26,7 @@ export function BirthdateFix({ id, name, nucleus = null, onSaved }: { id: string
       </button>
       {error && <div role="alert" style={{ fontSize: 12, color: '#c53030' }}>{error}</div>}
       {details && (
-        <PersonDetailsEditor nucleus={nucleus} details={details} inSrp={details.individual.inSrp} householdSize={details.individual.household?.members.length ?? 0} fixBirthdate
+        <PersonDetailsEditor {...editorParts} nucleus={nucleus} details={details} inSrp={details.individual.inSrp} householdSize={details.individual.household?.members.length ?? 0} fixBirthdate
           onSaved={next => { setDetails(next); onSaved?.(); }} onClose={() => setDetails(null)} />
       )}
     </>

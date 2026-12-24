@@ -6,10 +6,10 @@ import { adminRead, adminWrite } from '@/lib/apiClient';
 import { canCancel, confirmSend, noFamilyName, needsSettle, readAgainIn, sendLines, sendStep, settleWords } from '@/lib/srpSend';
 import { revealOnOpen } from '@/lib/reveal';
 import { fetchDetails } from '../people/api';
-import { PersonDetailsEditor } from '../people/PersonDetailsEditor';
 import { PersonPopup } from '../PersonPopup';
 import { BLUE, CLOSE_X, SMALL_ACTION } from './styles';
-import { type SrpNeed, individualDisplayName } from '@kalantar-bahai/activity-ui';
+import { type SrpNeed, individualDisplayName, PersonDetailsEditor } from '@kalantar-bahai/activity-ui';
+import { editorParts } from '../people/editorParts';
 
 const BOX: React.CSSProperties = { position: 'relative', marginTop: 4, padding: '10px 36px 10px 10px', border: '1px solid #e2e8f0', borderRadius: 6, background: '#f7fafc', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 14 };
 const GREY: React.CSSProperties = { fontSize: 13, color: '#4a5568' };
@@ -124,7 +124,7 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
   );
 
   const editor = fixing && (
-    <PersonDetailsEditor nucleus={null} details={fixing.details} inSrp={fixing.details.individual.inSrp} needs={fixing.needs}
+    <PersonDetailsEditor {...editorParts} nucleus={null} details={fixing.details} inSrp={fixing.details.individual.inSrp} needs={fixing.needs}
       householdSize={fixing.details.individual.household?.members.length ?? 0}
       // Back to the same step: read again what still stands in the way.
       onSaved={() => { setFixing(null); reread(); onChanged(); }} onClose={() => setFixing(null)} />

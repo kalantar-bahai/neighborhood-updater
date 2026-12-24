@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ClerkProvider } from '@clerk/nextjs';
+import ActivityUiRoot from '@/components/ActivityUi';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // mismatches on this one element, not on its children.
     <html lang="en" suppressHydrationWarning>
       <body>
-        <ClerkProvider>{children}</ClerkProvider>
+        <ClerkProvider><ActivityUiRoot>{children}</ActivityUiRoot></ClerkProvider>
       </body>
     </html>
   );

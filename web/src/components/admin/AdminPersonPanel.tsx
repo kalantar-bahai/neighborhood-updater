@@ -6,9 +6,9 @@ import { adminRead, adminWrite } from '@/lib/apiClient';
 import { endRoleConfirm, holdingLabel } from '@/lib/admin';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonView, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from '../PersonView';
-import { PersonDetailsEditor } from '../people/PersonDetailsEditor';
 import { BLUE, BTN } from './styles';
-import { individualDisplayName } from '@kalantar-bahai/activity-ui';
+import { individualDisplayName, PersonDetailsEditor } from '@kalantar-bahai/activity-ui';
+import { editorParts } from '../people/editorParts';
 
 type Loaded = { details: PersonDetails | null; roles: RoleHolding[] };
 // The "+ role" form: the picker's current choice (null until place and role are both chosen) and the save flag.
@@ -153,7 +153,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, onClo
         {error && <div style={{ color: '#c53030', fontSize: 13 }}>{error}</div>}
       </PersonView>
       {editing && loaded?.details && (
-        <PersonDetailsEditor nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp} readOnly={editing.readOnly}
+        <PersonDetailsEditor {...editorParts} nucleus={null} details={loaded.details} inSrp={loaded.details.individual.inSrp} readOnly={editing.readOnly}
           householdSize={loaded.details.individual.household?.members.length ?? 0}
           // Read them again, so the name, details and anything the save changed show at once.
           onSaved={() => { mark({ changed: true }); void read(); }} onClose={() => setEditing(null)} />
