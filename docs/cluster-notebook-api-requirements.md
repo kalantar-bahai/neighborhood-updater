@@ -1599,3 +1599,13 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - `Activity.canAddPeopleNotInSrp`, `Nucleus.activityPeopleNotInSrpAllowed` and the place's field are true whenever the caller may change or create activities. `PERSON_DETAILS_MISSING` no longer comes from activity changes. `PERSON_NOT_IN_SRP` stays, for completions and corrections only.
 - `RosterPerson.inSrp` is false for someone kept here only: the app shows the red SRP dot. `RosterPerson.possibleMatch: Boolean!` marks a here-only entry with the same name and role as someone SRP lists on that activity whom we hold no record of. Both entries are shown, nothing is merged, and the entry is left out of `notInSrp`. The app shows a grey "Possible match" tag.
 - `notInSrp: ActivityNotInSrp { participants: Int!, facilitators: Int! }` is given wherever `waiting` is: ActivitySummary, a nucleus's `activityTotals` and `group(...).activities` with their `byNucleus` rows, and `Place.activityTotals` on both sides. It is never on devotionals, and it is null when there are none. It counts people kept on open activities here only, who are on them now, and it is never inside SRP's figures. Where a nucleus's value is typed in, that part is 0. The app shows the figure plus `notInSrp`, in amber, like `waiting`. The summary's `facilitators` gets its part too, but it isn't a figure on screen, so only participants make a row amber.
+
+## A tutor's add person form, confirmed with cluster-notebook 2026-12-24 (their #628, with #635; issue #579)
+
+- `PersonDetails.addsAsTutor: Boolean!` is on every PersonDetails, so it can always be requested. It is true only on a tutor's `newPersonTemplate`. The person editor then asks for a place, offers no address help and no note, and searches where the form was opened from.
+- `Query.circleCreatePlaces { id name kind locationId clusterName }`, with no arguments, returns `[StudyPlace!]!`: every place in every cluster the caller tutors or tutored in.
+  - `kind` is NUCLEUS or LOCALITY.
+  - `locationId` is what `createPerson` takes as `moveTo`. It is null for a nucleus at its cluster, which can't be sent, so the form leaves those out.
+  - `clusterName` (their #635) is the cluster the place is in. The form offers only the places whose `clusterName` is the form's cluster.
+  - A `moveTo` in another cluster is refused `OTHER_CLUSTER`.
+- `GET /api/person-new/places` reads it for the signed-in caller, with no further permission check: it returns only the caller's own places.
