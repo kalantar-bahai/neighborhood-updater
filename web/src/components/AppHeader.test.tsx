@@ -30,7 +30,7 @@ describe('AppHeader', () => {
     expect(renderToStaticMarkup(<HeaderProvider isAdmin><AppHeader title="X" /></HeaderProvider>)).toContain('>Admin<');
   });
   test('every page with a header uses it, and none draws its own bar', () => {
-    for (const file of ['./Picker.tsx', './DetailView.tsx', './ActivityView.tsx', './SpaceView.tsx', './ActivityListView.tsx', './FlowScreen.tsx',
+    for (const file of ['./Picker.tsx', './DetailView.tsx', './ActivityView.tsx', './SpaceView.tsx', './ActivityListView.tsx', './ActivityUi.tsx',
       './admin/AdminClient.tsx', './admin/MergeClient.tsx', './admin/ActivityLinksCard.tsx', '../app/account/[[...account]]/page.tsx']) {
       const src = readFileSync(new URL(file, import.meta.url), 'utf8');
       expect(src, file).toContain('<AppHeader');

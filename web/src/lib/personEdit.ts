@@ -1,7 +1,7 @@
 import { HELD_TEXT } from './people';
 import { entryInput, sortEntries, type YearEntry, type YearEntryInput } from './itemEntries';
 import { AGE_RANGE_ERROR, bornAboutText, yearFromAge } from './estimatedAge';
-import { localToday } from './activityEdit';
+import { localToday } from '@kalantar-bahai/activity-ui';
 
 // The person edit form (People card, "Edit details"): its values as typed, what a save sends, the checks
 // before sending, and the note under each field. Browser-safe: no server imports.

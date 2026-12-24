@@ -2,18 +2,17 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { Activity, ActivityChange } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, groupByNucleus, summaryLine } from '@/lib/activityView';
+import { activityTypeFromParam, CreateFlow, ownerBody, ownerName, ownerParam, type AreaPlaces } from '@kalantar-bahai/activity-ui';
+import { groupByNucleus, summaryLine } from '@/lib/activityView';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { changeBanner } from '@/lib/activityEdit';
 import { pendingCreateLine } from '@/lib/activityOptimistic';
 import { sendActivityChange } from './activityApi';
-import { CreateFlow, type AreaPlaces } from './ActivityFlows';
 import { useAreaIncludes } from './useAreaIncludes';
 import AppHeader from './AppHeader';
 import { PlaceActivities } from './place/lists';
 import type { OwnerShown } from '@/lib/participation';
 import type { PlaceShow } from '@/lib/nucleusUrl';
-import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 interface Props {
   // A nucleus's, or a locality's or cluster's (#538): then `place` says whose activities count (the page's switch) and

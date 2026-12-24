@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getActivity, getActivityList, getPlaceActivityMeta, getStudyItems } from '@/lib/clusterNotebook';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { activityTypeFromParam } from '@/lib/activityView';
+import { activityTypeFromParam } from '@kalantar-bahai/activity-ui';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 
 // A nucleus's activities of one kind (#257, read only): ?nucleus=<name>&type=cc|jyg|sc lists them (the group's with

@@ -1,4 +1,4 @@
-import type { ActivityChangeBody } from '@/lib/activityChangeBody';
+import type { ActivityChangeBody } from '@kalantar-bahai/activity-ui';
 import { sendJson } from '@/lib/apiClient';
 import type { ActivityChange } from '@/lib/clusterNotebook';
 

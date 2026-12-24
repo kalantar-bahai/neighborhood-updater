@@ -2,7 +2,8 @@
 // cluster-notebook takes the change. Owner-approved mockup, coordinator 2026-12-03: everyone who took part in the
 // item is listed when completing it, those no longer coming unticked; the next item defaults to the one after.
 import type { Activity, ActivityChange, ActivityChangeKind, ActivityTypeCode, Roster } from './clusterNotebook/activities';
-import { facilitatorWords, personName } from './activityView';
+import { facilitatorWords } from '@kalantar-bahai/activity-ui';
+import { personName } from './activityView';
 import { formatDate } from './people';
 
 // Someone on an item's roster: `current` false once they stopped coming (they stay in its history). `id` is null for
@@ -14,12 +15,6 @@ const keyOf = (p: ItemPerson) => p.id ?? `srp:${p.name}`;
 // A roster as the steps take it. Only current false means someone stopped coming; null (not said) counts as current.
 export function itemPeople(r: Roster): ItemPerson[] {
   return r.people.map(p => ({ id: p.individualId, name: personName(p) || 'Someone', current: p.current !== false }));
-}
-
-// A local YYYY-MM-DD: the completion date defaults to the user's today, not UTC's.
-export function localToday(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export function dayAfter(iso: string): string {
