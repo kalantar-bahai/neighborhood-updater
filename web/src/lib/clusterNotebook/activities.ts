@@ -251,3 +251,38 @@ export async function dismissActivityChange(id: string): Promise<ActivityChange>
   const query = `mutation DismissActivityChange($changeId: String!) { dismissActivityChange(changeId: $changeId) { ${CHANGE} } }`;
   return (await request<{ dismissActivityChange: ActivityChange }>(query, { changeId: id })).dismissActivityChange;
 }
+
+// Where a new activity may be started, from the places a link names (#570): nuclei by name (the app knows their ids)
+// and localities or clusters by id. Each is asked with the flag its own page uses (Nucleus.activityCreateAllowed,
+// Place.canEditActivities), all in one request. A cluster is left out, since a create there names a locality, and so is
+// an Area, whose page asks where in it. Unknown or unreadable ones come back null and are left out too.
+export type CreatePlace = {
+  owner: { nucleus: string } | { place: string; name: string; cluster: string };
+  name: string;
+  peopleNotInSrpAllowed: boolean;
+};
+
+export async function getCreatePlaces(nucleusNames: string[], placeIds: string[]): Promise<CreatePlace[]> {
+  if (nucleusNames.length === 0 && placeIds.length === 0) return [];
+  const vars: Record<string, string> = {};
+  nucleusNames.forEach((n, i) => { vars[`n${i}`] = n; });
+  placeIds.forEach((p, i) => { vars[`p${i}`] = p; });
+  const fields = [
+    ...nucleusNames.map((_, i) => `n${i}: nucleus(name: $n${i}) { name nucleusType activityCreateAllowed activityPeopleNotInSrpAllowed }`),
+    ...placeIds.map((_, i) => `p${i}: place(id: $p${i}) { id name type cluster { name } canEditActivities activityPeopleNotInSrpAllowed }`),
+  ];
+  const query = `query CreatePlaces(${Object.keys(vars).map(k => `$${k}: String!`).join(', ')}) { ${fields.join(' ')} }`;
+  type N = { name: string; nucleusType: string | null; activityCreateAllowed?: boolean; activityPeopleNotInSrpAllowed?: boolean } | null;
+  type P = { id: string; name: string; type: string; cluster: { name: string }; canEditActivities?: boolean; activityPeopleNotInSrpAllowed?: boolean } | null;
+  const data = await request<Record<string, N | P>>(query, vars);
+  const out: CreatePlace[] = [];
+  nucleusNames.forEach((_, i) => {
+    const n = data[`n${i}`] as N;
+    if (n?.activityCreateAllowed && n.nucleusType !== 'Area') out.push({ owner: { nucleus: n.name }, name: n.name, peopleNotInSrpAllowed: !!n.activityPeopleNotInSrpAllowed });
+  });
+  placeIds.forEach((_, i) => {
+    const p = data[`p${i}`] as P;
+    if (p?.canEditActivities === true && p.type === 'LOCALITY') out.push({ owner: { place: p.id, name: p.name, cluster: p.cluster.name }, name: p.name, peopleNotInSrpAllowed: !!p.activityPeopleNotInSrpAllowed });
+  });
+  return out;
+}
