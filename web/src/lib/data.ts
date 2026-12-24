@@ -23,6 +23,7 @@ function activityFromSummary(summary: ActivitySummary | null): Activity {
     part: summary?.participants != null ? String(summary.participants) : '',
     fof: summary?.participantsFof != null ? String(summary.participantsFof) : '',
     isOverridden: summary?.isOverridden ?? false,
+    waiting: summary?.waiting ?? false,
   };
 }
 

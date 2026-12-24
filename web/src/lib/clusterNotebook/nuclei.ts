@@ -18,13 +18,15 @@ export interface ActivitySummary {
   // SRP-derived when unset, unlike number/participants/participantsFof.
   facilitators: number | null;
   facilitatorNames: string | null;
+  // #563: number and participants include what waits for SRP; true while something does (foldWaiting).
+  waiting?: boolean;
 }
 
 // ActivityType enum values are singular (CHILDRENS_CLASS, not CHILDRENS_CLASSES),
 // confirmed against cluster-notebook's schema 2026-09-14.
 export type ActivityType = 'DEVOTIONAL_GATHERING' | 'CHILDRENS_CLASS' | 'JUNIOR_YOUTH_GROUP' | 'STUDY_CIRCLE';
 
-const ACTIVITY_SUMMARY_SELECTION = 'number participants participantsFof isOverridden facilitators facilitatorNames';
+const ACTIVITY_SUMMARY_SELECTION = 'number participants participantsFof isOverridden facilitators facilitatorNames waiting { number participants }';
 
 interface ClusterFields {
   name: string;
@@ -77,13 +79,36 @@ export const NAMED_COUNTS_SELECTION = 'namedCounts { inConversation inEducationa
 
 // Activity totals: each figure sums every nucleus's effective value (override, else SRP-derived); null when no nucleus
 // has one (cluster-notebook 2026-11-27, their #61). Read for a parent page through Nucleus.group (#189).
-export interface ActivityCounts { number: number | null; participants: number | null; participantsFof: number | null }
+export interface ActivityCounts { number: number | null; participants: number | null; participantsFof: number | null; waiting?: boolean }
+// #563, agreed with cluster-notebook 2026-12-23 (their #612): activities created here and not yet in SRP, as counts.
+// It follows the overrides, field by field, wherever it is given (a typed number gets nothing added), so the app shows
+// count + waiting as given and never checks isOverridden for it. Null when nothing waits. At DONE it moves into the
+// count in the same commit; participants then become SRP's figure. A FAILED NOT_READ_BACK create shows at the next read.
+export interface ActivityWaiting { number: number; participants: number }
+// A figure as cluster-notebook sends it, before foldWaiting.
+export type WaitingFromCn<T extends ActivityCounts> = Omit<T, 'waiting'> & { waiting?: ActivityWaiting | null };
+export function foldWaiting<T extends ActivityCounts>(c: WaitingFromCn<T>): T {
+  const w = c.waiting ?? null;
+  if (!w) return { ...c, waiting: false } as T;
+  return { ...c, number: (c.number ?? 0) + w.number, participants: (c.participants ?? 0) + w.participants, waiting: true } as T;
+}
+const KIND_KEYS = ['devotionalGathering', 'childrensClasses', 'juniorYouthGroups', 'studyCircles'] as const;
+// Each of the four kinds folded, the rest kept; a kind that is null stays null. `o` is typed as the app sees it, but
+// arrives as cluster-notebook sends it (each kind's waiting an ActivityWaiting): this is where one becomes the other.
+export function foldKinds<T extends object>(o: T): T {
+  const out = { ...o } as Record<string, unknown>;
+  for (const k of KIND_KEYS) {
+    const c = out[k] as WaitingFromCn<ActivityCounts> | null | undefined;
+    if (c) out[k] = foldWaiting(c);
+  }
+  return out as T;
+}
 export interface ActivityTotals {
   nucleiCounted: number;
   devotionalGathering: ActivityCounts; childrensClasses: ActivityCounts;
   juniorYouthGroups: ActivityCounts; studyCircles: ActivityCounts;
 }
-export const ACTIVITY_COUNTS = '{ number participants participantsFof }';
+export const ACTIVITY_COUNTS = '{ number participants participantsFof waiting { number participants } }';
 
 const SRP_SELECTION = 'inSrp srpName srpAction { action status requestedAt error individuals activities srpChanged }';
 
@@ -464,7 +489,7 @@ export async function getActivitySummaries(nucleusName: string): Promise<Activit
     }
   `;
   const data = await request<{ nucleus: ActivitySummaries | null }>(query, { name: nucleusName });
-  return data.nucleus;
+  return data.nucleus && foldKinds(data.nucleus);
 }
 
 export async function updateActivitySummary(
@@ -502,7 +527,7 @@ export async function updateActivitySummary(
   if (data.updateActivitySummary === null) {
     throw new Error(`cluster-notebook has no nucleus named "${nucleusName}" — activity summary not saved`);
   }
-  return data.updateActivitySummary;
+  return foldKinds(data.updateActivitySummary);
 }
 
 // Just the counts, re-read after each change on the page so the "(x)" figures update at once. null when the

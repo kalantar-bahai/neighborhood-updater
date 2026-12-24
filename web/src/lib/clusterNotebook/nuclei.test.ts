@@ -589,7 +589,8 @@ describe('getActivitySummaries', () => {
 
     const result = await getActivitySummaries('Alpha');
 
-    expect(result).toEqual({ devotionalGathering: summary, childrensClasses: summary, juniorYouthGroups: summary, studyCircles: summary });
+    const shown = { ...summary, waiting: false };
+    expect(result).toEqual({ devotionalGathering: shown, childrensClasses: shown, juniorYouthGroups: shown, studyCircles: shown });
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toBe('http://localhost:8000');
     const body = JSON.parse(init.body as string);
@@ -631,7 +632,7 @@ describe('updateActivitySummary', () => {
 
     const result = await updateActivitySummary('Alpha', 'DEVOTIONAL_GATHERING', { number: 5, participants: 40, participantsFof: 12 });
 
-    expect(result?.devotionalGathering).toEqual(updated);
+    expect(result?.devotionalGathering).toEqual({ ...updated, waiting: false });
     const [, init] = mockFetch.mock.calls[0];
     const body = JSON.parse(init.body as string);
     expect(body.variables).toEqual({ nucleusName: 'Alpha', activityType: 'DEVOTIONAL_GATHERING', number: 5, participants: 40, participantsFof: 12 });

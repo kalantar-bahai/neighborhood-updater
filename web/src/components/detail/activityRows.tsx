@@ -12,6 +12,8 @@ import { isValidInt, type ActivityNumericField } from './shared';
 // longer represents a standing discrepancy worth flagging -- it's not a divergence
 // waiting to be reconciled, just a value on its way there. The other three activity
 // types have no such write-back yet, so they keep the amber cue.
+// Amber means "doesn't match SRP" (owner 2026-12-23, #563): a typed number, or an activity made here that waits for
+// SRP. A waiting row is amber whatever highlightOverrides says.
 // A row name that opens its list of activities (#257): a link-styled button, so the figures beside it stay inputs.
 function RowLabel({ label, onOpen }: { label: string; onOpen?: () => void }) {
   if (!onOpen) return <>{label}</>;
@@ -31,7 +33,7 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
   readonly?: boolean;
   highlightOverrides?: boolean;
 }) {
-  const highlighted = highlightOverrides && !!userVals.isOverridden;
+  const highlighted = (highlightOverrides && !!userVals.isOverridden) || !!userVals.waiting;
 
   function cls(val: string) {
     return [readonly ? 'ro' : '', highlighted ? 'overridden' : '', !readonly && !isValidInt(val) ? 'error' : ''].filter(Boolean).join(' ') || undefined;
@@ -63,16 +65,20 @@ export function ActRow({ label, userVals, onChange, onBlur, readonly, highlightO
 // Also a place's (#538): the same table over its activities and its nuclei's, all SRP's.
 export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<ActivityTotals, 'devotionalGathering' | 'childrensClasses' | 'juniorYouthGroups' | 'studyCircles'>; onOpen?: (code: string) => void }) {
   const educational = [totals.childrensClasses, totals.juniorYouthGroups, totals.studyCircles];
-  const row = (label: string, c: ActivityCounts, total = false, code?: string) => (
+  const anyWaiting = [...educational, totals.devotionalGathering].some(c => c.waiting);
+  const row = (label: string, c: ActivityCounts, total = false, code?: string) => {
+    const cls = c.waiting ? 'plain overridden' : 'plain';
+    return (
     <tr className={total ? 'total-row' : undefined}>
       <td className="row-label" style={total ? undefined : { textAlign: 'right', paddingLeft: 4, paddingRight: 10 }}>
         <RowLabel label={label} onOpen={code && onOpen ? () => onOpen(code) : undefined} />
       </td>
-      <td><input className="plain" type="text" value={countText(c.number)} readOnly /></td>
-      <td><input className="plain" type="text" value={countText(c.participants)} readOnly /></td>
-      <td><input className="plain" type="text" value={countText(c.participantsFof)} readOnly /></td>
+      <td><input className={cls} type="text" value={countText(c.number)} readOnly /></td>
+      <td><input className={cls} type="text" value={countText(c.participants)} readOnly /></td>
+      <td><input className={cls} type="text" value={countText(c.participantsFof)} readOnly /></td>
     </tr>
-  );
+    );
+  };
   return <>
     <div className="act-table-wrap">
       <table className="act-table">
@@ -92,16 +98,18 @@ export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<Activity
         </tbody>
       </table>
     </div>
+    {anyWaiting && <div className="sync-note">Amber: doesn&apos;t match SRP.</div>}
   </>;
 }
 
-export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number } }) {
+export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number; waiting?: boolean } }) {
+  const cls = totals.waiting ? 'plain overridden' : 'plain';
   return (
     <tr className="total-row">
       <td className="row-label">{label}</td>
-      <td><input className="plain" type="text" value={totals.act} readOnly /></td>
-      <td><input className="plain" type="text" value={totals.part} readOnly /></td>
-      <td><input className="plain" type="text" value={totals.fof} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.act} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.part} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.fof} readOnly /></td>
     </tr>
   );
 }

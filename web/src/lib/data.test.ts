@@ -54,17 +54,17 @@ describe('getRowData', () => {
     const result = await getRowData('Alpha');
 
     expect(mockGetActivitySummaries).toHaveBeenCalledWith('Alpha');
-    expect(result?.row.activities.devotionals).toEqual({ act: '4', part: '30', fof: '10', isOverridden: false });
-    expect(result?.row.activities.ccs).toEqual({ act: '1', part: '10', fof: '2', isOverridden: true });
-    expect(result?.row.activities.jygs).toEqual({ act: '2', part: '20', fof: '3', isOverridden: false });
-    expect(result?.row.activities.scs).toEqual({ act: '3', part: '30', fof: '4', isOverridden: false });
+    expect(result?.row.activities.devotionals).toEqual({ act: '4', part: '30', fof: '10', isOverridden: false, waiting: false });
+    expect(result?.row.activities.ccs).toEqual({ act: '1', part: '10', fof: '2', isOverridden: true, waiting: false });
+    expect(result?.row.activities.jygs).toEqual({ act: '2', part: '20', fof: '3', isOverridden: false, waiting: false });
+    expect(result?.row.activities.scs).toEqual({ act: '3', part: '30', fof: '4', isOverridden: false, waiting: false });
   });
 
   test('renders a null cluster-notebook value as empty strings, not overridden', async () => {
     const result = await getRowData('Alpha');
 
-    expect(result?.row.activities.devotionals).toEqual({ act: '', part: '', fof: '', isOverridden: false });
-    expect(result?.row.activities.ccs).toEqual({ act: '', part: '', fof: '', isOverridden: false });
+    expect(result?.row.activities.devotionals).toEqual({ act: '', part: '', fof: '', isOverridden: false, waiting: false });
+    expect(result?.row.activities.ccs).toEqual({ act: '', part: '', fof: '', isOverridden: false, waiting: false });
   });
 
   test('returns null when the nucleus is not found in cluster-notebook', async () => {
@@ -1020,7 +1020,7 @@ describe('saveRowData', () => {
     // Fetched AFTER the writes settle, not derived from what we sent -- cluster-notebook
     // recomputes isOverridden server-side, so the client can't know the new value otherwise.
     expect(mockGetActivitySummaries).toHaveBeenCalledWith('Alpha');
-    expect(result.activities?.ccs).toEqual({ act: '3', part: '', fof: '', isOverridden: true });
+    expect(result.activities?.ccs).toEqual({ act: '3', part: '', fof: '', isOverridden: true, waiting: false });
   });
 
   test('omits activities from the result when the save did not touch any activity type', async () => {
