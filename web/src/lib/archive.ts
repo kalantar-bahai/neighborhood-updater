@@ -1,6 +1,6 @@
 import type { ArchivedIn, ContactHousehold } from './clusterNotebook';
-import { individualDisplayName } from './personName';
 import { formatDate } from './people';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Archiving a person (owner's Q172 and Q174): the words the app shows. cluster-notebook's refusals are in
 // clusterNotebook/archive.ts.

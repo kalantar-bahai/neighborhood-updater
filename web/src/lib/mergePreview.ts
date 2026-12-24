@@ -1,6 +1,5 @@
 import type { AdminPerson, MergeKeeperRecords, MergeRegistration, MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
-import { diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from './personEdit';
-import { localToday } from '@kalantar-bahai/activity-ui';
+import { localToday, diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from '@kalantar-bahai/activity-ui';
 import { agoText } from './srpReads';
 import { bookView, srpActivityEntries, type BookView } from './srpActivities';
 

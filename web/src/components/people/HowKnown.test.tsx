@@ -1,5 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
-vi.mock('../Modal', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>, closeGuard: (c: () => void) => c }));
+vi.mock('@kalantar-bahai/activity-ui', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('@kalantar-bahai/activity-ui')),
+  Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  closeGuard: (c: () => void) => c,
+}));
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HowKnown, askHowKnown, once } from './HowKnown';
 

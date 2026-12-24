@@ -1,5 +1,5 @@
 import type { PersonMatch } from './clusterNotebook';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Home's person search (#220): how many show first, and how many "More" shows.
 export const PEOPLE_FIRST = 5;

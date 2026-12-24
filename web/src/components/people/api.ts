@@ -1,13 +1,9 @@
-import type { AddressBook } from '@/lib/addressGroups';
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
-import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
+import { moveResultError, nextRoleIds, type PersonRow } from '@/lib/people';
 import type { Caution, PersonArchive, PersonDetails } from '@/lib/clusterNotebook';
-import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
 import type { Details, Moves } from './shared';
-import type { EntryChoice } from '@/lib/itemEntries';
-import { moveChoices } from '@/lib/personActions';
-import { placeOf } from '@/lib/addPerson';
+import { type AddressBook, roleLabel, rolesToClear, SaveError, saveAnswerError, type PersonDetailsPatch, type EntryChoice, moveChoices, placeOf } from '@kalantar-bahai/activity-ui';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
 

@@ -1,14 +1,7 @@
 import { useState } from 'react';
 import type { AgeCategory } from '@/lib/clusterNotebook';
-import {
-  ENTRY_YEAR_MAX, ENTRY_YEAR_MIN, draftEntry, emptyDraft, entryText, nameChoices, peopleText, programOrder, sessionChoices,
-  sortEntries, validateDraft, yearChoices, type EntryChoice, type EntryDraft, type YearEntry,
-} from '@/lib/itemEntries';
-import { AGE_LABELS } from '@/lib/people';
-import type { FieldNote, ItemEntry, PersonItem } from '@/lib/personEdit';
-import { Note } from './FieldNote';
 import { fetchEntryChoices, fetchEntryYears } from './api';
-import { btn } from './shared';
+import { ENTRY_YEAR_MAX, ENTRY_YEAR_MIN, draftEntry, emptyDraft, entryText, nameChoices, peopleText, programOrder, sessionChoices, sortEntries, validateDraft, yearChoices, type EntryChoice, type EntryDraft, type YearEntry, AGE_LABELS, type FieldNote, type ItemEntry, type PersonItem, Note, btn } from '@kalantar-bahai/activity-ui';
 
 // An item of entries by year in Edit details (Summer of Service, cluster-notebook #206): a collapsible list, newest year
 // first, as year · program · name · session · age category. Adding (owner, 2026-12-02: "providing a way to fill in easily

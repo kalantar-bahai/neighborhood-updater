@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import type { ParticipationRecord, SpaceDetail, SpaceKind } from '@/lib/clusterNotebook';
-import { individualDisplayName } from '@/lib/personName';
 import { canRecord, namedLabel, namedPeople, ownerQuery, shortDate, spaceOwner, type OwnerShown } from '@/lib/participation';
 import { apiFetch, readJsonLenient, sendJson } from '@/lib/apiClient';
 import RecordModal from './RecordModal';
 import SpaceFormModal from './SpaceFormModal';
 import { PersonName } from './PersonName';
 import AppHeader from './AppHeader';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 interface Props {
   owner: OwnerShown;

@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 
 // Modal portals into document.body, which rendering to HTML doesn't have: draw its panel in place.
-vi.mock('../Modal', async () => {
-  const actual = await vi.importActual<Record<string, unknown>>('../Modal');
-  return { ...actual, default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> };
+vi.mock('@kalantar-bahai/activity-ui', async () => {
+  const actual = await vi.importActual<Record<string, unknown>>('@kalantar-bahai/activity-ui');
+  return { ...actual, Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div> };
 });
 import { PersonDetailsEditor } from './PersonDetailsEditor';
 

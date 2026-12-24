@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, rolesToClear, isMoving, sortPeople, placeCluster, placePath, roleLabel, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
+import { roleLabel } from '@kalantar-bahai/activity-ui';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
   canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true,
@@ -21,20 +22,6 @@ describe('placePath', () => {
   });
   test('no place is empty', () => {
     expect(placePath(null)).toBe('');
-  });
-});
-
-describe('roleLabel', () => {
-  test.each([
-    ['promoter', 'Promoting', '📣'],
-    ['protagonist', 'Helping Others', '👥'],
-    ['accompanier', 'Accompanying', '🤝'],
-    ['contact', 'Contact', '★'],
-  ])('%s → %s', (role, label, icon) => {
-    expect(roleLabel(role)).toEqual({ label, icon });
-  });
-  test('an unknown role is a plain badge with its own name', () => {
-    expect(roleLabel('cso')).toEqual({ label: 'cso', icon: null });
   });
 });
 
@@ -116,17 +103,6 @@ describe('age and devotional host filters', () => {
     const rows = [{ ...r('Ana', 'ADULT', 'HOST') }, r('Ben', 'ADULT'), r('Ada', 'YOUTH', 'HOST')];
     expect(filterPeople(rows, 'devotional-host', '', 'ADULT').map(x => x.name)).toEqual(['Ana']);
     expect(filterPeople(rows, 'all', 'a', 'YOUTH').map(x => x.name)).toEqual(['Ada']);
-  });
-});
-
-// Someone added by hand with no neighborhood sits at the cluster itself, a place with no cluster of its own.
-describe('placeCluster', () => {
-  test('is the place’s cluster, or the place when it is one', () => {
-    expect(placeCluster({ name: 'Birchfield', type: 'SETTING', cluster: 'Test Cluster' })).toBe('Test Cluster');
-    expect(placeCluster({ name: 'Test Cluster', type: 'CLUSTER', cluster: null })).toBe('Test Cluster');
-  });
-  test('is null with no place, or none known', () => {
-    expect([placeCluster(null), placeCluster(undefined), placeCluster({ name: 'Birchfield', type: 'SETTING', cluster: null })]).toEqual([null, null, null]);
   });
 });
 
@@ -406,15 +382,6 @@ describe('moveResultError', () => {
   test('moved or already there is fine', () => {
     expect(moveResultError({ individual: null, moved: false, code: 'ALREADY_THERE' })).toBeNull();
     expect(moveResultError({ individual: null, moved: true, code: null })).toBeNull();
-  });
-});
-
-describe('rolesToClear', () => {
-  const editable = (r: string) => r === 'promoter';
-  test('clears the editable roles held unless kept', () => {
-    expect(rolesToClear(['promoter', 'accompanier'], editable, false)).toEqual(['promoter']);
-    expect(rolesToClear(['promoter', 'accompanier'], editable, true)).toEqual([]);
-    expect(rolesToClear([], editable, false)).toEqual([]);
   });
 });
 

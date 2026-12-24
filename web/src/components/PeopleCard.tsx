@@ -4,12 +4,11 @@ import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListRow, Peop
 import { useEffect, useRef, useState } from 'react';
 import { PersonView, detailsLoad, personBeforeDetails, personFromDetails } from './PersonView';
 import type { AgeCategory, Household, PermissionSet } from '@/lib/clusterNotebook';
-import { PersonSearch } from '@kalantar-bahai/activity-ui';
+import { PersonSearch, localityValue, individualDisplayName, groupByAddress, type AddressBook, type AddressGroup, btn, roleLabel, rolesToClear } from '@kalantar-bahai/activity-ui';
 import { AddPerson } from './people/AddPerson';
 import { usePlaceList } from './usePlaceList';
 import type { PlacePerson } from '@/lib/placeLists';
 import { useSettled } from './place/PlaceList';
-import { localityValue } from '@/lib/addPerson';
 import type { PlaceData } from '@/lib/place';
 import { SHOW_ALL, type PlaceShow } from '@/lib/nucleusUrl';
 import { SINGLE_ROLES, fetchDetails, fetchPeople, postHide, postMove, rolesAt, writeRole } from './people/api';
@@ -18,15 +17,9 @@ import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { childTag } from '@/lib/parentScope';
-import { individualDisplayName } from '@/lib/personName';
 import { afterAddPick } from '@/lib/addPick';
-import { groupByAddress, type AddressBook, type AddressGroup } from '@/lib/addressGroups';
-import { btn, type Details, type Editing, type Moves, type PendingMove } from './people/shared';
-import {
-  AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving,
-  moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, roleLabel, rolesToClear, sortPeople, syncNote,
-  type PersonRow,
-} from '@/lib/people';
+import { type Details, type Editing, type Moves, type PendingMove } from './people/shared';
+import { AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving, moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, sortPeople, syncNote, type PersonRow } from '@/lib/people';
 
 // People card. Everyone connected to the nucleus: role holders
 // here, plus residents on a home nucleus. Ticking Resident moves someone here; unticking moves them out.

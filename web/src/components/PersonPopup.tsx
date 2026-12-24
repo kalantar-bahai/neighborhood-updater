@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import Modal, { closeGuard } from './Modal';
 import { PersonView, detailsLoad, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from './PersonView';
 import { PersonDetailsEditor } from './people/PersonDetailsEditor';
 import { fetchDetails } from './people/api';
-import { btn } from './people/shared';
 import type { Details } from './people/shared';
+import { Modal, closeGuard, btn } from '@kalantar-bahai/activity-ui';
 
 // A person found by Home's search (#220): the same details and Edit details as on the People card, and a link to their
 // nucleus when they have one. No moves from here (owner, 2026-12-02): those stay on the nucleus's People card.

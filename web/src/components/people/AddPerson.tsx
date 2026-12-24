@@ -1,17 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Modal from '../Modal';
-import { btn } from './shared';
 import type { PersonDetails, PersonMatch } from '@/lib/clusterNotebook';
 import { personHit } from '@/lib/personSearch';
-import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
+import { createSearchSchedule, Modal, btn, splitStartName, individualDisplayName } from '@kalantar-bahai/activity-ui';
 import PersonChoice from '../PersonChoice';
 import { PersonDetailsEditor } from './PersonDetailsEditor';
 import { fetchNewPerson } from './api';
-import { splitStartName } from '@/lib/addPerson';
 import { HowKnown, askHowKnown, once } from './HowKnown';
-import { individualDisplayName } from '@/lib/personName';
 import { apiFetch } from '@/lib/apiClient';
 
 // Add person (coordinator 2026-12-12): one form for making someone, with full entry. It is Edit details itself

@@ -1,5 +1,5 @@
 import type { PersonSummary } from './clusterNotebook';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Notes on people (Q194, owner: yes, 2026-12-12).
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

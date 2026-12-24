@@ -5,10 +5,8 @@ import { deletePersonConfirm } from '@/lib/admin';
 import type { PersonRow } from '@/lib/people';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { fetchMoveChoices, postHide, writeRole } from './people/api';
-import { KeepRoles } from './people/KeepRoles';
 import { DoneNote, useDoneReport } from './DoneNote';
-import { rolesToClear } from '@/lib/people';
-import { btn } from './people/shared';
+import { KeepRoles, rolesToClear, btn } from '@kalantar-bahai/activity-ui';
 
 // The person menu's confirms (Q191), as few words as before: Hide from a nucleus (with an optional reason) and Delete.
 // Archive's is ArchiveDialog. Each asks first, as these always have.

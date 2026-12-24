@@ -1,6 +1,5 @@
 import type { AgeCategory, ItemDefinition, ItemDefinitionInput } from './clusterNotebook';
-import type { ItemDisplay, ItemKind } from './personEdit';
-import { validateDraft, type YearEntry } from './itemEntries';
+import { type ItemDisplay, type ItemKind, validateDraft, type YearEntry } from '@kalantar-bahai/activity-ui';
 
 // The admin page's form for one comment item definition (stage 2a): its values as typed, what is sent, and the checks
 // before sending. Browser-safe. cluster-notebook checks the same again (ITEM_NAME_REQUIRED, ITEM_BAD_OPTIONS, ...).

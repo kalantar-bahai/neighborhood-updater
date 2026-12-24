@@ -3,11 +3,9 @@
 import { PersonName } from './PersonName';
 import { useState } from 'react';
 import type { ParticipationRecord, ParticipationSpace } from '@/lib/clusterNotebook';
-import { individualDisplayName } from '@/lib/personName';
 import { countAfterNaming, countValid, isoDate, lastTimeChoices, namedLabel, parseCount, recordFormChanged, recordPatch, spaceOwner, type OwnerShown, type RecordForm } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
-import { PersonSearch } from '@kalantar-bahai/activity-ui';
-import Modal from './Modal';
+import { PersonSearch, Modal, individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 interface Props {
   owner: OwnerShown;

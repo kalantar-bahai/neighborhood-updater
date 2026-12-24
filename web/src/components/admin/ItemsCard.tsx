@@ -7,14 +7,11 @@ import {
   KIND_LABELS, emptyDefinitionForm, hasOptions, moveDefinition, programRef, roleChoices, toDefinitionForm, toDefinitionInput, validateDefinition,
   type DefinitionErrors, type DefinitionForm,
 } from '@/lib/itemDefinitions';
-import { AGE_LABELS } from '@/lib/people';
-import type { ItemDisplay, ItemKind } from '@/lib/personEdit';
 import CollapsibleCard from '../CollapsibleCard';
 import TagsToFix from './TagsToFix';
-import Modal from '../Modal';
-import { useVisibleArea } from '../useVisibleArea';
 import PlaceTree from './PlaceTree';
 import { BLUE, BTN, INPUT, SMALL_BTN, TAG } from './styles';
+import { Modal, AGE_LABELS, type ItemDisplay, type ItemKind, useVisibleArea } from '@kalantar-bahai/activity-ui';
 
 // Comment item definitions for one cluster (person edit stage 2a): the live ones in order, with up/down, Edit and
 // + Add item; retired ones under their own twisty, with Restore. Keyed by cluster in AdminClient.

@@ -4,10 +4,9 @@ import { figureTyped, hiddenMembersQuestion, ORGANIZATIONS, organizationLabel, p
 import { contactDot, contactSyncNote, sendsAgain } from '@/lib/contactSync';
 import { FROM_SRP_DOT } from '@/lib/srp';
 import { ColorDot } from '../SrpBadge';
-import { Note } from '../people/FieldNote';
 import { Field, SelectField } from '../detail/fields';
-import { Links } from '../people/Shown';
 import { MUTED } from './PlaceList';
+import { Note, Links } from '@kalantar-bahai/activity-ui';
 
 // A place's own fields (#496), each saved on leaving it. Only that field is sent, and only that field is taken from the
 // answer, so a slow answer never undoes an edit made to another one meanwhile.

@@ -1,6 +1,6 @@
 import type { ParticipationRecord, ParticipationSpace, PersonName, PersonSummary, SpaceKind, SpaceMode } from './clusterNotebook';
-import { individualDisplayName } from './personName';
 import { archivedName } from './archive';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Pure helpers for the Participation card and its routes.
 

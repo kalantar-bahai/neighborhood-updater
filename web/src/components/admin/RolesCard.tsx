@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import type { AccountInfo, AdminListPerson, Invitation } from '@/lib/clusterNotebook';
 import { accessIndex, accessOffer, accessPerson, accessView } from '@/lib/accessRow';
-import { individualDisplayName } from '@/lib/personName';
 import { PersonName } from '../PersonName';
 import CollapsibleCard from '../CollapsibleCard';
 import RolesList from './RolesList';
@@ -13,6 +12,7 @@ import InviteForm from './InviteForm';
 import { useClusterList } from './useClusterList';
 import { useInvitationActions } from './useInvitationActions';
 import { useRemoveAccess } from './useRemoveAccess';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Admin → Roles (owner, 2026-12-14; Q207 replaced the Invite, No account yet, Accounts and old Roles cards with it):
 // invitations, accounts and roles in one list.

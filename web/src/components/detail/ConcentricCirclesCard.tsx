@@ -6,7 +6,7 @@ import { IcoDiagram, IcoDiagram2, IcoDiagram3 } from './icons';
 import type { EstimateEdit, SetOpen } from './shared';
 import { ESTIMATE_LABELS } from '@/lib/ringFigures';
 import CollapsibleCard from '../CollapsibleCard';
-import Modal from '../Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 // Concentric Circles -- one card showing any of the three diagram types,
 // switched via the small buttons below (moved here from the page header,

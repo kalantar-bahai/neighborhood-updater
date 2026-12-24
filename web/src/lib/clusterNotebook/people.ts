@@ -5,11 +5,10 @@ import type { Individual, PersonSummary, PlaceSummary } from './types';
 import { CONTACT_HOUSEHOLD_SELECTION, HOUSEHOLD_FIELDS, HOUSEHOLD_PERSON_SELECTION, LEAVING_SELECTION, type LeavingHousehold } from './households';
 import type { ContactHousehold } from './households';
 import type { Household } from './households';
-import type { AddressParts } from '../addressGroups';
 import type { AddressLocation } from './addresses';
 import { CAUTION_SELECTION, type Caution } from './cautions';
-import type { DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '../personEdit';
 import type { NucleusRef } from './group';
+import type { AddressParts, DevotionalHost, PersonContact, PersonDetailsPatch, PersonFieldSync, PersonItem, Sex } from '@kalantar-bahai/activity-ui';
 
 // roles: those held on this nucleus itself (not at its Cluster or Locality). isResident: placed at this
 // nucleus's Setting, and only ever true on a home nucleus.
@@ -51,10 +50,6 @@ export interface NucleusPerson {
   leavingHousehold?: LeavingHousehold | null;
 }
 const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate';
-
-// individualDisplayName lives in personName.ts so browser code can use it without importing this
-// server-only module; re-exported here for existing callers.
-export { individualDisplayName } from '../personName';
 
 // Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never

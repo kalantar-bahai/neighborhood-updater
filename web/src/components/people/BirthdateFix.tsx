@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PersonDetails } from '@/lib/clusterNotebook';
 import { fetchDetails } from './api';
 import { PersonDetailsEditor } from './PersonDetailsEditor';
-import { btn } from './shared';
+import { btn } from '@kalantar-bahai/activity-ui';
 
 // "Check <name>'s birthdate" (#486): beside a change SRP refused because it holds two birthdates for someone. Opens
 // Edit details, where the date can be corrected, or sent again as it is.

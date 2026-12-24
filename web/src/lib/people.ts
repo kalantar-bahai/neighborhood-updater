@@ -1,10 +1,9 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
 import { NO_START_DATE } from './activityDates';
-import type { AddressParts } from './addressGroups';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
-import { individualDisplayName } from './personName';
 import { INFORMAL_WORKER_TYPES } from './config';
+import { type AddressParts, individualDisplayName, ROLES, AGE_LABELS, HELD_TEXT, roleLabel } from '@kalantar-bahai/activity-ui';
 
 // name: "Ana Lopez"; familyFirst: "Lopez, Ana", shown when the list is sorted by family name.
 export type PersonRow = {
@@ -26,33 +25,17 @@ type PeopleSort = 'first' | 'family';
 
 export const SEARCH_LIMIT = 20;
 
-// Display order for known roles, with the label and icon each shows in the card.
-const ROLES: { role: string; label: string; icon: string }[] = [
-  { role: 'member', label: 'Member', icon: '👤' },
-  { role: 'promoter', label: 'Promoting', icon: '📣' },
-  { role: 'protagonist', label: 'Helping Others', icon: '👥' },
-  { role: 'accompanier', label: 'Accompanying', icon: '🤝' },
-  { role: 'contact', label: 'Contact', icon: '★' },
-];
 const KNOWN_ROLES = ROLES.map(r => r.role);
 export const RESIDENT = { label: 'Resident', icon: '🏠' };
 export const DEVOTIONAL_HOST = { label: 'Devotional host', icon: '🕯' };
 export const FACILITATES = { label: 'Facilitating', icon: '🎓' };
 export const PARTICIPATES = { label: 'In educational activities', icon: '📖' };
 const ACTIVITY_TYPES: Record<string, string> = { cc: "Children's class", jyg: 'Junior youth group', sc: 'Study circle' };
-export const AGE_LABELS: Record<AgeCategory, string> = {
-  CHILD: 'Child', JUNIOR_YOUTH: 'Junior Youth', YOUTH: 'Youth', ADULT: 'Adult',
-};
 
 // Names like "Hazelside" repeat across localities, so search results show the whole path.
 export function placePath(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster' | 'locality'> | null): string {
   if (!place) return '';
   return [place.cluster, place.locality, place.name].filter(Boolean).join(' › ');
-}
-
-// The cluster a place is in; a cluster's own place has none, as it is the cluster.
-export function placeCluster(place: Pick<PlaceSummary, 'name' | 'type' | 'cluster'> | null | undefined): string | null {
-  return (place?.type === 'CLUSTER' ? place.name : place?.cluster) ?? null;
 }
 
 // One search result as the client gets it (GET /api/individuals).
@@ -67,11 +50,6 @@ export function toFoundIndividual(ind: PersonSummary & { household?: Household |
     // For the SRP dot after the name in the pickers (#371).
     inSrp: ind.inSrp,
   };
-}
-
-export function roleLabel(role: string): { label: string; icon: string | null } {
-  const known = ROLES.find(r => r.role === role);
-  return known ? { label: known.label, icon: known.icon } : { label: role, icon: null };
 }
 
 // Same rule as /api/workers: informal roles need only canAssignRoles; every other role must
@@ -265,8 +243,6 @@ export function refusalText(code: string | null): string {
 }
 
 const isHeld = (sync: PlaceSync) => sync.status === 'pending' && sync.code === 'HOUSEHOLD_DIFFERS_IN_SRP';
-// Also shown for a held address edit (person edit).
-export const HELD_TEXT = '⚠️ Not in SRP yet: household differs';
 
 // What a row shows about the person's latest move. Keys off `code`, never the raw error text.
 export function syncNote(sync: PlaceSync | null): { tone: 'wait' | 'error'; text: string } | { tone: 'held'; text: string; detail: string } | null {
@@ -311,11 +287,6 @@ export function moveResultError(r: MoveResult): string | null {
 // so match by id. A refusal can carry no person; it is the picked person's only when no result names them.
 export function pickMoveResult(results: MoveResult[], individualId: string): MoveResult | undefined {
   return results.find(r => r.individual?.id === individualId) ?? results.find(r => r.individual === null);
-}
-
-// Roles to clear at the nucleus someone is leaving: none if they keep them, else those the caller may change.
-export function rolesToClear(held: string[], editable: (role: string) => boolean, keep: boolean): string[] {
-  return keep ? [] : held.filter(editable);
 }
 
 // True while any row's move is still on its way to SRP (the card re-reads until it lands).

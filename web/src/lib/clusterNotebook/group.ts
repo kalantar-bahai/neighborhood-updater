@@ -2,7 +2,7 @@ import { request } from './request';
 import { NAMED_HOUSEHOLD_FIELDS, type Household } from './households';
 import { ACTIVITY_COUNTS, NAMED_COUNTS_SELECTION, foldKinds, type ActivityTotals, type NamedCounts } from './nuclei';
 import { NUCLEUS_PERSON_SELECTION, type NucleusPerson } from './people';
-import type { AddressBook } from '../addressGroups';
+import type { AddressBook } from '@kalantar-bahai/activity-ui';
 
 // A parent nucleus with its child neighbourhoods (issue #189). Confirmed with cluster-notebook 2026-11-30 (their #157):
 // - children are the Neighborhood descendants the caller may read, walking through Neighborhoods only; a nucleus that

@@ -1,10 +1,10 @@
 import type { PermissionSet } from '@/lib/clusterNotebook';
 import { householdMove } from '@/lib/households';
 import { revealOnOpen } from '@/lib/reveal';
-import { RESIDENT, canEditRole, roleLabel, srpAtNote } from '@/lib/people';
+import { RESIDENT, canEditRole, srpAtNote } from '@/lib/people';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
-import { KeepRoles } from './KeepRoles';
-import { btn, type Editing, type PendingMove } from './shared';
+import { type Editing, type PendingMove } from './shared';
+import { roleLabel, KeepRoles, btn } from '@kalantar-bahai/activity-ui';
 
 // A plain function, not a component: its <div> takes the place of the editor's button row, and React
 // keeps that one element when they swap.

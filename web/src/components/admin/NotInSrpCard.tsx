@@ -6,7 +6,6 @@ import { addedNote } from '@/lib/srpSend';
 import { PersonPopup } from '../PersonPopup';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { adminPersonTags, createdNote, deletePersonConfirm, deleteRefusalText, findPeople, srpStatusLabel } from '@/lib/admin';
-import { individualDisplayName } from '@/lib/personName';
 import { revealOnOpen } from '@/lib/reveal';
 import { PersonStatusDot } from '../SrpBadge';
 import CollapsibleCard from '../CollapsibleCard';
@@ -16,6 +15,7 @@ import { ICON_SVG, IconButton, PersonIconRow } from './RowIcons';
 import { useOpenPerson } from './useOpenPerson';
 import SrpSendPanel from './SrpSendPanel';
 import { ROW_BTN, SMALL_ACTION, SMALL_DANGER, TAG } from './styles';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const ARCHIVE = <svg {...ICON_SVG}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" /><path d="M10 13h4" /></svg>;
 const DELETE = <svg {...ICON_SVG}><path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></svg>;

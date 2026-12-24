@@ -1,32 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Links, Shown, telHref } from './Shown';
 import type { PersonDetails } from '@/lib/clusterNotebook';
-import {
-  CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, birthdateAgain, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, sentRow, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm,
-  type FieldNote, type FormErrors, type PersonField, type PersonForm,
-} from '@/lib/personEdit';
-import { individualDisplayName } from '@/lib/personName';
-import Modal from '../Modal';
-import { useVisibleArea } from '../useVisibleArea';
 import { localToday } from '../PersonPanel';
 import { createPersonDetails, fetchAddressNucleus, fetchLocalities, fetchDetails, fetchMoveChoices, saveDetails, writeRole } from './api';
-import { NeighborhoodField } from './NeighborhoodField';
-import { askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion } from '@/lib/personActions';
-import { placeCluster, rolesToClear } from '@/lib/people';
-import { holdSave, keepStart, srpMissing, type SrpNeed } from '@/lib/addPerson';
-import { ItemField } from './ItemField';
 import { EntriesField } from './EntriesField';
-import { Note } from './FieldNote';
 import { CommentSegments } from './CommentSegments';
-import { btn } from './shared';
-import { ListField, rowInputId } from './ListField';
-import { ContactsField, contactInputId } from './ContactsField';
 import { CautionField } from './CautionField';
 import { ArchivedBanner } from './ArchiveField';
 import { archiveOpen } from '@/lib/archiveInSrp';
-import { suggestAddresses } from '@/lib/addressSuggest';
-import { canRecordLocation, type AddressBook } from '@/lib/addressGroups';
 import { sendJson } from '@/lib/apiClient';
+import { Modal, Links, Shown, telHref, CODE_FIELD, RELATIONSHIP_LABELS, SaveError, ageText, askToDiscard, birthdateAgain, diffForm, hostChoice, fieldSyncNote, hasChanges, goAheadWithCreate, sentRow, isPending, itemSyncNote, saveFailureMessage, splitName, srpText, toForm, validateContacts, validateForm, type FieldNote, type FormErrors, type PersonField, type PersonForm, individualDisplayName, useVisibleArea, NeighborhoodField, askAddressNucleus, neighborhoodChoice, rolesHeldAt, shownSuggestion, placeCluster, rolesToClear, holdSave, keepStart, srpMissing, type SrpNeed, ItemField, Note, btn, ListField, rowInputId, ContactsField, contactInputId, suggestAddresses, canRecordLocation, type AddressBook } from '@kalantar-bahai/activity-ui';
 
 // "Edit details" (People card): one person's name, sex, age, address, phones, emails, contacts, devotional hosting and items,
 // saved together in one call. Phone first: one column, the Save bar always in reach at the bottom.

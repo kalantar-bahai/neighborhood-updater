@@ -1,5 +1,5 @@
 import type { AgeCategory } from './clusterNotebook';
-import { AGE_LABELS } from './people';
+import { AGE_LABELS } from '@kalantar-bahai/activity-ui';
 
 // One layout for every list that picks a person to move or add (owner, 2026-12-01, #201): the name with the age
 // category, then the address (only where the user may see that person's details: the server leaves it null

@@ -1,6 +1,5 @@
-import {
-  AGE_LABELS, DEVOTIONAL_HOST, FACILITATES, PARTICIPATES, RESIDENT, roleLabel, sortRoles, syncNote, type PersonRow,
-} from '@/lib/people';
+import { DEVOTIONAL_HOST, FACILITATES, PARTICIPATES, RESIDENT, sortRoles, syncNote, type PersonRow } from '@/lib/people';
+import { AGE_LABELS, roleLabel } from '@kalantar-bahai/activity-ui';
 
 const TAG: React.CSSProperties = { fontSize: 11, color: '#4a5568', background: '#edf2f7', borderRadius: 8, padding: '1px 6px' };
 

@@ -1,4 +1,4 @@
-import type { PersonDetailsPatch } from './personEdit';
+import type { PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
 
 // Checks the patch the browser sends to PATCH /api/person-details before it goes to cluster-notebook:
 // known fields only, right types, and null only where cluster-notebook allows a clear.

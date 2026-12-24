@@ -1,7 +1,6 @@
 import { request } from './request';
 import type { AgeCategory } from './people';
-import type { ItemDisplay, ItemKind } from '../personEdit';
-import type { EntryChoice, YearEntry } from '../itemEntries';
+import type { ItemDisplay, ItemKind, EntryChoice, YearEntry } from '@kalantar-bahai/activity-ui';
 
 // Comment item definitions (person edit stage 2a), agreed with cluster-notebook 2026-12-02 (their #177). Administrator
 // or CSO of the cluster only. appliesToPlaces empty: the whole cluster; appliesToAges empty: all ages; seeRoles or

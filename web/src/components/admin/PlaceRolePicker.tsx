@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminPlace, RoleGrant } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
-import { roleLabel } from '@/lib/people';
 import PlaceTree from './PlaceTree';
 import { INPUT, SMALL_BTN } from './styles';
+import { roleLabel } from '@kalantar-bahai/activity-ui';
 
 export type PlaceRole = { entityId: string; role: string };
 

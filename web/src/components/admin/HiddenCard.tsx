@@ -6,7 +6,6 @@ import type { AdminPlace, HiddenPerson } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { moveTargets } from '@/lib/admin';
 import { hideNote } from '@/lib/people';
-import { individualDisplayName } from '@/lib/personName';
 import { householdMove, type HouseholdMove } from '@/lib/households';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
 import CollapsibleCard from '../CollapsibleCard';
@@ -16,6 +15,7 @@ import ArchiveRequestBox from '../ArchiveRequestBox';
 import { archiveOpen, archiveView } from '@/lib/archiveInSrp';
 import { useClusterList } from './useClusterList';
 import { BLUE, BTN, SMALL_BTN } from './styles';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // The inline "Move…" form for one row: pick a locality or setting, then Move.
 type MoveForm = { key: string; places: AdminPlace[] | null; filter: string; place: AdminPlace | null };

@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { pushEscape } from './Modal';
 import { menuPlacement } from '@/lib/personActions';
+import { pushEscape } from '@kalantar-bahai/activity-ui';
 
 // The "⋯" on a person (Q191): words, one per row. A portal, since cards clip overflow. Keyboard: it opens on the first
 // item; arrows move, Enter picks, Tab or Escape closes. Escape closes only the menu (Modal's stack), not the dialog under it.

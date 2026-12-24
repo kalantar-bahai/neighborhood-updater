@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { assemblyDot, OFFICES, officeHolder, officesFrom, officesText, ownTitles, type Assembly, type HeldOffice, type Office } from '@/lib/assembly';
 import type { PlacePerson } from '@/lib/placeLists';
-import Modal, { closeGuard } from '../Modal';
-import { btn } from '../people/shared';
 import { ICON, PencilIcon } from '../PersonMenu';
 import { PersonName } from '../PersonName';
 import { ColorDot } from '../SrpBadge';
 import PlaceList, { LIST_ROW, ListControls, MUTED } from './PlaceList';
 import type { OpenPerson } from './lists';
+import { Modal, closeGuard, btn } from '@kalantar-bahai/activity-ui';
 
 type Who = { id: string; name: string };
 const BIG: React.CSSProperties = { fontSize: 15, padding: '8px 14px', minHeight: 44 };

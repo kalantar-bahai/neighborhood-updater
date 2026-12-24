@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
-import Modal from '../Modal';
-import { btn } from './shared';
+import { Modal, btn } from '@kalantar-bahai/activity-ui';
 
 // How Add person asks "How do you know Ben?": a small popup right after Save, the owner's chosen design (Q197, in place
 // of a box at the end of the form). Save fills in their "Added." note ("Added: <text>", fillAddedNote); Skip, Escape

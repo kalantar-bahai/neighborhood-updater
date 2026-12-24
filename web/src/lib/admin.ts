@@ -1,8 +1,8 @@
 // Admin page: pure decisions, tested in admin.test.ts.
 import type { AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
-import { AGE_LABELS, formatDate, refusalText, roleLabel } from './people';
-import { individualDisplayName } from './personName';
+import { formatDate, refusalText } from './people';
 import { archivedName } from './archive';
+import { AGE_LABELS, roleLabel, individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Names repeat, so a result shows age and the whole place path to tell two people apart.
 export function adminPersonLine(p: AdminPerson): string {

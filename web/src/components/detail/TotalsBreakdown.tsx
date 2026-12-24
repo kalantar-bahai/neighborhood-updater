@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { totalsCaption, type breakdownRows } from '@/lib/parentScope';
-import Modal from '../Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 // Under the circle and the activities on a parent page in "including" (#189): one line saying what the totals
 // cover, an ⓘ that opens the per-nucleus table, and, after a tap on a figure, how to change it.

@@ -4,7 +4,8 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, individualDisplayName, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
+import { checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';

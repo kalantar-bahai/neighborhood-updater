@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ParticipationSpace, SpaceKind, SpaceMode } from '@/lib/clusterNotebook';
 import { availableSuggestions, spaceOwner, type OwnerShown } from '@/lib/participation';
 import { readJsonLenient, sendJson } from '@/lib/apiClient';
-import Modal from './Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 interface Props {
   owner: OwnerShown;

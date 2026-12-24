@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { PersonDetails, PersonSummary, RoleHolding } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { endRoleConfirm, holdingLabel } from '@/lib/admin';
-import { individualDisplayName } from '@/lib/personName';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonView, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from '../PersonView';
 import { PersonDetailsEditor } from '../people/PersonDetailsEditor';
 import { BLUE, BTN } from './styles';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 type Loaded = { details: PersonDetails | null; roles: RoleHolding[] };
 // The "+ role" form: the picker's current choice (null until place and role are both chosen) and the save flag.

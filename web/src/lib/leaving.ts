@@ -1,5 +1,5 @@
 import type { LeavingHousehold } from './clusterNotebook';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Someone taken out of a family here, until SRP has that (#489, cluster-notebook #519). Browser-safe: types only from
 // clusterNotebook.
