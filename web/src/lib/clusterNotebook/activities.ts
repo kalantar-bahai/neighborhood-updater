@@ -29,6 +29,10 @@ export type RosterPerson = {
   // someone SRP lists on this activity whom we hold no record of. Both are shown, nothing is merged, and it is left out
   // of notInSrp so nobody counts twice. Shown with PossibleMatchTag (#568).
   possibleMatch?: boolean;
+  // Confirmed with cluster-notebook 2026-12-24 (their #626): true when the caller may take this person off now (an
+  // editor: everyone on an open activity; a tutor of an open circle: everyone on it); false on a completed activity
+  // and on the study items' rosters. The "−" shows only when it is true (activity-ui's RosterPeople).
+  canRemove?: boolean;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -115,7 +119,7 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 // A grade, text or book, in SRP's order. Its `name` is what a change names it by.
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch } others outsideRegion total }';
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total }';
 export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
 const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;

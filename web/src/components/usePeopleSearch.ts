@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { apiFetch, readJsonStrict } from '@/lib/apiClient';
-import { createSearchSchedule } from '@/lib/searchSchedule';
+import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
 import type { PersonMatch } from '@/lib/clusterNotebook';
 
 export interface PeopleResult { forQuery: string; limit: number; archived: boolean; people: PersonMatch[]; more: boolean; failed: boolean }

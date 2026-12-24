@@ -1,21 +1,8 @@
 // What the activity pages show (#257, activity details step 1, read only): the list of a nucleus's children's
 // classes, junior youth groups or study circles, and one activity's page.
 import type { Activity, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
-import { hiddenText } from './households';
 import { formatDate } from './people';
-
-export function personName(p: Pick<RosterPerson, 'firstName' | 'familyName'> & Partial<RosterPerson>): string {
-  return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');
-}
-
-// The lines under the named people: who else there is.
-export function othersLines(r: Roster): string[] {
-  const lines: string[] = [];
-  const hidden = hiddenText(r.others);
-  if (hidden) lines.push(hidden);
-  if (r.outsideRegion > 0) lines.push(`and ${r.outsideRegion} outside the region`);
-  return lines;
-}
+import { personName } from '@kalantar-bahai/activity-ui';
 
 export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');

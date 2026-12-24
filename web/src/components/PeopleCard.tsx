@@ -3,8 +3,8 @@
 import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListRow, PeopleListScroll } from './people/PeopleList';
 import { useEffect, useRef, useState } from 'react';
 import { PersonView, detailsLoad, personBeforeDetails, personFromDetails } from './PersonView';
-import type { AgeCategory, PermissionSet } from '@/lib/clusterNotebook';
-import PersonSearch from './PersonSearch';
+import type { AgeCategory, Household, PermissionSet } from '@/lib/clusterNotebook';
+import { PersonSearch } from '@kalantar-bahai/activity-ui';
 import { AddPerson } from './people/AddPerson';
 import { usePlaceList } from './usePlaceList';
 import type { PlacePerson } from '@/lib/placeLists';
@@ -480,7 +480,7 @@ export default function PeopleCard(props: Props) {
             if (existing) { setFilter(existing.hidden ? 'hidden' : 'all'); setAge('all'); setSearch(''); }
             if (existing) { startEdit({ ...fromRow(existing), unhideFirst: existing.hidden, viaAdd: existing.hidden }); return; }
             // Not listed here: by where they really live (Q208), never a Resident box to tick for what is already so.
-            const fresh: Editing = { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: p.household, viaAdd: true, made: p.made };
+            const fresh: Editing = { id: p.id, name: p.name, roles: [], isResident: false, isNew: true, placePath: p.place, homeNucleus: p.homeNucleus, unhideFirst: false, household: (p.household ?? null) as Household | null, viaAdd: true, made: p.made };
             const step = afterAddPick({ made: Boolean(p.made), homeNucleus: p.homeNucleus }, { nucleus, isHome },
               { resident: residentEnabled(fresh), member: !isHome && canEditRole(permissions, 'member') });
             if (step.kind === 'done') {

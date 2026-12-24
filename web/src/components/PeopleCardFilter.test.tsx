@@ -34,7 +34,7 @@ describe('People card: the starting filter', () => {
     expect(card).toContain("setChosen({ key: typeKey, value: 'all' }); setAge('all');");
     // + Add marks them; a person opened from the list (fromRow) is never marked.
     expect(card).toContain('unhideFirst: existing.hidden, viaAdd: existing.hidden }');
-    expect(card).toContain('unhideFirst: false, household: p.household, viaAdd: true, made: p.made };');
+    expect(card).toContain('unhideFirst: false, household: (p.household ?? null) as Household | null, viaAdd: true, made: p.made };');
     expect(card.slice(card.indexOf('const fromRow = '), card.indexOf('const fromRow = ') + 400)).not.toContain('viaAdd');
   });
   test('a failed or partial save, or a failed read, leaves nothing to reveal later', () => {

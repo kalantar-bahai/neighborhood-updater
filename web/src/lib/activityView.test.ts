@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  dateRange, groupByNucleus, itemLabel, othersLines, participantsHeading,
-  personName, splitRunning, studyingText, summaryLine, teacherNames,
+  dateRange, groupByNucleus, itemLabel, participantsHeading,
+  splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
 const roster = (names: string[], others = 0, outsideRegion = 0): Roster => ({
@@ -28,17 +28,6 @@ const cls: Activity = {
 };
 
 describe('people', () => {
-  test('a full name from its parts, skipping what is missing', () => {
-    expect(personName(roster(['Ada Example']).people[0])).toBe('Ada Example');
-    expect(personName({ individualId: 'x', firstName: 'Ada', familyName: null, coFacilitator: null, completed: null, current: true })).toBe('Ada');
-  });
-
-  test('says who else there is, if anyone', () => {
-    expect(othersLines(roster(['A']))).toEqual([]);
-    expect(othersLines(roster([], 1))).toEqual(["and 1 other you can't see"]);
-    expect(othersLines(roster(['A'], 2, 1))).toEqual(["and 2 others you can't see", 'and 1 outside the region']);
-  });
-
   test('teachers by first name, in order', () => {
     expect(teacherNames(roster(['Ada Example', 'Ben Example']))).toBe('Ada, Ben');
     expect(teacherNames(roster([]))).toBe('');

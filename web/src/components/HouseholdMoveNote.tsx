@@ -1,5 +1,5 @@
 import type { HouseholdMove } from '@/lib/households';
-import { hiddenText } from '@/lib/households';
+import { hiddenText } from '@kalantar-bahai/activity-ui';
 
 // Shown above a Move button when the person lives in a household: in SRP the whole household moves together.
 export function HouseholdMoveNote({ move, name }: { move: HouseholdMove; name: string }) {

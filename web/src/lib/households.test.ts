@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Household, HouseholdMember, NucleusPerson } from './clusterNotebook';
-import { familyEntries, familyTitle, filterFamilies, hiddenText, householdMove, sizeText, sortFamilies, srpBadge, srpProblemText, householdNote, canRemoveMember, addCandidates, startCandidates, sortCandidates, moveConfirmText, inFamilyText, matchesCandidate, familiesCountLabel, FAMILY_SORTS, type Candidate, type FamilyEntry } from './households';
+import { familyEntries, familyTitle, filterFamilies, householdMove, sizeText, sortFamilies, srpBadge, srpProblemText, householdNote, canRemoveMember, addCandidates, startCandidates, sortCandidates, moveConfirmText, inFamilyText, matchesCandidate, familiesCountLabel, FAMILY_SORTS, type Candidate, type FamilyEntry } from './households';
 
 const mem = (id: string, firstName: string, familyName: string): HouseholdMember => ({
   id, firstName, familyName, middleNames: '', nickname: '', inSrp: false,
@@ -72,11 +72,7 @@ describe('text helpers', () => {
     expect(sizeText(1)).toBe('1 person');
     expect(sizeText(3)).toBe('3 people');
   });
-  it('hiddenText', () => {
-    expect(hiddenText(0)).toBeNull();
-    expect(hiddenText(1)).toBe("and 1 other you can't see");
-    expect(hiddenText(2)).toBe("and 2 others you can't see");
-  });
+
 });
 
 describe('householdMove', () => {

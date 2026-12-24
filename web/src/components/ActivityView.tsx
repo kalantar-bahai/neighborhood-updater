@@ -2,19 +2,17 @@
 
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
-import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode, Roster } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, facilitatorWords, FlowScreen, ownerBody, ownerName, ownerParam, type Send } from '@kalantar-bahai/activity-ui';
-import { dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
-import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
+import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
+import { activityTypeFromParam, AddPersonScreen, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, type Send } from '@kalantar-bahai/activity-ui';
+import { dateRange, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
+import { allowedActions, changeBanner } from '@/lib/activityEdit';
 import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import { sendActivityChange } from './activityApi';
 import { CommentText } from './people/CommentSegments';
-import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow } from './ActivityFlows';
-import { PersonName } from './PersonName';
-import { PossibleMatchTag } from './PossibleMatchTag';
+import { CompleteFlow, CorrectFlow, SuspendFlow } from './ActivityFlows';
 import AppHeader from './AppHeader';
 import type { OwnerShown } from '@/lib/participation';
 
@@ -32,38 +30,10 @@ const BTN: React.CSSProperties = { minHeight: 44, padding: '4px 14px', borderRad
 const MUTED: React.CSSProperties = { fontSize: 13, color: '#718096' };
 const LABEL: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: '#4a5568', textTransform: 'uppercase', letterSpacing: 0.3, margin: '12px 0 4px' };
 const CHIP: React.CSSProperties = { display: 'inline-block', padding: '2px 10px', borderRadius: 12, fontSize: 12, background: '#ebf8ff', color: '#2a4365', border: '1px solid #bee3f8' };
-const ROUND: React.CSSProperties = {
-  width: 36, height: 36, minWidth: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', color: '#4a5568', fontSize: 20, lineHeight: '20px', cursor: 'pointer',
-};
 // Re-read while a change waits for SRP, as the people screens do.
 const POLL_MS = 10_000;
 
 type Flow = null | { kind: 'add'; role: ActivityRole } | { kind: 'complete' } | { kind: 'suspend' } | { kind: 'correct'; index: number };
-
-// Named people, one per line (✓ completed, ✗ not, when `marks`), then who else there is. With `onRemove`, a round
-// "−" beside each person with a record here (#259).
-function People({ roster, marks = false, onRemove, role, code }: { roster: Roster; marks?: boolean; onRemove?: (id: string) => void; role?: 'facilitator' | 'participant'; code?: ActivityTypeCode }) {
-  const others = othersLines(roster);
-  if (roster.people.length === 0 && others.length === 0) return <div style={MUTED}>No one recorded.</div>;
-  return (
-    <div style={{ fontSize: 14, color: '#2d3748', lineHeight: 1.6 }}>
-      {roster.people.map((p, i) => {
-        const name = personName(p) || 'Someone';
-        const mark = marks && p.completed !== null ? (p.completed ? ' ✓' : ' ✗') : '';
-        return (
-          <div key={p.individualId ?? `srp-${i}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: onRemove ? 44 : undefined }}>
-            <span><PersonName name={name} inSrp={p.inSrp ?? true} archived={Boolean(p.archivedAt)} />{p.possibleMatch && <PossibleMatchTag />}{mark}</span>
-            {onRemove && p.individualId && (
-              <button type="button" style={ROUND} aria-label={removeLabel(name, role ?? 'participant', code)} title={removeLabel(name, role ?? 'participant', code)}
-                onClick={() => onRemove(p.individualId!)}>−</button>
-            )}
-          </div>
-        );
-      })}
-      {others.map(line => <div key={line} style={MUTED}>{line}</div>)}
-    </div>
-  );
-}
 
 // With onCorrect, a "Correct" link opens the screen to fix who completed it (#259).
 function CompletedItem({ item, code, onCorrect }: { item: ActivityStudyItem; code: ActivityTypeCode; onCorrect?: () => void }) {
@@ -76,9 +46,9 @@ function CompletedItem({ item, code, onCorrect }: { item: ActivityStudyItem; cod
       </div>
       <div style={MUTED}>{[dates, `${item.completedCount} completed`].filter(Boolean).join(' · ')}</div>
       <div style={LABEL}>{facilitatorWords(code).Many} then</div>
-      <People roster={item.facilitators} />
+      <RosterPeople roster={item.facilitators} />
       <div style={LABEL}>Participants then</div>
-      <People roster={item.participants} marks />
+      <RosterPeople roster={item.participants} marks />
     </div>
   );
 }
@@ -185,7 +155,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
     const role = flow.role;
     const current = (role === 'FACILITATOR' ? activity.facilitators : activity.participants).people;
     return (
-      <AddPerson owner={owner} role={role} code={activity.activityType} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
+      <AddPersonScreen owner={owner} role={role} code={activity.activityType} title={activity.title} allowNew={activity.canAddPeopleNotInSrp}
         currentIds={current.map(p => p.individualId).filter((id): id is string => !!id)}
         onCancel={() => setFlow(null)}
         onAdd={async id => {
@@ -244,31 +214,6 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   );
 }
 
-// "+ Add" for facilitators (tutors, teachers or animators) or participants: the cluster search. One tap adds; a refusal stays on this screen. With allowNew,
-// someone not found can be added with the Add person form; SRP doesn't have them, so they are kept on the activity
-// here only (code KEPT_HERE, done at once: cluster-notebook #616, owner's #567) and marked not in SRP on the roster.
-function AddPerson({ owner, role, code, title, currentIds, onAdd, onCancel, busy, allowNew }: {
-  owner: OwnerShown; role: ActivityRole; code: ActivityTypeCode; title: string; currentIds: string[]; allowNew: boolean;
-  onAdd: (id: string) => Promise<{ error: string; code: string | null } | null>; onCancel: () => void; busy: boolean;
-}) {
-  const [error, setError] = useState('');
-  const who = role === 'FACILITATOR' ? facilitatorWords(code).a : 'a participant';
-
-  async function add(p: { id: string; name: string }) {
-    if (busy) return;
-    if (currentIds.includes(p.id)) { setError(`${p.name} is already ${who}.`); return; }
-    const refused = await onAdd(p.id);
-    setError(refused?.error ?? '');
-  }
-
-  return (
-    <FlowScreen title={`Add ${who}`} onBack={onCancel} error={error}>
-      <div style={{ fontSize: 14, color: '#4a5568' }}>{title}</div>
-      <ActivityPersonSearch owner={owner} allowNew={allowNew} onPick={p => void add(p)} />
-    </FlowScreen>
-  );
-}
-
 // What an activity is and who is in it, read only: the page's cards from type and grade down to the tags and SRP's
 // comment. The activity page passes its changes in (#259); the Admin page's linking view shows it as is (#266).
 export function ActivityCards({ activity, teachersAction, participantsAction, onRemove, onCorrect, actions }: {
@@ -293,11 +238,11 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
         </div></div>
 
         <Section title={facilitatorWords(activity.activityType).Many} action={teachersAction}>
-          <People roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} />
+          <RosterPeople roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} />
         </Section>
 
         <Section title={participantsHeading(activity)} action={participantsAction}>
-          <People roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} />
+          <RosterPeople roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} />
         </Section>
 
         {actions}

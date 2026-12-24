@@ -1,9 +1,8 @@
 // The guided changes to an activity (#259, steps 2+3): what each step offers and checks, independent of how
 // cluster-notebook takes the change. Owner-approved mockup, coordinator 2026-12-03: everyone who took part in the
 // item is listed when completing it, those no longer coming unticked; the next item defaults to the one after.
-import type { Activity, ActivityChange, ActivityChangeKind, ActivityTypeCode, Roster } from './clusterNotebook/activities';
-import { facilitatorWords } from '@kalantar-bahai/activity-ui';
-import { personName } from './activityView';
+import type { Activity, ActivityChange, ActivityChangeKind, Roster } from './clusterNotebook/activities';
+import { personName } from '@kalantar-bahai/activity-ui';
 import { formatDate } from './people';
 
 // Someone on an item's roster: `current` false once they stopped coming (they stay in its history). `id` is null for
@@ -74,10 +73,6 @@ export function validateCompletion({ completedOn, today, nextStart }: { complete
 export function completeSummary(item: string, next: { next: string; again: boolean; start: string } | null): string {
   if (!next) return `${item} completed; the class ended`;
   return `${item} completed; ${next.next}${next.again ? ' again' : ''} from ${formatDate(next.start)}`;
-}
-
-export function removeLabel(name: string, role: 'facilitator' | 'participant', code: ActivityTypeCode | null | undefined): string {
-  return `Remove ${name} (no longer ${role === 'facilitator' ? facilitatorWords(code).doing : 'attending'})`;
 }
 
 // What the page says about a change, as an outcome only (owner 2026-12-03, #270): nothing while it waits for SRP (the

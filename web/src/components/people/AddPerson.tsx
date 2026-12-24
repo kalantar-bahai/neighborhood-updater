@@ -5,7 +5,7 @@ import Modal from '../Modal';
 import { btn } from './shared';
 import type { PersonDetails, PersonMatch } from '@/lib/clusterNotebook';
 import { personHit } from '@/lib/personSearch';
-import { createSearchSchedule } from '@/lib/searchSchedule';
+import { createSearchSchedule } from '@kalantar-bahai/activity-ui';
 import PersonChoice from '../PersonChoice';
 import { PersonDetailsEditor } from './PersonDetailsEditor';
 import { fetchNewPerson } from './api';
