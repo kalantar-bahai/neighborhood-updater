@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActRow, GroupActivitiesTable } from './activityRows';
+import { ActRow, GroupActivitiesTable, TotalRow } from './activityRows';
 import type { ActivityCounts } from '@/lib/clusterNotebook';
 
 const none: ActivityCounts = { number: null, participants: null, participantsFof: null, waiting: false };
@@ -27,6 +27,15 @@ describe('activities rows (#563)', () => {
     expect(html).toMatch(/class="plain overridden"[^>]*value="3"/);
     expect(html).toContain('Amber: doesn&#x27;t match SRP.');
     expect(html.match(/value="13"/g)?.length).toBe(3); // the row, Total Educational Activities, Total Activities
+  });
+  test("the group or place table's total rows are amber when they include a waiting row", () => {
+    const html = table({ number: 3, participants: 13, participantsFof: 3, waiting: true });
+    expect(html.match(/class="plain overridden"[^>]*value="13"/g)?.length).toBe(3);
+  });
+  test("the nucleus grid's total row is amber when it includes a waiting row", () => {
+    const total = (waiting: boolean) => renderToStaticMarkup(<table><tbody><TotalRow label="Total Educational Activities" totals={{ act: 3, part: 13, fof: 3, waiting }} /></tbody></table>);
+    expect(total(true)).toContain('overridden');
+    expect(total(false)).not.toContain('overridden');
   });
   test('with nothing waiting the table has no amber and no note', () => {
     const html = table({ number: 2, participants: 9, participantsFof: 3, waiting: false });

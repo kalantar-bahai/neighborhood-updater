@@ -102,13 +102,14 @@ export function GroupActivitiesTable({ totals, onOpen }: { totals: Pick<Activity
   </>;
 }
 
-export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number } }) {
+export function TotalRow({ label, totals }: { label: string; totals: { act: number; part: number; fof: number; waiting?: boolean } }) {
+  const cls = totals.waiting ? 'plain overridden' : 'plain';
   return (
     <tr className="total-row">
       <td className="row-label">{label}</td>
-      <td><input className="plain" type="text" value={totals.act} readOnly /></td>
-      <td><input className="plain" type="text" value={totals.part} readOnly /></td>
-      <td><input className="plain" type="text" value={totals.fof} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.act} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.part} readOnly /></td>
+      <td><input className={cls} type="text" value={totals.fof} readOnly /></td>
     </tr>
   );
 }
