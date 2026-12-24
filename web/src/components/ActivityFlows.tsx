@@ -2,21 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import type { Activity, ActivityRole, ActivityTypeCode, StudyItem } from '@/lib/clusterNotebook';
-import { facilitatorWords, participantWords } from '@/lib/activityView';
-import type { ActivityChangeBody } from '@/lib/activityChangeBody';
+import { DateField, facilitatorWords, FlowScreen, localToday, ownerBody, ownerParam, participantWords, type ActivityChangeBody, type Send } from '@kalantar-bahai/activity-ui';
 import {
-  completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, localToday, nextItemChoices, validateCompletion,
+  completionChoices, continuingChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, nextItemChoices, validateCompletion,
   type CompletionChoice,
 } from '@/lib/activityEdit';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
-import { formatDate } from '@/lib/people';
-import FlowScreen from './FlowScreen';
 import PersonSearch from './PersonSearch';
 import type { OwnerShown } from '@/lib/participation';
-import { areaChoiceBody, ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
-// Sends one change; resolves to the words of a refusal, or null when it went through.
-export type Send = (body: ActivityChangeBody) => Promise<string | null>;
 
 const FIELD: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 14, color: '#2d3748' };
 const INPUT: React.CSSProperties = { fontSize: 16, padding: '8px 10px', border: '1px solid #a0aec0', borderRadius: 6, minHeight: 44, boxSizing: 'border-box' };
@@ -96,16 +90,6 @@ function ContinuingRow({ k, on, set }: { k: { key: string; name: string }; on: b
     <label style={ROW}>
       <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 20, height: 20 }} />
       <span>{k.name}</span>
-    </label>
-  );
-}
-
-function DateField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
-  return (
-    <label style={FIELD}>
-      {label}
-      <input type="date" value={value} onChange={e => onChange(e.target.value)} style={INPUT} />
-      {hint && <span style={NOTE}>{hint}</span>}
     </label>
   );
 }
@@ -295,129 +279,6 @@ export function CorrectFlow({ owner, activity, itemIndex, send, onClose }: { own
       <WhoCompleted owner={owner} code={activity.activityType} item={itemName} choices={choices} ticks={ticks} setTick={(k, on) => setTicks({ ...ticks, [k]: on })}
         added={added} setAdded={a => setAdded(a.filter(x => x.role === 'PARTICIPANT'))} others={item.participants.others}
         teachers={[]} withTeachers={false} allowNew={activity.canAddPeopleNotInSrp} />
-    </FlowScreen>
-  );
-}
-
-// People picked for a new activity: a list with "−", and the cluster search.
-function PickPeople({ owner, people, setPeople, what, allowNew }: { allowNew: boolean; owner: OwnerShown; people: { id: string; name: string }[]; setPeople: (p: { id: string; name: string }[]) => void; what: string }) {
-  return (
-    <>
-      {people.length === 0 && <div style={NOTE}>No {what} yet.</div>}
-      {people.map(p => (
-        <div key={p.id} style={{ ...ROW, justifyContent: 'space-between' }}>
-          <span>{p.name}</span>
-          <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setPeople(people.filter(x => x.id !== p.id))}
-            style={{ width: 36, height: 36, borderRadius: 18, border: '1px solid #cbd5e0', background: 'white', fontSize: 20, cursor: 'pointer' }}>−</button>
-        </div>
-      ))}
-      <ActivityPersonSearch owner={owner} allowNew={allowNew}
-        onPick={p => { if (!people.some(x => x.id === p.id)) setPeople([...people, { id: p.id, name: p.name }]); }} />
-    </>
-  );
-}
-
-// "+ New <type>" from the list page (#259): 1 where and when, and what it studies → 2 tutors, teachers or animators → 3 participants
-// → 4 review, Save. It is created at the page's nucleus, or at a locality in no nucleus (#538): a cluster's page asks
-// which of its localities first. cluster-notebook sends it to SRP and it appears once SRP confirms it.
-// area (#550): an Area's page. Where it goes: one of the nuclei it includes; else, on a locality Area, its locality
-// (localityName); on a cluster Area one of its cluster's localities must be chosen.
-export type AreaPlaces = { nuclei: string[]; localityName: string | null; localities: { id: string; name: string }[] | null };
-export function CreateFlow({ owner, code, singular, send, onClose, allowNew, localities, area }: {
-  owner: OwnerShown; code: 'cc' | 'jyg' | 'sc'; singular: string; send: Send; onClose: () => void; allowNew: boolean;
-  localities?: { id: string; name: string }[]; area?: AreaPlaces;
-}) {
-  const [areaChoice, setAreaChoice] = useState('');
-  const clusterArea = Boolean(area?.localities);
-  const areaBody = area && 'nucleus' in owner ? areaChoiceBody(areaChoice, owner, clusterArea) : null;
-  const [step, setStep] = useState(1);
-  const [localityId, setLocalityId] = useState(localities?.length === 1 ? localities[0].id : '');
-  const locality = localities?.find(l => l.id === localityId);
-  const areaWhere = areaBody && ('nucleus' in areaBody ? (areaChoice ? areaBody.nucleus : area?.localityName) : area?.localities?.find(l => l.id === areaBody.place)?.name);
-  const where = locality?.name ?? areaWhere ?? ownerName(owner);
-  const ownerQ = ownerParam(owner);
-  const [start, setStart] = useState(localToday(new Date()));
-  const [studyItems, setStudyItems] = useState<StudyItem[] | null>(null);
-  const [studyItem, setStudyItem] = useState('');
-  const [teachers, setTeachers] = useState<{ id: string; name: string }[]>([]);
-  const [participants, setParticipants] = useState<{ id: string; name: string }[]>([]);
-  const [startedOn] = useState(start);
-  const [error, setError] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    apiFetch(`/api/activities?${ownerQ}&type=${code}&items=1`)
-      .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
-      .then(d => setStudyItems(d.studyItems), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [ownerQ, code]);
-  const chosen = studyItem || studyItems?.[0]?.name || '';
-  const studies = code === 'cc' ? 'Grade' : code === 'jyg' ? 'Text' : 'Book';
-  const title = `New ${singular.toLowerCase()}`;
-  const back = () => { setError(''); if (step === 1) onClose(); else setStep(step - 1); };
-
-  async function save() {
-    setSaving(true);
-    const refused = await send({ ...(areaBody ?? ownerBody(owner)), ...(locality ? { locality: locality.id } : {}), action: 'create', activityType: code, startDate: start, studyItem: chosen, facilitators: teachers.map(t => t.id), participants: participants.map(p => p.id) });
-    setSaving(false);
-    if (refused) setError(refused); else onClose();
-  }
-
-  const nextStep = () => {
-    if (step === 1 && localities && !locality) { setError('Choose the locality.'); return; }
-    if (step === 1 && area && !areaBody) { setError('Choose one of its nuclei or a locality.'); return; }
-    if (step === 1 && !start) { setError('Enter the start date.'); return; }
-    if (step === 1 && !chosen) { setError(`Choose a ${studies.toLowerCase()}.`); return; }
-    setError('');
-    setStep(step + 1);
-  };
-  const words = facilitatorWords(code);
-  const labels = [`Next: ${words.many}`, 'Next: participants', 'Next: review'];
-  const primary = step < 4
-    ? { label: labels[step - 1], onClick: nextStep }
-    : { label: saving ? 'Saving…' : 'Save', onClick: () => void save(), disabled: saving };
-  return (
-    <FlowScreen title={title} step={{ at: step, of: 4 }} onBack={back} error={error} primary={primary}
-      dirty={step > 1 || start !== startedOn || (localities?.length !== 1 && localityId !== '') || areaChoice !== '' || studyItem !== '' || teachers.length > 0 || participants.length > 0}>
-      {step === 1 && (
-        <>
-          {area ? (
-            <label style={FIELD}>
-              Where
-              <select value={areaChoice} onChange={e => setAreaChoice(e.target.value)} style={INPUT}>
-                <option value="">{area.localityName ?? 'Choose…'}</option>
-                <optgroup label="Nuclei">{area.nuclei.map(n => <option key={n} value={`nucleus:${n}`}>{n}</option>)}</optgroup>
-                {area.localities && <optgroup label="Localities">{area.localities.map(l => <option key={l.id} value={`locality:${l.id}`}>{l.name}</option>)}</optgroup>}
-              </select>
-            </label>
-          ) : localities && localities.length > 1 ? (
-            <label style={FIELD}>
-              Locality
-              <select value={localityId} onChange={e => setLocalityId(e.target.value)} style={INPUT}>
-                <option value="">Choose…</option>
-                {localities.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-            </label>
-          ) : <div style={{ fontSize: 15, color: '#2d3748' }}>{singular} at <strong>{where}</strong></div>}
-          <DateField label="Start date" value={start} onChange={setStart} />
-          <label style={FIELD}>
-            {studies}
-            <select value={chosen} onChange={e => setStudyItem(e.target.value)} style={INPUT} disabled={!studyItems}>
-              {!studyItems && <option value="">Loading…</option>}
-              {(studyItems ?? []).map(i => <option key={i.name} value={i.name}>{i.title && i.title !== i.name ? `${i.name} · ${i.title}` : i.name}</option>)}
-            </select>
-          </label>
-        </>
-      )}
-      {step === 2 && <><div style={HEAD}>{words.Many}</div><PickPeople owner={owner} people={teachers} setPeople={setTeachers} what={words.many} allowNew={allowNew} /></>}
-      {step === 3 && <><div style={HEAD}>Participants</div><PickPeople owner={owner} people={participants} setPeople={setParticipants} what="participants" allowNew={allowNew} /></>}
-      {step === 4 && (
-        <div style={{ fontSize: 15, color: '#2d3748', lineHeight: 1.7 }}>
-          <strong>{chosen}</strong>
-          <div>{where} · starts {formatDate(start)}</div>
-          <div>{words.Many}: {teachers.map(t => t.name).join(', ') || 'none yet'}</div>
-          <div>Participants: {participants.map(p => p.name).join(', ') || 'none yet'}</div>
-        </div>
-      )}
     </FlowScreen>
   );
 }

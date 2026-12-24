@@ -1,13 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import {
-  allowedActions, changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, localToday, nextItemChoices, removeLabel, validateCompletion,
+  allowedActions, changeBanner, completeSummary, completionChoices, defaultNextStart, hiddenCompletionLine, hiddenContinuingLine, itemPeople, continuingChoices, dayAfter, nextItemChoices, removeLabel, validateCompletion,
 } from './activityEdit';
 
 const person = (name: string, current = true, id: string | null = name.toLowerCase()) => ({ id, name, current });
 
 describe('dates', () => {
-  test("today as a local date, and the day after (across a month's end)", () => {
-    expect(localToday(new Date(2026, 11, 3, 23, 30))).toBe('2026-12-03');
+  test("the day after (across a month's end)", () => {
     expect(dayAfter('2026-12-03')).toBe('2026-12-04');
     expect(dayAfter('2026-12-31')).toBe('2027-01-01');
   });

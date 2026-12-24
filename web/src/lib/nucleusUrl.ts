@@ -1,4 +1,4 @@
-import { activityTypeFromParam } from './activityView';
+import { activityTypeFromParam } from '@kalantar-bahai/activity-ui';
 
 // The open nucleus lives in the address (/?nucleus=<id>) so a refresh, the phone's back button and a shared link
 // all land on it. It is the nucleus's id, not its name: confirmed with cluster-notebook 2026-11-25, Nucleus.id is a

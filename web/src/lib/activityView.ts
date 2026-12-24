@@ -1,43 +1,8 @@
 // What the activity pages show (#257, activity details step 1, read only): the list of a nucleus's children's
 // classes, junior youth groups or study circles, and one activity's page.
-import type { Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson } from './clusterNotebook/activities';
+import type { Activity, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
 import { hiddenText } from './households';
 import { formatDate } from './people';
-
-// `code` is cluster-notebook's activityType, also used in the page address (?activities=cc).
-export const ACTIVITY_TYPES: { code: ActivityTypeCode; plural: string; singular: string }[] = [
-  { code: 'cc', plural: "Children's Classes", singular: "Children's class" },
-  { code: 'jyg', plural: 'Junior Youth Groups', singular: 'Junior youth group' },
-  { code: 'sc', plural: 'Study Circles', singular: 'Study circle' },
-];
-
-export function activityTypeFromParam(param: string | null): (typeof ACTIVITY_TYPES)[number] | null {
-  return ACTIVITY_TYPES.find(t => t.code === param) ?? null;
-}
-
-// What an activity's facilitators are called (owner, Q279): a study circle's tutors, a children's class's teachers, a
-// junior youth group's animators.
-export type FacilitatorWords = { one: string; a: string; many: string; Many: string; doing: string };
-const FACILITATOR_WORDS: Record<ActivityTypeCode, FacilitatorWords> = {
-  sc: { one: 'tutor', a: 'a tutor', many: 'tutors', Many: 'Tutors', doing: 'tutoring' },
-  cc: { one: 'teacher', a: 'a teacher', many: 'teachers', Many: 'Teachers', doing: 'teaching' },
-  jyg: { one: 'animator', a: 'an animator', many: 'animators', Many: 'Animators', doing: 'animating' },
-};
-export function facilitatorWords(code: ActivityTypeCode | null | undefined): FacilitatorWords {
-  return FACILITATOR_WORDS[code ?? 'cc'] ?? FACILITATOR_WORDS.cc;
-}
-
-// What its participants are called on the complete steps: a study circle's participants, a junior youth group's junior
-// youth, a children's class's children (coordinator 2026-12-24, with Q279).
-export type ParticipantWords = { a: string; many: string; Many: string };
-const PARTICIPANT_WORDS: Record<ActivityTypeCode, ParticipantWords> = {
-  sc: { a: 'a participant', many: 'participants', Many: 'Participants' },
-  jyg: { a: 'a junior youth', many: 'junior youth', Many: 'Junior youth' },
-  cc: { a: 'a child', many: 'children', Many: 'Children' },
-};
-export function participantWords(code: ActivityTypeCode | null | undefined): ParticipantWords {
-  return PARTICIPANT_WORDS[code ?? 'cc'] ?? PARTICIPANT_WORDS.cc;
-}
 
 export function personName(p: Pick<RosterPerson, 'firstName' | 'familyName'> & Partial<RosterPerson>): string {
   return [p.firstName, p.familyName].map(s => (s ?? '').trim()).filter(Boolean).join(' ');

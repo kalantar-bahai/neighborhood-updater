@@ -5,7 +5,7 @@ import type { AdminCluster, AdminPerson, MergeField, MergePreview, PersonMerge }
 import { adminRead, adminWrite, apiFetch } from '@/lib/apiClient';
 import { individualDisplayName } from '@/lib/personName';
 import { keeperRecords, bookLines, booksSummary, abandonText, needsSrpCheck, outOfReachLines, srpCheckFailed, activityEntryText, byHandLines, canAbandon, canRecheck, canRetry, checkedText, choicesFor, defaultChoices, differs, editStart, entryName, fieldLabel, householdText, keeperPatch, localDataLines, mergeErrors, mergeOpen, mergeStatusText, mergeValueText, outcomeText, stepText, unarchiveFirstNote, type MergeChoice, type MergeEdits } from '@/lib/mergePreview';
-import { localToday } from '@/lib/activityEdit';
+import { localToday } from '@kalantar-bahai/activity-ui';
 import { mergeKeepPerson } from '@/lib/personActions';
 import AppHeader from '../AppHeader';
 import PersonChoice from '../PersonChoice';

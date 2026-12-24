@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityChange, ActivityTypeCode, CreatePlace } from '@/lib/clusterNotebook';
-import { activityTypeFromParam } from '@/lib/activityView';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { sendActivityChange } from './activityApi';
-import { CreateFlow } from './ActivityFlows';
-import FlowScreen from './FlowScreen';
+import { activityTypeFromParam, CreateFlow, FlowScreen } from '@kalantar-bahai/activity-ui';
 
 const ROW: React.CSSProperties = {
   display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', minHeight: 44, padding: '8px 0',

@@ -3,7 +3,7 @@ import {
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, dismissActivityChange,
   getNucleusGroup, getPlace, removeActivityPerson, suspendActivity,
 } from '@/lib/clusterNotebook';
-import { parseActivityChange, type ActivityChangeBody } from '@/lib/activityChangeBody';
+import { parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn, withPermission } from '@/lib/routeAuth';
 

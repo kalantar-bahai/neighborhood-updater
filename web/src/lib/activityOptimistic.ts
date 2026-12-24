@@ -3,7 +3,7 @@
 // after a reload too; once SRP has it, the re-read stands, and a refused or failed change no longer applies.
 import type { Activity, ActivityChange, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
 import { formatDate } from './people';
-import type { ActivityChangeBody } from './activityChangeBody';
+import type { ActivityChangeBody } from '@kalantar-bahai/activity-ui';
 
 // A change as the page sent it, without where it was sent (Omit taken over each kind of change in turn).
 type Sent = Extract<ActivityChangeBody, { action: 'add' | 'remove' | 'complete' | 'suspend' | 'correct' }>;

@@ -1,4 +1,4 @@
-import { activityTypeFromParam } from './activityView';
+import { activityTypeFromParam } from '@kalantar-bahai/activity-ui';
 
 // Opening the app from another app by link (#570): ?new=1 opens a new activity's steps, ?places=<id>,… the places to
 // choose from when the link names none, and ?returnTo=<url> where to go back to afterwards. returnTo is only ever an

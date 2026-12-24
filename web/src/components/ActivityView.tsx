@@ -3,21 +3,20 @@
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode, Roster } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, dateRange, facilitatorWords, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
+import { activityTypeFromParam, facilitatorWords, FlowScreen, ownerBody, ownerName, ownerParam, type Send } from '@kalantar-bahai/activity-ui';
+import { dateRange, itemLabel, othersLines, participantsHeading, personName, studyingText } from '@/lib/activityView';
 import { allowedActions, changeBanner, removeLabel } from '@/lib/activityEdit';
 import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
-import FlowScreen from './FlowScreen';
 import { sendActivityChange } from './activityApi';
 import { CommentText } from './people/CommentSegments';
-import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow, type Send } from './ActivityFlows';
+import { ActivityPersonSearch, CompleteFlow, CorrectFlow, SuspendFlow } from './ActivityFlows';
 import { PersonName } from './PersonName';
 import { PossibleMatchTag } from './PossibleMatchTag';
 import AppHeader from './AppHeader';
 import type { OwnerShown } from '@/lib/participation';
-import { ownerBody, ownerName, ownerParam } from '@/lib/activityOwner';
 
 interface Props {
   owner: OwnerShown;
