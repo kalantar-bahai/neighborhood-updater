@@ -59,14 +59,19 @@ const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem s
 // address is null unless the caller may edit that person (or none is recorded); both are null on any other list.
 export type FoundPerson = PersonSummary & { household?: Household | null; ageCategory?: AgeCategory | null; address?: string | null };
 // A place has no nucleus to give, so it is asked by its own id, for the same cluster-wide search (#496).
-export async function searchIndividuals(at: string | { place: string }, search?: string, limit?: number): Promise<FoundPerson[]> {
+// forCircle (cluster-notebook #639, #593): a place search from the activity screens. cn then fills ageCategory for
+// someone the caller may start a circle with there or put on one; without it (the gathering picker, owner's decision)
+// only name and place. Sent only by placeId: a nucleus search keeps its own rule.
+export async function searchIndividuals(at: string | { place: string }, search?: string, limit?: number, opts: { forCircle?: boolean } = {}): Promise<FoundPerson[]> {
   const key = typeof at === 'string' ? 'nucleusName' : 'placeId';
+  const forCircle = typeof at !== 'string' && opts.forCircle === true;
   const query = `
-    query SearchIndividuals($${key}: String!, $search: String, $limit: Int) {
-      individuals(${key}: $${key}, search: $search, limit: $limit) { ${PERSON_SUMMARY_SELECTION} ageCategory address household { ${HOUSEHOLD_FIELDS} } }
+    query SearchIndividuals($${key}: String!, $search: String, $limit: Int${forCircle ? ', $forCircle: Boolean' : ''}) {
+      individuals(${key}: $${key}, search: $search, limit: $limit${forCircle ? ', forCircle: $forCircle' : ''}) { ${PERSON_SUMMARY_SELECTION} ageCategory address household { ${HOUSEHOLD_FIELDS} } }
     }
   `;
-  const data = await request<{ individuals: FoundPerson[] }>(query, { [key]: typeof at === 'string' ? at : at.place, search: search ?? null, limit: limit ?? null });
+  const variables = { [key]: typeof at === 'string' ? at : at.place, search: search ?? null, limit: limit ?? null, ...(forCircle ? { forCircle: true } : {}) };
+  const data = await request<{ individuals: FoundPerson[] }>(query, variables);
   return data.individuals;
 }
 
