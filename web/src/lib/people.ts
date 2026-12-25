@@ -1,6 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
-import { activityDatesText } from '@kalantar-bahai/activity-ui';
+import { activityDatesText, type ActivityRecord } from '@kalantar-bahai/activity-ui';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
 import { INFORMAL_WORKER_TYPES } from './config';
 import { type AddressParts, individualDisplayName, ROLES, AGE_LABELS, HELD_TEXT, roleLabel } from '@kalantar-bahai/activity-ui';
@@ -444,7 +444,7 @@ function courseChip(key: string, entries: Participation[]): CourseChip {
   const label = short ? (first.activityType === 'sc' ? short.replace(/^B(?=\d)/, '') : short)
     : first.studyItem ?? first.heldAt ?? ACTIVITY_TYPES[first.activityType] ?? first.activityType;
   const lines = entries.map(p => {
-    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, activityDatesText(p)]
+    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, activityDatesText(participationRecord(p))]
       .filter(Boolean).join(' · ');
   });
   return {
@@ -458,4 +458,9 @@ function courseChip(key: string, entries: Participation[]): CourseChip {
 // taken: the listed row keeps the rest, such as the child nucleus it belongs to on a parent page.
 export function applyHide(rows: PersonRow[], person: PersonRow): PersonRow[] {
   return rows.map(r => (r.id === person.id ? { ...r, hidden: person.hidden, hide: person.hide } : r));
+}
+
+// A participation entry as activity-ui's history record, each date with its own precision (na #606).
+export function participationRecord(p: Participation): ActivityRecord {
+  return { ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision };
 }

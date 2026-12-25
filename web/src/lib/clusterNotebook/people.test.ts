@@ -124,7 +124,7 @@ describe('getNucleusPeople', () => {
     expect(result).toEqual([person]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } household { id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address addressParts { number street streetKey building buildingKey unit } cautionWarning leavingHousehold { individual { id firstName familyName middleNames nickname } status code householdContact { id firstName familyName middleNames nickname } } roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } } } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('people(includeHidden: true) { individual { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } household { id size address srpState srpProblem srpWaitingReason srpWaitingPerson { individualId name birthYear } srpWaitingMatch { individualId name birthYear } contact { id firstName familyName middleNames nickname inSrp } members { id firstName familyName middleNames nickname inSrp } } } address addressParts { number street streetKey building buildingKey unit } cautionWarning leavingHousehold { individual { id firstName familyName middleNames nickname } status code householdContact { id firstName familyName middleNames nickname } } roles isResident ageCategory devotionalHost participates inSpaces facilitates participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision } hidden hide { hiddenAt reason hiddenBy { id firstName familyName middleNames nickname inSrp place { id name type locality cluster localityId homeNucleus } placeSync { status code birthdatePerson { id firstName familyName middleNames nickname } } } } }');
   });
 
   test('returns null when the nucleus is not found', async () => {
@@ -168,7 +168,7 @@ describe('getPersonDetails', () => {
     expect(q).toContain('archivedAt archivedIn canArchive');
     // Q191 part B (cluster-notebook #431).
     expect(q).toContain('canMove hideAt { id name } unhideAt { id name } deleteRefusal');
-    expect(q).toContain('participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate }');
+    expect(q).toContain('participation { activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision }');
     expect(q).toContain('archive { id individualId action status code message');
     expect(q).toContain('archiveEffects { household roles login openActivities }');
     expect(q).toContain('ageCategory household { id contact { id } members { id firstName familyName middleNames nickname } } } estimatedAge');
@@ -396,7 +396,7 @@ describe('checkSrpActivities (#323)', () => {
     expect(await checkSrpActivities('i1')).toEqual({ status: 'PENDING', entries: [] });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.variables).toEqual({ individualId: 'i1' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked } }');
   });
 });
 

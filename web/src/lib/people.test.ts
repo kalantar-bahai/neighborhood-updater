@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow, participationRecord } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 import { roleLabel } from '@kalantar-bahai/activity-ui';
 
@@ -704,5 +704,17 @@ describe('hiddenByFilters (someone just added through + Add)', () => {
     expect(hiddenByFilters({ ...row('Zoe', ['promoter']), ageCategory: 'YOUTH' }, 'all', 'YOUTH', false)).toBe(false);
     expect(hiddenByFilters({ ...row('Zoe', ['promoter']), ageCategory: 'ADULT' }, 'all', 'YOUTH', false)).toBe(true);
     expect(hiddenByFilters({ ...row('Zoe', ['promoter']), hidden: true }, 'resident', 'all', false)).toBe(false);
+  });
+});
+
+// na #606: cn's precision rides along, each date by its own; none keeps the date as it is.
+describe('participationRecord', () => {
+  test('a month-only start reads Jan 2024; a known end keeps its day', () => {
+    const [g] = courseGroups([act({ activityType: 'sc', studyItem: 'Book 1', startDate: '2024-01-01', endDate: '2024-06-02', current: false, completed: true, personCompleted: true,
+      startDatePrecision: 'MONTH', endDatePrecision: 'DAY' })]);
+    expect(g.chips[0].lines[0]).toBe('Took part · Clover Farm · Jan 2024 → Jun 2, 2024 (completed)');
+  });
+  test('no precision: as before', () => {
+    expect(participationRecord(act({ startDate: '2024-01-01' })).startPrecision).toBeUndefined();
   });
 });

@@ -274,6 +274,11 @@ Phase A (cluster-notebook PR #46).
     the proposed `activityName`.
   - One entry per study item (book, grade or text) the person was on, plus one per activity with no study item at
     all (`studyItem` null, the activity's own dates). `participates` / `facilitates` cover both.
+  - Confirmed with cluster-notebook 2026-12-25 (live at their 6dfaf8d; na #606): `startDatePrecision`, `endDatePrecision`
+    and `activityStartDatePrecision`, each `DatePrecision` (DAY, MONTH, YEAR), null when the date is null or not read again
+    yet (shown as it is). The person check's `items` and `books` carry `completedDatePrecision` (no start precision).
+    Values fill in at each locality's next nightly read, older circles' book dates at the Sunday full read, and the
+    check's at each person's next check.
 - Rosters are read with each locality read request (srp-client `activity-rosters`), not live.
 - The People card shows 🎓 (facilitating) and 📖 (participating) on rows, "Participating" and "Facilitating" filters, and
   an Activities section in every reader's panel: current entries first, then the server's order.
