@@ -68,7 +68,8 @@ export const activityClient: ActivityUi['client'] = {
       .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
       .then(d => d.studyItems),
   searchPeople: (owner, query) =>
-    apiFetch(`/api/individuals?${ownerParam(owner)}&search=${encodeURIComponent(query)}`)
+    // forCircle (#593): cluster-notebook gives age group on a place search only for these screens.
+    apiFetch(`/api/individuals?${ownerParam(owner)}&search=${encodeURIComponent(query)}&forCircle=1`)
       .then(r => readJsonStrict(r, 'Search failed'))
       .then(d => ({ people: d.individuals, more: Boolean(d.more) })),
   ...personClient,

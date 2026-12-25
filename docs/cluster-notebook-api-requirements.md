@@ -1532,6 +1532,7 @@ Administrators only: anyone else gets an empty list, and FORBIDDEN on the mutati
 - `Place.feastAverage` (3 months) and `holyDayAverage` (12 months): decimals, null when nothing is recorded. Read with the counts, since a new record changes them.
 - `updatePlace(id, input { population households narrative })` returns the place; left out is unchanged, null clears, a negative number is BAD_INPUT. Ours only, never sent to SRP.
 - `individuals(placeId:)`: everyone in the place's cluster, by name and place only, for whoever may record gatherings there (owner, Q236); empty for anyone else. A record at a place takes anyone it lists (else INDIVIDUAL_NOT_FOUND).
+- `individuals(placeId:, forCircle: Boolean)` (cluster-notebook #639, as relayed 2026-12-25; not yet live): with `forCircle: true`, `ageCategory` comes back too, only for someone the caller may start a circle with there or change who is on one. Without it, every caller gets name and place only, as the owner decided for the gathering search. The activity screens' search sends it (#593); the gathering picker does not. An unknown argument is an error, so the app sends it only once #639 is live.
 
 ## A place's People, Families and Activities cards, agreed with cluster-notebook 2026-12-20 (their #564; issue #538)
 

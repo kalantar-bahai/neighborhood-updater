@@ -16,12 +16,14 @@ export async function GET(req: NextRequest) {
 
   const owner = spaceOwner(Object.fromEntries(req.nextUrl.searchParams));
   const search = req.nextUrl.searchParams.get('search') || undefined;
+  // The activity screens' search (#593, cluster-notebook #639): age group for whom they may put on a circle.
+  const forCircle = req.nextUrl.searchParams.get('forCircle') === '1';
   if (!owner) return NextResponse.json({ error: 'Missing nucleus or place' }, { status: 400 });
 
   // Signed in is all this app checks (#583, owner Q283 B): cluster-notebook is called as the caller and answers only
   // whom they may find; its FORBIDDEN is a 403.
   try {
-    const { items, more } = limitResults(await searchIndividuals('nucleus' in owner ? owner.nucleus : owner, search, SEARCH_LIMIT + 1));
+    const { items, more } = limitResults(await searchIndividuals('nucleus' in owner ? owner.nucleus : owner, search, SEARCH_LIMIT + 1, { forCircle }));
     return NextResponse.json({
       individuals: items.map(toFoundIndividual),
       more,

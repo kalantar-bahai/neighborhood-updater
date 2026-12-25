@@ -44,6 +44,28 @@ describe('searchIndividuals', () => {
     expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: null });
   });
 
+  // cluster-notebook #639 (issue #593): forCircle asks for age group on a place search, for the activity screens.
+  test('a place search for a circle sends forCircle: true; without it, nothing extra', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
+    await searchIndividuals({ place: 'l1' }, 'Ali', 5, { forCircle: true });
+    const circle = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(circle.variables).toEqual({ placeId: 'l1', search: 'Ali', limit: 5, forCircle: true });
+    expect(circle.query).toContain('$forCircle: Boolean');
+    expect(circle.query).toContain('forCircle: $forCircle');
+
+    await searchIndividuals({ place: 'l1' }, 'Ali');
+    const gathering = JSON.parse(mockFetch.mock.calls[1][1].body as string);
+    expect(gathering.variables).toEqual({ placeId: 'l1', search: 'Ali', limit: null });
+    expect(gathering.query).not.toContain('forCircle');
+  });
+  test('a nucleus search never sends forCircle', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { individuals: [] } }));
+    await searchIndividuals('Alpha', 'Ali', 5, { forCircle: true });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.query).not.toContain('forCircle');
+    expect(body.variables).toEqual({ nucleusName: 'Alpha', search: 'Ali', limit: 5 });
+  });
+
   // Confirmed with cluster-notebook 2026-11-18: individuals() returns PersonSummary (no sex, phone or email); since
   // 2026-12-01 (their #163) also ageCategory and address, for the pickers.
   test('asks for the name, place, age category and address fields', async () => {

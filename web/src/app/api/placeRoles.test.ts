@@ -51,3 +51,12 @@ it("people are found in a place's whole cluster, by the place's id (Q236)", asyn
   expect(await res.json()).toMatchObject({ individuals: [{ id: 'i1', name: 'Ana Example', inSrp: true }], more: false });
   expect(vi.mocked(cn.searchIndividuals).mock.calls[0].slice(0, 2)).toEqual([{ place: 'l1' }, 'ana']);
 });
+
+// #593 (cluster-notebook #639): the activity screens ask with forCircle=1; the gathering picker doesn't.
+it('forCircle=1 is passed on to a place search, and only when asked', async () => {
+  vi.mocked(cn.searchIndividuals).mockResolvedValue([] as never);
+  await PEOPLE(get('individuals', '?place=l1&search=ana&forCircle=1'));
+  expect(vi.mocked(cn.searchIndividuals).mock.calls[0][3]).toEqual({ forCircle: true });
+  await PEOPLE(get('individuals', '?place=l1&search=ana'));
+  expect(vi.mocked(cn.searchIndividuals).mock.calls[1][3]).toEqual({ forCircle: false });
+});
