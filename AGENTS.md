@@ -23,7 +23,7 @@ have a *parent nucleus*; the nuclei under it are its child neighbourhoods. *SRP*
 | `web/src/lib/clusterNotebook.ts`, `clusterNotebook/` | GraphQL client for **cluster-notebook**, the backend. It holds every data read/write and the permission queries. `clusterNotebook.ts` is a barrel (importers and mocks keep that path); the code is split into `request`, `types`, `nuclei`, `people`, `households`, `permissions`, `admin` and `participation` under `clusterNotebook/`, each with its own test. |
 | `web/src/lib/data.ts` | Maps between the UI's row/form shape and cluster-notebook (`getRowData`, `saveRowData`, `createRowData`, `deleteRowData`). |
 | `web/src/lib/` | Logic with tests. Start with `access.ts` and `config.ts` (per-entity permissions via `getNucleusPermissions`; `INFORMAL_WORKER_TYPES`). |
-| `web/src/app/api/` | One folder per route. Every route checks Clerk auth and then permissions. |
+| `web/src/app/api/` | One folder per route. Every route checks Clerk auth and then permissions, except the activity routes (`activities`, `activities/changes`, `individuals`), which check sign-in and leave permission to cluster-notebook, called as the user (Q283 B). |
 | `web/src/components/` | UI. `AppClient` is the shell, `Picker` the "My Nuclei" list, `DetailView` the big per-nucleus page (it keeps the state and saving; its cards, fields and diagrams are in `detail/`); `admin/` holds the admin screens. |
 | `web/src/proxy.ts` | Clerk middleware. Next 16 uses `proxy.ts`, not `middleware.ts`. |
 | `web/src/app/privacy`, `terms` | Pages required for Google OAuth verification. The sign-in page links to both. |
