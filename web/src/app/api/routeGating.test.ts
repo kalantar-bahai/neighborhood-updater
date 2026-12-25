@@ -71,7 +71,6 @@ const cases: Case[] = [
   { name: 'nucleus/push-srp POST', call: () => pushSrp.POST(send('nucleus/push-srp', 'POST', { name: 'Alpha' })), deny: noCreate, guarded: writes },
   { name: 'workers GET', call: () => workers.GET(get('workers', '?nucleus=Alpha&type=promoter')), deny: noRead, guarded: reads },
   { name: 'workers POST', call: () => workers.POST(send('workers', 'POST', { nucleus: 'Alpha', type: 'promoter', personIds: ['p1'] })), deny: perms({ canAssignRoles: false }), guarded: writes },
-  { name: 'individuals GET', call: () => individuals.GET(get('individuals', '?nucleus=Alpha&search=Test')), deny: noWrite, guarded: reads },
   { name: 'roles GET', call: () => roles.GET(get('roles', '?nucleus=Alpha')), deny: perms({ canAssignRoles: false }), guarded: reads },
   { name: 'people GET', call: () => people.GET(get('people', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'person-details GET', call: () => personDetails.GET(get('person-details', '?nucleus=Alpha&individualId=i1')), deny: noRead, guarded: reads },
@@ -84,12 +83,6 @@ const cases: Case[] = [
   { name: 'locations GET', call: () => locations.GET(get('locations', '?cluster=North')), deny: noCreate, guarded: reads },
   { name: 'families GET', call: () => families.GET(get('families', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'families POST', call: () => families.POST(send('families', 'POST', { nucleus: 'Alpha', action: 'retry', householdId: 'h1' })), deny: noWrite, guarded: writes },
-  { name: 'activities GET (list)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc')), deny: noRead, guarded: reads },
-  { name: 'activities GET (one)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&activity=a1')), deny: noRead, guarded: reads },
-  { name: 'activities GET (study items)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&items=1')), deny: noRead, guarded: reads },
-  { name: 'activities/changes POST (add)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' })), deny: noWrite, guarded: writes },
-  { name: 'activities/changes POST (create)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: [], participants: [] })), deny: noWrite, guarded: writes },
-  { name: 'activities/changes POST (cancel)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'cancel', changeId: 'c1' })), deny: noWrite, guarded: writes },
   { name: 'participation/spaces GET', call: () => spaces.GET(get('participation/spaces', '?nucleus=Alpha')), deny: noRead, guarded: reads },
   { name: 'participation/spaces POST', call: () => spaces.POST(send('participation/spaces', 'POST', { nucleus: 'Alpha', name: 'Space', kind: 'k', mode: 'RUNNING' })), deny: noWrite, guarded: writes },
   { name: 'participation/spaces PATCH', call: () => spaces.PATCH(send('participation/spaces', 'PATCH', { nucleus: 'Alpha', id: 's1', name: 'Renamed' })), deny: noWrite, guarded: writes },
@@ -124,6 +117,48 @@ describe.each(cases)('$name', ({ call, deny, guarded }) => {
     vi.mocked(getNucleusPermissions).mockResolvedValue(NONE);
     expect((await call()).status).toBe(403);
     for (const fn of writes()) expect(fn).not.toHaveBeenCalled();
+  });
+});
+
+// The activity screens' routes (#583, owner Q283 B): signed in is all this app checks. cluster-notebook is called as the
+// caller and decides; its FORBIDDEN is a 403. No app-side copy of its rules.
+const cnDecides: { name: string; call: () => Promise<Response>; backend: () => Mock }[] = [
+  { name: 'individuals GET', call: () => individuals.GET(get('individuals', '?nucleus=Alpha&search=Test')), backend: () => cn.searchIndividuals as unknown as Mock },
+  { name: 'activities GET (list)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc')), backend: () => cn.getActivityList as unknown as Mock },
+  { name: 'activities GET (one)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&activity=a1')), backend: () => cn.getActivity as unknown as Mock },
+  { name: 'activities GET (study items)', call: () => activities.GET(get('activities', '?nucleus=Alpha&type=cc&items=1')), backend: () => cn.getStudyItems as unknown as Mock },
+  { name: 'activities/changes POST (add)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'add', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' })), backend: () => cn.addActivityPerson as unknown as Mock },
+  { name: 'activities/changes POST (create)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'create', activityType: 'cc', startDate: '2026-12-04', studyItem: 'Grade 1', facilitators: [], participants: [] })), backend: () => cn.getNucleusGroup as unknown as Mock },
+  { name: 'activities/changes POST (cancel)', call: () => activityChanges.POST(send('activities/changes', 'POST', { nucleus: 'Alpha', action: 'cancel', changeId: 'c1' })), backend: () => cn.cancelActivityChange as unknown as Mock },
+  { name: 'activities/changes POST (place page)', call: () => activityChanges.POST(send('activities/changes', 'POST', { place: 'l1', action: 'dismiss', changeId: 'c1' })), backend: () => cn.dismissActivityChange as unknown as Mock },
+];
+
+describe.each(cnDecides)('$name: cluster-notebook decides', ({ call, backend }) => {
+  it('signed out: 401, and nothing is read or written', async () => {
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    expect((await call()).status).toBe(401);
+    for (const fn of [...reads(), ...writes()]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("signed in: asks cluster-notebook, with no permission check of this app's own", async () => {
+    await call();
+    expect(getNucleusPermissions).not.toHaveBeenCalled();
+    expect(cn.getPlace).not.toHaveBeenCalled();
+    expect(backend()).toHaveBeenCalled();
+  });
+
+  it("cluster-notebook's FORBIDDEN is a 403 with a JSON error", async () => {
+    backend().mockRejectedValue(new cn.ClusterNotebookForbiddenError('no'));
+    const res = await call();
+    expect(res.status).toBe(403);
+    expect(typeof (await res.json()).error).toBe('string');
+  });
+
+  it('anything else it throws is a 502 with a JSON error', async () => {
+    backend().mockRejectedValue(new Error('upstream down'));
+    const res = await call();
+    expect(res.status).toBe(502);
+    expect(typeof (await res.json()).error).toBe('string');
   });
 });
 

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getActivity, getActivityList, getPlaceActivityMeta, getStudyItems } from '@/lib/clusterNotebook';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { activityTypeFromParam } from '@kalantar-bahai/activity-ui';
-import { requireSignedIn, withPermission } from '@/lib/routeAuth';
+import { requireSignedIn } from '@/lib/routeAuth';
 
 // A nucleus's activities of one kind (#257, read only): ?nucleus=<name>&type=cc|jyg|sc lists them (the group's with
 // includeChildren=1, as the page's "Including" switch), &activity=<id> returns one, and &items=1 the kind's grades,
@@ -39,7 +39,9 @@ export async function GET(req: NextRequest) {
   if (!nucleus) return bad('Missing nucleus');
   const includeChildren = params.get('includeChildren') === '1';
 
-  return withPermission(nucleus, 'read', async () => {
+  // Signed in is all this app checks (#583, owner Q283 B): cluster-notebook is called as the caller and answers only
+  // what they may see; its FORBIDDEN is a 403.
+  try {
     if (params.get('items') === '1') return NextResponse.json({ studyItems: await getStudyItems(type.code) });
     if (activityId) {
       const activity = await getActivity(activityId);
@@ -49,5 +51,7 @@ export async function GET(req: NextRequest) {
     const list = await getActivityList(nucleus, includeChildren);
     if (!list) return NextResponse.json({ error: 'Nucleus not found' }, { status: 404 });
     return NextResponse.json({ nuclei: list.nuclei, activities: list.activities.filter(a => a.activityType === type.code), pendingCreates: list.pendingCreates, createAllowed: list.createAllowed, peopleNotInSrpAllowed: list.peopleNotInSrpAllowed });
-  });
+  } catch (e: unknown) {
+    return clusterNotebookErrorResponse(e);
+  }
 }
