@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activityLines, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
+import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 import { roleLabel } from '@kalantar-bahai/activity-ui';
 
@@ -449,70 +449,6 @@ describe('participating filter', () => {
   });
 });
 
-describe('activityLines', () => {
-  test('a current facilitator with no study item', () => {
-    expect(activityLines([act({ role: 'FACILITATOR' })])).toEqual([
-      { key: 'A1:FACILITATOR::0', icon: '🎓', title: 'Facilitator · Junior youth group, Clover Farm', detail: '2025-09-01 → now' },
-    ]);
-  });
-  test('a study item the person completed shows book, title and dates', () => {
-    const [l] = activityLines([act({ activityType: 'sc', heldAt: 'Carrboro', studyItem: 'Book 3', studyItemTitle: 'Teaching Children\'s Classes, Grade 1',
-      startDate: '2024-01-10', endDate: '2024-06-02', completed: true, current: false, personCompleted: true })]);
-    expect(l.icon).toBe('📖');
-    expect(l.title).toBe('Participant · Study circle, Carrboro');
-    expect(l.detail).toBe('Book 3 · Teaching Children\'s Classes, Grade 1 · 2024-01-10 → 2024-06-02 (completed)');
-  });
-  test('a participant\'s completion is their own; a facilitator\'s is the item\'s', () => {
-    const detail = (over: Partial<Participation>) => activityLines([act({ startDate: '2024-01-10', endDate: '2024-06-02', current: false, ...over })])[0].detail;
-    expect(detail({ studyItem: 'Book 1', completed: true, personCompleted: false })).toBe('Book 1 · 2024-01-10 → 2024-06-02 (did not complete)');
-    expect(detail({ studyItem: 'Book 1', completed: true, personCompleted: null })).toBe('Book 1 · 2024-01-10 → 2024-06-02');
-    expect(detail({ studyItem: 'Book 1', role: 'FACILITATOR', completed: true })).toBe('Book 1 · 2024-01-10 → 2024-06-02 (completed)');
-  });
-  // Owner's example (coordinator, 2026-12-12): a finished class with no grade has nothing to complete.
-  test('no study item: no completion note', () => {
-    const detail = (over: Partial<Participation>) => activityLines([act({ startDate: '2024-02-20', endDate: '2025-10-01', current: false, completed: true, ...over })])[0].detail;
-    expect(detail({ personCompleted: false })).toBe('2024-02-20 → 2025-10-01');
-    expect(detail({ personCompleted: true })).toBe('2024-02-20 → 2025-10-01');
-    expect(detail({ role: 'FACILITATOR' })).toBe('2024-02-20 → 2025-10-01');
-  });
-  // Owner's example (coordinator, 2026-12-12): a current class started 2026-07-13, Grade 1 in progress with no date.
-  test("no date for the item, but the activity's: the activity's start, by type", () => {
-    const one = (over: Partial<Participation>) => activityLines([act({ studyItem: 'Grade 1', studyItemTitle: 'Grade 1', startDate: null, current: true, activityStartDate: '2026-07-13', ...over })])[0].detail;
-    expect(one({ activityType: 'cc' })).toBe('Grade 1 · class started 2026-07-13');
-    expect(one({ activityType: 'jyg', studyItem: 'Breezes', studyItemTitle: 'Breezes' })).toBe('Breezes · group started 2026-07-13');
-    expect(one({ activityType: 'sc', studyItem: 'Book 1', studyItemTitle: 'Book 1' })).toBe('Book 1 · study circle started 2026-07-13');
-    expect(one({ activityType: 'cc', current: false, endDate: '2026-11-30' })).toBe('Grade 1 · class started 2026-07-13, ended 2026-11-30');
-    expect(one({ activityType: 'cc', activityStartDate: null })).toBe('Grade 1 · no start date in SRP');
-  });
-  test('children\'s class label, unknown type code as given, missing place and dates', () => {
-    expect(activityLines([act({ activityType: 'cc', heldAt: null })])[0].title).toBe('Participant · Children\'s class');
-    expect(activityLines([act({ activityType: 'xx' })])[0].title).toBe('Participant · xx, Clover Farm');
-    expect(activityLines([act({ startDate: null, endDate: null, current: false })])[0].detail).toBe('');
-    expect(activityLines([act({ startDate: null, endDate: '2024-06-02', current: false })])[0].detail).toBe('no start date in SRP, ended 2024-06-02');
-  });
-  // Owner saw "Grade 1 · Grade 1 · ? → now (did not complete)" (coordinator, 2026-12-12).
-  test('current and undated: the item once, and "no start date in SRP" as under Also in SRP', () => {
-    const one = (over: Partial<Participation>) => activityLines([act({ activityType: 'cc', studyItem: 'Grade 1', studyItemTitle: 'Grade 1', ...over })])[0].detail;
-    expect(one({ startDate: null, current: true })).toBe('Grade 1 · no start date in SRP');
-    expect(one({ startDate: '2026-09-08', current: true })).toBe('Grade 1 · 2026-09-08 → now');
-  });
-  test('current with personCompleted false: not "did not complete", the grade is still going', () => {
-    const [l] = activityLines([act({ studyItem: 'Grade 1', startDate: '2026-09-08', current: true, completed: false, personCompleted: false })]);
-    expect(l.detail).toBe('Grade 1 · 2026-09-08 → now');
-  });
-  test('completed item with personCompleted false: "(did not complete)"', () => {
-    const [l] = activityLines([act({ studyItem: 'Grade 1', startDate: '2025-09-07', endDate: '2026-06-30', current: false, completed: true, personCompleted: false })]);
-    expect(l.detail).toBe('Grade 1 · 2025-09-07 → 2026-06-30 (did not complete)');
-  });
-  test('current first, otherwise the server order', () => {
-    const lines = activityLines([act({ activityId: 'P1', current: false }), act({ activityId: 'C1' }), act({ activityId: 'P2', current: false })]);
-    expect(lines.map(l => l.key.split(':')[0])).toEqual(['C1', 'P1', 'P2']);
-  });
-  test('nothing in, nothing out', () => {
-    expect(activityLines([])).toEqual([]);
-  });
-});
-
 describe('peopleCountLabel', () => {
   test('whole list, narrowed list, one person', () => {
     expect(peopleCountLabel(85, 85)).toBe('85 people');
@@ -626,7 +562,7 @@ describe('courseGroups', () => {
       sc({ studyItem: 'Book 3 (G1)', role: 'FACILITATOR', startDate: '2025-09-01' }),
     ])[0].chips;
     expect(c.title).toBe("Teaching Children's Classes, Grade 1");
-    expect(c.lines).toEqual(['Took part · Carrboro · 2024-01-10 → 2024-06-02 (completed)', 'Facilitated · Carrboro · 2025-09-01 → now']);
+    expect(c.lines).toEqual(['Took part · Carrboro · Jan 10, 2024 → Jun 2, 2024 (completed)', 'Facilitated · Carrboro · Sep 1, 2025 → now']);
   });
 });
 

@@ -373,8 +373,8 @@ describe('activities out of reach (Q150 C)', () => {
       { title: 'Book 1', role: 'FACILITATOR', completed: true, startDate: '2023-01-10', completedDate: '2023-04-02' },
       { title: 'Book 2', role: 'PARTICIPANT', completed: false, startDate: '2023-05-01', completedDate: null },
     ] }])).toEqual([[
-      'Book 1, study circle, Eastfield (not read here), facilitator, completed 2023-04',
-      'Book 2, study circle, Eastfield (not read here), started 2023-05',
+      'Book 1, study circle, Eastfield (not read here), facilitator, completed Apr 2023',
+      'Book 2, study circle, Eastfield (not read here), started May 2023',
     ]]);
     expect(outOfReachLines([{ type: 'cc', locality: null, items: [] }])).toEqual([["Children's class, (not read here)"]]);
   });
@@ -399,7 +399,7 @@ describe('Books and Courses in the merge preview', () => {
       mbook({ activityType: 'children_class', studyItem: 'Grade 1', title: null, role: 'facilitator', completedDate: null, copied: false,
         byHandReason: 'the merge does not copy Books and Courses records yet' }),
     ])).toEqual([
-      { key: 'study_circle:Book 1:participant:0', line: 'Book 1, study circle, completed 2021-05', title: 'Book 1: Reflections on the Life of the Spirit', outcome: 'Copied to the person kept', byHand: false },
+      { key: 'study_circle:Book 1:participant:0', line: 'Book 1, study circle, completed May 2021', title: 'Book 1: Reflections on the Life of the Spirit', outcome: 'Copied to the person kept', byHand: false },
       { key: 'children_class:Grade 1:facilitator:1', line: "Grade 1, children's class, facilitator", title: null, outcome: 'By hand in SRP: the merge does not copy Books and Courses records yet', byHand: true },
     ]);
   });

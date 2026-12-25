@@ -331,39 +331,9 @@ export async function findPeople(search: string, limit: number, includeArchived 
   return (await request<{ findPeople: { people: PersonMatch[]; more: boolean } }>(query, vars)).findPeople;
 }
 
-// Confirmed with cluster-notebook 2026-12-06 (their #315; issue #323): a person's activities as SRP lists them, from a
-// lookup the worker makes. checkSrpActivities queues one, waking the worker at once, or returns the current state if a
-// check is pending or one finished (DONE or NOT_FOUND) less than 6 hours ago; a FAILED one is retried. Open to whoever
-// can see the person's details without a nucleus (findPeople's rule); FORBIDDEN or NOT_FOUND otherwise.
-// startedAt null while pending: the worker hasn't picked it up (queued, or suspended). error is NOT_IN_SRP when the
-// person has no SRP link. Entries and their items are newest first; activityId is Activity.id (null when not one we
-// read, notReadHere). notOnOurRoster: we hold the activity, its rosters were read (rostersReadAt), and our roster lacks
-// the person. locality is our activity's when we hold it, else SRP's. Dates are YYYY-MM-DD.
-export type SrpActivitiesStatus = 'PENDING' | 'RUNNING' | 'DONE' | 'NOT_FOUND' | 'FAILED';
-export interface SrpActivityItem {
-  title: string | null; role: 'PARTICIPANT' | 'FACILITATOR' | 'CO_FACILITATOR';
-  completed: boolean | null; startDate: string | null; completedDate: string | null;
-}
-export interface SrpActivityEntry {
-  activityId: string | null; type: string; locality: string | null;
-  notReadHere: boolean; notOnOurRoster: boolean; rostersReadAt: string | null; items: SrpActivityItem[];
-}
-// Confirmed with cluster-notebook 2026-12-07 (their #363, Q161): books are the person's Books and Courses records from
-// the latest check ([] before one). activityType is srp-client's word (children_class, junior_youth_group,
-// study_circle); studyItem is SRP's short name ("Book 1"), title its long one. role is "participant" or "facilitator".
-// linked: an activity's roster keeps it (it's the same item shown under that activity in entries). SRP's repeating and
-// derived flags (meaning unconfirmed) and unit aren't selected: they aren't shown.
-export interface SrpBookRecord {
-  activityType: string; studyItem: string; title: string | null; role: string;
-  completed: boolean; completedDate: string | null; linked: boolean;
-}
-export interface PersonSrpActivities {
-  status: SrpActivitiesStatus; requestedAt: string; startedAt: string | null; checkedAt: string | null;
-  error: string | null; entries: SrpActivityEntry[]; books: SrpBookRecord[];
-  // Confirmed with cluster-notebook 2026-12-12 (#368): a FAILED check isn't asked again for 10 minutes from checkedAt;
-  // retryAfter is set while that lasts, null once it may be asked again (and on every other status).
-  retryAfter?: string | null;
-}
+// The check's types are activity-ui's (#31, moved from here); the GraphQL below stays the app's.
+import type { PersonSrpActivities } from '@kalantar-bahai/activity-ui';
+export type { PersonSrpActivities, SrpActivitiesStatus, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from '@kalantar-bahai/activity-ui';
 const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
