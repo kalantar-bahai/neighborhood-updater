@@ -3,16 +3,15 @@
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, AddPersonScreen, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, type Send } from '@kalantar-bahai/activity-ui';
+import { activityTypeFromParam, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
 import { dateRange, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
-import { allowedActions, changeBanner } from '@/lib/activityEdit';
+import { changeBanner } from '@/lib/activityEdit';
 import { shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import { sendActivityChange } from './activityApi';
 import { CommentText } from './people/CommentSegments';
-import { CompleteFlow, CorrectFlow, SuspendFlow } from './ActivityFlows';
 import AppHeader from './AppHeader';
 import type { OwnerShown } from '@/lib/participation';
 
