@@ -15,6 +15,6 @@ export function personActivitiesAsOf(entries: { localityName: string | null; ros
   for (const e of entries) if (!seen.has(e.localityName)) seen.set(e.localityName, e.rostersReadAt);
   return [...seen].map(([locality, at]) => {
     const what = locality ? `${locality} activities` : 'Activities';
-    return at ? `${what} as of ${sinceText(at, now)}` : `${what} not read from SRP yet`;
+    return at ? `${what} as of ${sinceText(at, now)}` : `${what} not read yet`;
   });
 }

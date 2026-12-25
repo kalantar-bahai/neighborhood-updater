@@ -68,7 +68,7 @@ async function srpCheckCall(url: string, init: RequestInit): Promise<SrpCheckAns
     const res = await apiFetch(url, init);
     const data = await res.json().catch(() => ({}));
     return res.ok ? { s: (data.srpActivities ?? null) as PersonSrpActivities | null, error: null }
-      : { s: null, error: data.error || "Couldn't check SRP." };
+      : { s: null, error: data.error || "Couldn't check." };
   } catch {
     return { s: null, error: "Couldn't reach the server." };
   }

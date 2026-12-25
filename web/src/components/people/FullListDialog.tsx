@@ -1,10 +1,10 @@
 import type { Participation } from '@/lib/clusterNotebook';
-import { ActivityRecordRow, activityLines, Modal } from '@kalantar-bahai/activity-ui';
+import { Modal, PersonHistory, type PersonCheck } from '@kalantar-bahai/activity-ui';
 
 // Every activity, one line each, in a dialog over the page (portal: cards clip with overflow hidden).
 // Used on the People card and in the person popup (#367).
-export function FullListDialog({ name, participation, close }: { name: string; participation: Participation[]; close: () => void }) {
-  const lines = activityLines(participation);
+// One list (#33, owner's Q287): what the person check found joins their rows, newest first.
+export function FullListDialog({ name, participation, check, close }: { name: string; participation: Participation[]; check: PersonCheck; close: () => void }) {
   return (
     <Modal light portal onBackdropClick={close} onEscape={close}
       role="dialog" aria-modal="true" aria-label={`${name}: activities`}
@@ -15,7 +15,7 @@ export function FullListDialog({ name, participation, close }: { name: string; p
           style={{ background: 'none', border: 'none', fontSize: 13, color: '#2b6cb0', cursor: 'pointer' }}>Close</button>
       </div>
       <div style={{ overflowY: 'auto', padding: '8px 14px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {lines.map(l => <ActivityRecordRow key={l.key} line={l} />)}
+        <PersonHistory records={participation} check={check} />
       </div>
     </Modal>
   );
