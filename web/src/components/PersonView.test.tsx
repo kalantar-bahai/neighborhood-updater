@@ -5,6 +5,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Participation, PersonDetails } from '@/lib/clusterNotebook';
 import { PersonView, personFromDetails, type PersonBasics } from './PersonView';
+import ActivityUiRoot from './ActivityUi';
 
 // The owner (#373): one person view on the People card, in the person popup (Home search, Tags to fix) and on the admin
 // Roles card. Everything common is drawn from the person's own data; a screen passes only what is its own.
@@ -23,7 +24,7 @@ const details = {
 const fromRow: PersonBasics = { id: 'p1', name: 'Ada Example', inSrp: true, archived: false, placeSync: details.individual.placeSync, participation: [entry], nucleus: 'Birchfield' };
 const ready = { status: 'ready' as const, details };
 const render = (person: PersonBasics, slots: Partial<React.ComponentProps<typeof PersonView>> = {}) =>
-  renderToStaticMarkup(<PersonView person={person} details={ready} onOpenDetails={() => {}} onChanged={() => {}} {...slots} />);
+  renderToStaticMarkup(<ActivityUiRoot><PersonView person={person} details={ready} onOpenDetails={() => {}} onChanged={() => {}} {...slots} /></ActivityUiRoot>);
 
 describe('PersonView (#373)', () => {
   test('the same person gives the same view, whether the screen had a list row or only their details', () => {

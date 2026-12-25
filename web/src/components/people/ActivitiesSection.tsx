@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
-import { SrpCheckStatus } from '@kalantar-bahai/activity-ui';
+import { HistoryStatus, historyLines, usePersonCheck } from '@kalantar-bahai/activity-ui';
 import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
@@ -26,6 +26,9 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
   const [activitiesOpen, setActivitiesOpen] = useState(false);
   const [courseOpen, setCourseOpen] = useState<string | null>(null);
   const [fullList, setFullList] = useState(false);
+  // A person's check (#33, owner's Q287): asked once, the first time the section opens; its finds join the Full list.
+  const check = usePersonCheck(individualId, inSrp, activitiesOpen);
+  const listed = historyLines(participation, check.state, new Date()).length;
   const summary = activitySummary(participation);
   const groups = courseGroups(participation);
   const open = groups.flatMap(g => g.chips.map(c => ({ ...c, id: `${g.type}:${c.key}` }))).find(c => c.id === courseOpen);
@@ -69,7 +72,7 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
           {open.lines.map((l, k) => <div key={k}>{l}</div>)}
         </div>
       )}
-      {activitiesOpen && participation.length > 0 && (
+      {activitiesOpen && listed > 0 && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11, color: '#718096' }}>
           <span>green: facilitating now · ◐ taking part now · grey: not completed · 🎓 facilitated</span>
           <button type="button" onClick={() => setFullList(true)}
@@ -78,13 +81,8 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
           </button>
         </div>
       )}
-      {activitiesOpen && (
-        <div style={{ borderTop: '1px solid #edf2f7', paddingTop: 4 }}>
-          <div style={{ fontSize: 12, color: '#4a5568' }}>Also in SRP</div>
-          <SrpCheckStatus key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />
-        </div>
-      )}
-      {fullList && <FullListDialog name={name} participation={participation} close={() => setFullList(false)} />}
+      {activitiesOpen && <HistoryStatus check={check} />}
+      {fullList && <FullListDialog name={name} participation={participation} check={check} close={() => setFullList(false)} />}
     </div>
   );
 }

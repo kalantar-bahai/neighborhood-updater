@@ -21,7 +21,7 @@ describe('personActivitiesAsOf', () => {
     ], now)).toEqual(['Westbrook activities as of 3 days ago', 'Hazelside activities as of just now']);
   });
   it('says when a locality was never read', () => {
-    expect(personActivitiesAsOf([entry('Westbrook', null)], now)).toEqual(['Westbrook activities not read from SRP yet']);
+    expect(personActivitiesAsOf([entry('Westbrook', null)], now)).toEqual(['Westbrook activities not read yet']);
   });
   it('words an entry with no locality without a name', () => {
     expect(personActivitiesAsOf([entry(null, threeDays)], now)).toEqual(['Activities as of 3 days ago']);

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Participation } from '@/lib/clusterNotebook';
 import { ActivitiesSection } from './ActivitiesSection';
+import ActivityUiRoot from '../ActivityUi';
 
 // #367 (owner): the People card and the person popup show the same section: titled ACTIVITIES, with a twisty, and
 // closed each time a person is opened. The section owns its open state, so neither place can differ.
@@ -11,7 +12,7 @@ const entry: Participation = {
   startDate: '2026-01-10', endDate: null, completed: false, current: true, studyItemShortName: 'G1', personCompleted: null,
   localityName: 'Testville', rostersReadAt: '2026-12-01T10:00:00Z',
 };
-const html = renderToStaticMarkup(<ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[entry]} />);
+const html = renderToStaticMarkup(<ActivityUiRoot><ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[entry]} /></ActivityUiRoot>);
 
 describe('ActivitiesSection', () => {
   // Owner (2026-12-12): one line, the whole line the twisty: "▶ ACTIVITIES (1 current)"; the read dates go inside.
@@ -22,7 +23,7 @@ describe('ActivitiesSection', () => {
     expect(html).not.toContain('as of');
   });
   test('with no activities: "Activities (none)", and the longer wording only inside', () => {
-    const none = renderToStaticMarkup(<ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[]} />);
+    const none = renderToStaticMarkup(<ActivityUiRoot><ActivitiesSection individualId="p1" name="Ada Example" inSrp participation={[]} /></ActivityUiRoot>);
     expect(none).toContain('(none)</span>');
     expect(none).not.toContain('None in the activity lists read here');
   });
@@ -41,4 +42,13 @@ describe('ActivitiesSection', () => {
       expect(src, file).not.toMatch(/<ActivitiesSection|activitiesOpen|setCourseOpen/);
     }
   });
+});
+
+// #33 (owner's Q287): one list. The check is asked once, the first time the section opens; its line replaces "Also in
+// SRP", and its finds join the Full list.
+test('the check is the section\'s, enabled by opening it; no Also in SRP', () => {
+  const src = readFileSync(new URL('./ActivitiesSection.tsx', import.meta.url), 'utf8');
+  expect(src).toContain('usePersonCheck(individualId, inSrp, activitiesOpen)');
+  expect(src).toContain('<HistoryStatus check={check} />');
+  expect(src).not.toContain('Also in SRP');
 });
