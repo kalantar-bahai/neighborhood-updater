@@ -1,4 +1,5 @@
 import type { Participation } from '@/lib/clusterNotebook';
+import { participationRecord } from '@/lib/people';
 import { Modal, PersonHistory, type PersonCheck } from '@kalantar-bahai/activity-ui';
 
 // Every activity, one line each, in a dialog over the page (portal: cards clip with overflow hidden).
@@ -15,7 +16,7 @@ export function FullListDialog({ name, participation, check, close }: { name: st
           style={{ background: 'none', border: 'none', fontSize: 13, color: '#2b6cb0', cursor: 'pointer' }}>Close</button>
       </div>
       <div style={{ overflowY: 'auto', padding: '8px 14px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <PersonHistory records={participation} check={check} />
+        <PersonHistory records={participation.map(participationRecord)} check={check} />
       </div>
     </Modal>
   );

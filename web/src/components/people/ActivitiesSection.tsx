@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
 import { HistoryStatus, historyLines, usePersonCheck } from '@kalantar-bahai/activity-ui';
-import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
+import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, participationRecord, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
 // (layout A), and "Full list" under them opens every activity in a dialog (owner, 2026-11-23).
@@ -28,7 +28,7 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
   const [fullList, setFullList] = useState(false);
   // A person's check (#33, owner's Q287): asked once, the first time the section opens; its finds join the Full list.
   const check = usePersonCheck(individualId, inSrp, activitiesOpen);
-  const listed = historyLines(participation, check.state, new Date()).length;
+  const listed = historyLines(participation.map(participationRecord), check.state, new Date()).length;
   const summary = activitySummary(participation);
   const groups = courseGroups(participation);
   const open = groups.flatMap(g => g.chips.map(c => ({ ...c, id: `${g.type}:${c.key}` }))).find(c => c.id === courseOpen);

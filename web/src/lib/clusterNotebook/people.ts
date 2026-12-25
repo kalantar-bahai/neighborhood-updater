@@ -34,6 +34,9 @@ export interface Participation {
   localityName: string | null; rostersReadAt: string | null;
   // The activity's own start date, for an item with none of its own (cluster-notebook, coordinator 2026-12-12).
   activityStartDate?: string | null;
+  // Confirmed with cluster-notebook 2026-12-25 (live at their 6dfaf8d; na #606): how exact each date is, DAY, MONTH or
+  // YEAR; null when the date is null or not read again yet (then the date is shown as it is).
+  startDatePrecision?: DatePrecision | null; endDatePrecision?: DatePrecision | null; activityStartDatePrecision?: DatePrecision | null;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
 export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
@@ -49,7 +52,7 @@ export interface NucleusPerson {
   cautionWarning?: string | null;
   leavingHousehold?: LeavingHousehold | null;
 }
-const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate';
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision';
 
 // Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
@@ -332,9 +335,9 @@ export async function findPeople(search: string, limit: number, includeArchived 
 }
 
 // The check's types are activity-ui's (#31, moved from here); the GraphQL below stays the app's.
-import type { PersonSrpActivities } from '@kalantar-bahai/activity-ui';
+import type { DatePrecision, PersonSrpActivities } from '@kalantar-bahai/activity-ui';
 export type { PersonSrpActivities, SrpActivitiesStatus, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from '@kalantar-bahai/activity-ui';
-const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate } } books { activityType studyItem title role completed completedDate linked }';
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
   const query = `
