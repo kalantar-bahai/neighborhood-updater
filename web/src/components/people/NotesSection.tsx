@@ -5,7 +5,7 @@ import type { PersonNote } from '@/lib/clusterNotebook';
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { noteHeading, noteIsGrey } from '@/lib/personNotes';
 import { localToday } from '../PersonPanel';
-import { btn } from './shared';
+import { btn } from '@kalantar-bahai/activity-ui';
 
 // Notes on people (Q194, owner: yes, 2026-12-12). One NOTES line under ACTIVITIES in the shared PersonView, so the same on
 // the nucleus page, the Home popup and Admin Roles. It owns its state (callers key it by the person): closed at first;

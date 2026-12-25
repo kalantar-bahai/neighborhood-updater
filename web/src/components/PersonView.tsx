@@ -3,12 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LeavingHousehold, Participation, PersonDetails, PlaceSync } from '@/lib/clusterNotebook';
-import { individualDisplayName } from '@/lib/personName';
-import { hideRolesLine, placeCluster, syncNote, type PersonRow } from '@/lib/people';
-import { hideLines, mergeWithUrl, personMenu, rolesHeldAt, type PersonMenuItem } from '@/lib/personActions';
+import { hideRolesLine, syncNote, type PersonRow } from '@/lib/people';
+import { hideLines, mergeWithUrl, personMenu, type PersonMenuItem } from '@/lib/personActions';
 import { archiveView } from '@/lib/archiveInSrp';
 import { leavingText } from '@/lib/leaving';
-import Modal from './Modal';
 import { ArchiveDialog } from './people/ArchiveField';
 import { LeavingFix } from './people/LeavingFix';
 import { postHide } from './people/api';
@@ -18,6 +16,7 @@ import { ActivitiesSection } from './people/ActivitiesSection';
 import { NotesSection } from './people/NotesSection';
 import { EyeIcon, ICON, PencilIcon, PersonMenu } from './PersonMenu';
 import { useCanMerge } from './useCanMerge';
+import { Modal, individualDisplayName, placeCluster, rolesHeldAt } from '@kalantar-bahai/activity-ui';
 
 // One person, the same everywhere they are shown (#373, owner: "if we make a change in one, we expect it in the
 // other"): the People card's panel, the person popup (Home search, Tags to fix) and the admin Roles card. Everything

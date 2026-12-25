@@ -2,9 +2,9 @@ import type { ContactSync } from './contactSync';
 import { assemblyData, type AssemblyAnswer } from './assembly';
 import type { PersonName } from './clusterNotebook/types';
 import { formatDate } from './people';
-import { individualDisplayName } from './personName';
 import type { Organization, PlaceData, PlaceFact, PlaceRole } from './place';
 import { FROM_SRP, sourceNote } from './sourceNote';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // cluster-notebook's place and its SRP values, as /api/place gives them to the page. Confirmed with cluster-notebook
 // 2026-12-19: every SRP value but readAt can be null (SRP gave nothing), and shows empty.

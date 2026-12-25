@@ -1,13 +1,9 @@
-import type { AddressBook } from '@/lib/addressGroups';
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { workersReadUrl, workersWriteBody } from '@/lib/savePayloads';
-import { moveResultError, nextRoleIds, roleLabel, rolesToClear, type PersonRow } from '@/lib/people';
-import type { Caution, PersonArchive, PersonDetails } from '@/lib/clusterNotebook';
-import { SaveError, saveAnswerError, type PersonDetailsPatch } from '@/lib/personEdit';
+import { moveResultError, nextRoleIds, type PersonRow } from '@/lib/people';
+import type { Caution, PersonArchive } from '@/lib/clusterNotebook';
 import type { Details, Moves } from './shared';
-import type { EntryChoice } from '@/lib/itemEntries';
-import { moveChoices } from '@/lib/personActions';
-import { placeOf } from '@/lib/addPerson';
+import { type AddressBook, roleLabel, rolesToClear, moveChoices } from '@kalantar-bahai/activity-ui';
 
 // The People card's requests. State, and dropping stale answers, stay in PeopleCard.
 
@@ -83,23 +79,6 @@ export async function rolesAt(nucleus: string, personId: string): Promise<string
   }
 }
 
-// Save one person's changed details in one call (Edit details). Throws SaveError: 'offline' when nothing was
-// sent, 'unconfirmed' when no answer came back, 'refused' with the server's words and code otherwise.
-// moveToNucleus: a new neighborhood chosen in Edit details, saved in the same call (all or nothing, Q191 part C).
-export async function saveDetails(nucleus: string | null, individualId: string, patch: PersonDetailsPatch, moveToNucleus: string | null = null): Promise<PersonDetails> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
-  let res: Response;
-  try {
-    res = await sendJson('/api/person-details', 'PATCH', { ...(nucleus === null ? {} : { nucleus }), individualId, patch, ...(moveToNucleus ? { moveToNucleus } : {}) });
-  } catch {
-    throw new SaveError('unconfirmed');
-  }
-  const data = await res.json().catch(() => null);
-  const failed = saveAnswerError(res.status, data);
-  if (failed) throw failed;
-  return data.details;
-}
-
 // Set (warning given) or clear (null) a person's caution (stage 5), apart from the main Save. Returns the caution now
 // set, or null once cleared; throws with the server's words on a refusal.
 export async function saveCaution(nucleus: string | null, individualId: string, set: { warning: string; reason: string } | null): Promise<Caution | null> {
@@ -118,68 +97,9 @@ export async function sendArchive(individualId: string, name: string, archive: b
   return (await readJson(res, archive ? "Couldn't archive this person" : "Couldn't unarchive this person")).archive;
 }
 
-// Quick fill for an item of entries by year (cluster-notebook #206). Null when it can't be had (refused, offline or
-// failed): Edit details then offers typing the entry in, which always works.
-async function entryQuickFill<T>(query: string, key: 'years' | 'choices'): Promise<T | null> {
-  try {
-    const res = await apiFetch(`/api/item-entries?${query}`);
-    if (!res.ok) return null;
-    return ((await res.json())[key] as T) ?? null;
-  } catch {
-    return null;
-  }
-}
-export const fetchEntryYears = (definitionId: string) =>
-  entryQuickFill<number[]>(`definitionId=${encodeURIComponent(definitionId)}`, 'years');
-export const fetchEntryChoices = (definitionId: string, year: number) =>
-  entryQuickFill<EntryChoice[]>(`definitionId=${encodeURIComponent(definitionId)}&year=${year}`, 'choices');
-
 // The Neighborhoods someone can be moved to in their cluster (moveChoices), for Move and Edit details' Neighborhood.
 export async function fetchMoveChoices(cluster: string, current: string | null): Promise<string[]> {
   const res = await apiFetch('/api/initial-data');
   const data = await readJson(res, "Couldn't load the neighborhoods.") as { rows?: { nucleus: string; nucleusType: string; cluster: string }[] };
   return moveChoices(data.rows ?? [], cluster, current);
-}
-
-// The nucleus an address typed for this person belongs to, from what we hold (Q191 part C); null when it can't tell
-// or the question fails: it only offers a "Use …" button.
-// who: the person, or for someone not made yet (Add person) their cluster.
-export async function fetchAddressNucleus(who: { individualId: string } | { cluster: string }, address: string): Promise<string | null> {
-  try {
-    const res = await sendJson('/api/address-nucleus', 'POST', { ...who, address });
-    if (!res.ok) return null;
-    const data = await res.json() as { suggestion: { nucleus: { name: string } } | null };
-    return data.suggestion?.nucleus.name ?? null;
-  } catch {
-    return null;
-  }
-}
-
-// Add person: the form for someone not made yet in a cluster (Add person, coordinator 2026-12-12).
-export async function fetchNewPerson(cluster: string): Promise<PersonDetails> {
-  const res = await apiFetch(`/api/person-new?cluster=${encodeURIComponent(cluster)}`);
-  return (await readJson(res, "Couldn't open the form.") as { details: PersonDetails }).details;
-}
-
-// Add person's one Save: the person with every field and their Neighborhood, all or nothing. Throws SaveError, as
-// saveDetails does, so the form shows a refusal by its field.
-// place: the Neighborhood drop-down's value, a nucleus or a locality (placeOf).
-export async function createPersonDetails(cluster: string, patch: PersonDetailsPatch, place: string | null): Promise<PersonDetails> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new SaveError('offline');
-  let res: Response;
-  try {
-    res = await sendJson('/api/person-new', 'POST', { cluster, patch, ...placeOf(place) });
-  } catch {
-    throw new SaveError('unconfirmed');
-  }
-  const data = await res.json().catch(() => null);
-  const failed = saveAnswerError(res.status, data);
-  if (failed) throw failed;
-  return data.details;
-}
-
-// The cluster's localities, offered under the neighborhoods for a class, group or study circle (Q195).
-export async function fetchLocalities(cluster: string): Promise<{ id: string; name: string }[]> {
-  const res = await apiFetch(`/api/person-new?localities=1&cluster=${encodeURIComponent(cluster)}`);
-  return (await readJson(res, "Couldn't load the localities.") as { localities: { id: string; name: string }[] }).localities;
 }

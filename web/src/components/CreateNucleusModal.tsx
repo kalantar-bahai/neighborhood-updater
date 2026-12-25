@@ -5,7 +5,7 @@ import type { LocalityOption } from '@/lib/clusterNotebook';
 import { createPayload, findNameClash, type NewNucleusType } from '@/lib/srp';
 import { canCreateNucleus, createPlace, formLocality, newNucleusTypes, presetLocalityId, type CreatePreset } from '@/lib/createPreset';
 import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
-import Modal from './Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 // A part the "+ Add" already filled in: shown, not editable.
 const FIXED: React.CSSProperties = { padding: '6px 0', fontSize: 14, color: '#2d3748', fontWeight: 600 };

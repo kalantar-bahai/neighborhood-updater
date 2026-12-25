@@ -5,9 +5,8 @@ import { archiveConfirm, archiveDoneNote, archivedNote, newContactChoices, unarc
 import { archiveInSrpConfirm, archiveView, throughSrp, unarchiveInSrpConfirm } from '@/lib/archiveInSrp';
 import ArchiveRequestBox from '../ArchiveRequestBox';
 import { NewContactPicker } from '../NewContactPicker';
-import { individualDisplayName } from '@/lib/personName';
 import { sendArchive } from './api';
-import { btn } from './shared';
+import { individualDisplayName, btn } from '@kalantar-bahai/activity-ui';
 
 const ERROR: React.CSSProperties = { fontSize: 13, color: '#c53030' };
 const BOX: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, padding: 10, borderRadius: 6 };

@@ -1,7 +1,7 @@
 import type { NextResponse } from 'next/server';
 import { ClusterNotebookCodedError, getPersonDetails, removeAccess } from './clusterNotebook';
 import { LOGIN_NOT_DELETED_TEXT, clusterNotebookErrorResponse } from './clusterNotebookError';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const FORBIDDEN = "You can't manage access for this person.";
 

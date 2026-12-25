@@ -1,6 +1,6 @@
 import { activityLines } from '@/lib/people';
 import type { Participation } from '@/lib/clusterNotebook';
-import Modal from '../Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 // Every activity, one line each, in a dialog over the page (portal: cards clip with overflow hidden).
 // Used on the People card and in the person popup (#367).

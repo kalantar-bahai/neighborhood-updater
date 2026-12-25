@@ -1,7 +1,7 @@
 import type { AdminPlace, RoleHolding } from './clusterNotebook';
 import { ITEM_ROLES } from './itemDefinitions';
-import { roleLabel } from './people';
 import { placeTree } from './admin';
+import { roleLabel } from '@kalantar-bahai/activity-ui';
 
 // Admin → Roles list (owner, 2026-12-12; 2026-12-14): the filters over the cluster's people and what each row says.
 

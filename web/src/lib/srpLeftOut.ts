@@ -2,7 +2,7 @@
 // didn't bring in, still open. Browser-safe: types only from clusterNotebook.
 import type { SrpLeftOut, SrpReadPart } from './clusterNotebook/admin';
 import { formatDate } from './people';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // The people of a list are the most, so only the others say what they are.
 const KIND: Record<string, string> = {

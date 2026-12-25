@@ -1,5 +1,5 @@
-import { fieldSyncNote, type FieldNote } from './personEdit';
 import { FROM_SRP_DOT, type SrpDotInfo } from './srp';
+import { fieldSyncNote, type FieldNote } from '@kalantar-bahai/activity-ui';
 
 // How a locality's contact email or phone stands with SRP (#524; cluster-notebook #556), in a person's details' words.
 // Null: nothing to report. Unlike a person's detail, a value SRP refuses is kept here.

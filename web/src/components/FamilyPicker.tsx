@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useVisibleArea } from './useVisibleArea';
 import { createPortal } from 'react-dom';
 import { FAMILY_SORTS, familyTitle, inFamilyText, matchesCandidate, sortCandidates, type Candidate, type FamilySort } from '@/lib/households';
 import PersonChoice from './PersonChoice';
 import { usePlaceList } from './usePlaceList';
 import { SHOW_ALL } from '@/lib/nucleusUrl';
 import type { PlacePerson } from '@/lib/placeLists';
+import { useVisibleArea } from '@kalantar-bahai/activity-ui';
 
 // On a locality's or cluster's page (#542) the candidates are cluster-notebook's, searched and a page at a time, among
 // people in no nucleus (one at a nucleus is changed from there); keep says who may be chosen.

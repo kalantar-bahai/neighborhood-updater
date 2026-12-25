@@ -1,7 +1,7 @@
 import { request } from './request';
 import type { Activity, ActivityRole } from './activities';
 import type { PersonSrpActivities } from './people';
-import type { PersonDetailsPatch } from '../personEdit';
+import type { PersonDetailsPatch } from '@kalantar-bahai/activity-ui';
 
 // Merging two people (Q134, /admin/merge). Confirmed with cluster-notebook 2026-12-06 (their #323): Administrator only
 // (FORBIDDEN otherwise), both people in one cluster. The preview only reads cluster-notebook's database, never SRP.

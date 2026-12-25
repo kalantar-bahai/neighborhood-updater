@@ -3,7 +3,7 @@ import type { LeavingHousehold } from '@/lib/clusterNotebook';
 import { readJson, sendJson } from '@/lib/apiClient';
 import { birthdatePeople } from '@/lib/leaving';
 import { BirthdateFix } from './BirthdateFix';
-import { btn } from './shared';
+import { btn } from '@kalantar-bahai/activity-ui';
 
 // What to do when SRP refused to take someone out of a family (#489): send it again, after their birthdates are checked
 // when that is why. The same on the person and on the family they left; the words are leavingText's.

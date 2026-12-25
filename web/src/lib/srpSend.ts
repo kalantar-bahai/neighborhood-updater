@@ -1,6 +1,5 @@
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendPerson, SrpSendPersonStatus } from './clusterNotebook';
-import type { SrpNeed } from './addPerson';
-import { individualDisplayName } from './personName';
+import { type SrpNeed, individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Admin → People not in SRP, "Add to SRP" (owner 2026-12-14; cluster-notebook #478): what the tap shows next, from
 // one person's read (adminPerson): a request still open, a possible duplicate (stop), details to fill in (whose and

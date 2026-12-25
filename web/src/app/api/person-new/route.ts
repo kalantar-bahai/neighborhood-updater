@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createPerson, getClusters, getLocationOptions, getNucleusFields, getPersonNuclei, newPersonTemplate } from '@/lib/clusterNotebook';
-import { addScope, type AddScope } from '@/lib/addPerson';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { parsePatch } from '@/lib/personEditBody';
 import { nucleusPlace } from '@/lib/nucleusPlace';
 import { requireSignedIn } from '@/lib/routeAuth';
+import { addScope, type AddScope } from '@kalantar-bahai/activity-ui';
 
 // Add person (coordinator 2026-12-12): the form for someone not made yet, and one Save that makes them with every field
 // and their Neighborhood, all or nothing (cluster-notebook newPersonTemplate / createPerson). cluster-notebook checks

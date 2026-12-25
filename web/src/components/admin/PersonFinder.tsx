@@ -6,7 +6,7 @@ import { adminRead } from '@/lib/apiClient';
 import { adminPersonTags } from '@/lib/admin';
 import { INPUT, TAG } from './styles';
 import PersonChoice from '../PersonChoice';
-import { individualDisplayName } from '@/lib/personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const DEBOUNCE_MS = 300;
 

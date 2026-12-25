@@ -1,7 +1,7 @@
 import type { AgeCategory, Household, HouseholdMember, HouseholdSrpState, LeavingHousehold, NucleusPerson } from './clusterNotebook';
 import type { WaitingPerson } from './clusterNotebook/households';
 import type { PersonName } from './clusterNotebook/types';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Pure helpers for the Families card and the move warning. Browser-safe: types only from clusterNotebook.
 

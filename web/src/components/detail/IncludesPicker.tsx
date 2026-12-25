@@ -2,9 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Included } from '@/lib/clusterNotebook';
 import { includeChanges, includeWhere, pickerRows } from '@/lib/areaIncludes';
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
-import Modal from '../Modal';
-import { useVisibleArea } from '../useVisibleArea';
-import { btn } from '../people/shared';
+import { Modal, useVisibleArea, btn } from '@kalantar-bahai/activity-ui';
 
 export type IncludesAnswer = { includes: { nuclei: Included[]; others: number } };
 

@@ -1,5 +1,5 @@
 import type { Included } from './clusterNotebook';
-import { localityValue } from './addPerson';
+import { localityValue } from '@kalantar-bahai/activity-ui';
 
 // Where an included nucleus really sits (#550, "A - N (in A)"): its parent, else its locality.
 export function includeWhere(i: Included): string | null {

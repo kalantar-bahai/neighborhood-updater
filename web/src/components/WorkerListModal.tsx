@@ -9,8 +9,8 @@ import { readJsonStrict, sendJson } from '@/lib/apiClient';
 import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import type { OwnerShown } from '@/lib/participation';
 import { useDebouncedSearch } from './useDebouncedSearch';
-import Modal from './Modal';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 interface Props {
   title: string;

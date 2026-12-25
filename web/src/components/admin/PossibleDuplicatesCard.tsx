@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import type { PersonSummary, PossibleDuplicate } from '@/lib/clusterNotebook';
 import { mergePairUrl } from '@/lib/personActions';
-import { individualDisplayName } from '@/lib/personName';
 import CollapsibleCard from '../CollapsibleCard';
 import { PersonPopup } from '../PersonPopup';
 import { ROW_BTN, SMALL_ACTION } from './styles';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const NAME: React.CSSProperties = { border: 'none', background: 'none', padding: 0, minHeight: 32, fontSize: 14, color: '#2b6cb0', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' };
 const MUTED: React.CSSProperties = { fontSize: 12, color: '#718096' };

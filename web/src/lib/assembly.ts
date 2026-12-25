@@ -1,7 +1,6 @@
 import type { PersonName } from './clusterNotebook/types';
-import { individualDisplayName } from './personName';
-import { FIELD_REFUSALS, fieldSyncNote } from './personEdit';
 import type { SrpDotInfo } from './srp';
+import { individualDisplayName, FIELD_REFUSALS, fieldSyncNote } from '@kalantar-bahai/activity-ui';
 
 // A locality's Assembly (#496): its members with their offices. A member is whoever holds the
 // LSA role at the locality, so being added here gives that role. SRP keeps it as a #LSA- tag in the person's comment

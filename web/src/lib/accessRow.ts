@@ -1,7 +1,7 @@
 import type { AccountInfo, AdminListPerson, AdminPerson, Invitation, RoleHolding } from './clusterNotebook';
 import { canResendOrCancel } from './admin';
 import { anyRoleLabel } from './adminRolesList';
-import { individualDisplayName } from './personName';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Admin → Roles (owner, 2026-12-14): each person's account and invitation, read from the cluster's accounts and
 // invitations and matched to the list's rows by id.

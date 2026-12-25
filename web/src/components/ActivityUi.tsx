@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  ActivityUiProvider, ownerParam, type ActivityUi, type AddNewProps, type PersonLineProps, type PersonNameProps, type ScreenProps,
+  ActivityUiProvider, individualDisplayName, ownerParam, type ActivityUi, type AddNewProps, type AfterCreateProps, type CautionProps, type PersonLineProps, type PersonNameProps, type ScreenProps,
 } from '@kalantar-bahai/activity-ui';
 import { apiFetch, readJsonLenient, readJsonStrict } from '@/lib/apiClient';
 import AppHeader from './AppHeader';
@@ -10,6 +10,13 @@ import { PersonName } from './PersonName';
 import PersonChoice from './PersonChoice';
 import { PossibleMatchTag } from './PossibleMatchTag';
 import { AddPersonButton } from './people/AddPersonButton';
+import { personClient } from './personClient';
+import { archiveOpen } from '@/lib/archiveInSrp';
+import { ArchivedBanner } from './people/ArchiveField';
+import { CautionField } from './people/CautionField';
+import { CommentSegments } from './people/CommentSegments';
+import { HowKnown } from './people/HowKnown';
+import { RecordLocation } from './people/RecordLocation';
 
 // activity-ui's screens in this app's page: its header, then a card (#575).
 export function ActivityScreen({ title, onBack, backLabel, stay, meta, children }: ScreenProps) {
@@ -43,6 +50,17 @@ function ActivityAddNew({ name, owner, require, onPicked }: AddNewProps) {
   );
 }
 
+// The caution, at the top of Edit details (stage 5).
+function ActivityCaution({ nucleus, details, disabled, readOnly, onChanged }: CautionProps) {
+  return <CautionField nucleus={nucleus} individualId={details.individual.id} caution={details.caution ?? null} canAdd={details.canEditCaution === true}
+    disabled={disabled} readOnly={readOnly} onChanged={caution => onChanged({ ...details, caution })} />;
+}
+
+// After Add person's Save: "How do you know Ben?" (Q197).
+function ActivityAfterCreate({ person, onDone }: AfterCreateProps) {
+  return <HowKnown firstName={person.individual.firstName || individualDisplayName(person.individual)} individualId={person.individual.id} onDone={onDone} />;
+}
+
 // Every call activity-ui makes goes through this app's own routes.
 export const activityClient: ActivityUi['client'] = {
   studyItems: (owner, code) =>
@@ -53,10 +71,14 @@ export const activityClient: ActivityUi['client'] = {
     apiFetch(`/api/individuals?${ownerParam(owner)}&search=${encodeURIComponent(query)}`)
       .then(r => readJsonStrict(r, 'Search failed'))
       .then(d => ({ people: d.individuals, more: Boolean(d.more) })),
+  ...personClient,
 };
 
 const UI: ActivityUi = {
   client: activityClient, Screen: ActivityScreen, PersonName: ActivityPersonName, PersonLine: ActivityPersonLine, AddNew: ActivityAddNew,
+  // The person editor's own parts. An archive request for someone in SRP under way (#362) keeps the editor re-reading.
+  ArchivedBanner: { Banner: ArchivedBanner, waiting: d => archiveOpen(d.archive) },
+  Caution: ActivityCaution, RecordLocation, Comment: CommentSegments, AfterCreate: ActivityAfterCreate,
 };
 
 export default function ActivityUiRoot({ children }: { children: ReactNode }) {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Caution } from '@/lib/clusterNotebook';
 import { CAUTION_REASON_MAX, CAUTION_WARNING_MAX, validateCaution } from '@/lib/caution';
 import { saveCaution } from './api';
-import { btn } from './shared';
+import { btn } from '@kalantar-bahai/activity-ui';
 
 // A person's caution at the top of Edit details (stage 5): the warning in red for anyone who sees the person, the
 // reason only when the server sends it (Administrator/CSO). Setting, changing or removing it has its own small form and

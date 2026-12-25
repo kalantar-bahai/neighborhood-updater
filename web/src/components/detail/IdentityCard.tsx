@@ -7,7 +7,7 @@ import { Field, SelectField } from './fields';
 import ParentOptions from './ParentOptions';
 import type { FormState, SetAndSave, SetField, SetOpen } from './shared';
 import CollapsibleCard from '../CollapsibleCard';
-import Modal from '../Modal';
+import { Modal } from '@kalantar-bahai/activity-ui';
 
 const STAGE_OPTIONS = ['', 'Potential/1', 'Initial/2', 'Emerging/3', 'Expanding/4', 'Advanced/5', 'Advanced+/6'];
 
