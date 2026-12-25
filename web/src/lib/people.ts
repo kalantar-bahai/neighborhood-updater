@@ -1,6 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
-import { NO_START_DATE } from './activityDates';
+import { activityDatesText } from '@kalantar-bahai/activity-ui';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
 import { INFORMAL_WORKER_TYPES } from './config';
 import { type AddressParts, individualDisplayName, ROLES, AGE_LABELS, HELD_TEXT, roleLabel } from '@kalantar-bahai/activity-ui';
@@ -371,9 +371,6 @@ export function detailsView(d: PersonDetails, today: string): DetailsView {
   };
 }
 
-// One line pair per entry in the Activities section. Current entries first, then the rest, each in the server's
-// newest-first order. title: "Facilitator · Junior youth group, Clover Farm"; detail: study item, its title and dates.
-type ActivityLine = { key: string; icon: string; title: string; detail: string };
 // The one-line Activities summary shown before the list is opened: "3 current · 2 past" (owner, #367: symmetric, in place
 // of "Facilitating 1 · Participating 2 · 2 past"). The counts are unchanged, entries as before: current adds facilitating
 // and participating (the chips still show which). A part that is 0 is left out.
@@ -385,45 +382,6 @@ export function activitySummary(participation: Participation[]): string {
   const current = participation.filter(p => p.current);
   const past = participation.length - current.length;
   return [current.length ? `${current.length} current` : null, past ? `${past} past` : null].filter(Boolean).join(' · ');
-}
-
-// "(completed)" after the dates: a participant's own completion (personCompleted), or for a facilitator the
-// item's. "(did not complete)" only once the item itself is completed: while it goes on, they still may (coordinator,
-// 2026-12-12). Nothing when unknown or not finished, and nothing without a study item: there's nothing to complete
-// (owner's example, coordinator 2026-12-12).
-function completionNote(p: Participation): string | null {
-  if (!p.studyItem) return null;
-  if (p.role === 'FACILITATOR') return p.completed ? '(completed)' : null;
-  return p.personCompleted === true ? '(completed)' : p.personCompleted === false && p.completed ? '(did not complete)' : null;
-}
-// The dates of an entry, one wording for the Full list and the course chips: "2026-09-08 → now", "2025-09-07 →
-// 2026-06-30"; with no start date for the item but one for the activity, "class started 2026-07-13" (group, study
-// circle by type; owner's example, coordinator 2026-12-12); with neither, "no start date in SRP" (as under Also in
-// SRP); and when it ended. Null with none.
-const ACTIVITY_NOUNS: Record<string, string> = { cc: 'class', jyg: 'group', sc: 'study circle' };
-function datesText(p: Participation): string | null {
-  if (!p.startDate && !p.endDate && !p.current) return null;
-  if (!p.startDate) {
-    const started = p.activityStartDate ? `${ACTIVITY_NOUNS[p.activityType] ?? 'activity'} started ${p.activityStartDate}` : NO_START_DATE;
-    return p.current || !p.endDate ? started : `${started}, ended ${p.endDate}`;
-  }
-  return `${p.startDate} → ${p.current ? 'now' : p.endDate ?? '?'}`;
-}
-const withCompletion = (p: Participation) => { const dates = datesText(p); return dates && [dates, completionNote(p)].filter(Boolean).join(' '); };
-
-export function activityLines(participation: Participation[]): ActivityLine[] {
-  const ordered = [...participation.filter(p => p.current), ...participation.filter(p => !p.current)];
-  return ordered.map((p, i) => {
-    const facilitator = p.role === 'FACILITATOR';
-    const what = [ACTIVITY_TYPES[p.activityType] ?? p.activityType, p.heldAt].filter(Boolean).join(', ');
-    return {
-      key: `${p.activityId}:${p.role}:${p.studyItem ?? ''}:${i}`,
-      icon: facilitator ? FACILITATES.icon : PARTICIPATES.icon,
-      title: `${facilitator ? 'Facilitator' : 'Participant'} · ${what}`,
-      // The title only when it says more than the item's name ("Grade 1 · Grade 1").
-      detail: [p.studyItem, p.studyItemTitle !== p.studyItem ? p.studyItemTitle : null, withCompletion(p)].filter(Boolean).join(' · '),
-    };
-  });
 }
 
 // ---- Hidden people ----
@@ -486,7 +444,7 @@ function courseChip(key: string, entries: Participation[]): CourseChip {
   const label = short ? (first.activityType === 'sc' ? short.replace(/^B(?=\d)/, '') : short)
     : first.studyItem ?? first.heldAt ?? ACTIVITY_TYPES[first.activityType] ?? first.activityType;
   const lines = entries.map(p => {
-    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, withCompletion(p)]
+    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, activityDatesText(p)]
       .filter(Boolean).join(' · ');
   });
   return {

@@ -1,7 +1,7 @@
 import type { AdminPerson, MergeKeeperRecords, MergeRegistration, MergeBook, MergeActivity, MergeActivityEntry, MergeByHandItem, MergeOutOfReachActivity, MergePreview, SrpActivityEntry, SrpActivityItem, MergeActivityOutcome, MergeField, MergeHousehold, MergeLocalData, PersonMerge } from './clusterNotebook';
 import { localToday, diffForm, toForm, validateForm, type DevotionalHost, type FormErrors, type PersonDetailsPatch, type PersonForm, type Sex } from '@kalantar-bahai/activity-ui';
 import { agoText } from './srpReads';
-import { bookView, srpActivityEntries, type BookView } from './srpActivities';
+import { bookView, srpActivityEntries, type BookView } from '@kalantar-bahai/activity-ui';
 
 // What the merge preview (Q134, /admin/merge) shows, in plain words. Browser-safe: types only from the client.
 

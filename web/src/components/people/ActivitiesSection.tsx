@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
-import { SrpActivities } from './SrpActivities';
+import { SrpCheckStatus } from '@kalantar-bahai/activity-ui';
 import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
@@ -81,7 +81,7 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
       {activitiesOpen && (
         <div style={{ borderTop: '1px solid #edf2f7', paddingTop: 4 }}>
           <div style={{ fontSize: 12, color: '#4a5568' }}>Also in SRP</div>
-          <SrpActivities key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />
+          <SrpCheckStatus key={individualId} individualId={individualId} inSrp={inSrp} ownActivityIds={participation.map(p => p.activityId)} />
         </div>
       )}
       {fullList && <FullListDialog name={name} participation={participation} close={() => setFullList(false)} />}

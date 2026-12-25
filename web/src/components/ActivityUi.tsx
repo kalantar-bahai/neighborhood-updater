@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  ActivityUiProvider, individualDisplayName, ownerParam, type ActivityUi, type AddNewProps, type AfterCreateProps, type CautionProps, type PersonLineProps, type PersonNameProps, type ScreenProps,
+  ActivityUiProvider, individualDisplayName, type PersonSrpActivities, type SrpCheckAnswer, ownerParam, type ActivityUi, type AddNewProps, type AfterCreateProps, type CautionProps, type PersonLineProps, type PersonNameProps, type ScreenProps,
 } from '@kalantar-bahai/activity-ui';
 import { apiFetch, readJsonLenient, readJsonStrict } from '@/lib/apiClient';
 import AppHeader from './AppHeader';
@@ -62,7 +62,25 @@ function ActivityAfterCreate({ person, onDone }: AfterCreateProps) {
 }
 
 // Every call activity-ui makes goes through this app's own routes.
+// A person's SRP check (#31, from components/people/SrpActivities.tsx): POST asks once, GET only reads (#368).
+async function srpCheckCall(url: string, init: RequestInit): Promise<SrpCheckAnswer> {
+  try {
+    const res = await apiFetch(url, init);
+    const data = await res.json().catch(() => ({}));
+    return res.ok ? { s: (data.srpActivities ?? null) as PersonSrpActivities | null, error: null }
+      : { s: null, error: data.error || "Couldn't check SRP." };
+  } catch {
+    return { s: null, error: "Couldn't reach the server." };
+  }
+}
+
 export const activityClient: ActivityUi['client'] = {
+  srpActivities: {
+    check: individualId => srpCheckCall('/api/person-srp-activities', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ individualId }),
+    }),
+    read: individualId => srpCheckCall(`/api/person-srp-activities?individualId=${encodeURIComponent(individualId)}`, {}),
+  },
   studyItems: (owner, code) =>
     apiFetch(`/api/activities?${ownerParam(owner)}&type=${code}&items=1`)
       .then(r => readJsonLenient(r, "Couldn't load the list of grades, texts and books."))
