@@ -22,7 +22,6 @@ import { getNucleusPermissions } from '@/lib/access';
 import { ClusterNotebookForbiddenError } from '@/lib/clusterNotebook';
 import * as nucleus from './nucleus/route';
 import * as workers from './workers/route';
-import * as individuals from './individuals/route';
 import * as roles from './roles/route';
 
 const url = (path: string, query = '') => `http://localhost/api/${path}${query}`;
@@ -36,7 +35,6 @@ const cases: [string, () => Promise<Response>][] = [
   ['nucleus PUT', () => nucleus.PUT(json('nucleus', 'PUT', { formData: { identity: { cluster: 'North' } } }))],
   ['workers GET', () => workers.GET(new NextRequest(url('workers', '?nucleus=Alpha&type=promoter')))],
   ['workers POST', () => workers.POST(json('workers', 'POST', { nucleus: 'Alpha', type: 'promoter', personIds: [] }))],
-  ['individuals GET', () => individuals.GET(new NextRequest(url('individuals', '?nucleus=Alpha')))],
   ['roles GET', () => roles.GET(new NextRequest(url('roles', '?nucleus=Alpha')))],
 ];
 
