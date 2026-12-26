@@ -344,7 +344,8 @@ export async function findPeople(search: string, limit: number, includeArchived 
 
 // The check's types are activity-ui's (#31, moved from here); the GraphQL below stays the app's.
 import type { DatePrecision, PersonSrpActivities } from '@kalantar-bahai/activity-ui';
-export type RosterDateSource = 'APP' | 'SRP_READ';
+import type { RosterDateSource } from '@kalantar-bahai/activity-ui';
+export type { RosterDateSource };
 import { sectionName, type SrpRecordSection } from '../srpSections';
 export type { PersonSrpActivities, SrpActivitiesStatus, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from '@kalantar-bahai/activity-ui';
 // Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): unreadableRecords, the records the check set aside.
