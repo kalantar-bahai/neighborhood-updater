@@ -40,6 +40,11 @@ export interface Participation {
   // Confirmed with cluster-notebook 2026-12-25 (their #663, live at 74747ca): whether the activity is still open, to
   // tell someone who left a running circle from one that was suspended or ended.
   activityOpen?: boolean | null;
+  // Confirmed with cluster-notebook 2026-12-26 (their #699/#700; na #619): the person's own dates on the activity, from
+  // their latest period in this role, the same on each study-item row of it; null when not recorded (all before
+  // 2026-12-26). *How: APP (exact) or SRP_READ (seen in a read that day, so approximate). startDate/endDate keep their
+  // meaning (the item's or activity's).
+  joinedOn?: string | null; joinedHow?: RosterDateSource | null; leftOn?: string | null; leftHow?: RosterDateSource | null;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
 export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
@@ -55,7 +60,7 @@ export interface NucleusPerson {
   cautionWarning?: string | null;
   leavingHousehold?: LeavingHousehold | null;
 }
-const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision activityOpen';
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision activityOpen joinedOn joinedHow leftOn leftHow';
 
 // Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
@@ -339,6 +344,7 @@ export async function findPeople(search: string, limit: number, includeArchived 
 
 // The check's types are activity-ui's (#31, moved from here); the GraphQL below stays the app's.
 import type { DatePrecision, PersonSrpActivities } from '@kalantar-bahai/activity-ui';
+export type RosterDateSource = 'APP' | 'SRP_READ';
 import { sectionName, type SrpRecordSection } from '../srpSections';
 export type { PersonSrpActivities, SrpActivitiesStatus, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from '@kalantar-bahai/activity-ui';
 // Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): unreadableRecords, the records the check set aside.

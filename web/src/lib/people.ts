@@ -462,7 +462,19 @@ export function applyHide(rows: PersonRow[], person: PersonRow): PersonRow[] {
 
 // A participation entry as activity-ui's history record, each date with its own precision (na #606). left: they left
 // while the activity goes on, so it reads "· left", not as if it ended (activity-ui #38).
+// The person's own dates (#619; cn's joinedOn/leftOn) cover their whole time on the activity, so they narrow each row
+// rather than replace it: the later start and the earlier end. A row still going ends when they left. "about" when
+// the date shown is their own and was seen in a read of SRP.
 export function participationRecord(p: Participation): ActivityRecord {
-  return { ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision,
-    left: !p.current && !p.completed && p.activityOpen === true };
+  const ownStart = p.joinedOn && (!p.startDate || p.joinedOn > p.startDate) ? p.joinedOn : null;
+  const ownEnd = p.leftOn && (!p.endDate || p.leftOn < p.endDate) ? p.leftOn : null;
+  return {
+    ...p,
+    startDate: ownStart ?? p.startDate, endDate: ownEnd ?? p.endDate,
+    startPrecision: ownStart ? 'DAY' : p.startDatePrecision, endPrecision: ownEnd ? 'DAY' : p.endDatePrecision,
+    activityStartPrecision: p.activityStartDatePrecision,
+    startApprox: Boolean(ownStart) && p.joinedHow === 'SRP_READ', endApprox: Boolean(ownEnd) && p.leftHow === 'SRP_READ',
+    current: ownEnd ? false : p.current,
+    left: (!p.current && !p.completed && p.activityOpen === true) || (Boolean(ownEnd) && !p.completed),
+  };
 }

@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow, participationRecord } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
-import { roleLabel } from '@kalantar-bahai/activity-ui';
+import { activityDatesText, roleLabel } from '@kalantar-bahai/activity-ui';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
   canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true,
@@ -735,5 +735,29 @@ describe('left an open circle', () => {
   test('current, or the item completed: never left', () => {
     expect(participationRecord(act({ current: true, activityOpen: true })).left).toBe(false);
     expect(participationRecord(act({ current: false, completed: true, activityOpen: true })).left).toBe(false);
+  });
+});
+
+// #619: the person's own dates narrow each row; "about" when read from SRP.
+describe('own joined and left dates', () => {
+  const rec = (over: Partial<Participation>) => participationRecord(act({ activityType: 'sc', studyItem: 'Book 1', startDate: '2026-09-01', endDate: null, current: true, completed: false, ...over }));
+  test('joined after the item started: their own day; about when read from SRP', () => {
+    expect(rec({ joinedOn: '2026-09-05', joinedHow: 'APP' })).toMatchObject({ startDate: '2026-09-05', startApprox: false, startPrecision: 'DAY' });
+    expect(rec({ joinedOn: '2026-09-05', joinedHow: 'SRP_READ' })).toMatchObject({ startDate: '2026-09-05', startApprox: true });
+  });
+  test('joined before the item started (a later book): the item\'s own start, no about', () => {
+    expect(rec({ joinedOn: '2026-08-01', joinedHow: 'SRP_READ' })).toMatchObject({ startDate: '2026-09-01', startApprox: false });
+  });
+  test('left while it goes on: ends that day, left, not current', () => {
+    expect(rec({ leftOn: '2026-11-03', leftHow: 'SRP_READ' })).toMatchObject({ endDate: '2026-11-03', endApprox: true, current: false, left: true });
+  });
+  test('left after the item ended: the item\'s end', () => {
+    expect(rec({ endDate: '2026-10-01', current: false, completed: true, leftOn: '2026-11-03', leftHow: 'APP' })).toMatchObject({ endDate: '2026-10-01', endApprox: false });
+  });
+  test('none recorded: as before', () => {
+    expect(rec({})).toMatchObject({ startDate: '2026-09-01', endDate: null, startApprox: false, endApprox: false, current: true, left: false });
+  });
+  test('the line it makes', () => {
+    expect(activityDatesText(rec({ joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: '2026-11-03', leftHow: 'APP' }))).toBe('about Sep 5, 2026 → Nov 3, 2026 · left');
   });
 });

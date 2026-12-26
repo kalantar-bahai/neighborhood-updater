@@ -279,6 +279,10 @@ Phase A (cluster-notebook PR #46).
     yet (shown as it is). The person check's `items` and `books` carry `completedDatePrecision` (no start precision).
     Values fill in at each locality's next nightly read, older circles' book dates at the Sunday full read, and the
     check's at each person's next check.
+  - Confirmed with cluster-notebook 2026-12-26 (their #699/#700; na #619): Participation's `joinedOn`, `joinedHow`, `leftOn`,
+    `leftHow`, the person's own dates from their latest period on the activity in that role (the same on each study-item
+    row), null when not recorded (every entry before 2026-12-26). `*How` is APP (exact) or SRP_READ (approximate). The
+    app narrows each row with them (later start, earlier end) and says "about" for an SRP_READ date it shows.
   - Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): `srpUnreadableRecords(cluster)` (cluster name,
     optional) lists each person whose latest finished check set records aside, oldest check first: `person` (PersonSummary),
     `checkedAt`, `records { section listName reason studyItem }`. `section` is BOOKS_AND_COURSES or ACTIVITY_HISTORY;
