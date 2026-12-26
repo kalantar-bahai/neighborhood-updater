@@ -279,6 +279,9 @@ Phase A (cluster-notebook PR #46).
     yet (shown as it is). The person check's `items` and `books` carry `completedDatePrecision` (no start precision).
     Values fill in at each locality's next nightly read, older circles' book dates at the Sunday full read, and the
     check's at each person's next check.
+  - Confirmed with cluster-notebook 2026-12-25 (their #663, live at 74747ca): `activityOpen`, whether the activity is still
+    open. An entry with `current` false, `completed` false and `activityOpen` true is someone who left a running
+    activity; the app shows it as "· left".
 - Rosters are read with each locality read request (srp-client `activity-rosters`), not live.
 - The People card shows 🎓 (facilitating) and 📖 (participating) on rows, "Participating" and "Facilitating" filters, and
   an Activities section in every reader's panel: current entries first, then the server's order.

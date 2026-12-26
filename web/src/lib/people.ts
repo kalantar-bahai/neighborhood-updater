@@ -460,7 +460,9 @@ export function applyHide(rows: PersonRow[], person: PersonRow): PersonRow[] {
   return rows.map(r => (r.id === person.id ? { ...r, hidden: person.hidden, hide: person.hide } : r));
 }
 
-// A participation entry as activity-ui's history record, each date with its own precision (na #606).
+// A participation entry as activity-ui's history record, each date with its own precision (na #606). left: they left
+// while the activity goes on, so it reads "· left", not as if it ended (activity-ui #38).
 export function participationRecord(p: Participation): ActivityRecord {
-  return { ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision };
+  return { ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision,
+    left: !p.current && !p.completed && p.activityOpen === true };
 }

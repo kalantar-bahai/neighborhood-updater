@@ -718,3 +718,19 @@ describe('participationRecord', () => {
     expect(participationRecord(act({ startDate: '2024-01-01' })).startPrecision).toBeUndefined();
   });
 });
+
+// cn #663: someone who left a circle still going reads "· left"; a suspended or ended one keeps its wording.
+describe('left an open circle', () => {
+  const line = (over: Partial<Participation>) => courseGroups([act({ activityType: 'sc', studyItem: 'Book 1', startDate: '2026-09-05', endDate: null, current: false, completed: false, ...over })])[0].chips[0].lines[0];
+  test('activity open: · left', () => {
+    expect(line({ activityOpen: true })).toBe('Took part · Clover Farm · Sep 5, 2026 · left');
+  });
+  test('activity not open, or not said: as before', () => {
+    expect(line({ activityOpen: false })).toBe('Took part · Clover Farm · Sep 5, 2026 → date not recorded');
+    expect(line({})).toBe('Took part · Clover Farm · Sep 5, 2026 → date not recorded');
+  });
+  test('current, or the item completed: never left', () => {
+    expect(participationRecord(act({ current: true, activityOpen: true })).left).toBe(false);
+    expect(participationRecord(act({ current: false, completed: true, activityOpen: true })).left).toBe(false);
+  });
+});
