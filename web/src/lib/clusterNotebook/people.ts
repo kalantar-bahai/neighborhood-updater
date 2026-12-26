@@ -339,8 +339,20 @@ export async function findPeople(search: string, limit: number, includeArchived 
 
 // The check's types are activity-ui's (#31, moved from here); the GraphQL below stays the app's.
 import type { DatePrecision, PersonSrpActivities } from '@kalantar-bahai/activity-ui';
+import { sectionName, type SrpRecordSection } from '../srpSections';
 export type { PersonSrpActivities, SrpActivitiesStatus, SrpActivityEntry, SrpActivityItem, SrpBookRecord } from '@kalantar-bahai/activity-ui';
-const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error errorDetail retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked }';
+// Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): unreadableRecords, the records the check set aside.
+// count for whoever may see the check; records for Administrators and a CSO of the person's cluster, else null. Null
+// for a check from before it. Its records are srpUnreadableRecords' type, said here as activity-ui's: the section in
+// words, the label from studyItem, listName left out.
+type CnCheck = Omit<PersonSrpActivities, 'unreadableRecords'> & {
+  unreadableRecords?: { count: number; records: { section: SrpRecordSection; listName: string | null; reason: string; studyItem: string | null }[] | null } | null;
+};
+export function checkFromCn(c: CnCheck): PersonSrpActivities {
+  const u = c.unreadableRecords;
+  return { ...c, unreadableRecords: u ? { count: u.count, records: u.records?.map(r => ({ section: sectionName(r.section), label: r.studyItem, reason: r.reason })) ?? null } : u };
+}
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error errorDetail retryAfter unreadableRecords { count records { section listName reason studyItem } } entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
   const query = `
@@ -348,7 +360,7 @@ export async function checkSrpActivities(individualId: string): Promise<PersonSr
       checkSrpActivities(individualId: $individualId) { ${SRP_ACTIVITIES_SELECTION} }
     }
   `;
-  return (await request<{ checkSrpActivities: PersonSrpActivities }>(query, { individualId })).checkSrpActivities;
+  return checkFromCn((await request<{ checkSrpActivities: CnCheck }>(query, { individualId })).checkSrpActivities);
 }
 
 // The latest check, read only: never starts one (#368). The app asks once (checkSrpActivities) and then polls with this,
@@ -359,7 +371,8 @@ export async function getSrpActivities(individualId: string): Promise<PersonSrpA
       personSrpActivities(individualId: $individualId) { ${SRP_ACTIVITIES_SELECTION} }
     }
   `;
-  return (await request<{ personSrpActivities: PersonSrpActivities | null }>(query, { individualId })).personSrpActivities;
+  const c = (await request<{ personSrpActivities: CnCheck | null }>(query, { individualId })).personSrpActivities;
+  return c && checkFromCn(c);
 }
 
 // Q191 part C (confirmed with cluster-notebook 2026-12-12, their #433): which nucleus an address typed for this person

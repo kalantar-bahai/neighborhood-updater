@@ -562,3 +562,18 @@ export async function adminPeopleList(clusterName: string, f: AdminPeopleListFil
   const given = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== false));
   return (await request<{ adminPeopleList: AdminPeopleListPage }>(query, { clusterName, limit: ADMIN_LIST_PAGE, ...given })).adminPeopleList;
 }
+
+// Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): each person whose latest finished check set records
+// aside, oldest check first. An Administrator gets everyone, a CSO the clusters they serve; anyone else an empty list,
+// not FORBIDDEN (possibleDuplicates' rule). listName: null for ACTIVITY_HISTORY. studyItem: SRP's name for the grade or
+// book, null when it couldn't be read. reason: SRP key names and codes only. A person's next full check takes them off.
+import type { SrpRecordSection } from '../srpSections';
+export type { SrpRecordSection };
+export interface SrpUnreadableRecord { section: SrpRecordSection; listName: string | null; reason: string; studyItem: string | null }
+export interface SrpUnreadablePerson { person: PersonSummary; checkedAt: string | null; records: SrpUnreadableRecord[] }
+export async function getSrpUnreadableRecords(cluster: string): Promise<SrpUnreadablePerson[]> {
+  const query = `query SrpUnreadableRecords($cluster: String) {
+    srpUnreadableRecords(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } checkedAt records { section listName reason studyItem } }
+  }`;
+  return (await request<{ srpUnreadableRecords: SrpUnreadablePerson[] }>(query, { cluster })).srpUnreadableRecords;
+}
