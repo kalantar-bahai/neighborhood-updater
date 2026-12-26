@@ -52,3 +52,9 @@ test('the check is the section\'s, enabled by opening it; no Also in SRP', () =>
   expect(src).toContain('<HistoryStatus check={check} />');
   expect(src).not.toContain('Also in SRP');
 });
+
+// #611: errorDetail as one grey line under the status, in the section and the Full list.
+test('the detail line sits under the status line, in both places', () => {
+  expect(readFileSync(new URL('./ActivitiesSection.tsx', import.meta.url), 'utf8')).toContain('<HistoryStatus check={check} />}\n      {activitiesOpen && <CheckDetail check={check} />}');
+  expect(readFileSync(new URL('./FullListDialog.tsx', import.meta.url), 'utf8')).toContain('check={check} />\n        <CheckDetail check={check} />');
+});

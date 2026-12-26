@@ -396,7 +396,7 @@ describe('checkSrpActivities (#323)', () => {
     expect(await checkSrpActivities('i1')).toEqual({ status: 'PENDING', entries: [] });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.variables).toEqual({ individualId: 'i1' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error errorDetail retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked } }');
   });
 });
 
