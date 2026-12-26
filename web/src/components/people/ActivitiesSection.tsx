@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
 import { HistoryStatus, historyLines, usePersonCheck } from '@kalantar-bahai/activity-ui';
+import { CheckDetail } from './CheckDetail';
 import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, participationRecord, type ChipState, type PersonRow } from '@/lib/people';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
@@ -82,6 +83,7 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
         </div>
       )}
       {activitiesOpen && <HistoryStatus check={check} />}
+      {activitiesOpen && <CheckDetail check={check} />}
       {fullList && <FullListDialog name={name} participation={participation} check={check} close={() => setFullList(false)} />}
     </div>
   );

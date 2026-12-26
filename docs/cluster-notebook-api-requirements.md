@@ -279,6 +279,9 @@ Phase A (cluster-notebook PR #46).
     yet (shown as it is). The person check's `items` and `books` carry `completedDatePrecision` (no start precision).
     Values fill in at each locality's next nightly read, older circles' book dates at the Sunday full read, and the
     check's at each person's next check.
+  - Confirmed with cluster-notebook 2026-12-26 (their #675; na #611): a failed person check may carry `errorDetail`, our own
+    labels only (stage, srp-client operation, field), never SRP's message text, sent only to Administrators and CSOs. The
+    app shows it as one grey line under "Couldn't check.".
   - Confirmed with cluster-notebook 2026-12-25 (their #663, live at 74747ca): `activityOpen`, whether the activity is still
     open. An entry with `current` false, `completed` false and `activityOpen` true is someone who left a running
     activity; the app shows it as "· left".
