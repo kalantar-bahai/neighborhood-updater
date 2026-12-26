@@ -279,6 +279,9 @@ Phase A (cluster-notebook PR #46).
     yet (shown as it is). The person check's `items` and `books` carry `completedDatePrecision` (no start precision).
     Values fill in at each locality's next nightly read, older circles' book dates at the Sunday full read, and the
     check's at each person's next check.
+  - Asked of cluster-notebook 2026-12-26 (their #689; na #613), not yet confirmed: `srpUnreadableRecords(cluster)` lists each
+    person whose latest check set records aside: `individualId`, `name`, `checkedAt`, `records { section list reason label }`,
+    for Administrators and the cluster's CSOs. The Admin page shows it as "SRP records that couldn't be read".
   - Confirmed with cluster-notebook 2026-12-26 (their #675; na #611): a failed person check may carry `errorDetail`, our own
     labels only (stage, srp-client operation, field), never SRP's message text, sent only to Administrators and CSOs. The
     app shows it as one grey line under "Couldn't check.".

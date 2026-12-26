@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PossibleDuplicate, SrpLeftOut } from '@/lib/clusterNotebook';
+import type { PossibleDuplicate, SrpLeftOut, SrpUnreadablePerson } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import RolesCard from './RolesCard';
 import HiddenCard from './HiddenCard';
 import NotInSrpCard from './NotInSrpCard';
 import SrpLeftOutCard from './SrpLeftOutCard';
 import PossibleDuplicatesCard from './PossibleDuplicatesCard';
+import SrpUnreadableCard from './SrpUnreadableCard';
 import { useClusterList } from './useClusterList';
 import SrpMissingCard from './SrpMissingCard';
 import SrpReadsCard from './SrpReadsCard';
@@ -38,6 +39,8 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
 
   // Administrators only: nobody else can merge (#498).
   const duplicates = useClusterList<PossibleDuplicate>(`/api/admin/possible-duplicates?cluster=${encodeURIComponent(cluster)}`, 'pairs', "Couldn't load this list", isAdministrator);
+  // Administrators and the cluster's CSOs (#613): read at the start, as the card is there only when someone has some.
+  const unreadable = useClusterList<SrpUnreadablePerson>(`/api/admin/srp-unreadable?cluster=${encodeURIComponent(cluster)}`, 'people', "Couldn't load this list");
 
   const toggle = () => {
     setOpen(!open);
@@ -60,6 +63,7 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
       <SrpMissingCard cluster={cluster} />
       <SrpLeftOutCard ref={card} list={leftOut} error={error} onRetry={() => void load()} open={open} onToggle={toggle} openAt={openAt} onToggleLocality={toggleLocality} />
       {isAdministrator && <PossibleDuplicatesCard list={duplicates.list} error={duplicates.loadError} onReload={() => void duplicates.reload()} />}
+      <SrpUnreadableCard list={unreadable.list} error={unreadable.loadError} onReload={() => void unreadable.reload()} />
       <ActivityLinksCard cluster={cluster} />
       {/* A CSO can use nothing on it: cluster-notebook gives reads to Administrators only (coordinator 2026-12-19). */}
       {isAdministrator && <SrpReadsCard cluster={cluster} leftOutAt={[...new Set((leftOut ?? []).map(r => r.locality))]} onShowLeftOut={show} onReadDone={() => { void load(); void duplicates.reload(); }} />}

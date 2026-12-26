@@ -562,3 +562,14 @@ export async function adminPeopleList(clusterName: string, f: AdminPeopleListFil
   const given = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined && v !== '' && v !== false));
   return (await request<{ adminPeopleList: AdminPeopleListPage }>(query, { clusterName, limit: ADMIN_LIST_PAGE, ...given })).adminPeopleList;
 }
+
+// cluster-notebook #689 (na #613): each person in the cluster whose latest check set records aside, for Administrators
+// and the cluster's CSOs. Shape as the issue gives it; asked of cluster-notebook 2026-12-26, not yet confirmed.
+export interface SrpUnreadableRecord { section: string; list: string | null; reason: string; label: string | null }
+export interface SrpUnreadablePerson { individualId: string; name: string; checkedAt: string | null; records: SrpUnreadableRecord[] }
+export async function getSrpUnreadableRecords(cluster: string): Promise<SrpUnreadablePerson[]> {
+  const query = `query SrpUnreadableRecords($cluster: String) {
+    srpUnreadableRecords(cluster: $cluster) { individualId name checkedAt records { section list reason label } }
+  }`;
+  return (await request<{ srpUnreadableRecords: SrpUnreadablePerson[] }>(query, { cluster })).srpUnreadableRecords;
+}
