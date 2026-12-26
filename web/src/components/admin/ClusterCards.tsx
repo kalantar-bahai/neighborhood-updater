@@ -40,6 +40,7 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
   // Administrators only: nobody else can merge (#498).
   const duplicates = useClusterList<PossibleDuplicate>(`/api/admin/possible-duplicates?cluster=${encodeURIComponent(cluster)}`, 'pairs', "Couldn't load this list", isAdministrator);
   // Administrators and the cluster's CSOs (#613): read at the start, as the card is there only when someone has some.
+  // Anyone else gets an empty list from cluster-notebook, so the card isn't there.
   const unreadable = useClusterList<SrpUnreadablePerson>(`/api/admin/srp-unreadable?cluster=${encodeURIComponent(cluster)}`, 'people', "Couldn't load this list");
 
   const toggle = () => {

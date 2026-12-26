@@ -4,7 +4,8 @@ import { describe, expect, test } from 'vitest';
 import type { SrpUnreadablePerson } from '@/lib/clusterNotebook';
 import SrpUnreadableCard from './SrpUnreadableCard';
 
-const p: SrpUnreadablePerson = { individualId: 'p1', name: 'Ana Sample', checkedAt: null, records: [{ section: 'Activities', list: null, reason: 'unknown value', label: 'Grade 3' }] };
+const person = { id: 'p1', firstName: 'Ana', familyName: 'Sample', middleNames: null, nickname: null, place: null, placeSync: null, inSrp: true };
+const p: SrpUnreadablePerson = { person, checkedAt: null, records: [{ section: 'ACTIVITY_HISTORY', listName: null, reason: 'unknown value', studyItem: 'Grade 3' }] };
 const html = (list: SrpUnreadablePerson[] | null, error = '') => renderToStaticMarkup(<SrpUnreadableCard list={list} error={error} onReload={() => {}} />);
 
 describe("SRP records that couldn't be read (#613)", () => {

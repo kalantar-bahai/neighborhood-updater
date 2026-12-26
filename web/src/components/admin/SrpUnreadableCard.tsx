@@ -6,6 +6,7 @@ import { unreadableLines, unreadableRow } from '@/lib/srpUnreadable';
 import CollapsibleCard from '../CollapsibleCard';
 import { PersonPopup } from '../PersonPopup';
 import { ROW_BTN } from './styles';
+import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const NAME: React.CSSProperties = { border: 'none', background: 'none', padding: 0, minHeight: 32, fontSize: 14, color: '#2b6cb0', textDecoration: 'underline', cursor: 'pointer', textAlign: 'left' };
 const MUTED: React.CSSProperties = { fontSize: 12, color: '#718096' };
@@ -29,8 +30,8 @@ export default function SrpUnreadableCard({ list, error, onReload }: { list: Srp
       {list?.map(p => {
         const row = unreadableRow(p, now);
         return (
-          <div key={p.individualId} style={{ borderTop: '1px solid #edf2f7', padding: '8px 0', overflowWrap: 'anywhere' }}>
-            <button type="button" style={NAME} onClick={() => setLooking(p)}>{p.name}</button>
+          <div key={p.person.id} style={{ borderTop: '1px solid #edf2f7', padding: '8px 0', overflowWrap: 'anywhere' }}>
+            <button type="button" style={NAME} onClick={() => setLooking(p)}>{individualDisplayName(p.person)}</button>
             <div style={MUTED}>{[row.count, row.kinds, row.when].filter(Boolean).join(' · ')}</div>
             <details style={MUTED}>
               <summary style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>Why</summary>
@@ -39,7 +40,7 @@ export default function SrpUnreadableCard({ list, error, onReload }: { list: Srp
           </div>
         );
       })}
-      {looking && <PersonPopup person={{ id: looking.individualId, name: looking.name, nucleus: null, householdSize: 1, inSrp: true }} onClose={() => setLooking(null)} />}
+      {looking && <PersonPopup person={{ id: looking.person.id, name: individualDisplayName(looking.person), nucleus: looking.person.place?.homeNucleus ?? null, householdSize: 1, inSrp: looking.person.inSrp }} onClose={() => setLooking(null)} />}
     </CollapsibleCard>
   );
 }

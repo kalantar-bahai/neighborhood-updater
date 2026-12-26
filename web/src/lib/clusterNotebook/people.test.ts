@@ -5,7 +5,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import { individualDisplayName } from '@kalantar-bahai/activity-ui';
-import { circleCreatePlaces, checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
+import { circleCreatePlaces, checkFromCn, checkSrpActivities, getSrpActivities, suggestNucleusForAddress, newPersonTemplate, createPerson, getPersonNotes, addPersonNote, deletePersonNote, findPeople, getMoveContext, getNucleusId, updatePersonDetails, getNucleusPeople, getNucleusWorkers, getPersonDetails, hideIndividual, moveIndividuals, searchIndividuals, unhideIndividual, updateNucleusWorkers } from './people';
 import type { MoveContext, MoveResult, NucleusPerson, PersonDetails } from './people';
 import type { Individual, PersonSummary } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -396,7 +396,7 @@ describe('checkSrpActivities (#323)', () => {
     expect(await checkSrpActivities('i1')).toEqual({ status: 'PENDING', entries: [] });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.variables).toEqual({ individualId: 'i1' });
-    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error errorDetail retryAfter entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked } }');
+    expect((body.query as string).replace(/\s+/g, ' ')).toContain('checkSrpActivities(individualId: $individualId) { status requestedAt startedAt checkedAt error errorDetail retryAfter unreadableRecords { count records { section listName reason studyItem } } entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked } }');
   });
 });
 
@@ -501,5 +501,19 @@ describe('tutor adding someone', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { circleCreatePlaces: places } }));
     expect(await circleCreatePlaces()).toEqual(places);
     expect(sent()).toContain('circleCreatePlaces { id name kind locationId clusterName }');
+  });
+});
+
+// #613: the check's unreadableRecords said as activity-ui's.
+describe('checkFromCn', () => {
+  const base = { status: 'DONE' as const, requestedAt: '', startedAt: null, checkedAt: null, error: null, entries: [], books: [] };
+  test('the section in words, the label from studyItem, listName left out', () => {
+    expect(checkFromCn({ ...base, unreadableRecords: { count: 1, records: [{ section: 'BOOKS_AND_COURSES', listName: 'StudyCircles', reason: 'BadDate', studyItem: 'Book 4' }] } }).unreadableRecords)
+      .toEqual({ count: 1, records: [{ section: 'Books and Courses', label: 'Book 4', reason: 'BadDate' }] });
+  });
+  test('records null (not an Administrator or CSO) stay null; no unreadableRecords stays as it is', () => {
+    expect(checkFromCn({ ...base, unreadableRecords: { count: 2, records: null } }).unreadableRecords).toEqual({ count: 2, records: null });
+    expect(checkFromCn({ ...base, unreadableRecords: null }).unreadableRecords).toBeNull();
+    expect(checkFromCn(base).unreadableRecords).toBeUndefined();
   });
 });
