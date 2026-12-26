@@ -725,6 +725,9 @@ describe('left an open circle', () => {
   test('activity open: · left', () => {
     expect(line({ activityOpen: true })).toBe('Took part · Clover Farm · Sep 5, 2026 · left');
   });
+  test('left with the day they left (activity-ui v0.8.0): start → end · left', () => {
+    expect(line({ activityOpen: true, endDate: '2026-10-01' })).toBe('Took part · Clover Farm · Sep 5, 2026 → Oct 1, 2026 · left');
+  });
   test('activity not open, or not said: as before', () => {
     expect(line({ activityOpen: false })).toBe('Took part · Clover Farm · Sep 5, 2026 → date not recorded');
     expect(line({})).toBe('Took part · Clover Farm · Sep 5, 2026 → date not recorded');
