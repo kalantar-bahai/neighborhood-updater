@@ -37,6 +37,9 @@ export interface Participation {
   // Confirmed with cluster-notebook 2026-12-25 (live at their 6dfaf8d; na #606): how exact each date is, DAY, MONTH or
   // YEAR; null when the date is null or not read again yet (then the date is shown as it is).
   startDatePrecision?: DatePrecision | null; endDatePrecision?: DatePrecision | null; activityStartDatePrecision?: DatePrecision | null;
+  // Confirmed with cluster-notebook 2026-12-25 (their #663, live at 74747ca): whether the activity is still open, to
+  // tell someone who left a running circle from one that was suspended or ended.
+  activityOpen?: boolean | null;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
 export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
@@ -52,7 +55,7 @@ export interface NucleusPerson {
   cautionWarning?: string | null;
   leavingHousehold?: LeavingHousehold | null;
 }
-const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision';
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision activityOpen';
 
 // Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
