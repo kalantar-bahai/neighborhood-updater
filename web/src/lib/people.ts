@@ -1,6 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
-import { activityDatesText, type ActivityRecord } from '@kalantar-bahai/activity-ui';
+import { activityDatesText, withOwnDates, type ActivityRecord } from '@kalantar-bahai/activity-ui';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
 import { INFORMAL_WORKER_TYPES } from './config';
 import { type AddressParts, individualDisplayName, ROLES, AGE_LABELS, HELD_TEXT, roleLabel } from '@kalantar-bahai/activity-ui';
@@ -462,7 +462,11 @@ export function applyHide(rows: PersonRow[], person: PersonRow): PersonRow[] {
 
 // A participation entry as activity-ui's history record, each date with its own precision (na #606). left: they left
 // while the activity goes on, so it reads "· left", not as if it ended (activity-ui #38).
+// The person's own dates (#619; cn's joinedOn/leftOn) narrow each row by activity-ui's withOwnDates (#48), the same
+// rule tutor-tracker uses: the later start, the earlier end, "about" for their own date read from SRP.
 export function participationRecord(p: Participation): ActivityRecord {
-  return { ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision,
-    left: !p.current && !p.completed && p.activityOpen === true };
+  return withOwnDates({
+    ...p, startPrecision: p.startDatePrecision, endPrecision: p.endDatePrecision, activityStartPrecision: p.activityStartDatePrecision,
+    left: !p.current && !p.completed && p.activityOpen === true,
+  }, p);
 }
