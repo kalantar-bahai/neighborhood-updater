@@ -45,8 +45,9 @@ export interface Participation {
   // 2026-12-26). *How: APP (exact) or SRP_READ (seen in a read that day, so approximate). startDate/endDate keep their
   // meaning (the item's or activity's).
   joinedOn?: string | null; joinedHow?: RosterDateSource | null; leftOn?: string | null; leftHow?: RosterDateSource | null;
-  // Agreed with cluster-notebook 2026-12-27 (na #623; follows their #705): the activity's own suspended state (its SRP
-  // comment carries #suspended), so the history reads "(suspended)" as tutor-tracker does (activity-ui #50/#52).
+  // Confirmed with cluster-notebook 2026-12-27 (their #708; na #623): the activity's own suspended state, true when its
+  // SRP comment carries #suspended (a circle stopped without the tag reads false), so the history reads "(suspended)" as
+  // tutor-tracker does (activity-ui #50/#52).
   suspended?: boolean;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
