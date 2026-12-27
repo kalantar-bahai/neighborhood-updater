@@ -283,6 +283,9 @@ Phase A (cluster-notebook PR #46).
     `leftHow`, the person's own dates from their latest period on the activity in that role (the same on each study-item
     row), null when not recorded (every entry before 2026-12-26). `*How` is APP (exact) or SRP_READ (approximate). The
     app narrows each row with them (later start, earlier end) and says "about" for an SRP_READ date it shows.
+  - Confirmed with cluster-notebook 2026-12-27 (their #708; na #623): Participation's `suspended: Boolean!` is the activity's
+    own state, true when its SRP comment carries #suspended (the same as `Activity.suspended`, their #705); a circle stopped
+    in SRP without the tag reads false. The history then reads "(suspended)" (activity-ui #50/#52).
   - Confirmed with cluster-notebook 2026-12-26 (their #689; na #613): `srpUnreadableRecords(cluster)` (cluster name,
     optional) lists each person whose latest finished check set records aside, oldest check first: `person` (PersonSummary),
     `checkedAt`, `records { section listName reason studyItem }`. `section` is BOOKS_AND_COURSES or ACTIVITY_HISTORY;

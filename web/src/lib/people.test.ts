@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow, participationRecord } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
-import { activityDatesText, roleLabel } from '@kalantar-bahai/activity-ui';
+import { activityDatesText, activityLines, roleLabel } from '@kalantar-bahai/activity-ui';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
   canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true,
@@ -735,6 +735,18 @@ describe('left an open circle', () => {
   test('current, or the item completed: never left', () => {
     expect(participationRecord(act({ current: true, activityOpen: true })).left).toBe(false);
     expect(participationRecord(act({ current: false, completed: true, activityOpen: true })).left).toBe(false);
+  });
+});
+
+// #623: a suspended activity reads "(suspended)" in a person's history, as in tutor-tracker (aui #50/#52).
+describe('suspended', () => {
+  test('passed to the history record', () => {
+    expect(participationRecord(act({ suspended: true })).suspended).toBe(true);
+    expect(participationRecord(act({ suspended: false })).suspended).toBe(false);
+  });
+  test('the line reads (suspended)', () => {
+    const [l] = activityLines([participationRecord(act({ activityType: 'sc', studyItem: 'Book 1', startDate: '2026-09-01', endDate: '2026-11-01', current: false, completed: false, suspended: true }))]);
+    expect(l.detail).toMatch(/\(suspended\)$/);
   });
 });
 
