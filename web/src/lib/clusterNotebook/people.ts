@@ -45,6 +45,9 @@ export interface Participation {
   // 2026-12-26). *How: APP (exact) or SRP_READ (seen in a read that day, so approximate). startDate/endDate keep their
   // meaning (the item's or activity's).
   joinedOn?: string | null; joinedHow?: RosterDateSource | null; leftOn?: string | null; leftHow?: RosterDateSource | null;
+  // Agreed with cluster-notebook 2026-12-27 (na #623; follows their #705): the activity's own suspended state (its SRP
+  // comment carries #suspended), so the history reads "(suspended)" as tutor-tracker does (activity-ui #50/#52).
+  suspended?: boolean;
 }
 // hide is null unless the person is hidden AND the caller can edit the nucleus.
 export interface PersonHide { hiddenAt: string; hiddenBy: PersonSummary | null; reason: string | null }
@@ -60,7 +63,7 @@ export interface NucleusPerson {
   cautionWarning?: string | null;
   leavingHousehold?: LeavingHousehold | null;
 }
-const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision activityOpen joinedOn joinedHow leftOn leftHow';
+const PARTICIPATION_SELECTION = 'activityId activityType heldAt role studyItem studyItemTitle startDate endDate completed current studyItemShortName personCompleted localityName rostersReadAt activityStartDate startDatePrecision endDatePrecision activityStartDatePrecision activityOpen joinedOn joinedHow leftOn leftHow suspended';
 
 // Everyone placed in the cluster containing nucleusName (needs WRITE on the nucleus; a reader
 // gets []), ordered by family then first name -- confirmed with cluster-notebook 2026-11-18. Never
