@@ -6,3 +6,5 @@ export function opensAtFirst(card: string): boolean { return OPEN_AT_FIRST.inclu
 
 // The card listing the nuclei in this one or in a locality (owner, #518). The cluster's lists its localities.
 export function includedNucleiTitle(n: number): string { return `Included nuclei · ${n}`; }
+// An Area's card (#626): nuclei and localities together.
+export function includedTitle(n: number): string { return `Included · ${n}`; }

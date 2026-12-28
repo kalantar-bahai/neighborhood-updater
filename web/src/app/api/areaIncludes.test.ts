@@ -14,14 +14,17 @@ import * as route from './area-includes/route';
 // A made-up Area (North Side) with one included piece (Birch Row - N) and one it may add (Elm Court - N).
 const birch = { id: 'n1', name: 'Birch Row - N', parentName: 'Birch Row', locality: 'Elmtown' };
 const elm = { id: 'n2', name: 'Elm Court - N', parentName: 'Elm Court', locality: 'Elmtown' };
-const area = { id: 'a1', includes: { nuclei: [birch], others: 0 } };
+const locA = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41 };
+const area = { id: 'a1', includes: { nuclei: [birch], others: 0, localities: [locA] } };
+const candidates = { nuclei: [elm], localities: [{ id: 'l2', name: 'Locality B' }] };
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(auth).mockResolvedValue({ userId: 'u1' } as Awaited<ReturnType<typeof auth>>);
   vi.mocked(getNucleusPermissions).mockResolvedValue(perms());
   vi.mocked(cn.getAreaIncludes).mockResolvedValue(area);
-  vi.mocked(cn.getIncludeCandidates).mockResolvedValue([elm]);
+  vi.mocked(cn.getIncludeCandidates).mockResolvedValue(candidates);
+  for (const f of [cn.addAreaIncludes, cn.removeAreaIncludes, cn.addAreaLocalities, cn.removeAreaLocalities]) vi.mocked(f).mockResolvedValue(undefined);
 });
 
 describe('/api/area-includes (#550)', () => {
@@ -36,7 +39,7 @@ describe('/api/area-includes (#550)', () => {
   it('reads what it may add on its own, for the picker', async () => {
     const res = await route.GET(get('area-includes', '?nucleus=North%20Side&candidates=1'));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ candidates: [elm] });
+    expect(await res.json()).toEqual({ candidates });
     expect(cn.getAreaIncludes).not.toHaveBeenCalled();
   });
 
@@ -81,6 +84,34 @@ describe('/api/area-includes (#550)', () => {
   ])('names the nucleus a refusal is about (%s)', async (code, error) => {
     vi.mocked(cn.addAreaIncludes).mockRejectedValue(new ClusterNotebookCodedError('m', code, 'u', { nucleusId: 'n2' }));
     const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', add: ['n2'] }));
+    expect([400, 409]).toContain(res.status);
+    expect((await res.json()).error).toBe(error);
+  });
+
+  // #626 (cluster-notebook #742): localities, on a cluster Area.
+  it('adds and removes localities, adds before removes', async () => {
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addLocalities: ['l2'], removeLocalities: ['l1'] }));
+    expect(res.status).toBe(200);
+    expect(cn.addAreaLocalities).toHaveBeenCalledWith('a1', ['l2']);
+    expect(cn.removeAreaLocalities).toHaveBeenCalledWith('a1', ['l1']);
+    expect(vi.mocked(cn.addAreaLocalities).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(cn.removeAreaLocalities).mock.invocationCallOrder[0]);
+    expect(cn.addAreaIncludes).not.toHaveBeenCalled();
+    expect(cn.removeAreaIncludes).not.toHaveBeenCalled();
+  });
+
+  it('nuclei and localities together: both adds before either remove', async () => {
+    await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', add: ['n2'], remove: ['n1'], addLocalities: ['l2'], removeLocalities: ['l1'] }));
+    const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
+    expect(Math.max(order(cn.addAreaIncludes), order(cn.addAreaLocalities))).toBeLessThan(Math.min(order(cn.removeAreaIncludes), order(cn.removeAreaLocalities)));
+  });
+
+  it.each([
+    ['AREA_IN_LOCALITY', 'Only a cluster Area can include a locality.'],
+    ['NOT_A_LOCALITY', "That isn't a locality any more. Reload."],
+    ['OTHER_CLUSTER', 'One of them is in another cluster.'],
+  ])('a refused locality (%s)', async (code, error) => {
+    vi.mocked(cn.addAreaLocalities).mockRejectedValue(new ClusterNotebookCodedError('m', code, 'u', {}));
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addLocalities: ['l2'] }));
     expect([400, 409]).toContain(res.status);
     expect((await res.json()).error).toBe(error);
   });

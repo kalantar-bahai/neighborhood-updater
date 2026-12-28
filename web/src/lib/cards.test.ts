@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { includedNucleiTitle, opensAtFirst } from './cards';
+import { includedNucleiTitle, includedTitle, opensAtFirst } from './cards';
 
 const src = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 
@@ -16,4 +16,6 @@ describe('the cards of a nucleus and of a place (#518)', () => {
     }
   });
   it('name the list of nuclei the same', () => { expect(includedNucleiTitle(3)).toBe('Included nuclei · 3'); });
+  // #626: an Area's card counts nuclei and localities together.
+  it('an Area\'s card: Included · n', () => { expect(includedTitle(4)).toBe('Included · 4'); });
 });

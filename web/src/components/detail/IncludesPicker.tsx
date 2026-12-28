@@ -1,45 +1,54 @@
 import { useEffect, useState } from 'react';
-import type { Included } from '@/lib/clusterNotebook';
-import { includeChanges, includeWhere, pickerRows } from '@/lib/areaIncludes';
+import type { Included, IncludedLocality, IncludeCandidates } from '@/lib/clusterNotebook';
+import { includeChanges, includeWhere, localityPickerRows, pickerRows } from '@/lib/areaIncludes';
 import { apiFetch, readJson, sendJson } from '@/lib/apiClient';
 import { Modal, useVisibleArea, btn } from '@kalantar-bahai/activity-ui';
 
-export type IncludesAnswer = { includes: { nuclei: Included[]; others: number } };
+export type IncludesAnswer = { includes: { nuclei: Included[]; others: number; localities: IncludedLocality[] } };
 
 // Change what an Area includes (#550): what it includes, ticked, and the nuclei this user may add (cluster-notebook
 // decides which), read when it opens. Save sends what was added, then what was removed. If that read fails, what it
-// includes can still be removed.
-export default function IncludesPicker({ area, included, onSaved, onClose }: {
-  area: string; included: Included[];
+// includes can still be removed. On a cluster Area (#626) a Localities group follows, the same way: its whole
+// localities ticked, the cluster's others this user may add unticked.
+export default function IncludesPicker({ area, included, includedLocalities, clusterArea, onSaved, onClose }: {
+  area: string; included: Included[]; includedLocalities: IncludedLocality[]; clusterArea: boolean;
   onSaved: (next: IncludesAnswer) => void; onClose: () => void;
 }) {
-  const [found, setFound] = useState<{ candidates: Included[] | null; error: string }>({ candidates: null, error: '' });
+  const [found, setFound] = useState<{ candidates: IncludeCandidates | null; error: string }>({ candidates: null, error: '' });
   useEffect(() => {
     let live = true;
     apiFetch(`/api/area-includes?nucleus=${encodeURIComponent(area)}&candidates=1`)
       .then(res => readJson(res, "Couldn't load the nuclei you may add."))
-      .then((d: { candidates: Included[] }) => { if (live) setFound({ candidates: d.candidates, error: '' }); })
-      .catch((e: unknown) => { if (live) setFound({ candidates: [], error: e instanceof Error ? e.message : "Couldn't load the nuclei you may add." }); });
+      .then((d: { candidates: IncludeCandidates }) => { if (live) setFound({ candidates: d.candidates, error: '' }); })
+      .catch((e: unknown) => { if (live) setFound({ candidates: { nuclei: [], localities: [] }, error: e instanceof Error ? e.message : "Couldn't load the nuclei you may add." }); });
     return () => { live = false; };
   }, [area]);
-  const candidates = found.candidates ?? [];
+  const candidates = found.candidates?.nuclei ?? [];
+  const localityCandidates = clusterArea ? found.candidates?.localities ?? [] : [];
   const loading = found.candidates === null;
   const visible = useVisibleArea();
   const before = included.map(i => i.id);
   const [ticked, setTicked] = useState(() => new Set(before));
+  const beforeLoc = includedLocalities.map(l => l.id);
+  const [tickedLoc, setTickedLoc] = useState(() => new Set(beforeLoc));
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const changes = includeChanges(before, ticked);
-  const dirty = changes.add.length + changes.remove.length > 0;
+  const loc = includeChanges(beforeLoc, tickedLoc);
+  const dirty = changes.add.length + changes.remove.length + loc.add.length + loc.remove.length > 0;
   const rows = pickerRows(included, candidates, query);
-  const toggle = (id: string) => setTicked(t => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const locRows = localityPickerRows(includedLocalities, localityCandidates, query);
+  const flip = (id: string) => (t: Set<string>) => { const n = new Set(t); if (n.has(id)) n.delete(id); else n.add(id); return n; };
+  const toggle = (id: string) => setTicked(flip(id));
+  const toggleLoc = (id: string) => setTickedLoc(flip(id));
+  const groups = locRows.length > 0;
 
   async function save() {
     setSaving(true);
     setError('');
     try {
-      onSaved(await readJson(await sendJson('/api/area-includes', 'POST', { nucleus: area, ...changes }), "Couldn't save."));
+      onSaved(await readJson(await sendJson('/api/area-includes', 'POST', { nucleus: area, ...changes, addLocalities: loc.add, removeLocalities: loc.remove }), "Couldn't save."));
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Couldn't save.");
       setSaving(false);
@@ -50,12 +59,13 @@ export default function IncludesPicker({ area, included, onSaved, onClose }: {
     <Modal portal area={visible} onBackdropClick={onClose} onEscape={onClose} dirty={dirty} role="dialog" aria-modal="true" aria-labelledby="includes-title"
       style={{ background: 'white', borderRadius: 10, width: '100%', maxWidth: 480, maxHeight: '100%', display: 'flex', flexDirection: 'column', padding: 12, gap: 8 }}>
       <div id="includes-title" style={{ fontWeight: 700, fontSize: 17 }}>{area} includes</div>
-      {included.length + candidates.length > 8 && (
-        <input type="search" aria-label="Search nuclei" placeholder="Search" value={query} onChange={e => setQuery(e.target.value)}
+      {included.length + candidates.length + includedLocalities.length + localityCandidates.length > 8 && (
+        <input type="search" aria-label={groups ? 'Search nuclei and localities' : 'Search nuclei'} placeholder="Search" value={query} onChange={e => setQuery(e.target.value)}
           style={{ minHeight: 44, padding: '6px 10px', border: '1px solid #e2e8f0', borderRadius: 6, fontSize: 16 }} />
       )}
       <div style={{ overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        {rows.length === 0 && !loading && !found.error && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>None to choose.</div>}
+        {rows.length + locRows.length === 0 && !loading && !found.error && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>None to choose.</div>}
+        {groups && rows.length > 0 && <div style={GROUP}>Nuclei</div>}
         {rows.map(r => {
           const where = includeWhere(r);
           return (
@@ -65,6 +75,13 @@ export default function IncludesPicker({ area, included, onSaved, onClose }: {
             </label>
           );
         })}
+        {groups && <div style={GROUP}>Localities</div>}
+        {locRows.map(r => (
+          <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, borderBottom: '1px solid #e2e8f0', cursor: 'pointer' }}>
+            <input type="checkbox" checked={tickedLoc.has(r.id)} disabled={saving} onChange={() => toggleLoc(r.id)} style={{ width: 20, height: 20 }} />
+            <span>{r.name}</span>
+          </label>
+        ))}
         {loading && <div style={{ fontSize: 13, color: '#718096', padding: 8 }}>Loading…</div>}
       </div>
       {found.error && <div role="alert" style={{ fontSize: 13, color: '#c53030' }}>{found.error}</div>}
@@ -77,3 +94,5 @@ export default function IncludesPicker({ area, included, onSaved, onClose }: {
     </Modal>
   );
 }
+
+const GROUP = { fontSize: 13, fontWeight: 600, color: '#4a5568', padding: '10px 0 4px' } as const;

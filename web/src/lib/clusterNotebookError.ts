@@ -237,6 +237,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   AREA_IN_AREA: { status: 409, message: "An Area can't include an Area, or a nucleus with an Area below it." },
   NOT_IN_AREA_PLACE: { status: 409, message: "What an Area includes must be in its locality. Remove it there first." },
   NOT_AN_AREA: { status: 409, message: "This nucleus isn't an Area any more. Reload." },
+  // Confirmed with cluster-notebook 2026-12-28 (their #742, PR #743, for #626): refusals of a locality an Area includes.
+  AREA_IN_LOCALITY: { status: 409, message: 'Only a cluster Area can include a locality.' },
+  NOT_A_LOCALITY: { status: 409, message: "That isn't a locality any more. Reload." },
   PARENT_IS_AREA: { status: 400, message: "An Area can't be a parent, and a nucleus with children can't become an Area." },
   HAS_INCLUDES: { status: 409, message: 'It includes nuclei. Remove them first.' },
   INCLUDED_IN_AREA: { status: 409, message: "It's in an Area at this locality. Remove it from that Area first." },
