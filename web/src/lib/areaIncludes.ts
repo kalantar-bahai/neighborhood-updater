@@ -1,4 +1,4 @@
-import type { Included } from './clusterNotebook';
+import type { Included, IncludedLocality, LocalityCandidate } from './clusterNotebook';
 import { localityValue } from '@kalantar-bahai/activity-ui';
 
 // Where an included nucleus really sits (#550, "A - N (in A)"): its parent, else its locality.
@@ -17,7 +17,22 @@ export function pickerRows(included: Included[], candidates: Included[], query: 
     .sort((x, y) => x.name.localeCompare(y.name));
 }
 
-// What Save sends, from the ids included before and the ids ticked now.
+// A locality an Area includes (#626), under its name: "3 nuclei · 41 not in a nucleus", from cluster-notebook's counts.
+export function localityLine(l: IncludedLocality): string {
+  return `${l.nucleusCount} ${l.nucleusCount === 1 ? 'nucleus' : 'nuclei'} · ${l.peopleNotInNucleus} not in a nucleus`;
+}
+
+export type LocalityPickerRow = LocalityCandidate & { ticked: boolean };
+
+// The picker's Localities group (#626), as pickerRows: included ticked, the ones this user may add unticked, by name.
+export function localityPickerRows(included: IncludedLocality[], candidates: LocalityCandidate[], query: string): LocalityPickerRow[] {
+  const q = query.trim().toLowerCase();
+  return [...included.map(l => ({ id: l.id, name: l.name, ticked: true })), ...candidates.map(l => ({ id: l.id, name: l.name, ticked: false }))]
+    .filter(r => !q || r.name.toLowerCase().includes(q))
+    .sort((x, y) => x.name.localeCompare(y.name));
+}
+
+// What Save sends, from the ids included before and the ids ticked now (nuclei and localities alike).
 export function includeChanges(before: string[], ticked: Set<string>): { add: string[]; remove: string[] } {
   return { add: [...ticked].filter(id => !before.includes(id)), remove: before.filter(id => !ticked.has(id)) };
 }

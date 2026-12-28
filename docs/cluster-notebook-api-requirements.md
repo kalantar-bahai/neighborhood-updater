@@ -1602,6 +1602,19 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - Parent changes: PARENT_IS_AREA; updateNucleus also HAS_INCLUDES, AREA_IN_AREA, NOT_IN_AREA_PLACE, INCLUDED_IN_AREA. The app no longer offers an Area as a parent.
 - Adding on an Area's page: a person in a chosen included Neighborhood (moveTo), else at a locality Area's locality, or at the cluster for a cluster Area. An activity in a chosen included nucleus (nucleusId), else the Area's nucleusId (a locality Area: at its locality); a cluster Area needs one of its nuclei or a locality (AREA_NEEDS_PLACE). linkActivity to an Area: AREA_HOLDS_NO_ACTIVITIES.
 
+## A cluster Area includes whole localities, confirmed with cluster-notebook 2026-12-28 (their #742, PR #743, live at cc3ec78; issue #626)
+
+- `addAreaLocalities(areaId, localityIds)` and `removeAreaLocalities(areaId, localityIds)`: all or none, return the
+  Nucleus. Refusals: NOT_FOUND, NOT_AN_AREA, FORBIDDEN, AREA_IN_LOCALITY, NOT_A_LOCALITY, OTHER_CLUSTER.
+- On an Area: `includedLocalities { id name nucleusCount peopleNotInNucleus }` and `localityCandidates { id name }`
+  (empty for anyone who may not link localities).
+- People in an Area's `group` carry `includedBy: [AreaLink { kind: NUCLEUS|LOCALITY, id, name }]` (null on other lists).
+- With localities, `group` lists every Neighborhood in them and, for callers whose roles reach the locality, its people
+  and activities in no nucleus (their `nucleus { id name }` is the locality's), after the nuclei. `namedCounts`,
+  `activityTotals` (a row per locality at the end of `byNucleus`) and the report figures cover the whole localities.
+- The app adds a Localities group to the Area's Change picker, on a cluster Area only, and lists each included
+  locality in the card with "n nuclei · n not in a nucleus". It counts nothing itself.
+
 ## Reading every locality of a cluster, confirmed with cluster-notebook 2026-12-23 (their #596, PR #601; issue #554)
 
 - `requestSrpClusterRead(cluster: String!, what: SrpReadWhat!, fullRosters: Boolean!): SrpReadGroup!`, Administrators only. cluster-notebook picks the localities: it files one request per locality and skips the rest, with why. EVERYTHING is a full read (`fullRosters: true`), as for one locality. Refusals: `FORBIDDEN`, `CLUSTER_NOT_SERVED`, `NOTHING_TO_READ` (every locality skipped).

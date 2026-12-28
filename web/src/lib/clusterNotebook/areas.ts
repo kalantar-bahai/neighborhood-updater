@@ -11,24 +11,35 @@ import { request } from './request';
 //   extensions.nucleusId naming the nucleus refused.
 // The candidates are read on their own (getIncludeCandidates), only when the picker opens: their search is the bigger
 // one, and its failing must not hide what the Area includes (owner's report after #555).
+// Confirmed with cluster-notebook 2026-12-28 (their #742, PR #743, live at cc3ec78; na #626): a cluster Area may also
+// include whole localities of its cluster, kept live. includedLocalities { id name nucleusCount peopleNotInNucleus };
+// localityCandidates { id name } (empty for anyone who may not link localities). add/removeAreaLocalities are all or
+// none; refusals NOT_FOUND, NOT_AN_AREA, FORBIDDEN, AREA_IN_LOCALITY, NOT_A_LOCALITY, OTHER_CLUSTER. The Area's people,
+// lists and counts then cover the whole localities on cluster-notebook's side.
 export interface Included { id: string; name: string; parentName: string | null; locality: string | null }
-export interface AreaIncludes { id: string; includes: { nuclei: Included[]; others: number } }
+export interface IncludedLocality { id: string; name: string; nucleusCount: number; peopleNotInNucleus: number }
+export interface LocalityCandidate { id: string; name: string }
+export interface IncludeCandidates { nuclei: Included[]; localities: LocalityCandidate[] }
+export interface AreaIncludes { id: string; includes: { nuclei: Included[]; others: number; localities: IncludedLocality[] } }
 
 const INCLUDED = 'id name parentName locality';
 
 export async function getAreaIncludes(name: string): Promise<AreaIncludes | null> {
   const query = `query AreaIncludes($name: String!) {
-    nucleus(name: $name) { id includes { nuclei { ${INCLUDED} } others } }
+    nucleus(name: $name) { id includes { nuclei { ${INCLUDED} } others } includedLocalities { id name nucleusCount peopleNotInNucleus } }
   }`;
-  const n = (await request<{ nucleus: AreaIncludes | null }>(query, { name })).nucleus;
-  return n ? { id: n.id, includes: n.includes } : null;
+  type Raw = { id: string; includes: { nuclei: Included[]; others: number }; includedLocalities: IncludedLocality[] | null };
+  const n = (await request<{ nucleus: Raw | null }>(query, { name })).nucleus;
+  return n ? { id: n.id, includes: { ...n.includes, localities: n.includedLocalities ?? [] } } : null;
 }
 
-export async function getIncludeCandidates(name: string): Promise<Included[] | null> {
+export async function getIncludeCandidates(name: string): Promise<IncludeCandidates | null> {
   const query = `query AreaIncludeCandidates($name: String!) {
-    nucleus(name: $name) { includeCandidates { ${INCLUDED} } }
+    nucleus(name: $name) { includeCandidates { ${INCLUDED} } localityCandidates { id name } }
   }`;
-  return (await request<{ nucleus: { includeCandidates: Included[] } | null }>(query, { name })).nucleus?.includeCandidates ?? null;
+  type Raw = { includeCandidates: Included[]; localityCandidates: LocalityCandidate[] | null };
+  const n = (await request<{ nucleus: Raw | null }>(query, { name })).nucleus;
+  return n ? { nuclei: n.includeCandidates, localities: n.localityCandidates ?? [] } : null;
 }
 
 async function change(field: 'addAreaIncludes' | 'removeAreaIncludes', areaId: string, nucleusIds: string[]): Promise<void> {
@@ -40,3 +51,13 @@ async function change(field: 'addAreaIncludes' | 'removeAreaIncludes', areaId: s
 
 export const addAreaIncludes = (areaId: string, nucleusIds: string[]) => change('addAreaIncludes', areaId, nucleusIds);
 export const removeAreaIncludes = (areaId: string, nucleusIds: string[]) => change('removeAreaIncludes', areaId, nucleusIds);
+
+async function changeLocalities(field: 'addAreaLocalities' | 'removeAreaLocalities', areaId: string, localityIds: string[]): Promise<void> {
+  const query = `mutation ${field[0].toUpperCase()}${field.slice(1)}($areaId: String!, $localityIds: [String!]!) {
+    ${field}(areaId: $areaId, localityIds: $localityIds) { id }
+  }`;
+  await request(query, { areaId, localityIds });
+}
+
+export const addAreaLocalities = (areaId: string, localityIds: string[]) => changeLocalities('addAreaLocalities', areaId, localityIds);
+export const removeAreaLocalities = (areaId: string, localityIds: string[]) => changeLocalities('removeAreaLocalities', areaId, localityIds);

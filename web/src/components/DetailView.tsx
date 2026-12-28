@@ -636,7 +636,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
             (owner, 2026-11-27). Shown when there are children or the user can add one; the title carries the
             count, so "· 0" says there are none yet. */}
         {isArea ? (
-          <IncludesCard area={row.nucleus} canEdit={canWrite} data={areaIncludes.data} error={areaIncludes.error} rows={rows}
+          <IncludesCard area={row.nucleus} clusterArea={!row.locality} canEdit={canWrite} data={areaIncludes.data} error={areaIncludes.error} rows={rows}
             open={childrenOpen} setOpen={setChildrenOpen} onOpenNucleus={onOpenNucleus}
             onSaved={next => { areaIncludes.set(next); handlePeopleChanged(); }} onRetry={areaIncludes.retry} />
         ) : (childNodes.length > 0 || canAddChild) && (

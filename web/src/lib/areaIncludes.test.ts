@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { areaAddPlaces, includeChanges, includeWhere, pickerRows } from './areaIncludes';
+import { areaAddPlaces, includeChanges, includeWhere, localityLine, localityPickerRows, pickerRows } from './areaIncludes';
 
 // Made-up nuclei: pieces of one lived neighbourhood (N) in three block-group nuclei.
 const a = { id: 'n1', name: 'Alder - N', parentName: 'Alder', locality: 'Elmtown' };
@@ -37,3 +37,23 @@ describe('areaAddPlaces', () => {
     expect(areaAddPlaces([a], n => types[n], null)).toEqual({ only: ['Alder - N'], atLocalities: undefined, start: null, optional: true });
   });
 });
+
+// #626 (cluster-notebook #742): a cluster Area includes whole localities.
+describe('Area localities (#626)', () => {
+  const la = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41 };
+  test('a locality row: its nuclei and the people in none', () => {
+    expect(localityLine(la)).toBe('3 nuclei · 41 not in a nucleus');
+    expect(localityLine({ ...la, nucleusCount: 1, peopleNotInNucleus: 1 })).toBe('1 nucleus · 1 not in a nucleus');
+    expect(localityLine({ ...la, nucleusCount: 0, peopleNotInNucleus: 0 })).toBe('0 nuclei · 0 not in a nucleus');
+  });
+  test('the picker: included ticked, candidates unticked, by name, a query keeps matches', () => {
+    const lb = { id: 'l2', name: 'Locality B' }, lc = { id: 'l3', name: 'Another C' };
+    expect(localityPickerRows([la], [lb, lc], '')).toEqual([
+      { id: 'l3', name: 'Another C', ticked: false },
+      { id: 'l1', name: 'Locality A', ticked: true },
+      { id: 'l2', name: 'Locality B', ticked: false },
+    ]);
+    expect(localityPickerRows([la], [lb, lc], 'b').map(r => r.id)).toEqual(['l2']);
+  });
+});
+
