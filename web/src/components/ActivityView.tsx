@@ -40,7 +40,7 @@ function CompletedItem({ item, code, onCorrect }: { item: ActivityStudyItem; cod
     <div style={{ padding: '8px 0', borderBottom: '1px solid #edf2f7' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span style={{ fontSize: 14, fontWeight: 600, color: '#2d3748' }}>{itemLabel(item) || 'Study item'}</span>
-        {onCorrect && <button type="button" onClick={onCorrect} style={{ ...BTN, minHeight: 36 }}>Correct</button>}
+        {onCorrect && <button type="button" onClick={onCorrect} style={{ ...BTN, minHeight: 44 }}>Correct</button>}
       </div>
       <div style={MUTED}>{[dates, `${item.completedCount} completed`].filter(Boolean).join(' · ')}</div>
       <div style={LABEL}>{facilitatorWords(code).Many} then</div>
@@ -63,8 +63,8 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   );
 }
 
-// One children's class, junior youth group or study circle: who teaches and takes part now, what it studies, and (not
-// for study circles, which keep no history) what it completed before (#257). With edit access, the guided changes
+// One children's class, junior youth group or study circle: who teaches and takes part now, what it studies, and what
+// it completed before (#257; a study circle's finished books too, #640, owner Q31). With edit access, the guided changes
 // (#259): add and remove people now; each change shows until SRP confirms it.
 export default function ActivityView({ owner, code, activityId, canWrite, onBack }: Props) {
   const kind = activityTypeFromParam(code);
@@ -232,7 +232,6 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
   const studying = studyingText(activity);
   const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
   const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
-  const history = activity.activityType === 'sc' ? [] : activity.completedStudyItems;
   return (
     <>
         <div className="card"><div className="card-body">
@@ -250,9 +249,9 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
 
         {actions}
 
-        {history.length > 0 && (
-          <CollapsibleCard title={`Completed (${history.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
-            {history.map((item, i) => <CompletedItem key={i} item={item} code={activity.activityType} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
+        {activity.completedStudyItems.length > 0 && (
+          <CollapsibleCard title={`Completed (${activity.completedStudyItems.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
+            {activity.completedStudyItems.map((item, i) => <CompletedItem key={i} item={item} code={activity.activityType} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
           </CollapsibleCard>
         )}
 

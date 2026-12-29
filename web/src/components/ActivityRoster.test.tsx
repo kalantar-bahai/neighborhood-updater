@@ -67,3 +67,21 @@ describe('a waiting add has a "−" until it is sent (#635)', () => {
     expect(html(waiting(code, 'SENDING'))).not.toMatch(/aria-label="Remove Zed Newcomer/);
   });
 });
+
+// #640 (owner, tutor desk Q31): a study circle shows its finished books, with Correct when cluster-notebook gives it.
+describe('a study circle shows its finished books (#640)', () => {
+  const book = { name: 'Book 1', shortName: 'B1', title: 'Reflections on the Life of the Spirit', startDate: '2025-09-07', endDate: '2025-12-01',
+    completed: true, completedCount: 1, facilitators: roster([person('Ada')]), participants: roster([person('Cara', { completed: true })]) };
+  const circle: Activity = { ...activity([]), activityType: 'sc', completed: true, completedStudyItems: [book] };
+  const html = (onCorrect?: (i: number) => void) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={circle} onCorrect={onCorrect} /></ActivityUiRoot>);
+  test('the Completed card', () => {
+    expect(html()).toContain('Completed (1)');
+    expect(html()).not.toContain('>Correct</button>');
+  });
+  test('Correct is 44px to tap', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/onClick=\{onCorrect\} style=\{\{ \.\.\.BTN, minHeight: 44 \}\}>Correct</);
+    expect(src).not.toMatch(/activityType === 'sc' \? \[\]/);
+  });
+});
