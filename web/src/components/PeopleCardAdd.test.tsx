@@ -12,7 +12,7 @@ describe('People card + Add', () => {
   test('the form says whether it made the person, and where they live', () => {
     const d = { individual: { id: 'n1', firstName: 'Nia', familyName: 'Newperson', middleNames: null, nickname: null, inSrp: false }, homeNucleus: { name: 'Cedar Walk' } } as unknown as PersonDetails;
     expect(picked.made(d)).toMatchObject({ id: 'n1', nucleus: 'Cedar Walk', made: true });
-    expect(picked.existing({ id: 'm1', name: 'Fern', where: 'Chapel Hill', inSrp: true, nucleus: null })).toMatchObject({ nucleus: null, made: false });
+    expect(picked.existing({ id: 'm1', name: 'Fern', where: 'Locality B', inSrp: true, nucleus: null })).toMatchObject({ nucleus: null, made: false });
     expect(src('./ActivityUi.tsx')).toContain('homeNucleus: p.nucleus, inSrp: p.inSrp, made: p.made })');
   });
   test('6. someone already listed here opens their row; anyone else goes by afterAddPick, never a hard-coded false', () => {

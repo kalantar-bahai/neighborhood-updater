@@ -17,11 +17,11 @@ describe('getMyPermissions', () => {
     const permissions = { canRead: true, canWrite: true, canChangeIdentity: true, canDelete: false, canAssignRoles: true, assignableRoles: ['ATC-Collaborator'], createableEntityTypes: ['individual', 'nucleus', 'setting'] };
     mockFetch.mockResolvedValue(jsonResponse({ data: { myPermissions: permissions } }));
 
-    const result = await getMyPermissions('NC-215 Triangle');
+    const result = await getMyPermissions('XX-001 Cluster A');
 
     expect(result).toEqual(permissions);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ entityName: 'NC-215 Triangle' });
+    expect(body.variables).toEqual({ entityName: 'XX-001 Cluster A' });
     expect(body.query).toContain('myPermissions');
   });
 
@@ -42,7 +42,7 @@ describe('getAssignableRoleDetails', () => {
     ];
     mockFetch.mockResolvedValue(jsonResponse({ data: { assignableRoleDetails: roles } }));
 
-    const result = await getAssignableRoleDetails('NC-215 Triangle');
+    const result = await getAssignableRoleDetails('XX-001 Cluster A');
 
     expect(result).toEqual(roles);
   });

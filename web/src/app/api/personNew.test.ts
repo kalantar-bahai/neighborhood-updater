@@ -83,8 +83,8 @@ describe('person-new', () => {
 // allowed when the nucleus has no place of its own); createPerson's moveTo takes its Location.id.
 describe('person-new localities', () => {
   it("GET ?localities: the cluster's", async () => {
-    vi.mocked(cn.getLocationOptions).mockResolvedValue([{ id: 'l1', name: 'Chapel Hill', extra: 1 }] as never);
-    expect(await (await GET(get('person-new', '?localities=1&cluster=Test%20Cluster'))).json()).toEqual({ localities: [{ id: 'l1', name: 'Chapel Hill' }] });
+    vi.mocked(cn.getLocationOptions).mockResolvedValue([{ id: 'l1', name: 'Locality B', extra: 1 }] as never);
+    expect(await (await GET(get('person-new', '?localities=1&cluster=Test%20Cluster'))).json()).toEqual({ localities: [{ id: 'l1', name: 'Locality B' }] });
     expect(cn.getLocationOptions).toHaveBeenCalledWith('Test Cluster');
   });
   it('POST with a locality: its id is the moveTo', async () => {

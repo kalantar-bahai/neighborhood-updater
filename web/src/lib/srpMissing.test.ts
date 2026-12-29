@@ -3,7 +3,7 @@ import { missingConfirm, missingRow } from './srpMissing';
 
 const now = new Date('2026-12-06T20:00:00Z');
 const person = (over: object = {}) => ({
-  individualId: 'i1', name: 'Ada Example', cluster: 'North', locality: 'Carrboro', place: 'Example Court', nucleus: 'Eastfield',
+  individualId: 'i1', name: 'Ada Example', cluster: 'North', locality: 'Locality A', place: 'Example Court', nucleus: 'Eastfield',
   reason: 'NOT_FOUND_IN_CLUSTER', missingSince: '2026-12-04T18:00:00Z', lastSeenAt: '2026-12-03T18:00:00Z', readId: 'r1',
   householdSize: null, householdContact: false, roles: [], rosterEntries: 0, hasLogin: false, refusal: null, ...over,
 });
@@ -12,14 +12,14 @@ describe('missingRow (#319)', () => {
   test('where they were, when SRP last had them, and nothing linked', () => {
     expect(missingRow(person(), now)).toEqual({
       id: 'i1', name: 'Ada Example', place: 'Example Court · Eastfield',
-      seen: 'Last in SRP 3 days ago · first missing from a Carrboro read 2 days ago',
+      seen: 'Last in SRP 3 days ago · first missing from a Locality A read 2 days ago',
       links: ['Nothing here links to them.'], refusal: null,
     });
   });
 
   test('no nucleus, and never seen before the read that missed them', () => {
     expect(missingRow(person({ nucleus: null, lastSeenAt: null }), now))
-      .toEqual(expect.objectContaining({ place: 'Example Court', seen: 'First missing from a Carrboro read 2 days ago' }));
+      .toEqual(expect.objectContaining({ place: 'Example Court', seen: 'First missing from a Locality A read 2 days ago' }));
   });
 
   test('what links to them: household, roles, activity lists, login', () => {

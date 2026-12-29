@@ -66,8 +66,8 @@ describe('accessLine: the short account line and the login email', () => {
 });
 
 test('accessPerson: the person for the invite form', () => {
-  const p = accessPerson({ individual: person('p'), placePath: ['Carrboro'], roles: [] }, { account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null });
-  expect(p).toMatchObject({ individual: { id: 'p' }, placePath: ['Carrboro'], hasAccess: false, pendingInvitation: null, accessRemovedAt: '2026-12-05T00:00:00Z' });
+  const p = accessPerson({ individual: person('p'), placePath: ['Locality A'], roles: [] }, { account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null });
+  expect(p).toMatchObject({ individual: { id: 'p' }, placePath: ['Locality A'], hasAccess: false, pendingInvitation: null, accessRemovedAt: '2026-12-05T00:00:00Z' });
 });
 
 describe('accessView: nothing until both accounts and invitations have loaded', () => {
@@ -95,10 +95,10 @@ describe('accessLine: who invited them', () => {
 
 describe('accessOffer: the role an invitation offers, not held yet', () => {
   const at = (role: string, id: string, name: string): RoleHolding => ({ id: `r-${id}`, role, entity: { id, name, type: 'nucleus' }, start: null } as RoleHolding);
-  const offering = (i: Partial<Invitation> = {}) => ({ account: null, invitation: invitation('i', 'p', { role: 'accompanier', entity: { id: 'N1', name: 'Parkside', type: 'nucleus' }, ...i }) });
+  const offering = (i: Partial<Invitation> = {}) => ({ account: null, invitation: invitation('i', 'p', { role: 'accompanier', entity: { id: 'N1', name: 'Nucleus B', type: 'nucleus' }, ...i }) });
   test('the role in the app\'s words, and the place', () => {
-    expect(accessOffer(offering(), [])).toBe('offered: Accompanying · Parkside');
-    expect(accessOffer(offering({ status: 'EXPIRED' }), [])).toBe('offered: Accompanying · Parkside');
+    expect(accessOffer(offering(), [])).toBe('offered: Accompanying · Nucleus B');
+    expect(accessOffer(offering({ status: 'EXPIRED' }), [])).toBe('offered: Accompanying · Nucleus B');
   });
   test('a role with no place (Administrator)', () => {
     expect(accessOffer(offering({ role: 'Administrator', entity: null }), [])).toBe('offered: Administrator');
@@ -107,7 +107,7 @@ describe('accessOffer: the role an invitation offers, not held yet', () => {
     expect(accessOffer(offering({ role: null, entity: null }), [])).toBeNull();
     expect(accessOffer({ account: null, invitation: null }, [])).toBeNull();
     expect(accessOffer(undefined, [])).toBeNull();
-    expect(accessOffer(offering(), [at('accompanier', 'N1', 'Parkside')])).toBeNull();
-    expect(accessOffer(offering(), [at('accompanier', 'N2', 'Elm Row'), at('contact', 'N1', 'Parkside')])).toBe('offered: Accompanying · Parkside');
+    expect(accessOffer(offering(), [at('accompanier', 'N1', 'Nucleus B')])).toBeNull();
+    expect(accessOffer(offering(), [at('accompanier', 'N2', 'Elm Row'), at('contact', 'N1', 'Nucleus B')])).toBe('offered: Accompanying · Nucleus B');
   });
 });

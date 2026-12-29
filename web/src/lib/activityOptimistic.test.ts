@@ -16,8 +16,8 @@ const item = (name: string, participants: Roster, over: Partial<ActivityStudyIte
 });
 const kids = roster([['c', 'Cara Example'], ['f', 'Fern Example'], [null, 'Ivy Example']], 1);
 const act: Activity = {
-  id: 'a1', activityType: 'cc', title: 'Grade 2, Chapel Hill', startDate: '2025-09-07', endDate: null, completed: false,
-  nucleusId: 'n', placeName: 'Maple Court', localityName: 'Chapel Hill', rostersReadAt: null, linkedHere: false, commentTags: [], comments: null,
+  id: 'a1', activityType: 'cc', title: 'Grade 2, Locality B', startDate: '2025-09-07', endDate: null, completed: false,
+  nucleusId: 'n', placeName: 'Maple Court', localityName: 'Locality B', rostersReadAt: null, linkedHere: false, commentTags: [], comments: null,
   srpParticipants: 4, facilitators: roster([['t1', 'Ada Example']]), participants: kids,
   currentStudyItem: item('Grade 2', kids), completedStudyItems: [], pendingChanges: [], changeKinds: [], canAddPeopleNotInSrp: false,
 };

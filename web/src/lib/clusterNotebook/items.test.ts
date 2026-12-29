@@ -23,16 +23,16 @@ const sent = () => {
 describe('item definitions (stage 2a, cluster-notebook #177)', () => {
   test('lists a cluster\'s definitions', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { itemDefinitions: [def] } }));
-    expect(await itemDefinitions('NC-215 Triangle', true)).toEqual([def]);
+    expect(await itemDefinitions('XX-001 Cluster A', true)).toEqual([def]);
     const { variables, query } = sent();
-    expect(variables).toEqual({ clusterName: 'NC-215 Triangle', includeRetired: true });
+    expect(variables).toEqual({ clusterName: 'XX-001 Cluster A', includeRetired: true });
     expect(query).toContain(`itemDefinitions(clusterName: $clusterName, includeRetired: $includeRetired) { ${SELECTION} }`);
   });
   test('creates one in a cluster', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { createItemDefinition: def } }));
-    expect(await createItemDefinition('NC-215 Triangle', input)).toEqual(def);
+    expect(await createItemDefinition('XX-001 Cluster A', input)).toEqual(def);
     const { variables, query } = sent();
-    expect(variables).toEqual({ clusterName: 'NC-215 Triangle', input });
+    expect(variables).toEqual({ clusterName: 'XX-001 Cluster A', input });
     expect(query).toContain(`createItemDefinition(clusterName: $clusterName, input: $input) { ${SELECTION} }`);
   });
   test('updates one with the whole definition', async () => {

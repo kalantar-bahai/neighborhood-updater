@@ -187,7 +187,7 @@ describe('getRowData', () => {
   test('maps nucleusFields onto the row', async () => {
     mockGetActivitySummaries.mockResolvedValue(null);
     mockGetNucleusFields.mockResolvedValue({
-      stage: 'Advanced/5', locality: 'Durham', populationMakeup: 'Students',
+      stage: 'Advanced/5', locality: 'Elmwood', populationMakeup: 'Students',
       population: 500, households: 120, connectedPopulation: 80, connectedHouseholds: 30,
       inConversation: null, inCommunityActivities: null, protagonists: null, devotionalHosts: null,
       inEducationalActivities: null, educationalFacilitators: null, helpingOthers: null, accompanying: null,
@@ -196,7 +196,7 @@ describe('getRowData', () => {
       nucleusType: 'Neighborhood',
       parentName: null,
       cluster: {
-        name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
+        name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
         auxiliaryBoardMembers: 'Pat Doe (Propagation), Sam Roe (Protection)',
       },
       lastUpdated: null,
@@ -207,7 +207,7 @@ describe('getRowData', () => {
 
     expect(mockGetNucleusFields).toHaveBeenCalledWith('Alpha');
     expect(result?.row.stage).toBe('Advanced/5');
-    expect(result?.row.locality).toBe('Durham');
+    expect(result?.row.locality).toBe('Elmwood');
     expect(result?.row.makeup).toBe('Students');
     expect(result?.row.totalPop).toBe('500');
     expect(result?.row.populationSource).toBeNull();
@@ -219,10 +219,10 @@ describe('getRowData', () => {
     expect(result?.row.gatherings).toBe('No');
     expect(result?.row.notesGatherings).toBe('');
     expect(result?.row.narrative).toBe('A growing community of practice.');
-    expect(result?.row.cluster).toBe('NC-215 Triangle');
+    expect(result?.row.cluster).toBe('XX-001 Cluster A');
     expect(result?.row.grouping).toBe('NC Eastern');
     expect(result?.row.pg).toBe('M3');
-    expect(result?.row.clusterCode).toBe('NC-215');
+    expect(result?.row.clusterCode).toBe('XX-001');
     expect(result?.row.nucleusType).toBe('Neighborhood');
     expect(result?.row.auxBoard).toBe('Pat Doe (Propagation), Sam Roe (Protection)');
   });
@@ -238,14 +238,14 @@ describe('getRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
 
     const result = await getRowData('Alpha');
 
-    expect(result?.row.clusterCode).toBe('NC-215');
+    expect(result?.row.clusterCode).toBe('XX-001');
   });
 
   test('derives an empty clusterCode when the cluster name is empty', async () => {
@@ -287,7 +287,7 @@ describe('getRowData', () => {
         narrative: null,
         nucleusType: 'Neighborhood',
         parentName: null,
-        cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone, auxiliaryBoardMembers: null },
+        cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone, auxiliaryBoardMembers: null },
         lastUpdated: null,
         location: null,
       });
@@ -307,7 +307,7 @@ describe('getRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -470,16 +470,16 @@ describe('getRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: { name: 'Main St Setting', type: 'SETTING' },
     });
-    const options = [{ id: 'L1', name: 'Carrboro', settings: [{ name: 'Main St Setting', srpLinked: true, nuclei: ['Alpha'] }] }];
+    const options = [{ id: 'L1', name: 'Locality A', settings: [{ name: 'Main St Setting', srpLinked: true, nuclei: ['Alpha'] }] }];
     mockGetLocationOptions.mockResolvedValue(options);
 
     const result = await getRowData('Alpha');
 
-    expect(mockGetLocationOptions).toHaveBeenCalledWith('NC-215 Triangle');
+    expect(mockGetLocationOptions).toHaveBeenCalledWith('XX-001 Cluster A');
     expect(result?.row.locationName).toBe('Main St Setting');
     expect(result?.row.locationType).toBe('SETTING');
     expect(result?.locationOptions).toEqual(options);
@@ -496,7 +496,7 @@ describe('getRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -515,9 +515,9 @@ describe('getRowData', () => {
       inEducationalActivities: null, educationalFacilitators: null, helpingOthers: null, accompanying: null,
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null, parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null, location: null,
-      isHome: true, inSrp: false, memberCount: 3, srpPlace: { id: 'P1', name: 'Carrboro' },
+      isHome: true, inSrp: false, memberCount: 3, srpPlace: { id: 'P1', name: 'Locality A' },
       namedCounts: NAMED,
     });
 
@@ -535,7 +535,7 @@ describe('saveRowData', () => {
   beforeEach(() => vi.clearAllMocks());
 
   const baseFormData = {
-    locality: 'Durham',
+    locality: 'Elmwood',
     activities: {
       ccs:  { act: '1', part: '2', fof: '3' },
       jygs: { act: '', part: '', fof: '' },
@@ -636,7 +636,7 @@ describe('saveRowData', () => {
   test('writes stage/locality/makeup via cluster-notebook', async () => {
     mockUpdateActivitySummary.mockResolvedValue(null);
     mockUpdateNucleus.mockResolvedValue({
-      stage: 'Advanced/5', locality: 'Durham', populationMakeup: 'Students',
+      stage: 'Advanced/5', locality: 'Elmwood', populationMakeup: 'Students',
       population: null, households: null, connectedPopulation: null, connectedHouseholds: null,
       inConversation: null, inCommunityActivities: null, protagonists: null, devotionalHosts: null,
       inEducationalActivities: null, educationalFacilitators: null, helpingOthers: null, accompanying: null,
@@ -644,12 +644,12 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
 
-    const formData = { ...baseFormData, stage: 'Advanced/5', locality: 'Durham', makeup: 'Students' };
+    const formData = { ...baseFormData, stage: 'Advanced/5', locality: 'Elmwood', makeup: 'Students' };
     await saveRowData('Alpha', formData);
 
     // locality is intentionally absent here even though formData has it: cluster-notebook
@@ -670,7 +670,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -694,7 +694,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -725,7 +725,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -747,7 +747,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -776,7 +776,7 @@ describe('saveRowData', () => {
       narrative: 'A growing community of practice.',
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -799,8 +799,8 @@ describe('saveRowData', () => {
       // cluster-notebook has no rename mutation, so this must never reach the patch either,
       // or the app would show a name the picker/cluster-notebook doesn't recognize.
       identity: {
-        nucleus: 'Renamed', parentNucleus: 'Chapelboro', grouping: 'NC Eastern',
-        cluster: 'NC-215 Triangle', pg: 'M3', clusterCode: 'NC-215', nucleusType: 'Neighborhood',
+        nucleus: 'Renamed', parentNucleus: 'Nucleus A', grouping: 'NC Eastern',
+        cluster: 'XX-001 Cluster A', pg: 'M3', clusterCode: 'XX-001', nucleusType: 'Neighborhood',
       },
     };
     await saveRowData('Alpha', formData);
@@ -812,7 +812,7 @@ describe('saveRowData', () => {
     expect(patch).not.toHaveProperty('pg');
     expect(patch).not.toHaveProperty('clusterCode');
     // nucleusType/parentNucleusName ARE valid patch fields -- confirmed separately below.
-    expect(patch).toEqual({ nucleusType: 'Neighborhood', parentNucleusName: 'Chapelboro' });
+    expect(patch).toEqual({ nucleusType: 'Neighborhood', parentNucleusName: 'Nucleus A' });
   });
 
   test('writes nucleusType via cluster-notebook', async () => {
@@ -825,7 +825,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: 'Network',
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -851,7 +851,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -876,16 +876,16 @@ describe('saveRowData', () => {
       inEducationalActivities: null, educationalFacilitators: null, helpingOthers: null, accompanying: null,
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
-      parentName: 'Chapelboro',
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      parentName: 'Nucleus A',
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
 
-    const formData = { ...baseFormData, identity: { nucleus: 'Alpha', parentNucleus: 'Chapelboro' } };
+    const formData = { ...baseFormData, identity: { nucleus: 'Alpha', parentNucleus: 'Nucleus A' } };
     await saveRowData('Alpha', formData);
 
-    expect(mockUpdateNucleus).toHaveBeenCalledWith('Alpha', { parentNucleusName: 'Chapelboro' });
+    expect(mockUpdateNucleus).toHaveBeenCalledWith('Alpha', { parentNucleusName: 'Nucleus A' });
   });
 
   test('clears parentNucleusName (sends explicit null) when identity.parentNucleus is emptied', async () => {
@@ -898,7 +898,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -919,7 +919,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: { name: 'Main St Setting', type: 'SETTING' },
     });
@@ -940,7 +940,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -962,7 +962,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -986,7 +986,7 @@ describe('saveRowData', () => {
       narrative: null,
       nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -1032,7 +1032,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -1056,7 +1056,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:36:04-04:00', by: 'Cee Esso' },
       location: null,
     });
@@ -1082,7 +1082,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:00:00-04:00', by: 'Michael Kalantar' },
       location: null,
     });
@@ -1109,7 +1109,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T09:00:00-04:00', by: 'Stale Response' },
       location: null,
     });
@@ -1121,7 +1121,7 @@ describe('saveRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:00:00-04:00', by: 'Michael Kalantar' },
       location: null,
     });
@@ -1138,7 +1138,7 @@ describe('createRowData', () => {
   beforeEach(() => vi.clearAllMocks());
 
   const baseCreateFormData = {
-    identity: { nucleus: 'Riverside', cluster: 'NC-215 Triangle' },
+    identity: { nucleus: 'Riverside', cluster: 'XX-001 Cluster A' },
     activities: {
       ccs:  { act: '', part: '', fof: '' },
       jygs: { act: '', part: '', fof: '' },
@@ -1156,14 +1156,14 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
 
     await createRowData(baseCreateFormData);
 
-    expect(mockCreateNucleus).toHaveBeenCalledWith('Riverside', 'NC-215 Triangle', undefined, undefined);
+    expect(mockCreateNucleus).toHaveBeenCalledWith('Riverside', 'XX-001 Cluster A', undefined, undefined);
   });
 
   test('with srpLocality passes it to createNucleus and sends no locationName', async () => {
@@ -1218,7 +1218,7 @@ describe('createRowData', () => {
   });
 
   test('throws when nucleus name is missing', async () => {
-    await expect(createRowData({ identity: { cluster: 'NC-215 Triangle' } }))
+    await expect(createRowData({ identity: { cluster: 'XX-001 Cluster A' } }))
       .rejects.toThrow('Nucleus name is required');
     expect(mockCreateNucleus).not.toHaveBeenCalled();
   });
@@ -1258,7 +1258,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -1284,17 +1284,17 @@ describe('createRowData', () => {
       inEducationalActivities: null, educationalFacilitators: null, helpingOthers: null, accompanying: null,
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
-      parentName: 'Chapelboro',
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      parentName: 'Nucleus A',
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
     mockUpdateNucleus.mockResolvedValue(null);
 
-    const formData = { ...baseCreateFormData, identity: { ...baseCreateFormData.identity, parentNucleus: 'Chapelboro' } };
+    const formData = { ...baseCreateFormData, identity: { ...baseCreateFormData.identity, parentNucleus: 'Nucleus A' } };
     await createRowData(formData);
 
-    expect(mockUpdateNucleus).toHaveBeenCalledWith('Riverside', { parentNucleusName: 'Chapelboro' });
+    expect(mockUpdateNucleus).toHaveBeenCalledWith('Riverside', { parentNucleusName: 'Nucleus A' });
   });
 
   test('returns a fresh lastUpdated read, not createNucleus\'s own (potentially stale) snapshot', async () => {
@@ -1310,7 +1310,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -1322,7 +1322,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:05:00-04:00', by: 'Michael Kalantar' },
       location: null,
     });
@@ -1345,7 +1345,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: null,
       location: null,
     });
@@ -1357,7 +1357,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:36:04-04:00', by: 'Cee Esso' },
       location: null,
     });
@@ -1380,7 +1380,7 @@ describe('createRowData', () => {
       hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
       narrative: null, nucleusType: null,
       parentName: null,
-      cluster: { name: 'NC-215 Triangle', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
+      cluster: { name: 'XX-001 Cluster A', groupOfClusters: null, growthMilestone: null, auxiliaryBoardMembers: null },
       lastUpdated: { at: '2026-10-04T10:40:00-04:00', by: 'Michael Kalantar' },
       location: null,
     });

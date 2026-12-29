@@ -140,7 +140,7 @@ export async function getIndividualRoles(individualId: string): Promise<RoleHold
 export interface AdminPlace { id: string; name: string; type: 'cluster' | 'locality' | 'setting' | 'nucleus'; parentId: string | null; parentName: string | null; inSrp: boolean | null }
 
 // Confirmed with cluster-notebook 2026-11-24: the cluster and every locality, setting and live nucleus under it,
-// parents first. Names such as "Chapel Hill" repeat, so places are chosen by id.
+// parents first. Names such as "Locality B" repeat, so places are chosen by id.
 export async function getAdminPlaces(clusterName: string): Promise<AdminPlace[]> {
   const query = `
     query GetAdminPlaces($clusterName: String!) {
