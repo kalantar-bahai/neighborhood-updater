@@ -106,9 +106,9 @@ describe('Roles', () => {
   });
 
   test('the role offered reads as not held: grey italics, after any roles', () => {
-    const h = renderToStaticMarkup(<OfferLine text="offered: Accompanying · Parkside" />);
+    const h = renderToStaticMarkup(<OfferLine text="offered: Accompanying · Nucleus B" />);
     expect(h).toContain('font-style:italic');
-    expect(h).toContain('offered: Accompanying · Parkside');
+    expect(h).toContain('offered: Accompanying · Nucleus B');
     const t = src('./RolesCard.tsx');
     expect(t.indexOf('{ctx.roles ||')).toBeLessThan(t.indexOf('{offer && <OfferLine'));
     expect(t).toContain("{ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}");

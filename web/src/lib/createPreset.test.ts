@@ -10,15 +10,15 @@ const loc = (id: string, name: string): LocalityOption => ({ id, name, settings:
 describe('childPreset', () => {
   // #550: nothing may be a child of an Area, so no "+ Add" under one (cluster-notebook refuses PARENT_IS_AREA).
   test('none under an Area', () => {
-    expect(childPreset([{ ...row('a-1', 'North Area', 'Orange', 'Carrboro'), nucleusType: 'Area' }], 'North Area')).toBeNull();
+    expect(childPreset([{ ...row('a-1', 'North Area', 'Orange', 'Locality A'), nucleusType: 'Area' }], 'North Area')).toBeNull();
   });
-  const rows = [row('n-1', 'Elm Park', 'Orange', 'Carrboro'), row('n-2', 'Oak Net', 'Orange', '')];
+  const rows = [row('n-1', 'Elm Park', 'Orange', 'Locality A'), row('n-2', 'Oak Net', 'Orange', '')];
   test("cluster, the parent's locality, and the parent with its id", () => {
-    expect(childPreset(rows, 'Elm Park')).toEqual({ cluster: 'Orange', locality: 'Carrboro', parent: 'Elm Park', parentId: 'n-1' });
+    expect(childPreset(rows, 'Elm Park')).toEqual({ cluster: 'Orange', locality: 'Locality A', parent: 'Elm Park', parentId: 'n-1' });
   });
   test("carries the parent's locality id, so the form needn't wait for the list", () => {
-    const withId = [row('n-1', 'Elm Park', 'Orange', 'Carrboro', 'loc-1')];
-    expect(childPreset(withId, 'Elm Park')).toEqual({ cluster: 'Orange', locality: 'Carrboro', localityId: 'loc-1', parent: 'Elm Park', parentId: 'n-1' });
+    const withId = [row('n-1', 'Elm Park', 'Orange', 'Locality A', 'loc-1')];
+    expect(childPreset(withId, 'Elm Park')).toEqual({ cluster: 'Orange', locality: 'Locality A', localityId: 'loc-1', parent: 'Elm Park', parentId: 'n-1' });
   });
   test('a parent with no locality leaves the locality to the user', () => {
     expect(childPreset(rows, 'Oak Net')).toEqual({ cluster: 'Orange', parent: 'Oak Net', parentId: 'n-2' });
@@ -29,12 +29,12 @@ describe('childPreset', () => {
 });
 
 describe('presetLocalityId', () => {
-  const locs = [loc('1', 'Carrboro'), loc('2', 'Hillsborough'), loc('3', 'Twin'), loc('4', 'Twin')];
+  const locs = [loc('1', 'Locality A'), loc('2', 'Hollyfield'), loc('3', 'Twin'), loc('4', 'Twin')];
   test('one match: its id', () => {
-    expect(presetLocalityId(locs, 'Carrboro')).toBe('1');
+    expect(presetLocalityId(locs, 'Locality A')).toBe('1');
   });
   test('no match, or two with that name: none, so the user picks', () => {
-    expect(presetLocalityId(locs, 'Durham')).toBe('');
+    expect(presetLocalityId(locs, 'Elmwood')).toBe('');
     expect(presetLocalityId(locs, 'Twin')).toBe('');
   });
   test('no locality asked for', () => {
@@ -54,39 +54,39 @@ describe('localityIdOf', () => {
 
 describe('localityPreset', () => {
   const rows = [
-    row('n-1', 'Elm Park', 'Orange', 'Carrboro', 'loc-1'), row('n-2', 'Oak Row', 'Orange', 'Carrboro', 'loc-1'),
+    row('n-1', 'Elm Park', 'Orange', 'Locality A', 'loc-1'), row('n-2', 'Oak Row', 'Orange', 'Locality A', 'loc-1'),
     row('n-3', 'Twin A', 'Orange', 'Twin', 'loc-3'), row('n-4', 'Twin B', 'Orange', 'Twin', 'loc-4'),
-    row('n-5', 'Bare', 'Orange', 'Hillsborough', ''), row('n-6', 'Far', 'Lemon', 'Carrboro', 'loc-9'),
+    row('n-5', 'Bare', 'Orange', 'Hollyfield', ''), row('n-6', 'Far', 'Lemon', 'Locality A', 'loc-9'),
   ];
   test("the locality's id when its nuclei in that cluster agree on one", () => {
-    expect(localityPreset(rows, 'Orange', 'Carrboro')).toEqual({ cluster: 'Orange', locality: 'Carrboro', localityId: 'loc-1' });
+    expect(localityPreset(rows, 'Orange', 'Locality A')).toEqual({ cluster: 'Orange', locality: 'Locality A', localityId: 'loc-1' });
   });
   test('two localities with one name, or no id known: no id, so the form loads the list as before', () => {
     expect(localityPreset(rows, 'Orange', 'Twin')).toEqual({ cluster: 'Orange', locality: 'Twin' });
-    expect(localityPreset(rows, 'Orange', 'Hillsborough')).toEqual({ cluster: 'Orange', locality: 'Hillsborough' });
+    expect(localityPreset(rows, 'Orange', 'Hollyfield')).toEqual({ cluster: 'Orange', locality: 'Hollyfield' });
   });
 });
 
 describe('formLocality', () => {
-  const locs = [loc('loc-1', 'Carrboro'), loc('loc-2', 'Chapel Hill')];
+  const locs = [loc('loc-1', 'Locality A'), loc('loc-2', 'Locality B')];
   test("a preset with an id shows its locality at once, before the list arrives", () => {
-    const preset = { cluster: 'Orange', locality: 'Carrboro', localityId: 'loc-1' };
-    expect(formLocality(preset, [], 'loc-1')).toEqual({ name: 'Carrboro', fixed: true });
-    expect(formLocality(preset, locs, 'loc-1')).toEqual({ name: 'Carrboro', fixed: true });
+    const preset = { cluster: 'Orange', locality: 'Locality A', localityId: 'loc-1' };
+    expect(formLocality(preset, [], 'loc-1')).toEqual({ name: 'Locality A', fixed: true });
+    expect(formLocality(preset, locs, 'loc-1')).toEqual({ name: 'Locality A', fixed: true });
   });
   test('a preset name without an id is fixed once the list picks it, as before', () => {
-    const preset = { cluster: 'Orange', locality: 'Carrboro' };
+    const preset = { cluster: 'Orange', locality: 'Locality A' };
     expect(formLocality(preset, [], '')).toEqual({ name: '', fixed: false });
-    expect(formLocality(preset, locs, 'loc-1')).toEqual({ name: 'Carrboro', fixed: true });
+    expect(formLocality(preset, locs, 'loc-1')).toEqual({ name: 'Locality A', fixed: true });
   });
   test('no preset locality: whatever the user picks, never fixed', () => {
-    expect(formLocality({ cluster: 'Orange' }, locs, 'loc-2')).toEqual({ name: 'Chapel Hill', fixed: false });
+    expect(formLocality({ cluster: 'Orange' }, locs, 'loc-2')).toEqual({ name: 'Locality B', fixed: false });
     expect(formLocality(undefined, locs, '')).toEqual({ name: '', fixed: false });
   });
 });
 
 describe('canCreateNucleus', () => {
-  const ready = { name: 'Elm Park', cluster: 'Orange', locality: 'Carrboro', creating: false, createInSrp: false, clash: null, namesChecked: false };
+  const ready = { name: 'Elm Park', cluster: 'Orange', locality: 'Locality A', creating: false, createInSrp: false, clash: null, namesChecked: false };
   test("doesn't wait for the list unless creating in SRP", () => {
     expect(canCreateNucleus(ready)).toBe(true);
     expect(canCreateNucleus({ ...ready, createInSrp: true })).toBe(false);
@@ -108,7 +108,7 @@ describe('canCreateNucleus', () => {
 describe('newNucleusTypes (#199)', () => {
   test("Area from the cluster's, a locality's (Q202) and Home's top \"+ Add\", never from a parent", () => {
     expect(newNucleusTypes({ cluster: 'Orange' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
-    expect(newNucleusTypes({ cluster: 'Orange', locality: 'Carrboro' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
+    expect(newNucleusTypes({ cluster: 'Orange', locality: 'Locality A' })).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
     expect(newNucleusTypes({ cluster: 'Orange', parent: 'Elm Park', parentId: 'n-1' })).toEqual(['Neighborhood', 'Network', 'Population']);
     // Home's top "+ Add" (no preset): the form picks a cluster, and an Area sits at it (owner, 2026-12-13).
     expect(newNucleusTypes(undefined)).toEqual(['Neighborhood', 'Network', 'Population', 'Area']);
@@ -116,7 +116,7 @@ describe('newNucleusTypes (#199)', () => {
 });
 
 describe('createPlace', () => {
-  const chosen = { locality: 'Carrboro', localityId: 'loc-1' };
+  const chosen = { locality: 'Locality A', localityId: 'loc-1' };
   test('a Neighborhood goes to its chosen locality', () => {
     expect(createPlace({ ...chosen, nucleusType: 'Neighborhood', localityFixed: false })).toEqual(chosen);
   });

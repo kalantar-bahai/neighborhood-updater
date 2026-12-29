@@ -77,7 +77,7 @@ function pgFromGrowthMilestone(value: string | null | undefined): string {
 
 // clusterCode has no separate field on cluster-notebook's side (confirmed 2026-09-13) --
 // it's just the first whitespace-separated token of the cluster's full name,
-// e.g. "NC-215" from "NC-215 Triangle". Derived here rather than stored/edited.
+// e.g. "XX-001" from "XX-001 Cluster A". Derived here rather than stored/edited.
 function clusterCodeFromClusterName(name: string | undefined): string {
   return (name || '').trim().split(/\s+/)[0] || '';
 }

@@ -38,7 +38,7 @@ This is additive to what your own `docs/data-model.md` ("Nucleus Assistant" sect
 
 **Resolved, 2026-09-13**: your schema briefly had both a `level: String` field (added with our `stage`'s real values, `Potential/Nascent/.../Advanced+` — "Nascent" was your own correction-in-progress typo for "Initial") and an unrelated, uncommented `stage: Int` (stale leftover from an early schema sketch, nothing read/wrote it). You've since removed `stage: Int` and renamed `level` → `stage` (kept as `String`, values corrected to `Initial/2` not `Nascent/2`) — one field, directly named to match our `stage`, no mapping needed. `makeup` maps to your `populationMakeup` (confirmed). ~~`locality` is a plain, unconstrained string on your side~~ — see 2026-09-13 breaking-change correction below, this changed. Our own (separate, dead) `level` field stays unmapped/unmodeled on your side — legacy data, not carried forward.
 
-**Breaking change, 2026-09-13**: `locality` was a hand-entered string on your side; the user found it was wrong relative to your own tracked structure (e.g. Foxglove's hand-typed `locality` was "Foxglove", but its real `location` chain resolves to "Chapel Hill"). You corrected it: `locality` on `Nucleus` is now a **read-only derived value** (walked up from `location`'s containment chain to the nearest Locality-type entity, or null if the chain never reaches one), and `NucleusPatch.locality` was **removed entirely** — writing it now fails GraphQL validation. Nothing currently sets `location`/`locationId` from our side either, so there's no write path to influence this value at all right now. On our side: stopped sending `locality` in `updateNucleus` calls (it was being sent on every single save, not just locality edits, so this was a live break until fixed); the "Locality" field in `DetailView.tsx` is now always read-only (was an admin-editable dropdown against a client-side option list, which is now dead code, removed). If a real write path for `location` ever gets designed, revisit.
+**Breaking change, 2026-09-13**: `locality` was a hand-entered string on your side; the user found it was wrong relative to your own tracked structure (e.g. Foxglove's hand-typed `locality` was "Foxglove", but its real `location` chain resolves to "Locality B"). You corrected it: `locality` on `Nucleus` is now a **read-only derived value** (walked up from `location`'s containment chain to the nearest Locality-type entity, or null if the chain never reaches one), and `NucleusPatch.locality` was **removed entirely** — writing it now fails GraphQL validation. Nothing currently sets `location`/`locationId` from our side either, so there's no write path to influence this value at all right now. On our side: stopped sending `locality` in `updateNucleus` calls (it was being sent on every single save, not just locality edits, so this was a live break until fixed); the "Locality" field in `DetailView.tsx` is now always read-only (was an admin-editable dropdown against a client-side option list, which is now dead code, removed). If a real write path for `location` ever gets designed, revisit.
 
 **Done, 2026-09-13**: `presence`/`notesPresence` (our "Social Action" toggle) and `gatherings`/`notesGatherings` (our "Regular Gatherings / Festivals" toggle) now wired to your `hasSocialAction`/`socialActionDescription` and `hasCommunityGatherings`/`communityGatheringDescription`. Confirmed your booleans are full tri-state (true/false/null), matching our Yes/No/never-touched exactly — no lossy mapping needed. `level`, `supported`/`notesSupported`, `involved`/`notesInvolved`, `efforts`/`notesEfforts` remain dead, no UI, not modeled on your side either.
 
@@ -378,7 +378,7 @@ type Mutation {
 }
 ```
 
-- `Cluster`, `Locality`, `Setting` and `Nucleus` gain `id: String!`. Names such as "Chapel Hill" repeat, so roles and
+- `Cluster`, `Locality`, `Setting` and `Nucleus` gain `id: String!`. Names such as "Locality B" repeat, so roles and
   places are chosen by id; nuclei stay keyed by name elsewhere.
 - `RoleHolding.entity` and `Invitation.entity` are `AdminPlace`, because `Location` can't represent a nucleus. We ask
   only for `{ id name type }`.
@@ -867,7 +867,7 @@ Home's search also matches addresses, so with hundreds of nuclei a user can find
   - It covers the people placed in the cluster: a household member's address is the contact's.
   - Results are grouped by address and nucleus; words are matched in any order, ignoring case.
 - **Visibility:** only addresses of people the caller may edit are matched (the pickers' rule, owner-approved 2026-12-01). Open to any signed-in user; it returns [] where they may edit no one.
-- **No nucleus:** people at a Locality or the Cluster give `nucleus: null`, and `placeName` names where they are. The app shows "… → Chapel Hill (no nucleus)".
+- **No nucleus:** people at a Locality or the Cluster give `nucleus: null`, and `placeName` names where they are. The app shows "… → Locality B (no nucleus)".
 - **Cost:** a fixed number of queries whatever the cluster's size; no index.
 - **App:** one call per cluster of the user's nuclei, 300 ms after typing stops, 2+ characters, limit 20.
 

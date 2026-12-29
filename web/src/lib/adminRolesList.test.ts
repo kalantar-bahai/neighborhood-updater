@@ -21,16 +21,16 @@ describe('placeFilterOptions', () => {
   test('All, then each locality with its neighborhoods under it', () => {
     const places = [
       p('C', 'Testville', 'cluster', null),
-      p('L1', 'Chapel Hill', 'locality', 'C'), p('S1', 'Maple Court setting', 'setting', 'L1'), p('N1', 'Maple Court', 'nucleus', 'S1'),
+      p('L1', 'Locality B', 'locality', 'C'), p('S1', 'Maple Court setting', 'setting', 'L1'), p('N1', 'Maple Court', 'nucleus', 'S1'),
       p('N2', 'Maple Annex', 'nucleus', 'N1'),
-      p('L2', 'Carrboro', 'locality', 'C'),
+      p('L2', 'Locality A', 'locality', 'C'),
     ];
     expect(placeFilterOptions(places)).toEqual([
       { key: 'all', label: 'All places' },
-      { key: 'L1', label: 'Chapel Hill' },
+      { key: 'L1', label: 'Locality B' },
       { key: 'N1', label: ' Maple Court' },
       { key: 'N2', label: '  Maple Annex' },
-      { key: 'L2', label: 'Carrboro' },
+      { key: 'L2', label: 'Locality A' },
     ]);
   });
 });

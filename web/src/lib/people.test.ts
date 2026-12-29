@@ -12,13 +12,13 @@ const row = (name: string, roles: string[], isResident = false): PersonRow => ({
 
 describe('placePath', () => {
   test('a Setting shows cluster, locality and setting', () => {
-    expect(placePath({ name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill' })).toBe('Chapel Hill › Chapelboro › Hazelside');
+    expect(placePath({ name: 'Hazelside', type: 'SETTING', locality: 'Nucleus A', cluster: 'Locality B' })).toBe('Locality B › Nucleus A › Hazelside');
   });
   test('a Locality shows cluster and locality', () => {
-    expect(placePath({ name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill' })).toBe('Chapel Hill › Chapelboro');
+    expect(placePath({ name: 'Nucleus A', type: 'LOCALITY', locality: null, cluster: 'Locality B' })).toBe('Locality B › Nucleus A');
   });
   test('a Cluster shows its name', () => {
-    expect(placePath({ name: 'Chapel Hill', type: 'CLUSTER', locality: null, cluster: null })).toBe('Chapel Hill');
+    expect(placePath({ name: 'Locality B', type: 'CLUSTER', locality: null, cluster: null })).toBe('Locality B');
   });
   test('no place is empty', () => {
     expect(placePath(null)).toBe('');
@@ -269,20 +269,20 @@ describe('sortPeople', () => {
   });
 });
 
-const setting = (id: string, name: string, localityId: string, locality = 'Chapelboro'): PlaceSummary =>
-  ({ id, name, type: 'SETTING', locality, cluster: 'Chapel Hill', localityId, homeNucleus: null });
+const setting = (id: string, name: string, localityId: string, locality = 'Nucleus A'): PlaceSummary =>
+  ({ id, name, type: 'SETTING', locality, cluster: 'Locality B', localityId, homeNucleus: null });
 
 describe('moveTargets', () => {
   const here = setting('S1', 'Hazelside', 'LOC1');
-  const locality: PlaceSummary = { id: 'LOC1', name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null };
+  const locality: PlaceSummary = { id: 'LOC1', name: 'Nucleus A', type: 'LOCALITY', locality: null, cluster: 'Locality B', localityId: null, homeNucleus: null };
   const ctx = (over: Partial<MoveContext> = {}): MoveContext => ({ location: here, moveOutPlace: locality, isHome: true, inSrp: true, srpPlace: null, ...over });
   test('here is this nucleus\'s Setting', () => {
-    expect(moveTargets(ctx()).here).toEqual({ id: 'S1', name: 'Hazelside', path: 'Chapel Hill › Chapelboro › Hazelside' });
+    expect(moveTargets(ctx()).here).toEqual({ id: 'S1', name: 'Hazelside', path: 'Locality B › Nucleus A › Hazelside' });
   });
   test('out is the place cluster-notebook gives, a Locality or another Setting', () => {
-    expect(moveTargets(ctx()).out).toEqual({ id: 'LOC1', name: 'Chapelboro', path: 'Chapel Hill › Chapelboro' });
+    expect(moveTargets(ctx()).out).toEqual({ id: 'LOC1', name: 'Nucleus A', path: 'Locality B › Nucleus A' });
     expect(moveTargets(ctx({ moveOutPlace: setting('S2', 'Larkside', 'LOC1') })).out)
-      .toEqual({ id: 'S2', name: 'Larkside', path: 'Chapel Hill › Chapelboro › Larkside' });
+      .toEqual({ id: 'S2', name: 'Larkside', path: 'Locality B › Nucleus A › Larkside' });
   });
   test('no out target when cluster-notebook gives none', () => {
     expect(moveTargets(ctx({ moveOutPlace: null })).out).toBeNull();
@@ -299,11 +299,11 @@ describe('moveTargets', () => {
     expect(moveTargets(ctx({ srpPlace: locality })).srpAt).toBeNull();
   });
   test('a home not in SRP names the SRP neighbourhood it stands in', () => {
-    const carrboro: PlaceSummary = { ...locality, id: 'loc-c', name: 'Carrboro' };
-    const r = moveTargets(ctx({ inSrp: false, srpPlace: carrboro, moveOutPlace: carrboro }));
+    const localityA: PlaceSummary = { ...locality, id: 'loc-c', name: 'Locality A' };
+    const r = moveTargets(ctx({ inSrp: false, srpPlace: localityA, moveOutPlace: localityA }));
     expect(r.here?.id).toBe('S1');
     expect(r.out?.id).toBe('loc-c');
-    expect(r.srpAt).toBe('Carrboro');
+    expect(r.srpAt).toBe('Locality A');
   });
 });
 
@@ -516,7 +516,7 @@ describe('activitySummary', () => {
 });
 
 describe('courseGroups', () => {
-  const sc = (over: Partial<Participation>) => act({ activityType: 'sc', heldAt: 'Carrboro', ...over });
+  const sc = (over: Partial<Participation>) => act({ activityType: 'sc', heldAt: 'Locality A', ...over });
   test('grouped study circles, children\'s classes, junior youth groups; chips in natural order', () => {
     const g = courseGroups([
       act({ activityType: 'jyg', studyItem: 'Breezes of Confirmation', studyItemShortName: 'BC' }),
@@ -562,7 +562,7 @@ describe('courseGroups', () => {
       sc({ studyItem: 'Book 3 (G1)', role: 'FACILITATOR', startDate: '2025-09-01' }),
     ])[0].chips;
     expect(c.title).toBe("Teaching Children's Classes, Grade 1");
-    expect(c.lines).toEqual(['Took part · Carrboro · Jan 10, 2024 → Jun 2, 2024 (completed)', 'Facilitated · Carrboro · Sep 1, 2025 → now']);
+    expect(c.lines).toEqual(['Took part · Locality A · Jan 10, 2024 → Jun 2, 2024 (completed)', 'Facilitated · Locality A · Sep 1, 2025 → now']);
   });
 });
 

@@ -28,8 +28,8 @@ describe('addresses GET (#203)', () => {
   it("passes the trimmed text and a limit of 20, and returns the server's hits", async () => {
     const hits = [{ address: '12 Example Lane', nucleus: { id: 'n1', name: 'Maple Court' }, placeName: 'Maple Court', peopleCount: 3 }];
     vi.mocked(cn.searchAddresses).mockResolvedValue(hits);
-    const res = await GET(get('addresses', '?cluster=NC-215%20Triangle&search=%2012%20example%20'));
-    expect(cn.searchAddresses).toHaveBeenCalledWith('NC-215 Triangle', '12 example', 20);
+    const res = await GET(get('addresses', '?cluster=XX-001%20Cluster%20A&search=%2012%20example%20'));
+    expect(cn.searchAddresses).toHaveBeenCalledWith('XX-001 Cluster A', '12 example', 20);
     expect(await res.json()).toEqual({ hits });
   });
   it('a server refusal is mapped, not a crash', async () => {

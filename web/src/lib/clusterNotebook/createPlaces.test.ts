@@ -24,13 +24,13 @@ describe('getCreatePlaces', () => {
       n1: { name: 'Cedar Walk', nucleusType: 'Neighborhood', activityCreateAllowed: false, activityPeopleNotInSrpAllowed: false },
       n2: null,
       n3: { name: 'Example Area', nucleusType: 'Area', activityCreateAllowed: true, activityPeopleNotInSrpAllowed: false },
-      p0: { id: 'loc1', name: 'Carrboro', type: 'LOCALITY', cluster: { name: 'Example Cluster' }, canEditActivities: true, activityPeopleNotInSrpAllowed: false },
+      p0: { id: 'loc1', name: 'Locality A', type: 'LOCALITY', cluster: { name: 'Example Cluster' }, canEditActivities: true, activityPeopleNotInSrpAllowed: false },
       p1: { id: 'cl1', name: 'Example Cluster', type: 'CLUSTER', cluster: { name: 'Example Cluster' }, canEditActivities: true, activityPeopleNotInSrpAllowed: false },
-      p2: { id: 'loc2', name: 'Hillsborough', type: 'LOCALITY', cluster: { name: 'Example Cluster' }, canEditActivities: false, activityPeopleNotInSrpAllowed: false },
+      p2: { id: 'loc2', name: 'Hollyfield', type: 'LOCALITY', cluster: { name: 'Example Cluster' }, canEditActivities: false, activityPeopleNotInSrpAllowed: false },
     } }));
     expect(await getCreatePlaces(['Birch Row', 'Cedar Walk', 'Gone', 'Example Area'], ['loc1', 'cl1', 'loc2'])).toEqual([
       { owner: { nucleus: 'Birch Row' }, name: 'Birch Row', peopleNotInSrpAllowed: true },
-      { owner: { place: 'loc1', name: 'Carrboro', cluster: 'Example Cluster' }, name: 'Carrboro', peopleNotInSrpAllowed: false },
+      { owner: { place: 'loc1', name: 'Locality A', cluster: 'Example Cluster' }, name: 'Locality A', peopleNotInSrpAllowed: false },
     ]);
     const { q, vars } = sent();
     expect(vars).toEqual({ n0: 'Birch Row', n1: 'Cedar Walk', n2: 'Gone', n3: 'Example Area', p0: 'loc1', p1: 'cl1', p2: 'loc2' });

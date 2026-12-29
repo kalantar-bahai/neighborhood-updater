@@ -19,9 +19,9 @@ describe('getAllNuclei', () => {
       data: {
         nuclei: [
           {
-            name: 'Alpha', stage: 'Initial/2', locality: 'Durham', nucleusType: 'Neighborhood',
-            cluster: { name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern' },
-            parentName: 'Chapelboro',
+            name: 'Alpha', stage: 'Initial/2', locality: 'Elmwood', nucleusType: 'Neighborhood',
+            cluster: { name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern' },
+            parentName: 'Nucleus A',
             myPermissions: { canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'] },
           },
           {
@@ -36,8 +36,8 @@ describe('getAllNuclei', () => {
 
     const result = await getAllNuclei();
 
-    expect(result[0].cluster).toEqual({ name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern' });
-    expect(result[0].parentName).toBe('Chapelboro');
+    expect(result[0].cluster).toEqual({ name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern' });
+    expect(result[0].parentName).toBe('Nucleus A');
     expect(result[1].cluster.groupOfClusters).toBeNull();
     expect(result[1].parentName).toBeNull();
     expect(result[0].myPermissions).toEqual({ canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true, assignableRoles: ['accompanier'] });
@@ -83,7 +83,7 @@ describe('getClusters', () => {
     mockFetch.mockResolvedValue(jsonResponse({
       data: {
         clusters: [
-          { name: 'NC-215 Triangle', myPermissions: createPermissions },
+          { name: 'XX-001 Cluster A', myPermissions: createPermissions },
           { name: 'NC-330 Foothills', myPermissions: readOnlyPermissions },
         ],
       },
@@ -92,7 +92,7 @@ describe('getClusters', () => {
     const result = await getClusters();
 
     expect(result).toEqual([
-      { name: 'NC-215 Triangle', myPermissions: createPermissions },
+      { name: 'XX-001 Cluster A', myPermissions: createPermissions },
       { name: 'NC-330 Foothills', myPermissions: readOnlyPermissions },
     ]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
@@ -120,17 +120,17 @@ describe('createNucleus', () => {
           population: null, households: null, connectedPopulation: null, connectedHouseholds: null,
           hasSocialAction: null, socialActionDescription: null, hasCommunityGatherings: null, communityGatheringDescription: null,
           narrative: null, nucleusType: null,
-          cluster: { name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null },
+          cluster: { name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers', auxiliaryBoardMembers: null },
         },
       },
     }));
 
-    const result = await createNucleus('Juniper Gardens', 'NC-215 Triangle');
+    const result = await createNucleus('Juniper Gardens', 'XX-001 Cluster A');
 
-    expect(result?.cluster.name).toBe('NC-215 Triangle');
+    expect(result?.cluster.name).toBe('XX-001 Cluster A');
     expect(result?.stage).toBeNull();
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ name: 'Juniper Gardens', clusterName: 'NC-215 Triangle' });
+    expect(body.variables).toEqual({ name: 'Juniper Gardens', clusterName: 'XX-001 Cluster A' });
   });
 
   test('returns null when the cluster name is not found', async () => {
@@ -146,7 +146,7 @@ describe('createNucleus', () => {
       errors: [{ message: "A nucleus named 'Juniper Gardens' already exists." }],
     }));
 
-    await expect(createNucleus('Juniper Gardens', 'NC-215 Triangle')).rejects.toThrow('already exists');
+    await expect(createNucleus('Juniper Gardens', 'XX-001 Cluster A')).rejects.toThrow('already exists');
   });
 });
 
@@ -180,12 +180,12 @@ describe('deleteNucleus', () => {
 describe('getNucleusFields', () => {
   test('returns stage/locality/populationMakeup for the nucleus', async () => {
     mockFetch.mockResolvedValue(jsonResponse({
-      data: { nucleus: { stage: 'Advanced/5', locality: 'Chapel Hill', populationMakeup: 'Students' } },
+      data: { nucleus: { stage: 'Advanced/5', locality: 'Locality B', populationMakeup: 'Students' } },
     }));
 
     const result = await getNucleusFields('Alpha');
 
-    expect(result).toEqual({ stage: 'Advanced/5', locality: 'Chapel Hill', populationMakeup: 'Students' });
+    expect(result).toEqual({ stage: 'Advanced/5', locality: 'Locality B', populationMakeup: 'Students' });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha' });
   });
@@ -226,7 +226,7 @@ describe('getNucleusFields', () => {
         nucleus: {
           stage: null, locality: null, populationMakeup: null,
           cluster: {
-            name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
+            name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
             auxiliaryBoardMembers: 'Pat Doe (Propagation), Sam Roe (Protection)',
           },
         },
@@ -236,7 +236,7 @@ describe('getNucleusFields', () => {
     const result = await getNucleusFields('Alpha');
 
     expect(result?.cluster).toEqual({
-      name: 'NC-215 Triangle', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
+      name: 'XX-001 Cluster A', groupOfClusters: 'NC Eastern', growthMilestone: 'IPG Embracing Large Numbers',
       auxiliaryBoardMembers: 'Pat Doe (Propagation), Sam Roe (Protection)',
     });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
@@ -266,14 +266,14 @@ describe('getNucleusFields', () => {
       data: {
         nucleus: {
           stage: null, locality: null, populationMakeup: null,
-          parentName: 'Chapelboro',
+          parentName: 'Nucleus A',
         },
       },
     }));
 
     const result = await getNucleusFields('Alpha');
 
-    expect(result?.parentName).toBe('Chapelboro');
+    expect(result?.parentName).toBe('Nucleus A');
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.query).toMatch(/\bparentName\b/);
     expect(body.query).not.toContain('parentNucleus');
@@ -358,7 +358,7 @@ describe('getLocationOptions', () => {
       data: {
         clusters: [{
           localities: [{
-            id: 'L1', name: 'Carrboro',
+            id: 'L1', name: 'Locality A',
             settings: [
               { name: 'Main St Setting', srpLinked: true, nuclei: ['Alpha'] },
               { name: 'Oak Grove', srpLinked: false, nuclei: [] },
@@ -368,24 +368,24 @@ describe('getLocationOptions', () => {
       },
     }));
 
-    const result = await getLocationOptions('NC-215 Triangle');
+    const result = await getLocationOptions('XX-001 Cluster A');
 
     expect(result).toEqual([{
-      id: 'L1', name: 'Carrboro',
+      id: 'L1', name: 'Locality A',
       settings: [
         { name: 'Main St Setting', srpLinked: true, nuclei: ['Alpha'] },
         { name: 'Oak Grove', srpLinked: false, nuclei: [] },
       ],
     }]);
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
-    expect(body.variables).toEqual({ clusterName: 'NC-215 Triangle' });
+    expect(body.variables).toEqual({ clusterName: 'XX-001 Cluster A' });
     expect(body.query).toContain('localities { id name settings { name srpLinked nuclei } }');
   });
 
   test('returns an empty array when the cluster has no readable localities', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { clusters: [{ localities: [] }] } }));
 
-    const result = await getLocationOptions('NC-215 Triangle');
+    const result = await getLocationOptions('XX-001 Cluster A');
 
     expect(result).toEqual([]);
   });
@@ -402,12 +402,12 @@ describe('getLocationOptions', () => {
 describe('updateNucleus', () => {
   test('sends only the provided patch fields and returns the updated value', async () => {
     mockFetch.mockResolvedValue(jsonResponse({
-      data: { updateNucleus: { stage: 'Advanced/5', locality: 'Durham', populationMakeup: 'Students' } },
+      data: { updateNucleus: { stage: 'Advanced/5', locality: 'Elmwood', populationMakeup: 'Students' } },
     }));
 
     const result = await updateNucleus('Alpha', { stage: 'Advanced/5', populationMakeup: 'Students' });
 
-    expect(result).toEqual({ stage: 'Advanced/5', locality: 'Durham', populationMakeup: 'Students' });
+    expect(result).toEqual({ stage: 'Advanced/5', locality: 'Elmwood', populationMakeup: 'Students' });
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ name: 'Alpha', patch: { stage: 'Advanced/5', populationMakeup: 'Students' } });
   });
@@ -418,7 +418,7 @@ describe('updateNucleus', () => {
     }));
 
     // @ts-expect-error locality is intentionally not part of the patch type anymore
-    await expect(updateNucleus('Alpha', { locality: 'Durham' })).rejects.toThrow("Field 'locality' is not defined");
+    await expect(updateNucleus('Alpha', { locality: 'Elmwood' })).rejects.toThrow("Field 'locality' is not defined");
   });
 
   test('omits patch fields the caller did not provide, rather than sending null', async () => {

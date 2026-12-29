@@ -15,19 +15,19 @@ const holding = (role: string, name: string | null): RoleHolding => ({
 });
 const place = (id: string, name: string, type: AdminPlace['type'], parentId: string | null): AdminPlace => ({ id, name, type, parentId, parentName: null, inSrp: null });
 const places = [
-  place('c', 'NC-215 Triangle', 'cluster', null),
-  place('l1', 'Chapel Hill', 'locality', 'c'),
+  place('c', 'XX-001 Cluster A', 'cluster', null),
+  place('l1', 'Locality B', 'locality', 'c'),
   place('s1', 'Larkside', 'setting', 'l1'),
-  place('l2', 'Carrboro', 'locality', 'c'),
+  place('l2', 'Locality A', 'locality', 'c'),
   place('n1', 'Elm Nucleus', 'nucleus', 's1'),
 ];
 
 describe('adminPersonLine', () => {
   test('name, age and place path', () => {
-    expect(adminPersonLine(person('ADULT', ['NC-215 Triangle', 'Chapel Hill', 'Larkside']))).toBe('Ana Lopez · Adult · NC-215 Triangle › Chapel Hill › Larkside');
+    expect(adminPersonLine(person('ADULT', ['XX-001 Cluster A', 'Locality B', 'Larkside']))).toBe('Ana Lopez · Adult · XX-001 Cluster A › Locality B › Larkside');
   });
   test('skips a missing age', () => {
-    expect(adminPersonLine(person(null, ['NC-215 Triangle', 'Carrboro']))).toBe('Ana Lopez · NC-215 Triangle › Carrboro');
+    expect(adminPersonLine(person(null, ['XX-001 Cluster A', 'Locality A']))).toBe('Ana Lopez · XX-001 Cluster A › Locality A');
   });
   test('skips an empty place path', () => {
     expect(adminPersonLine(person('YOUTH', []))).toBe('Ana Lopez · Youth');
@@ -35,18 +35,18 @@ describe('adminPersonLine', () => {
 });
 
 describe('holdingLabel', () => {
-  test('role without an icon', () => expect(holdingLabel(holding('CSO', 'NC-215 Triangle'))).toBe('CSO'));
+  test('role without an icon', () => expect(holdingLabel(holding('CSO', 'XX-001 Cluster A'))).toBe('CSO'));
   test('role with an icon', () => expect(holdingLabel(holding('contact', 'Larkside'))).toBe('Contact ★'));
 });
 
 describe('roleHoldingLine', () => {
-  test('role without an icon', () => expect(roleHoldingLine(holding('CSO', 'NC-215 Triangle'))).toBe('CSO · NC-215 Triangle'));
+  test('role without an icon', () => expect(roleHoldingLine(holding('CSO', 'XX-001 Cluster A'))).toBe('CSO · XX-001 Cluster A'));
   test('role with an icon', () => expect(roleHoldingLine(holding('contact', 'Larkside'))).toBe('Contact ★ · Larkside'));
   test('Administrator has no entity', () => expect(roleHoldingLine(holding('Administrator', null))).toBe('Administrator'));
 });
 
 describe('endRoleConfirm', () => {
-  test('with an entity', () => expect(endRoleConfirm('Ana Lopez', holding('CSO', 'NC-215 Triangle'))).toBe("End Ana Lopez's CSO role at NC-215 Triangle?"));
+  test('with an entity', () => expect(endRoleConfirm('Ana Lopez', holding('CSO', 'XX-001 Cluster A'))).toBe("End Ana Lopez's CSO role at XX-001 Cluster A?"));
   test('Administrator', () => expect(endRoleConfirm('Ana Lopez', holding('Administrator', null))).toBe("End Ana Lopez's Administrator role?"));
 });
 
@@ -61,7 +61,7 @@ describe('placeTree', () => {
     expect(placeTree(places, 'lark').map(t => t.place.id)).toEqual(['c', 'l1', 's1']);
   });
   test('filter ignores case', () => {
-    expect(placeTree(places, 'CARR').map(t => t.place.id)).toEqual(['c', 'l2']);
+    expect(placeTree(places, 'LOCALITY A').map(t => t.place.id)).toEqual(['c', 'l2']);
   });
 });
 
@@ -72,8 +72,8 @@ describe('moveTargets', () => {
 });
 
 describe('isAdminOf', () => {
-  const clusters = [{ id: 'c', name: 'NC-215 Triangle' }];
-  test('true for a listed cluster', () => expect(isAdminOf(clusters, 'NC-215 Triangle')).toBe(true));
+  const clusters = [{ id: 'c', name: 'XX-001 Cluster A' }];
+  test('true for a listed cluster', () => expect(isAdminOf(clusters, 'XX-001 Cluster A')).toBe(true));
   test('false otherwise', () => expect(isAdminOf(clusters, 'Elsewhere')).toBe(false));
 });
 
@@ -186,8 +186,8 @@ describe('cancelInvitationConfirm', () => {
 
 describe('currentRolesLine', () => {
   test('lists each holding', () =>
-    expect(currentRolesLine([holding('CSO', 'NC-215 Triangle'), holding('CSO', null)]))
-      .toBe('Current roles: CSO · NC-215 Triangle; CSO'));
+    expect(currentRolesLine([holding('CSO', 'XX-001 Cluster A'), holding('CSO', null)]))
+      .toBe('Current roles: CSO · XX-001 Cluster A; CSO'));
   test('none', () => expect(currentRolesLine([])).toBe('No current roles'));
 });
 
@@ -220,10 +220,10 @@ describe('hidesToLift', () => {
 });
 
 describe('findPeople', () => {
-  const p = (first: string, last: string, place: string[] = ['Triangle']): AdminPerson =>
+  const p = (first: string, last: string, place: string[] = ['Cluster A']): AdminPerson =>
     ({ individual: { ...summary(first, last), id: first }, ageCategory: null, placePath: place, hasAccess: false, pendingInvitation: null });
   test('every word must match the name or place path, ignoring case; keeps input order', () => {
-    const list = [p('Ana', 'Lopez', ['Triangle', 'Elm St']), p('Ben', 'Okafor'), p('Cy', 'Adams', ['Triangle', 'Elm St'])];
+    const list = [p('Ana', 'Lopez', ['Cluster A', 'Elm St']), p('Ben', 'Okafor'), p('Cy', 'Adams', ['Cluster A', 'Elm St'])];
     expect(findPeople(list, 'elm').map(x => x.individual.id)).toEqual(['Ana', 'Cy']);
     expect(findPeople(list, 'ANA elm').map(x => x.individual.id)).toEqual(['Ana']);
     expect(findPeople(list, '  ')).toHaveLength(3);
@@ -252,7 +252,7 @@ describe('logHeadline', () => {
     expect(logHeadline(entry({ actor: { ...summary('Ben', 'Okafor'), archivedAt: '2026-12-08T10:00:00Z' } }))).toBe('Ben Okafor (archived) · grantRole · role r1');
   });
   test('uses entityName when it is non-empty', () => {
-    expect(logHeadline(entry({ entityName: 'Ana Lopez · CSO at Triangle' }))).toBe('Ben Okafor · grantRole · Ana Lopez · CSO at Triangle');
+    expect(logHeadline(entry({ entityName: 'Ana Lopez · CSO at Cluster A' }))).toBe('Ben Okafor · grantRole · Ana Lopez · CSO at Cluster A');
     expect(logHeadline(entry({ entityName: '' }))).toBe('Ben Okafor · grantRole · role r1');
   });
   test('no actor is the system; no mutation uses the change type', () => {
@@ -296,21 +296,21 @@ describe('logChanges and changeValueText', () => {
 describe('logChanges names and logRefusal', () => {
   const moved = { location_id: { old: 'a1', new: 'b2' } };
   test('ids that have a name are shown as the name', () => {
-    expect(logChanges(entry({ changes: moved, names: { a1: 'Heron Park', b2: 'Carrboro' } })))
-      .toEqual([{ field: 'location_id', old: 'Heron Park', new: 'Carrboro' }]);
+    expect(logChanges(entry({ changes: moved, names: { a1: 'Heron Park', b2: 'Locality A' } })))
+      .toEqual([{ field: 'location_id', old: 'Heron Park', new: 'Locality A' }]);
   });
   test('ids without a name stay as written', () => {
     expect(logChanges(entry({ changes: moved, names: {} }))).toEqual([{ field: 'location_id', old: 'a1', new: 'b2' }]);
   });
   test('a refused move says why and where it went back to', () => {
-    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: 'HOUSEHOLD_MOVES_TOGETHER', changes: moved, names: { b2: 'Carrboro' } })))
-      .toBe('SRP refused the move: Households move together. Back at Carrboro.');
+    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: 'HOUSEHOLD_MOVES_TOGETHER', changes: moved, names: { b2: 'Locality A' } })))
+      .toBe('SRP refused the move: Households move together. Back at Locality A.');
   });
   test('an unknown code or no reason reads cleanly', () => {
-    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: 'WEIRD_CODE', changes: moved, names: { b2: 'Carrboro' } })))
-      .toBe('SRP refused the move: WEIRD_CODE. Back at Carrboro.');
-    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: null, changes: moved, names: { b2: 'Carrboro' } })))
-      .toBe('SRP refused the move: no reason given. Back at Carrboro.');
+    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: 'WEIRD_CODE', changes: moved, names: { b2: 'Locality A' } })))
+      .toBe('SRP refused the move: WEIRD_CODE. Back at Locality A.');
+    expect(logRefusal(entry({ mutation: 'srpRefusedMove', reason: null, changes: moved, names: { b2: 'Locality A' } })))
+      .toBe('SRP refused the move: no reason given. Back at Locality A.');
   });
   test('a value that is an Object.prototype key is not mapped through names', () => {
     expect(logChanges(entry({ changes: { role: { old: 'constructor', new: 'toString' } }, names: {} })))
@@ -376,7 +376,7 @@ describe('deleting a person not in SRP (#290)', () => {
 
 describe('the name split from the rest, so the name is drawn with its SRP dot (#371)', () => {
   test('adminPersonDetail: age and place, without the name', () => {
-    expect(adminPersonDetail(person('ADULT', ['NC-215 Triangle', 'Chapel Hill']))).toBe('Adult · NC-215 Triangle › Chapel Hill');
+    expect(adminPersonDetail(person('ADULT', ['XX-001 Cluster A', 'Locality B']))).toBe('Adult · XX-001 Cluster A › Locality B');
     expect(adminPersonDetail(person(null, []))).toBe('');
   });
 });

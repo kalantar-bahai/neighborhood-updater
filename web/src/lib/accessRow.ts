@@ -56,7 +56,7 @@ export function accessLine(s: AccessState | undefined): { text: string; email: s
   return { text: parts.join(' · '), email: i?.email ?? null, by: i?.invitedBy ? `invited by ${individualDisplayName(i.invitedBy)}` : null };
 }
 
-// The role a pending or expired invitation offers, not held yet ("offered: Accompanying · Parkside", in the app's role
+// The role a pending or expired invitation offers, not held yet ("offered: Accompanying · Nucleus B", in the app's role
 // words). None without an invitation or a role, or when they already hold that role at that place.
 export function accessOffer(s: AccessState | undefined, roles: RoleHolding[]): string | null {
   const i = s?.invitation ?? null;

@@ -112,7 +112,7 @@ describe('getNucleusPeople', () => {
   });
   test('returns the people connected to the nucleus', async () => {
     const person: NucleusPerson = {
-      individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
+      individual: { id: '7', firstName: 'Ana', familyName: 'Lopez', middleNames: null, nickname: null, place: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Nucleus A', cluster: 'Locality B', localityId: 'L1', homeNucleus: 'Alpha' }, placeSync: { status: 'pending', code: null }, inSrp: false },
       address: null, roles: ['promoter'], isResident: true, ageCategory: null, devotionalHost: null,
       participates: true, inSpaces: false, facilitates: false, hidden: false, hide: null,
       participation: [{ activityId: 'A1', activityType: 'sc', heldAt: 'Hazelside', role: 'PARTICIPANT', studyItem: 'Book 1', studyItemTitle: 'Reflections on the Life of the Spirit', startDate: '2026-01-05', endDate: null, completed: false, current: true, studyItemShortName: 'B1', personCompleted: null, localityName: 'Hazelside', rostersReadAt: null }],
@@ -249,8 +249,8 @@ describe('moveIndividuals', () => {
 describe('getMoveContext', () => {
   test('reads the nucleus place and where moving out goes', async () => {
     const ctx: MoveContext = {
-      location: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Chapelboro', cluster: 'Chapel Hill', localityId: 'L1', homeNucleus: 'Alpha' },
-      moveOutPlace: { id: 'L1', name: 'Chapelboro', type: 'LOCALITY', locality: null, cluster: 'Chapel Hill', localityId: null, homeNucleus: null },
+      location: { id: 'S1', name: 'Hazelside', type: 'SETTING', locality: 'Nucleus A', cluster: 'Locality B', localityId: 'L1', homeNucleus: 'Alpha' },
+      moveOutPlace: { id: 'L1', name: 'Nucleus A', type: 'LOCALITY', locality: null, cluster: 'Locality B', localityId: null, homeNucleus: null },
       isHome: true, inSrp: false, srpPlace: null,
     };
     mockFetch.mockResolvedValue(jsonResponse({ data: { nucleus: { location: ctx.location, moveOutPlace: ctx.moveOutPlace, isHome: true, inSrp: false, srpPlace: null } } }));
