@@ -1,4 +1,4 @@
-import type { Included, IncludedLocality, LocalityCandidate } from './clusterNotebook';
+import type { AreaCounty, Included, IncludedLocality, LocalityCandidate } from './clusterNotebook';
 import { localityValue } from '@kalantar-bahai/activity-ui';
 
 // Where an included nucleus really sits (#550, "A - N (in A)"): its parent, else its locality.
@@ -32,7 +32,22 @@ export function localityPickerRows(included: IncludedLocality[], candidates: Loc
     .sort((x, y) => x.name.localeCompare(y.name));
 }
 
-// What Save sends, from the ids included before and the ids ticked now (nuclei and localities alike).
+// A county an Area includes whole (#631): "County C · 4 localities".
+export function countyLine(c: AreaCounty): string {
+  return `${c.name} · ${c.localityCount} ${c.localityCount === 1 ? 'locality' : 'localities'}`;
+}
+
+export type CountyPickerRow = AreaCounty & { ticked: boolean };
+
+// The picker's Counties group (#631), as the others: included ticked, the ones this user may add unticked, by name.
+export function countyPickerRows(included: AreaCounty[], candidates: AreaCounty[], query: string): CountyPickerRow[] {
+  const q = query.trim().toLowerCase();
+  return [...included.map(c => ({ ...c, ticked: true })), ...candidates.map(c => ({ ...c, ticked: false }))]
+    .filter(r => !q || r.name.toLowerCase().includes(q))
+    .sort((x, y) => x.name.localeCompare(y.name));
+}
+
+// What Save sends, from the ids included before and the ids ticked now (nuclei, localities and county names alike).
 export function includeChanges(before: string[], ticked: Set<string>): { add: string[]; remove: string[] } {
   return { add: [...ticked].filter(id => !before.includes(id)), remove: before.filter(id => !ticked.has(id)) };
 }

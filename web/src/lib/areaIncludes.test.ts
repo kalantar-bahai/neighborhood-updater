@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { areaAddPlaces, includeChanges, includeWhere, localityLine, localityPickerRows, pickerRows } from './areaIncludes';
+import { areaAddPlaces, countyLine, countyPickerRows, includeChanges, includeWhere, localityLine, localityPickerRows, pickerRows } from './areaIncludes';
 
 // Made-up nuclei: pieces of one lived neighbourhood (N) in three block-group nuclei.
 const a = { id: 'n1', name: 'Alder - N', parentName: 'Alder', locality: 'Elmtown' };
@@ -40,7 +40,7 @@ describe('areaAddPlaces', () => {
 
 // #626 (cluster-notebook #742): a cluster Area includes whole localities.
 describe('Area localities (#626)', () => {
-  const la = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41 };
+  const la = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41, byName: true, county: null };
   test('a locality row: its nuclei and the people in none', () => {
     expect(localityLine(la)).toBe('3 nuclei · 41 not in a nucleus');
     expect(localityLine({ ...la, nucleusCount: 1, peopleNotInNucleus: 1 })).toBe('1 nucleus · 1 not in a nucleus');
@@ -57,3 +57,22 @@ describe('Area localities (#626)', () => {
   });
 });
 
+
+// #631 (cluster-notebook #751): a cluster Area includes whole counties, by name, kept live.
+describe('Area counties (#631)', () => {
+  const cc = { name: 'County C', localityCount: 4 };
+  test('a county row: its name and how many localities it holds', () => {
+    expect(countyLine(cc)).toBe('County C · 4 localities');
+    expect(countyLine({ ...cc, localityCount: 1 })).toBe('County C · 1 locality');
+    expect(countyLine({ ...cc, localityCount: 0 })).toBe('County C · 0 localities');
+  });
+  test('the picker: included ticked, candidates unticked, by name, a query keeps matches', () => {
+    const cd = { name: 'County D', localityCount: 2 }, ab = { name: 'Another County', localityCount: 1 };
+    expect(countyPickerRows([cc], [cd, ab], '')).toEqual([
+      { name: 'Another County', localityCount: 1, ticked: false },
+      { name: 'County C', localityCount: 4, ticked: true },
+      { name: 'County D', localityCount: 2, ticked: false },
+    ]);
+    expect(countyPickerRows([cc], [cd, ab], 'd').map(r => r.name)).toEqual(['County D']);
+  });
+});
