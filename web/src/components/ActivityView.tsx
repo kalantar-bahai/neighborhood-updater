@@ -6,7 +6,7 @@ import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from
 import { activityTypeFromParam, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
 import { dateRange, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
-import { shownActivity } from '@/lib/activityOptimistic';
+import { cancellableAdd, shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
@@ -108,7 +108,10 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   }
   async function pageChange(body: Parameters<typeof sendActivityChange>[0]) {
     const refused = await change(body);
-    if (refused) setChangeError(refused.error);
+    if (!refused) return;
+    setChangeError(refused.error);
+    // A cancel that came too late (#635): re-read, so the add shows as on its way and its "−" goes until SRP has it.
+    if (refused.code === 'ALREADY_SENDING') await load();
   }
 
   const header = (
@@ -141,8 +144,13 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
 
   // Each change shows only when cluster-notebook says this caller may ask for it (allowedActions).
   const allowed = allowedActions(activity);
-  const remove = (role: ActivityRole) => (individualId: string) =>
-    void pageChange({ ...ownerBody(owner), action: 'remove', activityId: activity.id, individualId, role });
+  // A person whose add still waits for SRP is taken off by cancelling that add (#635); anyone else by a remove.
+  const remove = (role: ActivityRole) => (individualId: string) => {
+    const changeId = cancellableAdd(activity, individualId, role);
+    void pageChange(changeId
+      ? { ...ownerBody(owner), action: 'cancel', changeId }
+      : { ...ownerBody(owner), action: 'remove', activityId: activity.id, individualId, role });
+  };
 
   const send: Send = async body => (await change(body))?.error ?? null;
   const close = () => setFlow(null);
@@ -191,7 +199,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
         <ActivityCards activity={activity}
           teachersAction={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'FACILITATOR' })}>+ Add</button>}
           participantsAction={allowed.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: 'add', role: 'PARTICIPANT' })}>+ Add</button>}
-          onRemove={allowed.remove && !busy ? remove : undefined}
+          onRemove={(allowed.remove || allowed.add) && !busy ? remove : undefined}
           onCorrect={allowed.correct ? i => setFlow({ kind: 'correct', index: i }) : undefined}
           actions={(allowed.complete || allowed.suspend) && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

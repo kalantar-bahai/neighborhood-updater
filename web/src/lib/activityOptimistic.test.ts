@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
-import { applyChange, pendingCreateLine, shownActivity } from './activityOptimistic';
+import { applyChange, cancellableAdd, pendingCreateLine, shownActivity } from './activityOptimistic';
 import type { ActivityChange } from './clusterNotebook/activities';
 
 const roster = (names: [string | null, string][], others = 0): Roster => ({
@@ -118,6 +118,33 @@ describe("shownActivity: the server's waiting changes drawn on the activity (#27
       sent({ id: 'c1', requestedAt: '2026-12-03T10:00:00Z', people: [p('z', 'Zed Newcomer')] }),
     ] });
     expect(names(shown.participants)).not.toContain('Zed Newcomer');
+  });
+});
+
+describe('a waiting add can be taken back while it is PENDING (#635)', () => {
+  test('drawn with canRemove while PENDING, without it once SENDING', () => {
+    const pending = shownActivity({ ...act, pendingChanges: [sent({ people: [p('z', 'Zed Newcomer')] })] });
+    expect(pending.participants.people.find(x => x.individualId === 'z')?.canRemove).toBe(true);
+    const sending = shownActivity({ ...act, pendingChanges: [sent({ status: 'SENDING', people: [p('z', 'Zed Newcomer')] })] });
+    expect(sending.participants.people.find(x => x.individualId === 'z')?.canRemove).toBe(false);
+  });
+
+  test("a teacher's waiting add too, on the teachers' roster", () => {
+    const shown = shownActivity({ ...act, pendingChanges: [sent({ people: [p('y', 'Yan Newcomer', { role: 'FACILITATOR' })] })] });
+    expect(shown.facilitators.people.find(x => x.individualId === 'y')?.canRemove).toBe(true);
+  });
+
+  test('cancellableAdd: the PENDING add of that person in that role, else null', () => {
+    const a = { ...act, pendingChanges: [
+      sent({ id: 'c1', people: [p('z', 'Zed Newcomer')] }),
+      sent({ id: 'c2', status: 'SENDING', people: [p('y', 'Yan Newcomer')] }),
+      sent({ id: 'c3', kind: 'REMOVE_PERSON', people: [p('c', 'Cara Example')] }),
+    ] };
+    expect(cancellableAdd(a, 'z', 'PARTICIPANT')).toBe('c1');
+    expect(cancellableAdd(a, 'z', 'FACILITATOR')).toBeNull();
+    expect(cancellableAdd(a, 'y', 'PARTICIPANT')).toBeNull();
+    expect(cancellableAdd(a, 'c', 'PARTICIPANT')).toBeNull();
+    expect(cancellableAdd(a, 't1', 'FACILITATOR')).toBeNull();
   });
 });
 

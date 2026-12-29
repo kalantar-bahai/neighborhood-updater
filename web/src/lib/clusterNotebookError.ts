@@ -156,6 +156,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   // cluster-notebook #241/#242: someone new may already be in SRP (coordinator wording, #280).
   POSSIBLE_DUPLICATE: { status: 409, message: "Someone with the same name is already in SRP. Check it isn't the same person." },
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
+  // Confirmed with cluster-notebook 2026-12-29 (#635): a waiting add is cancelled only while untried; once it is on its
+  // way, the real entry (with its own "−") follows at the re-read.
+  ALREADY_SENDING: { status: 409, message: "Already sent to SRP, so it can't be taken back now. The − comes back shortly." },
   // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
   // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;
   // the accounts route turns it into a warning (removeAccessReply), so this entry is only a fallback.
