@@ -10,8 +10,9 @@ import WorkerListModal from './WorkerListModal';
 import type { AddChild } from './NucleusGroup';
 import { opensAtFirst } from '@/lib/cards';
 import { childTree } from '@/lib/children';
+import { DeleteZone } from '@kalantar-bahai/activity-ui';
 import { SrpDot } from './SrpBadge';
-import { canRenameNucleus, pendingIdentityLocks, nextNameAfterRename, pushToSrpMode, srpDetailMessage, srpOutOfStepMessage } from '@/lib/srp';
+import { canRenameNucleus, deleteNotice, pendingIdentityLocks, nextNameAfterRename, pushToSrpMode, srpDetailMessage, srpOutOfStepMessage } from '@/lib/srp';
 import { ESTIMATE_LABELS, isNamed, ringFigures } from '@/lib/ringFigures';
 import { groupCountsNote } from '@/lib/people';
 import { identityControls, resolveParentInput, typeChangePrompt } from '@/lib/nucleusIdentity';
@@ -25,7 +26,6 @@ import IncludesCard from './detail/IncludesCard';
 import { useAreaIncludes } from './useAreaIncludes';
 import { areaAddPlaces } from '@/lib/areaIncludes';
 import ConcentricCirclesCard from './detail/ConcentricCirclesCard';
-import DangerZoneCard from './detail/DangerZoneCard';
 import DetailsCard from './detail/DetailsCard';
 import FamiliesCard from './detail/FamiliesCard';
 import AppHeader from './AppHeader';
@@ -192,7 +192,6 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const canAddChild = addChild.can(detail.row.nucleus);
   const [diagramCardOpen, setDiagramCardOpen] = card('diagram');
   const [accessOpen, setAccessOpen] = card('access');
-  const [dangerOpen, setDangerOpen] = card('danger');
   const [overviewOpen, setOverviewOpen] = card('overview');
   const [peopleOpen, setPeopleOpen] = card('people');
   // The People card's filter as the user chose it; kept here because the card remounts when children are switched.
@@ -204,7 +203,6 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const [participationOpen, setParticipationOpen] = card('participation');
   const [detailsOpen, setDetailsOpen] = card('details');
   const [narrativeOpen, setNarrativeOpen] = card('narrative');
-  const [deleteInput, setDeleteInput] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -462,8 +460,6 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
     return saves.saving() && !confirm('A save is still in progress. Leave anyway?');
   }
 
-  function onDeleteInput(typed: string) { setDeleteInput(typed); setDeleteError(null); }
-
   async function deleteNucleus() {
     setDeleting(true);
     setDeleteError(null);
@@ -712,13 +708,10 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
           <ManageAccessSectionCard accessOpen={accessOpen} setAccessOpen={setAccessOpen} row={row} />
         )}
 
-        {/* Danger Zone — requires delete permission on this specific nucleus */}
+        {/* Danger Zone (activity-ui's DeleteZone, as an activity's, #643): delete permission on this nucleus */}
         {permissions.canDelete && (
-          <DangerZoneCard
-            dangerOpen={dangerOpen} setDangerOpen={setDangerOpen} srpState={srpState} childCount={childCount}
-            row={row} deleteInput={deleteInput} onDeleteInput={onDeleteInput} deleting={deleting}
-            deleteNucleus={deleteNucleus} deleteError={deleteError}
-          />
+          <DeleteZone name={row.nucleus} notice={deleteNotice(srpState === 'IN_SRP', childCount > 0)} buttonLabel="Delete nucleus"
+            busy={deleting} error={deleteError} onDelete={() => void deleteNucleus()} />
         )}
       </div>
 
