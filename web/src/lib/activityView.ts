@@ -65,3 +65,9 @@ export function groupByNucleus<T extends Activity>(list: T[], order: { id: strin
     .map(g => ({ nucleusId: g.id, name: g.name, ...splitRunning(list.filter(a => a.nucleusId === g.id)) }))
     .filter(g => g.running.length + g.completed.length > 0);
 }
+
+// #637: the Danger Zone shows when cluster-notebook says this caller may delete the activity (canDelete: an
+// Administrator, or a CSO whose area holds it), and not while its delete waits for SRP.
+export function deleteOffered(a: Pick<Activity, 'canDelete' | 'pendingChanges'>): boolean {
+  return a.canDelete && !a.pendingChanges.some(c => c.kind === 'DELETE' && (c.status === 'PENDING' || c.status === 'SENDING'));
+}

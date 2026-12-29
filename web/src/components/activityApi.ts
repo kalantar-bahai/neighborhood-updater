@@ -15,3 +15,16 @@ export async function sendActivityChange(body: ActivityChangeBody): Promise<{ ok
     return { ok: false, error: "That change couldn't be sent. Check the connection and try again.", code: null };
   }
 }
+
+// Deletes an activity (#637). Never throws, like sendActivityChange; on success `change` is cluster-notebook's
+// DELETE change (DONE with DELETED_HERE when SRP doesn't have it, otherwise waiting for SRP).
+export async function deleteActivityRequest(owner: { nucleus: string } | { place: string }, activityId: string): Promise<{ ok: true; change: ActivityChange | null } | { ok: false; error: string; code: string | null }> {
+  try {
+    const res = await sendJson('/api/activities/changes', 'POST', { ...owner, action: 'delete', activityId });
+    if (res.ok) return { ok: true, change: (await res.json().catch(() => ({}))).change ?? null };
+    const data = await res.json().catch(() => ({}));
+    return { ok: false, error: data.error || "It couldn't be deleted. Please try again.", code: data.code ?? null };
+  } catch {
+    return { ok: false, error: "It couldn't be sent. Check the connection and try again.", code: null };
+  }
+}

@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
-import { ALREADY_SENDING, activityTypeFromParam, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
-import { dateRange, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
+import { ALREADY_SENDING, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
+import { dateRange, deleteOffered, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
-import { sendActivityChange } from './activityApi';
+import { deleteActivityRequest, sendActivityChange } from './activityApi';
 import { CommentText } from './people/CommentSegments';
 import AppHeader from './AppHeader';
 import type { OwnerShown } from '@/lib/participation';
@@ -76,6 +76,8 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   const [flow, setFlow] = useState<Flow>(null);
   const [busy, setBusy] = useState(false);
   const [changeError, setChangeError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const url = `/api/activities?${ownerParam(owner)}&type=${encodeURIComponent(code)}&activity=${encodeURIComponent(activityId)}`;
   function load() {
@@ -149,6 +151,16 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   };
 
   const send: Send = async body => (await change(body))?.error ?? null;
+  // Deleted, or its delete now waits for SRP: back to the page this one was opened from (#637).
+  async function removeActivity() {
+    if (!activity) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const r = await deleteActivityRequest(ownerBody(owner), activity.id);
+    setDeleting(false);
+    if (!r.ok) { setDeleteError(r.error); return; }
+    onBack();
+  }
   const close = () => setFlow(null);
   if (flow?.kind === 'complete' && activity.currentStudyItem) return <CompleteFlow owner={owner} activity={activity} send={send} onClose={close} />;
   if (flow?.kind === 'suspend') return <SuspendFlow owner={owner} activity={activity} send={send} onClose={close} />;
@@ -212,6 +224,11 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
               )}
             </div>
           )} />
+        {/* #637: a duplicate, or one created by mistake, deleted by whoever cluster-notebook allows (canDelete). */}
+        {deleteOffered(activity) && (
+          <DeleteZone name={activity.title} notice={activityDeleteNotice(activity.activityType)} buttonLabel={activityDeleteLabel(activity.activityType)}
+            count={deleteZoneCount(activity.deleteImpact)} busy={deleting} error={deleteError} onDelete={() => void removeActivity()} />
+        )}
       </div>
     </>
   );

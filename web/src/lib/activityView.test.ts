@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  dateRange, groupByNucleus, itemLabel, participantsHeading,
+  dateRange, deleteOffered, groupByNucleus, itemLabel, participantsHeading,
   splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
@@ -24,7 +24,7 @@ const cls: Activity = {
   commentTags: ['Spanish', 'Saturday'], comments: '#Spanish #Saturday Meets at the library.', srpParticipants: 6,
   facilitators: roster(['Ada Example', 'Ben Example']),
   participants: roster(['Cara Example', 'Dev Example', 'Eli Example', 'Fay Example'], 1),
-  currentStudyItem: item(), completedStudyItems: [], pendingChanges: [], changeKinds: [], canAddPeopleNotInSrp: false,
+  currentStudyItem: item(), completedStudyItems: [], pendingChanges: [], changeKinds: [], canAddPeopleNotInSrp: false, canDelete: false, deleteImpact: null,
 };
 
 describe('people', () => {
@@ -102,3 +102,16 @@ describe('lists', () => {
 });
 
 
+
+// #637: the Danger Zone shows when cluster-notebook says this caller may delete it, and not while its delete waits.
+describe('deleteOffered', () => {
+  const del = (status: string) => ({ id: 'd1', activityId: 'a1', kind: 'DELETE' as const, summary: 'Delete this class', status: status as never, code: null, message: null,
+    requestedAt: 't', people: [], endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null });
+  test('canDelete, and no delete waiting', () => {
+    expect(deleteOffered({ ...cls, canDelete: true })).toBe(true);
+    expect(deleteOffered(cls)).toBe(false);
+    expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('PENDING')] })).toBe(false);
+    expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('SENDING')] })).toBe(false);
+    expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('REFUSED')] })).toBe(true);
+  });
+});

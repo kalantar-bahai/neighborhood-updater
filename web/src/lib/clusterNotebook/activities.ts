@@ -4,6 +4,7 @@
 // ("<current grade/text/book>, <locality>"); a roster's total = people + others + outsideRegion, where `others` are
 // hidden, not readable or not in our records. The list comes running first, then newest start.
 
+import type { ActivityDeleteImpact } from '@kalantar-bahai/activity-ui';
 import { request } from './request';
 
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
@@ -79,6 +80,11 @@ export type Activity = {
   // Whether "+ Add" may name someone SRP doesn't have yet; cluster-notebook creates them in SRP first (#235). By the
   // same rule as changeKinds: once person creation is on, or always for an administrator of the cluster.
   canAddPeopleNotInSrp: boolean;
+  // Confirmed with cluster-notebook 2026-12-29 (their #762/#763, for #637): whether this caller may delete it (an
+  // Administrator, or a CSO whose area holds it; DELETE is in changeKinds by the same rule), and what goes with it
+  // (null unless canDelete). tutorNotes is null while tutor notes are kept.
+  canDelete: boolean;
+  deleteImpact: ActivityDeleteImpact | null;
 };
 
 // Confirmed with cluster-notebook 2026-12-03 (their #225): every change goes to SRP, and our data changes only once SRP
@@ -87,7 +93,7 @@ export type Activity = {
 export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
 // MERGE_MOVE (cluster-notebook #331): a merge's move of one roster entry, queued by the merge worker only; never in
 // changeKinds. A kind added later is shown by its summary like any other.
-export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE';
+export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE' | 'DELETE';
 // Confirmed with cluster-notebook 2026-12-03 (their #238/#239): what the change asks for, so the app can draw it while it
 // waits for SRP, after a reload too. Someone the caller can't see has null id and name. In COMPLETE, people are those
 // added before, those with a mark and those continuing (a continuing teacher has role null: match by id); anyone current
@@ -127,7 +133,7 @@ const ACTIVITY = `
   id activityType title startDate endDate completed nucleusId placeName localityName rostersReadAt linkedHere
   commentTags comments srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
-  pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp
+  pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes }
 `;
 
 // The group's neighbourhoods (the page's own first, as the card's "Including" totals) and their activities, running
@@ -248,6 +254,14 @@ export async function correctCompletedItem(input: CorrectInput): Promise<Activit
 export async function cancelActivityChange(id: string): Promise<ActivityChange> {
   const query = `mutation CancelActivityChange($changeId: String!) { cancelActivityChange(changeId: $changeId) { ${CHANGE} } }`;
   return (await request<{ cancelActivityChange: ActivityChange }>(query, { changeId: id })).cancelActivityChange;
+}
+
+// Deletes an activity (#637; cluster-notebook #763). One SRP doesn't have is deleted at once (DONE, DELETED_HERE, its
+// activityId null); otherwise the delete waits as a change, and SRP's copy goes first. Its gatherings, rosters and
+// study items go with it; each person on it has their books read again.
+export async function deleteActivity(activityId: string): Promise<ActivityChange> {
+  const query = `mutation DeleteActivity($activityId: String!) { deleteActivity(activityId: $activityId) { ${CHANGE} } }`;
+  return (await request<{ deleteActivity: ActivityChange }>(query, { activityId })).deleteActivity;
 }
 
 // Clears a REFUSED or FAILED change.
