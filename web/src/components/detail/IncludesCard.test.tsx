@@ -5,7 +5,7 @@ import type { NucleusSummary } from '@/types';
 const answer = { includes: { nuclei: [
   { id: 'n1', name: 'Alder - N', parentName: 'Alder', locality: 'Elmtown' },
   { id: 'n2', name: 'Birch - N', parentName: null, locality: 'Elmtown' },
-], others: 2, localities: [] } };
+], others: 2, localities: [], counties: [] } };
 import IncludesCard from './IncludesCard';
 
 const row = (nucleus: string) => ({ nucleus, cluster: 'C', locality: 'Elmtown', nucleusType: 'Neighborhood' } as NucleusSummary);
@@ -27,7 +27,7 @@ describe('IncludesCard (#550)', () => {
   });
   test('Change on an Area that includes nothing yet: what it may add is read when the picker opens', () => {
     const html = renderToStaticMarkup(
-      <IncludesCard area="North Side" clusterArea={false} canEdit data={{ includes: { nuclei: [], others: 0, localities: [] } }} error="" rows={[]} open={false} setOpen={() => {}}
+      <IncludesCard area="North Side" clusterArea={false} canEdit data={{ includes: { nuclei: [], others: 0, localities: [], counties: [] } }} error="" rows={[]} open={false} setOpen={() => {}}
         onOpenNucleus={() => {}} onSaved={() => {}} />);
     expect(html).toContain('Included · 0');
     expect(html).toContain('>Change</button>');
@@ -49,11 +49,25 @@ describe('IncludesCard (#550)', () => {
   });
   // #626: a cluster Area's whole localities, after its nuclei, each with its nuclei and the people in none.
   test('included localities after the nuclei, counted in the title', () => {
-    const data = { includes: { ...answer.includes, localities: [{ id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41 }] } };
+    const data = { includes: { ...answer.includes, localities: [{ id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41, byName: true, county: null }] } };
     const html = renderToStaticMarkup(
       <IncludesCard area="North Side" clusterArea canEdit data={data} error="" rows={[row('Alder - N')]} open setOpen={() => {}} onOpenNucleus={() => {}} onSaved={() => {}} />);
     expect(html).toContain('Included · 5');
     expect(html).toMatch(/Locality A<\/div><div[^>]*>3 nuclei · 41 not in a nucleus/);
     expect(html.indexOf('Birch - N')).toBeLessThan(html.indexOf('Locality A'));
+  });
+  // #631: whole counties before the localities, counted in the title; a locality there only through a county isn't
+  // listed on its own (its county's line counts it).
+  test('included counties before the localities; localities only by name', () => {
+    const loc = (id: string, name: string, byName: boolean, county: string | null) => ({ id, name, nucleusCount: 1, peopleNotInNucleus: 0, byName, county });
+    const data = { includes: { ...answer.includes,
+      localities: [loc('l1', 'Locality A', true, 'County C'), loc('l2', 'Locality B', false, 'County C')],
+      counties: [{ name: 'County C', localityCount: 4 }] } };
+    const html = renderToStaticMarkup(
+      <IncludesCard area="North Side" clusterArea canEdit data={data} error="" rows={[row('Alder - N')]} open setOpen={() => {}} onOpenNucleus={() => {}} onSaved={() => {}} />);
+    expect(html).toContain('Included · 6');
+    expect(html).toContain('County C · 4 localities');
+    expect(html.indexOf('County C · 4')).toBeLessThan(html.indexOf('Locality A'));
+    expect(html).not.toContain('Locality B');
   });
 });

@@ -1615,6 +1615,23 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - The app adds a Localities group to the Area's Change picker, on a cluster Area only, and lists each included
   locality in the card with "n nuclei · n not in a nucleus". It counts nothing itself.
 
+## A cluster Area includes whole counties, confirmed with cluster-notebook 2026-12-28 (their #751, PR #753, live at e20dca1; owner Q305; issue #631)
+
+- `addAreaCounties(areaId, counties: [String!]!)` and `removeAreaCounties` take county names and need the same rights as the locality pair. Adding is all or none. Removing a county that isn't included is ignored.
+- An included county is kept live: it covers every locality of the cluster with that SRP county.
+- On the Area: `includedCounties { name localityCount }` and `countyCandidates { name localityCount }`. `localityCount` may be 0, and the link stays. There is also `localitiesWithoutCounty: Int`, which we don't read.
+- `includedLocalities` gains `byName` and `county`. byName true means linked by name, with or without a county covering it. byName false means there only through a county. `county` names the covering county.
+- The two links are separate: removing a county keeps a by-name locality, and unticking a locality by name leaves it in through its county.
+- `includedBy` gains kind `COUNTY`. We don't read it.
+- Refusals:
+  - NOT_FOUND, with `extensions.county` when no locality of the cluster is in that county. We say "No locality of this cluster is in {county}."
+  - NOT_AN_AREA.
+  - FORBIDDEN.
+  - AREA_IN_LOCALITY, which we word "Only a cluster Area can include a county."
+  - We match on the code, not the message.
+- The app: a Counties group above Localities in the Change picker (tick and Save). The Included card lists each county as "County C · 4 localities" before the localities, and only by-name localities on their own. The title count includes counties.
+- County comes from SRP's locality read, so a dev copy of real data has none.
+
 ## An Area's population counts whole localities by their own figure, confirmed with cluster-notebook 2026-12-28 (their #750, PR #752, merged 44cb085; owner Q304; issue #632)
 
 - `group.estimates.totals.population` on an Area counts each locality the Area includes whole by the locality's own population, in place of its neighbourhoods' figures.

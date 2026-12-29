@@ -14,9 +14,9 @@ import * as route from './area-includes/route';
 // A made-up Area (North Side) with one included piece (Birch Row - N) and one it may add (Elm Court - N).
 const birch = { id: 'n1', name: 'Birch Row - N', parentName: 'Birch Row', locality: 'Elmtown' };
 const elm = { id: 'n2', name: 'Elm Court - N', parentName: 'Elm Court', locality: 'Elmtown' };
-const locA = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41 };
-const area = { id: 'a1', includes: { nuclei: [birch], others: 0, localities: [locA] } };
-const candidates = { nuclei: [elm], localities: [{ id: 'l2', name: 'Locality B' }] };
+const locA = { id: 'l1', name: 'Locality A', nucleusCount: 3, peopleNotInNucleus: 41, byName: true, county: null };
+const area = { id: 'a1', includes: { nuclei: [birch], others: 0, localities: [locA], counties: [{ name: 'County C', localityCount: 4 }] } };
+const candidates = { nuclei: [elm], localities: [{ id: 'l2', name: 'Locality B' }], counties: [{ name: 'County D', localityCount: 2 }] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -24,7 +24,7 @@ beforeEach(() => {
   vi.mocked(getNucleusPermissions).mockResolvedValue(perms());
   vi.mocked(cn.getAreaIncludes).mockResolvedValue(area);
   vi.mocked(cn.getIncludeCandidates).mockResolvedValue(candidates);
-  for (const f of [cn.addAreaIncludes, cn.removeAreaIncludes, cn.addAreaLocalities, cn.removeAreaLocalities]) vi.mocked(f).mockResolvedValue(undefined);
+  for (const f of [cn.addAreaIncludes, cn.removeAreaIncludes, cn.addAreaLocalities, cn.removeAreaLocalities, cn.addAreaCounties, cn.removeAreaCounties]) vi.mocked(f).mockResolvedValue(undefined);
 });
 
 describe('/api/area-includes (#550)', () => {
@@ -114,5 +114,43 @@ describe('/api/area-includes (#550)', () => {
     const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addLocalities: ['l2'] }));
     expect([400, 409]).toContain(res.status);
     expect((await res.json()).error).toBe(error);
+  });
+
+  // #631 (cluster-notebook #751): whole counties, by name, on a cluster Area.
+  it('adds and removes counties: every add before any remove', async () => {
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', add: ['n2'], addCounties: ['County D'], removeCounties: ['County C'], removeLocalities: ['l1'] }));
+    expect(res.status).toBe(200);
+    expect(cn.addAreaCounties).toHaveBeenCalledWith('a1', ['County D']);
+    expect(cn.removeAreaCounties).toHaveBeenCalledWith('a1', ['County C']);
+    const order = (f: unknown) => vi.mocked(f as () => void).mock.invocationCallOrder[0];
+    expect(Math.max(order(cn.addAreaIncludes), order(cn.addAreaCounties))).toBeLessThan(Math.min(order(cn.removeAreaLocalities), order(cn.removeAreaCounties)));
+    expect(cn.addAreaLocalities).not.toHaveBeenCalled();
+  });
+
+  it('counties alone are a change; empty names are dropped', async () => {
+    expect((await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', removeCounties: ['County C', ''] }))).status).toBe(200);
+    expect(cn.removeAreaCounties).toHaveBeenCalledWith('a1', ['County C']);
+    expect(cn.addAreaCounties).not.toHaveBeenCalled();
+  });
+
+  it('a county with no locality of this cluster is named', async () => {
+    vi.mocked(cn.addAreaCounties).mockRejectedValue(new ClusterNotebookCodedError('m', 'NOT_FOUND', 'u', { county: 'County D' }));
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addCounties: ['County D'] }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('No locality of this cluster is in County D.');
+  });
+
+  it("a locality refusal keeps its own words when counties are sent too", async () => {
+    vi.mocked(cn.addAreaLocalities).mockRejectedValue(new ClusterNotebookCodedError('m', 'AREA_IN_LOCALITY', 'u', {}));
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addLocalities: ['l2'], addCounties: ['County D'] }));
+    expect((await res.json()).error).toBe('Only a cluster Area can include a locality.');
+    expect(cn.addAreaCounties).not.toHaveBeenCalled();
+  });
+
+  it('a county refused for being off the cluster', async () => {
+    vi.mocked(cn.addAreaCounties).mockRejectedValue(new ClusterNotebookCodedError('m', 'AREA_IN_LOCALITY', 'u', {}));
+    const res = await route.POST(send('area-includes', 'POST', { nucleus: 'North Side', addCounties: ['County D'] }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('Only a cluster Area can include a county.');
   });
 });
