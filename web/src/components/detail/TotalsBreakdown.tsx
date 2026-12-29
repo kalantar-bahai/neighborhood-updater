@@ -4,6 +4,10 @@ import { Modal } from '@kalantar-bahai/activity-ui';
 
 // Under the circle and the activities on a parent page in "including" (#189): one line saying what the totals
 // cover, an ⓘ that opens the per-nucleus table, and, after a tap on a figure, how to change it.
+// A nucleus's population that its whole locality's figure stands in for (#632): grey, in brackets, not in the total.
+const MUTED = { color: '#a0aec0' };
+const MUTED_TITLE = 'Counted in its locality';
+
 export const CHANGE_PROMPT = 'Switch to "This neighbourhood only" to change it.';
 
 // area (#550): an Area's page, which has no switch, so no prompt to use it.
@@ -38,7 +42,7 @@ export function TotalsCaption({ count, title, columns, rows, prompt, area = fals
                 {rows.map(r => (
                   <tr key={r.name + (r.total ? ':total' : '')} style={r.total ? { fontWeight: 700, borderTop: '2px solid #e2e8f0' } : undefined}>
                     <td style={{ padding: '4px 8px', whiteSpace: 'nowrap' }}>{r.name}</td>
-                    {r.cells.map((v, i) => <td key={i} style={{ textAlign: 'right', padding: '4px 8px' }}>{v ?? ''}</td>)}
+                    {r.cells.map((v, i) => <td key={i} style={{ textAlign: 'right', padding: '4px 8px', ...(r.muted[i] ? MUTED : {}) }} title={r.muted[i] ? MUTED_TITLE : undefined}>{r.muted[i] && v !== null ? `(${v})` : v ?? ''}</td>)}
                   </tr>
                 ))}
               </tbody>

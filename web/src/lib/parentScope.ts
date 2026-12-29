@@ -64,14 +64,21 @@ export function itemPermissions(rowNucleus: string, all: Record<string, Permissi
   return all[normName(rowNucleus)] ?? NO_ACCESS;
 }
 
-// The ⓘ breakdown under the totals: one row per nucleus in the server's order (this one first), then the total.
-// Null (not recorded) stays null; the table shows it empty, never as 0.
+// The ⓘ breakdown under the totals: one row per nucleus in the server's order (this one first), then a row per
+// locality an Area includes whole (#632), then the total. A nucleus whose population its whole locality stands in for
+// is muted in that cell: shown, but not in the total. Null (not recorded) stays null; the table shows it empty, never 0.
 export function breakdownRows<F extends Record<string, number | null>>(
-  byNucleus: { nucleus: { name: string }; figures: F }[], totals: F, keys: (keyof F)[],
-): { name: string; cells: (number | null)[]; total: boolean }[] {
+  byNucleus: { nucleus: { name: string }; figures: F; populationCounted?: boolean }[], totals: F, keys: (keyof F)[],
+  localities: { name: string; population: number | null }[] = [],
+): { name: string; cells: (number | null)[]; total: boolean; muted: boolean[] }[] {
+  const none = keys.map(() => false);
   return [
-    ...byNucleus.map(r => ({ name: r.nucleus.name, cells: keys.map(k => r.figures[k]), total: false })),
-    { name: 'Total', cells: keys.map(k => totals[k]), total: true },
+    ...byNucleus.map(r => ({
+      name: r.nucleus.name, cells: keys.map(k => r.figures[k]), total: false,
+      muted: keys.map(k => k === 'population' && r.populationCounted === false),
+    })),
+    ...localities.map(l => ({ name: l.name, cells: keys.map(k => (k === 'population' ? l.population : null)), total: false, muted: none })),
+    { name: 'Total', cells: keys.map(k => totals[k]), total: true, muted: none },
   ];
 }
 
