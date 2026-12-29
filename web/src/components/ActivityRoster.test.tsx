@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ActivityCards } from './ActivityView';
 import ActivityUiRoot from './ActivityUi';
-import { shownActivity } from '@/lib/activityOptimistic';
+import { shownActivity } from '@kalantar-bahai/activity-ui';
 import type { Activity, RosterPerson } from '@/lib/clusterNotebook';
 
 const person = (firstName: string, extra: Partial<RosterPerson> = {}): RosterPerson => ({

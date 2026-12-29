@@ -3,10 +3,9 @@
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
-import { activityTypeFromParam, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
+import { ALREADY_SENDING, activityTypeFromParam, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
 import { dateRange, itemLabel, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
-import { cancellableAdd, shownActivity } from '@/lib/activityOptimistic';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
@@ -111,7 +110,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
     if (!refused) return;
     setChangeError(refused.error);
     // A cancel that came too late (#635): re-read, so the add shows as on its way and its "−" goes until SRP has it.
-    if (refused.code === 'ALREADY_SENDING') await load();
+    if (refused.code === ALREADY_SENDING) await load();
   }
 
   const header = (
@@ -146,10 +145,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   const allowed = allowedActions(activity);
   // A person whose add still waits for SRP is taken off by cancelling that add (#635); anyone else by a remove.
   const remove = (role: ActivityRole) => (individualId: string) => {
-    const changeId = cancellableAdd(activity, individualId, role);
-    void pageChange(changeId
-      ? { ...ownerBody(owner), action: 'cancel', changeId }
-      : { ...ownerBody(owner), action: 'remove', activityId: activity.id, individualId, role });
+    void pageChange({ ...ownerBody(owner), ...rosterRemoveChange(activity, individualId, role) });
   };
 
   const send: Send = async body => (await change(body))?.error ?? null;

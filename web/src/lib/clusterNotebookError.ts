@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { ClusterNotebookCodedError, ClusterNotebookForbiddenError } from './clusterNotebook';
 import { HAND_MADE_TEXT } from './srpReads';
+import { ALREADY_SENDING_TEXT } from '@kalantar-bahai/activity-ui';
 
 // Every route that calls into cluster-notebook (via clusterNotebook.ts's request())
 // needs to catch its thrown errors and turn them into a clean JSON response --
@@ -158,7 +159,7 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   // Confirmed with cluster-notebook 2026-12-29 (#635): a waiting add is cancelled only while untried; once it is on its
   // way, the real entry (with its own "−") follows at the re-read.
-  ALREADY_SENDING: { status: 409, message: "Already sent to SRP, so it can't be taken back now. The − comes back shortly." },
+  ALREADY_SENDING: { status: 409, message: ALREADY_SENDING_TEXT },
   // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
   // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;
   // the accounts route turns it into a warning (removeAccessReply), so this entry is only a fallback.
