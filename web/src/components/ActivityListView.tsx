@@ -6,7 +6,7 @@ import { activityTypeFromParam, CreateFlow, ownerBody, ownerName, ownerParam, ty
 import { groupByNucleus, summaryLine } from '@/lib/activityView';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import { changeBanner } from '@/lib/activityEdit';
-import { pendingCreateLine } from '@/lib/activityOptimistic';
+import { pendingCreateLine } from '@/lib/pendingCreate';
 import { sendActivityChange } from './activityApi';
 import { useAreaIncludes } from './useAreaIncludes';
 import AppHeader from './AppHeader';
