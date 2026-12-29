@@ -5,7 +5,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import {
-  addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, dismissActivityChange, getActivity,
+  addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange, getActivity,
   getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, suspendActivity, unlinkActivity,
 } from './activities';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -155,6 +155,18 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { dismissActivityChange: change } }));
     await dismissActivityChange('c1');
     expect(lastCall().q).toContain('dismissActivityChange(changeId: $changeId)');
+  });
+
+  // #637 (cluster-notebook #763): delete an activity, and whether this caller may, with what goes with it.
+  test('deleteActivity, and an activity reads canDelete and deleteImpact', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { deleteActivity: change } }));
+    expect(await deleteActivity('a1')).toEqual(change);
+    expect(lastCall().vars).toEqual({ activityId: 'a1' });
+    expect(lastCall().q).toContain('deleteActivity(activityId: $activityId)');
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
+    await getActivity('a1').catch(() => null);
+    expect(lastCall().q).toContain('canDelete deleteImpact { gatherings gatheringNotes tutorNotes }');
   });
 
   test('a group lists its queued creates, and whether this caller may create one here', async () => {

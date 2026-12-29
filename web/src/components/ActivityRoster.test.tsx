@@ -13,7 +13,7 @@ const activity = (participants: RosterPerson[]): Activity => ({
   id: 'a1', activityType: 'cc', title: 'Grade 1, Maple', startDate: null, endDate: null, completed: false, nucleusId: null, placeName: 'Maple',
   localityName: null, rostersReadAt: null, linkedHere: true, commentTags: [], comments: null, srpParticipants: null,
   facilitators: roster([]), participants: roster(participants), currentStudyItem: null, completedStudyItems: [], pendingChanges: [],
-  changeKinds: [], canAddPeopleNotInSrp: true,
+  changeKinds: [], canAddPeopleNotInSrp: true, canDelete: false, deleteImpact: null,
 });
 
 // #568 (coordinator 2026-12-24): someone kept here only has the red dot; a possible match also the grey tag.
@@ -83,5 +83,15 @@ describe('a study circle shows its finished books (#640)', () => {
     const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
     expect(src).toMatch(/onClick=\{onCorrect\} style=\{\{ \.\.\.BTN, minHeight: 44 \}\}>Correct</);
     expect(src).not.toMatch(/activityType === 'sc' \? \[\]/);
+  });
+});
+
+// #637: the activity page ends with activity-ui's DeleteZone when deleteOffered, with the shared words and count.
+describe('delete an activity (#637)', () => {
+  test('the page draws DeleteZone with the shared words, its count, and goes back after', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/\{deleteOffered\(activity\) && \(\s*<DeleteZone name=\{activity\.title\} notice=\{activityDeleteNotice\(activity\.activityType\)\} buttonLabel=\{activityDeleteLabel\(activity\.activityType\)\}\s*count=\{deleteZoneCount\(activity\.deleteImpact\)\}/);
+    expect(src).toMatch(/if \(!r\.ok\) \{ setDeleteError\(r\.error\); return; \}\n\s*onBack\(\);/);
   });
 });

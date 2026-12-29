@@ -159,6 +159,9 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   NOT_ON_ITEM: { status: 409, message: "That person wasn't part of this grade." },
   // Confirmed with cluster-notebook 2026-12-29 (#635): a waiting add is cancelled only while untried; once it is on its
   // way, the real entry (with its own "−") follows at the re-read.
+  // Confirmed with cluster-notebook 2026-12-29 (#763, for #637): any change to an activity whose delete waits.
+  BEING_DELETED: { status: 409, message: "This activity is being deleted, so it can't be changed." },
+  ALREADY_ASKED: { status: 409, message: null },
   ALREADY_SENDING: { status: 409, message: ALREADY_SENDING_TEXT },
   // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
   // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;

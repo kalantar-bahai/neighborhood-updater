@@ -112,6 +112,22 @@ describe('activities/changes POST', () => {
     expect(cn.getPlace).not.toHaveBeenCalled();
   });
 
+  // #637: a delete, from any activity page; cluster-notebook decides who may (canDelete).
+  it('deletes an activity, and words its refusals', async () => {
+    vi.mocked(cn.deleteActivity).mockResolvedValue({ id: 'c9', status: 'DONE', code: 'DELETED_HERE' } as never);
+    const res = await post({ nucleus: 'Maple Court', action: 'delete', activityId: 'a1' });
+    expect(cn.deleteActivity).toHaveBeenCalledWith('a1');
+    expect(await res.json()).toEqual({ change: { id: 'c9', status: 'DONE', code: 'DELETED_HERE' } });
+    expect((await post({ place: 'l1', action: 'delete', activityId: 'a1' })).status).toBe(200);
+    expect((await post({ nucleus: 'Maple Court', action: 'delete' })).status).toBe(400);
+    vi.mocked(cn.deleteActivity).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'PART_OF_MERGE', 'x'));
+    const merge = await post({ nucleus: 'Maple Court', action: 'delete', activityId: 'a1' });
+    expect(merge.status).toBe(409);
+    expect((await merge.json()).error).toBe('This activity is part of a merge. Finish or stop the merge under Merge people on the Admin page first.');
+    vi.mocked(cn.deleteActivity).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'ALREADY_ASKED', 'x'));
+    expect((await (await post({ nucleus: 'Maple Court', action: 'delete', activityId: 'a1' })).json()).error).toBe('Its delete has already been asked for.');
+  });
+
   it('refuses a bad body before asking anyone', async () => {
     const res = await post({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'TEACHER' });
     expect(res.status).toBe(400);

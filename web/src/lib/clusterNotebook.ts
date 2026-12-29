@@ -25,7 +25,7 @@ export { setCaution, clearCaution } from './clusterNotebook/cautions';
 export type { Caution } from './clusterNotebook/cautions';
 export {
   getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity, getStudyItems, addActivityPerson, removeActivityPerson,
-  completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, dismissActivityChange, getCreatePlaces,
+  completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, deleteActivity, dismissActivityChange, getCreatePlaces,
 } from './clusterNotebook/activities';
 export type {
   Activity, ActivityStudyItem, ActivityTypeCode, Roster, RosterPerson, ActivityChange, ActivityChangeKind, ActivityChangeStatus, ActivityRole, StudyItem,
