@@ -12,6 +12,8 @@ import type { AddressBook } from '@kalantar-bahai/activity-ui';
 // - hide and personal details follow the caller's rights on the row's own nucleus; edits use the row's nucleus.
 // - a household belongs to the group nucleus where its contact lives.
 // - estimates are the circle's hand-entered figures, summed over the nuclei: each is null when none is set.
+// Confirmed with cluster-notebook 2026-12-28 (their #752, Q304): on an Area, a locality it includes whole counts by the
+// locality's own population (byLocality); its nuclei's population is then not counted (populationCounted false).
 
 export interface NucleusRef { id: string; name: string }
 export type GroupPerson = NucleusPerson & { nucleus: NucleusRef };
@@ -22,11 +24,16 @@ export const ESTIMATE_KEYS = [
   'protagonists', 'devotionalHosts', 'inEducationalActivities', 'educationalFacilitators', 'helpingOthers', 'accompanying',
 ] as const;
 export type EstimateFigures = Record<(typeof ESTIMATE_KEYS)[number], number | null>;
+export interface LocalityPopulation { localityId: string; name: string; population: number | null }
 export interface NucleusGroup {
   childCount: number; nuclei: NucleusRef[];
   people?: GroupPerson[]; households?: GroupHousehold[];
   activities?: ActivityTotals & { byNucleus: NucleusActivityTotals[] };
-  estimates?: { totals: EstimateFigures; byNucleus: { nucleus: NucleusRef; figures: EstimateFigures }[] };
+  estimates?: {
+    totals: EstimateFigures;
+    byNucleus: { nucleus: NucleusRef; figures: EstimateFigures; populationCounted: boolean }[];
+    byLocality: LocalityPopulation[];
+  };
   // The "(x)" counts of named people over the group: this nucleus alone with includeChildren false (#193).
   namedCounts?: NamedCounts;
 }
@@ -44,7 +51,7 @@ export async function getNucleusGroup(
     parts.people ? `people(includeHidden: true) { ${NUCLEUS_PERSON_SELECTION} ${REF} }` : '',
     parts.households ? `households { ${NAMED_HOUSEHOLD_FIELDS} ${REF} }` : '',
     parts.counts ? `activities { nucleiCounted ${KINDS} byNucleus { ${REF} ${KINDS} } }` : '',
-    parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } } }` : '',
+    parts.counts ? `estimates { totals { ${FIGURES} } byNucleus { ${REF} figures { ${FIGURES} } populationCounted } byLocality { localityId name population } }` : '',
     parts.named ? NAMED_COUNTS_SELECTION : '',
   ].filter(Boolean).join(' ');
   const query = `

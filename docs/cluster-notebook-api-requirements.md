@@ -1615,6 +1615,13 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - The app adds a Localities group to the Area's Change picker, on a cluster Area only, and lists each included
   locality in the card with "n nuclei · n not in a nucleus". It counts nothing itself.
 
+## An Area's population counts whole localities by their own figure, confirmed with cluster-notebook 2026-12-28 (their #750, PR #752, merged 44cb085; owner Q304; issue #632)
+
+- `group.estimates.totals.population` on an Area counts each locality the Area includes whole by the locality's own population, in place of its neighbourhoods' figures.
+- `estimates.byLocality { localityId name population populationSource populationCounted }`: one row per whole locality. We read `localityId name population`.
+- Each `estimates.byNucleus` row has `populationSource` and `populationCounted`. `populationCounted` is false when a whole locality's figure stands in for the nucleus's population. We read `populationCounted`.
+- The app's ⓘ table lists the whole localities after the nuclei, and shows a not-counted nucleus population grey and in brackets.
+
 ## Reading every locality of a cluster, confirmed with cluster-notebook 2026-12-23 (their #596, PR #601; issue #554)
 
 - `requestSrpClusterRead(cluster: String!, what: SrpReadWhat!, fullRosters: Boolean!): SrpReadGroup!`, Administrators only. cluster-notebook picks the localities: it files one request per locality and skips the rest, with why. EVERYTHING is a full read (`fullRosters: true`), as for one locality. Refusals: `FORBIDDEN`, `CLUSTER_NOT_SERVED`, `NOTHING_TO_READ` (every locality skipped).

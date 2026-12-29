@@ -84,10 +84,29 @@ describe('breakdownRows (the ⓘ table)', () => {
   const totals: F = { population: 321, inConversation: 3 };
   it("keeps the server's order, ends with the total, and leaves 'not recorded' empty", () => {
     expect(breakdownRows(byNucleus, totals, ['population', 'inConversation'])).toEqual([
-      { name: 'Maple Court', cells: [300, null], total: false },
-      { name: 'Maple Annex', cells: [21, 3], total: false },
-      { name: 'Total', cells: [321, 3], total: true },
+      { name: 'Maple Court', cells: [300, null], total: false, muted: [false, false] },
+      { name: 'Maple Annex', cells: [21, 3], total: false, muted: [false, false] },
+      { name: 'Total', cells: [321, 3], total: true, muted: [false, false] },
     ]);
+  });
+  it("a whole locality gets its own row, and a nucleus whose population it stands in for is muted (#632)", () => {
+    const rows = [{ ...byNucleus[0], populationCounted: false }, { ...byNucleus[1], populationCounted: true }];
+    expect(breakdownRows(rows, { population: 5000, inConversation: 3 }, ['population', 'inConversation'],
+      [{ name: 'Locality A', population: 5000 }])).toEqual([
+      { name: 'Maple Court', cells: [300, null], total: false, muted: [true, false] },
+      { name: 'Maple Annex', cells: [21, 3], total: false, muted: [false, false] },
+      { name: 'Locality A', cells: [5000, null], total: false, muted: [false, false] },
+      { name: 'Total', cells: [5000, 3], total: true, muted: [false, false] },
+    ]);
+  });
+  it("a whole locality with no population recorded stays empty, never 0", () => {
+    expect(breakdownRows([], { population: null, inConversation: null }, ['population', 'inConversation'],
+      [{ name: 'Locality A', population: null }])[0]).toEqual(
+      { name: 'Locality A', cells: [null, null], total: false, muted: [false, false] });
+  });
+  it("a table without a population column mutes nothing", () => {
+    const rows = [{ ...byNucleus[1], populationCounted: false }];
+    expect(breakdownRows(rows, totals, ['inConversation'])[0].muted).toEqual([false]);
   });
 });
 

@@ -279,12 +279,12 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
   const overviewNote = totalsPending || showTotals && (
     <TotalsCaption area={isArea} count={childTotal} title="Overview: each neighbourhood" prompt={totalsPrompt === 'overview'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
-      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
+      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k), groupTotals.estimates.byLocality ?? [])} />
   );
   const circleNote = totalsPending || showTotals && (
     <TotalsCaption area={isArea} count={childTotal} title="Concentric circles: each neighbourhood" prompt={totalsPrompt === 'circle'}
       columns={CIRCLE_COLUMNS.map(([, label]) => label)}
-      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k))} />
+      rows={breakdownRows(groupTotals.estimates.byNucleus, groupTotals.estimates.totals, CIRCLE_COLUMNS.map(([k]) => k), groupTotals.estimates.byLocality ?? [])} />
   );
   const ACTIVITY_COLUMNS = [['childrensClasses', "Children's classes"], ['juniorYouthGroups', 'Junior youth groups'], ['studyCircles', 'Study circles'], ['devotionalGathering', 'Devotional gatherings']] as const;
   const activityFigures = (t: Pick<NucleusGroupActivities, (typeof ACTIVITY_COLUMNS)[number][0]>) => Object.fromEntries(ACTIVITY_COLUMNS.map(([k]) => [k, t[k].number])) as Record<(typeof ACTIVITY_COLUMNS)[number][0], number | null>;

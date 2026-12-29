@@ -42,6 +42,9 @@ describe('getNucleusGroup', () => {
     expect(q).not.toContain('namedCounts');
     expect(q).toContain('estimates { totals { population households connectedPopulation');
     expect(q).toContain('byNucleus { nucleus { id name } figures {');
+    // A whole locality's own population stands in for its nuclei (cluster-notebook #752).
+    expect(q).toMatch(/byNucleus \{ nucleus \{ id name \} figures \{[^}]*\} populationCounted \}/);
+    expect(q).toContain('byLocality { localityId name population }');
   });
 
   test("asks for the group's named counts when wanted (with or without children)", async () => {
