@@ -90,6 +90,7 @@ describe('clusterNotebookErrorResponse', () => {
     ['CAUTION_TOO_LONG', 400, 'The warning can be 200 characters and the reason 1,000 at most.'],
     ['ITEM_VALUE_NOT_TAGGABLE', 400, 'An item sent to SRP takes one word: no spaces, no #, no punctuation at the end.'],
     ['COMMENT_TOO_LONG', 400, 'Comment too long for SRP.'],
+    ['ALREADY_SENDING', 409, 'Already sent to SRP, so it can\'t be taken back now. The − comes back shortly.'],
     ['HOUSEHOLD_CHANGE_PENDING', 409, "This household's last change hasn't reached SRP yet. Try the address again later."],
     ['CONTACT_EMPTY', 400, 'Each contact needs a name, phone or email.'],
     ['CONTACT_NAME_TOO_LONG', 400, 'A contact name is too long.'],

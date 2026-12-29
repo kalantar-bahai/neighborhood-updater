@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ActivityCards } from './ActivityView';
 import ActivityUiRoot from './ActivityUi';
+import { shownActivity } from '@/lib/activityOptimistic';
 import type { Activity, RosterPerson } from '@/lib/clusterNotebook';
 
 const person = (firstName: string, extra: Partial<RosterPerson> = {}): RosterPerson => ({
@@ -46,5 +47,23 @@ describe('facilitator words by type (#572)', () => {
     expect(html(withFacilitator('cc'))).toContain('>Teachers<');
     expect(html(withFacilitator('jyg'))).toContain('>Animators<');
     expect(html(withFacilitator('jyg'))).toContain('(no longer animating)');
+  });
+});
+
+// #635 (owner 2026-12-29): someone just added has a "−" while their add waits, on every activity type, until it is sent.
+describe('a waiting add has a "−" until it is sent (#635)', () => {
+  const waiting = (activityType: Activity['activityType'], status: 'PENDING' | 'SENDING'): Activity => shownActivity({
+    ...activity([]), activityType,
+    pendingChanges: [{
+      id: 'c1', activityId: 'a1', kind: 'ADD_PERSON', summary: '', status, code: null, message: null, requestedAt: '2026-12-29T10:00:00Z',
+      people: [{ individualId: 'z', name: 'Zed Newcomer', role: 'PARTICIPANT', completed: null, continues: null, addedBefore: null }],
+      endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null,
+    }],
+  });
+  const html = (a: Activity) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={a} onRemove={() => () => {}} /></ActivityUiRoot>);
+  test.each(['sc', 'cc', 'jyg'] as const)('%s: PENDING shows it, SENDING does not', code => {
+    expect(html(waiting(code, 'PENDING'))).toMatch(/aria-label="Remove Zed Newcomer[^"]*"/);
+    expect(html(waiting(code, 'SENDING'))).toContain('Zed Newcomer');
+    expect(html(waiting(code, 'SENDING'))).not.toMatch(/aria-label="Remove Zed Newcomer/);
   });
 });

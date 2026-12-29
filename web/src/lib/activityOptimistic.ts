@@ -31,11 +31,12 @@ function completedItem(item: ActivityStudyItem, endDate: string, marks: Map<stri
   return { ...item, endDate, completed: true, completedCount, participants: { ...item.participants, people } };
 }
 
-export function applyChange(a: Activity, c: Drawn, name = ''): Activity {
+// extra: what the drawn entry carries besides its name (a waiting add's canRemove, #635).
+export function applyChange(a: Activity, c: Drawn, name = '', extra: Partial<RosterPerson> = {}): Activity {
   switch (c.action) {
     case 'add': {
       const key = rosterKey(c.role);
-      return { ...a, [key]: withPerson(a[key], person(c.individualId, name)) };
+      return { ...a, [key]: withPerson(a[key], person(c.individualId, name, extra)) };
     }
     case 'remove': {
       const key = rosterKey(c.role);
@@ -115,8 +116,18 @@ export function shownActivity(a: Activity): Activity {
     .sort((x, y) => x.requestedAt.localeCompare(y.requestedAt))
     .reduce((shown, c) => {
       const d = asDrawn(c);
-      return d ? applyChange(shown, d.change, d.name) : shown;
+      // A waiting add can be taken back (cancelled) only while PENDING; once SENDING, its "−" waits for the re-read (#635).
+      return d ? applyChange(shown, d.change, d.name, c.kind === 'ADD_PERSON' ? { canRemove: c.status === 'PENDING' } : {}) : shown;
     }, a);
+}
+
+// The waiting add of this person in this role that can still be cancelled (PENDING, not yet sent), or null (#635).
+// Confirmed with cluster-notebook 2026-12-29: cancelActivityChange needs only the right to make the change, not canRemove;
+// once sending it is refused (ALREADY_SENDING), and a remove is refused (NOT_ON_ITEM) until the add is done.
+export function cancellableAdd(a: Activity, individualId: string, role: ActivityRole): string | null {
+  const c = a.pendingChanges.find(x => x.kind === 'ADD_PERSON' && x.status === 'PENDING'
+    && x.people[0]?.individualId === individualId && x.people[0]?.role === role);
+  return c?.id ?? null;
 }
 
 // A new activity waiting for SRP, as its list line: what it studies, since when, how many take part, the teachers.
