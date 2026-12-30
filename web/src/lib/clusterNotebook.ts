@@ -24,7 +24,7 @@ export type { ItemDefinition, ItemDefinitionInput, ItemOptionDef } from './clust
 export { setCaution, clearCaution } from './clusterNotebook/cautions';
 export type { Caution } from './clusterNotebook/cautions';
 export {
-  getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity, getStudyItems, addActivityPerson, removeActivityPerson, deletePersonFromActivity,
+  getActivity, getActivityList, getUnlinkedActivities, linkActivity, unlinkActivity, getStudyItems, addActivityPerson, removeActivityPerson, deletePersonFromActivity, removeFromStudyItem,
   completeStudyItem, suspendActivity, createActivity, correctCompletedItem, cancelActivityChange, deleteActivity, dismissActivityChange, getCreatePlaces,
   addToEndedActivity, removeFromEndedActivity, setEndedActivityCurrent, setActivityDates, setStudyItemDates, setItemFacilitator, removeItemFacilitator,
 } from './clusterNotebook/activities';

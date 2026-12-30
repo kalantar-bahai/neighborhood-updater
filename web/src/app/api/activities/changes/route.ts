@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange,
-  getNucleusGroup, removeActivityPerson, deletePersonFromActivity, suspendActivity,
+  getNucleusGroup, removeActivityPerson, deletePersonFromActivity, removeFromStudyItem, suspendActivity,
   addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
 } from '@/lib/clusterNotebook';
 import { ACTIVITY_EDIT_REFUSALS, parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
@@ -15,7 +15,7 @@ import { requireSignedIn } from '@/lib/routeAuth';
 // NOT_YET_AVAILABLE (cluster-notebook's words).
 // #647: a finished activity's changes, an activity's dates and a completed item's are worded by activity-ui (both apps
 // alike), where they differ from the rest (PERSON_NOT_IN_SRP there: add them to SRP first).
-const EDIT_ACTIONS = new Set(['deletePerson', 'endedAdd', 'endedRemove', 'endedCurrent', 'dates', 'itemDates', 'itemFacilitatorAdd', 'itemFacilitatorRemove']);
+const EDIT_ACTIONS = new Set(['deletePerson', 'endedAdd', 'endedRemove', 'endedCurrent', 'dates', 'itemDates', 'itemFacilitatorAdd', 'itemFacilitatorRemove', 'removeFromItem']);
 
 const DELETE_REFUSALS = {
   PART_OF_MERGE: 'This activity is part of a merge. Finish or stop the merge under Merge people on the Admin page first.',
@@ -82,6 +82,7 @@ function activityChange(b: Exclude<ActivityChangeBody, { action: 'create' }>) {
     case 'dates': return setActivityDates(b.activityId, b.startDate, b.endDate);
     case 'itemDates': return setStudyItemDates({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, startDate: b.startDate, endDate: b.endDate });
     case 'itemFacilitatorAdd': return setItemFacilitator({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, individualId: b.individualId, coFacilitator: b.coFacilitator });
+    case 'removeFromItem': return removeFromStudyItem({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, individualId: b.individualId, role: b.role });
     case 'itemFacilitatorRemove': return removeItemFacilitator({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, individualId: b.individualId });
   }
 }

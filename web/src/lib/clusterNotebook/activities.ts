@@ -39,6 +39,7 @@ export type RosterPerson = {
   canMarkCurrent?: boolean;
   // Confirmed with cluster-notebook 2026-12-30 (#782/#783): this caller may delete them, added by mistake
   // (deletePersonFromActivity), on an open activity's roster or its current item's, when changeKinds has DELETE_PERSON.
+  // Under a completed item (#801): they may use its bin (removeFromStudyItem), by the change it would ask for.
   canDelete?: boolean;
 };
 
@@ -321,6 +322,15 @@ export async function setStudyItemDates(input: ItemRef & { startDate: string; en
   const query = `mutation SetStudyItemDates($activityId: String!, $studyItem: String!, $startDate: Date!, $endDate: Date!, $itemStart: Date) {
     setStudyItemDates(activityId: $activityId, studyItem: $studyItem, startDate: $startDate, endDate: $endDate, itemStart: $itemStart) { ${CHANGE} } }`;
   return (await request<{ setStudyItemDates: ActivityChange }>(query, input)).setStudyItemDates;
+}
+
+// The bin under a completed item (confirmed with cluster-notebook 2026-12-30, their #801; owner Q69-3): off that item
+// only (CORRECT with no mark, ITEM_FACILITATOR with none), and off the activity too when it was their last item there
+// (DELETE_PERSON while open, ENDED_REMOVE once ended). Offered where that row's canDelete.
+export async function removeFromStudyItem(input: ItemRef & { individualId: string; role: ActivityRole }): Promise<ActivityChange> {
+  const query = `mutation RemoveFromStudyItem($activityId: String!, $studyItem: String!, $individualId: String!, $role: ActivityRole!, $itemStart: Date) {
+    removeFromStudyItem(activityId: $activityId, studyItem: $studyItem, individualId: $individualId, role: $role, itemStart: $itemStart) { ${CHANGE} } }`;
+  return (await request<{ removeFromStudyItem: ActivityChange }>(query, input)).removeFromStudyItem;
 }
 
 export async function setItemFacilitator(input: ItemRef & { individualId: string; coFacilitator: boolean }): Promise<ActivityChange> {
