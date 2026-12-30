@@ -2,7 +2,7 @@
 // classes, junior youth groups or study circles, and one activity's page.
 import type { Activity, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
 import { formatDate } from './people';
-import { personName } from '@kalantar-bahai/activity-ui';
+import { allowedActions, editActions, personName } from '@kalantar-bahai/activity-ui';
 
 export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');
@@ -70,4 +70,24 @@ export function groupByNucleus<T extends Activity>(list: T[], order: { id: strin
 // Administrator, or a CSO whose area holds it), and not while its delete waits for SRP.
 export function deleteOffered(a: Pick<Activity, 'canDelete' | 'pendingChanges'>): boolean {
   return a.canDelete && !a.pendingChanges.some(c => c.kind === 'DELETE' && (c.status === 'PENDING' || c.status === 'SENDING'));
+}
+
+// What the activity page offers (#647), from cluster-notebook's changeKinds only: an open activity's roster changes
+// (allowedActions), or a finished one's (editActions, cn #767); its dates; Current where canMarkCurrent; and on each
+// completed item, the parts of Correct cluster-notebook gives (null: no Correct).
+export function pageEdits(a: Activity): {
+  add: 'open' | 'ended' | null; remove: 'open' | 'ended' | null; current: boolean; dates: boolean;
+  item: { correct: boolean; itemDates: boolean; itemFacilitator: boolean } | null;
+} {
+  const open = allowedActions(a);
+  const ended = editActions(a);
+  const item = { correct: open.correct, itemDates: ended.itemDates, itemFacilitator: ended.itemFacilitator };
+  return {
+    add: open.add ? 'open' : ended.endedAdd ? 'ended' : null,
+    // A waiting add's "−" cancels it (#635), so the open "−" shows wherever adding does.
+    remove: open.remove || open.add ? 'open' : ended.endedRemove ? 'ended' : null,
+    current: ended.endedCurrent,
+    dates: ended.dates,
+    item: item.correct || item.itemDates || item.itemFacilitator ? item : null,
+  };
 }

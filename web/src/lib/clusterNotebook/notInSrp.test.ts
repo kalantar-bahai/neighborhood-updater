@@ -65,6 +65,6 @@ describe('the reads ask for notInSrp', () => {
   test("an activity's roster asks whether each entry may be someone SRP lists", async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
     await getActivity('a1');
-    expect(query()).toContain('archivedAt inSrp possibleMatch canRemove }');
+    expect(query()).toContain('archivedAt inSrp possibleMatch canRemove canMarkCurrent }');
   });
 });

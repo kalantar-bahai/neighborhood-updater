@@ -95,3 +95,36 @@ describe('delete an activity (#637)', () => {
     expect(src).toMatch(/if \(!r\.ok\) \{ setDeleteError\(r\.error\); return; \}\n\s*onBack\(\);/);
   });
 });
+
+// #647 (cluster-notebook #767): a finished activity's roster, its Current ticks and its dates.
+describe('a finished activity (#647)', () => {
+  const ended: Activity = {
+    ...activity([person('Cara', { canRemove: false }), person('Rowan', { canRemove: false, inSrp: false })]), completed: true, startDate: '2025-09-07', endDate: '2026-05-30',
+    facilitators: roster([person('Ada', { canRemove: false, canMarkCurrent: true, current: false })]),
+  };
+  const html = (props: Partial<React.ComponentProps<typeof ActivityCards>> = {}) =>
+    renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={ended} {...props} /></ActivityUiRoot>);
+  test('the "−" for whoever is in SRP, behind the one-line confirm', () => {
+    const out = html({ onRemove: () => () => {}, onCurrent: () => () => {} });
+    expect(out).toContain('aria-label="Remove Cara Example (no longer attending)"');
+    expect(out).not.toContain('Remove Rowan Example');
+    expect(out).toContain('aria-label="Ada Example current"');
+    expect(html()).not.toContain('Remove Cara');
+    expect(html()).not.toContain('current"');
+  });
+  test('"Edit dates" by its dates, 44px, only when offered', () => {
+    expect(html({ onDates: () => {} })).toMatch(/ended May 30, 2026[\s\S]*<button[^>]*min-height:44px[^>]*>Edit dates<\/button>/);
+    expect(html()).not.toContain('Edit dates');
+  });
+});
+
+describe('the page wires the finished-activity screens (#647)', () => {
+  test('EndedAddFlow, ActivityDatesFlow, the confirm, and Correct with its parts', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('<EndedAddFlow');
+    expect(src).toContain('<ActivityDatesFlow');
+    expect(src).toContain('confirmRemove: finished ? ENDED_REMOVE_CONFIRM : undefined');
+    expect(src).toMatch(/<CorrectFlow [^>]*edits=\{edits\.item \?\? undefined\}/);
+  });
+});
