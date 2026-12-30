@@ -21,6 +21,14 @@ export async function getAdminClusters(): Promise<AdminCluster[]> {
   return data.adminClusters;
 }
 
+// Confirmed with cluster-notebook 2026-12-30 (#791/#792): the worker's SRP searches today (UTC day) against its daily
+// figure for background work. Null before the worker's first login of the day; Administrators and CSOs only.
+export interface SrpSearchBudget { day: string; searches: number; perDay: number; left: number }
+export async function getSrpSearchBudget(): Promise<SrpSearchBudget | null> {
+  const data = await request<{ srpSearchBudget: SrpSearchBudget | null }>(`query SrpSearchBudget { srpSearchBudget { day searches perDay left } }`, {});
+  return data.srpSearchBudget;
+}
+
 export interface AdminPerson {
   // household: selected only by getPeopleNotInSrp, to pick a new contact before archiving (owner's Q172).
   // archivedAt / archivedIn: selected only by searchPeople with includeArchived (cluster-notebook #412; merge page, #364).

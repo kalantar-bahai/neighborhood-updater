@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import AppHeader from '../AppHeader';
 import ClusterCards from './ClusterCards';
 import { apiFetch } from '@/lib/apiClient';
+import { srpSearchesText } from '@/lib/admin';
+import type { SrpSearchBudget } from '@/lib/clusterNotebook';
 
 interface AdminCluster { id: string; name: string }
 
@@ -11,7 +13,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'denied' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; clusters: AdminCluster[]; me: { id: string } | null; canMerge: boolean };
+  | { kind: 'ready'; clusters: AdminCluster[]; me: { id: string } | null; canMerge: boolean; srpSearches: SrpSearchBudget | null };
 
 const TITLE = 'My Nuclei – Admin';
 
@@ -36,7 +38,7 @@ export default function AdminClient() {
         const clusters: AdminCluster[] = data.clusters;
         if (clusters.length === 0) { setState({ kind: 'denied' }); return; }
         // me is null when cluster-notebook couldn't say who the caller is; the Roles card then can't spot their own row.
-        setState({ kind: 'ready', clusters, me: data.me ?? null, canMerge: data.canMergePeople === true });
+        setState({ kind: 'ready', clusters, me: data.me ?? null, canMerge: data.canMergePeople === true, srpSearches: data.srpSearches ?? null });
       })
       .catch(() => setState({ kind: 'error', message: 'Failed to load. Please refresh.' }));
   }, []);
@@ -65,6 +67,7 @@ export default function AdminClient() {
   }
 
   const single = state.clusters.length === 1;
+  const searches = srpSearchesText(state.srpSearches);
   return (
     <>
     <Header sub="Roles, items and hidden people" />
@@ -73,6 +76,7 @@ export default function AdminClient() {
         <button type="button" onClick={goMerge}
           style={{ minHeight: 44, padding: '0 14px', marginBottom: 12, borderRadius: 6, border: '1px solid #bee3f8', background: '#ebf4ff', color: '#2b6cb0', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>Merge people</button>
       )}
+      {searches && <div className="meta" style={{ fontSize: 13, color: '#4a5568', marginBottom: 12 }}>{searches}</div>}
       {state.clusters.map(c => {
         const isOpen = single || openClusters.has(c.name);
         return (

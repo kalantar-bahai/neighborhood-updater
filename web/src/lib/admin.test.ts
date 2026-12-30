@@ -1,5 +1,5 @@
 import { describe, test, expect, vi } from 'vitest';
-import { adminPersonLine, adminPersonDetail, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
+import { srpSearchesText, adminPersonLine, adminPersonDetail, roleHoldingLine, holdingLabel, currentRolesLine, endRoleConfirm, placeTree, moveTargets, isAdminOf, lookupIsAdmin,
   prefillEmail, adminPersonTags, removeAccessConfirm, validateInvite,
   inviteRequestBody, cancelInvitationConfirm, canResendOrCancel, findPeople, hidesToLift,
   deleteRefusalText, deletePersonConfirm, DELETE_PERSON_MESSAGES, srpStatusLabel,
@@ -378,5 +378,12 @@ describe('the name split from the rest, so the name is drawn with its SRP dot (#
   test('adminPersonDetail: age and place, without the name', () => {
     expect(adminPersonDetail(person('ADULT', ['XX-001 Cluster A', 'Locality B']))).toBe('Adult · XX-001 Cluster A › Locality B');
     expect(adminPersonDetail(person(null, []))).toBe('');
+  });
+});
+
+describe('srpSearchesText (#657)', () => {
+  test("one line: today's searches of the daily figure; nothing before the first login", () => {
+    expect(srpSearchesText({ day: '2026-12-30', searches: 212, perDay: 600, left: 388 })).toBe('SRP searches today: 212 of 600');
+    expect(srpSearchesText(null)).toBeNull();
   });
 });

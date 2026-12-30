@@ -363,7 +363,8 @@ export function checkFromCn(c: CnCheck): PersonSrpActivities {
   const u = c.unreadableRecords;
   return { ...c, unreadableRecords: u ? { count: u.count, records: u.records?.map(r => ({ section: sectionName(r.section), label: r.studyItem, reason: r.reason })) ?? null } : u };
 }
-const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error errorDetail retryAfter unreadableRecords { count records { section listName reason studyItem } } entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked }';
+// waitingFor: SRP_DAILY_LIMIT on a PENDING check the day's searches hold back (confirmed with cluster-notebook 2026-12-30, #792).
+const SRP_ACTIVITIES_SELECTION = 'status requestedAt startedAt checkedAt error errorDetail retryAfter waitingFor unreadableRecords { count records { section listName reason studyItem } } entries { activityId type locality notReadHere notOnOurRoster rostersReadAt items { title role completed startDate completedDate completedDatePrecision } } books { activityType studyItem title role completed completedDate completedDatePrecision linked }';
 
 export async function checkSrpActivities(individualId: string): Promise<PersonSrpActivities> {
   const query = `

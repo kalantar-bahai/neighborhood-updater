@@ -1053,6 +1053,13 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
   returns the same FAILED check and queues nothing, and `retryAfter` is set (null otherwise). The app asks once when the
   section opens, then polls only with personSrpActivities every 15 s, stops at DONE, NOT_FOUND or FAILED, and gives up after
   3 minutes. Try again shows once `retryAfter` has passed.
+- Confirmed with cluster-notebook 2026-12-30 (their #791/#792; na #657): SRP searches have a daily budget, mainly holding
+  back background work. `PersonSrpActivities.waitingFor` is `SRP_DAILY_LIMIT` on a PENDING check the budget holds (a check
+  a person asks for only once the day is fully spent); it goes on the next (UTC) day, null otherwise. The history says
+  "Today's limit is reached. Continues tomorrow." and polling stops (activity-ui v0.23.0). Changes carry no such field.
+  `Query.srpSearchBudget: SrpSearchBudget` (Administrators and CSOs; null before the worker's first login of the UTC day)
+  `{ day, searches, perDay, left, reserveNightly, reserveBulk, bulkChecksPerHour, hardCap, updatedAt }`; the Admin page
+  reads `day searches perDay left` and shows "SRP searches today: 212 of 600", nothing when null.
 - Confirmed 2026-12-07 (their #363, Q161): `PersonSrpActivities.books` lists the person's Books and Courses records from the latest check ([] before one): `activityType` (children_class, junior_youth_group, study_circle), `studyItem` (short name, shown first), `title` (SRP's long title, shown under it), `role` (participant or facilitator), `completed`, `completedDate`, and `linked` (an activity's roster keeps it, so it's already shown under that activity; the person page leaves those out). SRP's `repeating` and `derived` flags (meaning unconfirmed) and `unit` aren't shown.
 - `PersonSrpActivities { status (PENDING|RUNNING|DONE|NOT_FOUND|FAILED), requestedAt, startedAt, checkedAt, error, entries }`; error is NOT_IN_SRP when the person has no SRP link. `SrpActivityEntry { activityId, type (cc|jyg|sc), locality, notReadHere, notOnOurRoster, rostersReadAt, items }`, `SrpActivityItem { title, role (PARTICIPANT|FACILITATOR|CO_FACILITATOR), completed, startDate, completedDate }`. Newest first; dates YYYY-MM-DD. activityId is Activity.id and Participation.activityId (null when not an activity we read); locality is our activity's when we hold it, else SRP's. notOnOurRoster only when we hold the activity, its rosters were read and our roster lacks the person.
 - The app asks only when a person's activities are opened (coordinator, 2026-12-06), polls every 15 s while pending, leaves out activities already listed from our rosters, and words each item "Grade 1, children's class, Westbrook (not read here), completed 2023-01".
