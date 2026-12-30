@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode, RosterPerson } from '@/lib/clusterNotebook';
 import { ALREADY_SENDING, ActivityDatesFlow, activityTopLine, rosterRows, type RowChange, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, EndedAddFlow, endedRemovable, endedRemoveChange, removable, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
-import { boxWaits, dateRange, deleteOffered, endedConfirm, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
+import { dateRange, deleteOffered, endedConfirm, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
@@ -292,7 +292,7 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
     const may = (p: RosterPerson) => Boolean(onRow) && Boolean(p.individualId);
     return (
       <RosterPeople roster={rows.roster} role={words} code={activity.activityType}
-        check={check ? { ...check, can: p => may(p) && check.can(p) && !boxWaits(activity, p.individualId!), onChange: (id, on) => onRow?.(check.change(id, on)) } : undefined}
+        check={check ? { ...check, can: p => may(p) && check.can(p), onChange: (id, on) => onRow?.(check.change(id, on)) } : undefined}
         bin={bin ? { ...bin, can: p => may(p) && bin.can(p), onDelete: id => onRow?.(bin.change(id)) } : undefined} />
     );
   };

@@ -104,12 +104,16 @@ describe('a study circle: one roster with a checkbox and a bin (#651)', () => {
     expect(out).not.toContain('Completed (1)');
     expect(out).not.toContain('>Correct</button>');
   });
-  test('read only (no onRow): the list and greying, no boxes or bins', () => {
+  // activity-ui #81: a box that can't be changed is shown disabled, with the state, in the same place.
+  test('read only (no onRow): the list and greying, boxes disabled, no bins', () => {
     const out = html(open);
     expect(out).toContain('Dev Example');
     expect(out).toContain('data-unticked="true"');
-    expect(out).not.toContain('type="checkbox"');
+    expect(out).toMatch(/aria-label="Cara Example current"[^>]*disabled=""/);
+    expect(out).not.toMatch(/type="checkbox"(?![^>]*disabled="")[^>]*>/);
     expect(out).not.toContain('aria-label="Delete');
+    const ended = html(finished);
+    expect(ended).toMatch(/aria-label="Cara Example completed"[^>]*disabled=""[^>]*checked=""/);
   });
   test("a participant whose add still waits: the bin (it cancels), but no Completed box yet", () => {
     const waiting: Activity = shownActivity({ ...finished, pendingChanges: [{

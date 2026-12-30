@@ -97,12 +97,3 @@ export function pageEdits(a: Activity): {
 export function endedConfirm(a: Pick<Activity, 'pendingChanges'>, role: ActivityRole): (p: Pick<RosterPerson, 'individualId'>) => string | undefined {
   return p => (p.individualId && cancellableAdd(a, p.individualId, role) ? undefined : ENDED_REMOVE_CONFIRM);
 }
-
-// #651 (coordinator's review of activity-ui #78): a row's box waits while a change for that person waits for SRP (a
-// second change would be refused, e.g. a correction before SRP has a just-added person); only an open add still
-// PENDING keeps its box, since unticking cancels it. To move into activity-ui's rosterRows with its next change.
-export function boxWaits(a: Pick<Activity, 'pendingChanges'>, individualId: string): boolean {
-  return a.pendingChanges.some(c => (c.status === 'PENDING' || c.status === 'SENDING')
-    && c.people.some(p => p.individualId === individualId)
-    && !(c.kind === 'ADD_PERSON' && c.status === 'PENDING'));
-}
