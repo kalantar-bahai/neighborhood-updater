@@ -60,6 +60,9 @@ export type Activity = {
   startDate: string | null;
   endDate: string | null;
   completed: boolean;
+  // Confirmed with cluster-notebook 2026-12-30: true when SRP's comment carries #suspended (what Suspend writes); the
+  // top line then says "Suspended" (#651).
+  suspended?: boolean;
   nucleusId: string | null;
   placeName: string;
   localityName: string | null;
@@ -141,7 +144,7 @@ export const ACTIVITY_CHANGE = 'id activityId kind summary status code message r
 const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
-  id activityType title startDate endDate completed nucleusId placeName localityName rostersReadAt linkedHere
+  id activityType title startDate endDate completed suspended nucleusId placeName localityName rostersReadAt linkedHere
   commentTags comments srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
   pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes }
