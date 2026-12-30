@@ -152,7 +152,7 @@ describe('the top line (#651)', () => {
     expect(html({ ...activity([]), startDate: '2026-09-01', startDatePrecision: 'MONTH' })).toContain('Started Sep 2026');
     expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-01-01', endDatePrecision: 'YEAR' })).toContain('Sep 12, 2026 – ✓ Completed 2026');
   });
-  test("a class's completed grade passes its precision to its dates (#655; the card starts closed)", async () => {
+  test("a class's completed grade passes its precision to its dates (#655)", async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
     expect(src).toContain('dateRange(item.startDate, item.endDate, item.startDatePrecision, item.endDatePrecision)');
@@ -166,6 +166,25 @@ describe('delete an activity (#637)', () => {
     const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
     expect(src).toMatch(/\{deleteOffered\(activity\) && \(\s*<DeleteZone name=\{activity\.title\} notice=\{activityDeleteNotice\(activity\.activityType\)\} buttonLabel=\{activityDeleteLabel\(activity\.activityType\)\}\s*count=\{deleteZoneCount\(activity\.deleteImpact\)\}/);
     expect(src).toMatch(/if \(!r\.ok\) \{ setDeleteError\(r\.error\); return; \}\n\s*onBack\(\);/);
+  });
+});
+
+// #660 (activity-ui #86): an open class's or group's earlier grades are the same sections, after its rows and actions.
+describe("an open class's earlier grades: sections, no Completed card or Correct (#660)", () => {
+  const done = { name: 'Grade 1', shortName: null, title: null, startDate: '2024-09-07', endDate: '2025-06-01', completed: true, completedCount: 1,
+    facilitators: roster([person('Ada')]), participants: roster([person('Cara', { completed: true }), person('Dev', { completed: false })]) };
+  const going: Activity = { ...activity([person('Cara')]), startDate: '2024-09-07', changeKinds: ['ADD_PERSON', 'REMOVE_PERSON', 'CORRECT', 'ITEM_DATES'],
+    facilitators: roster([person('Ada')]), completedStudyItems: [done],
+    currentStudyItem: { ...done, name: 'Grade 2', startDate: '2025-09-07', endDate: null, completed: false, completedCount: 0, participants: roster([person('Cara')]) } };
+  const html = (props: Partial<React.ComponentProps<typeof ActivityCards>> = {}) =>
+    renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={going} onRow={() => {}} {...props} /></ActivityUiRoot>);
+  test('the current rows, then the actions, then Grade 1 with its Completed boxes', () => {
+    const out = html({ actions: <div>ACTIONS</div>, onItemDates: () => {} });
+    expect(out).toMatch(/aria-label="Cara Example current"[\s\S]*ACTIONS[\s\S]*Grade 1[\s\S]*aria-label="Cara Example completed"[^>]*checked=""/);
+    expect(out).toMatch(/aria-label="Dev Example completed"(?![^>]*checked="")/);
+    expect(out).toContain('>Edit dates</button>');
+    expect(out).not.toContain('Completed (1)');
+    expect(out).not.toContain('>Correct</button>');
   });
 });
 
@@ -224,7 +243,8 @@ describe('the page wires the finished-activity screens (#647)', () => {
     expect(src).toContain('<EndedAddFlow');
     expect(src).toContain('<ActivityDatesFlow');
     expect(src).toMatch(/<CorrectFlow [^>]*edits=\{\{ itemDates: true \}\}/);
-    expect(src).toMatch(/<CorrectFlow [^>]*edits=\{edits\.item \?\? undefined\}/);
+    expect(src).not.toContain('CompletedItem');
+    expect(src).not.toContain('CollapsibleCard');
     expect(src).not.toContain('onRemove');
     // A finished class's or group's two "+ Add" sit side by side, so each says whom (Q69).
     expect(src).toContain("`+ Add ${facilitatorWords(activity.activityType).one}`");
