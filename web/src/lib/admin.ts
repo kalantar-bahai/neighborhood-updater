@@ -1,5 +1,5 @@
 // Admin page: pure decisions, tested in admin.test.ts.
-import type { AdminCluster, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
+import type { AdminCluster, SrpSearchBudget, AdminPerson, SrpPersonStatus, AdminPlace, HiddenPerson, InvitationStatus, MoveResult, PersonDetails, RoleHolding, LogEntry } from './clusterNotebook';
 import { formatDate, refusalText } from './people';
 import { archivedName } from './archive';
 import { AGE_LABELS, roleLabel, individualDisplayName } from '@kalantar-bahai/activity-ui';
@@ -270,3 +270,6 @@ export const DELETE_PERSON_MESSAGES: Partial<Record<string, string>> =
 export function deletePersonConfirm(name: string): [string, string] {
   return [`Delete ${name}? This can't be undone.`, 'Their roles, contacts, items and notes here are deleted too.'];
 }
+
+// The Admin page's one line on SRP searches (#657): nothing before the worker's first login of the day.
+export const srpSearchesText = (b: SrpSearchBudget | null) => (b ? `SRP searches today: ${b.searches} of ${b.perDay}` : null);

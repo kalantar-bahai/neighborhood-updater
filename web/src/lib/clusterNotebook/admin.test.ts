@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, getSrpSearchBudget, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -25,6 +25,15 @@ describe('admin client', () => {
     const { vars, q } = norm(0);
     expect(vars).toEqual({});
     expect(q).toContain('adminClusters { id name }');
+  });
+
+  test("getSrpSearchBudget: today's SRP searches (#657, cluster-notebook #792); null before the first login", async () => {
+    const b = { day: '2026-12-30', searches: 212, perDay: 600, left: 388 };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { srpSearchBudget: b } }));
+    expect(await getSrpSearchBudget()).toEqual(b);
+    expect(norm(0).q).toContain('srpSearchBudget { day searches perDay left }');
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { srpSearchBudget: null } }));
+    expect(await getSrpSearchBudget()).toBeNull();
   });
 
   test('searchPeople with includeArchived reads where each is archived (#364)', async () => {

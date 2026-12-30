@@ -84,6 +84,18 @@ describe('admin clusters says whether the caller may merge people', () => {
   });
 });
 
+describe("admin clusters carries today's SRP searches (#657)", () => {
+  it('the budget, or null when the read fails, without breaking the page', async () => {
+    const b = { day: '2026-12-30', searches: 212, perDay: 600, left: 388 };
+    vi.mocked(cn.getSrpSearchBudget).mockResolvedValue(b);
+    expect((await (await clusters.GET()).json()).srpSearches).toEqual(b);
+    vi.mocked(cn.getSrpSearchBudget).mockRejectedValue(new Error('down'));
+    const res = await clusters.GET();
+    expect(res.status).toBe(200);
+    expect((await res.json()).srpSearches).toBeNull();
+  });
+});
+
 describe('starting a merge (step 2)', () => {
   const start = (body: unknown) => merge.POST(send('admin/merge', 'POST', body));
   const ok = { keepId: 'k', removeId: 'r', token: 't', keeper: { firstName: 'Ben' } };
