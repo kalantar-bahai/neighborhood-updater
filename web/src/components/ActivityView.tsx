@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
-import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
-import { ALREADY_SENDING, ActivityDatesFlow, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, EndedAddFlow, endedRemovable, endedRemoveChange, removable, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
-import { dateRange, deleteOffered, endedConfirm, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
+import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode, RosterPerson } from '@/lib/clusterNotebook';
+import { ALREADY_SENDING, ActivityDatesFlow, activityTopLine, rosterRows, type RowChange, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, EndedAddFlow, endedRemovable, endedRemoveChange, removable, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
+import { boxWaits, dateRange, deleteOffered, endedConfirm, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
-import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
 import CollapsibleCard from './CollapsibleCard';
 import { deleteActivityRequest, sendActivityChange } from './activityApi';
@@ -226,6 +225,7 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
         <ActivityCards activity={activity}
           teachersAction={edits.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: edits.add === 'ended' ? 'endedAdd' : 'add', role: 'FACILITATOR' })}>+ Add</button>}
           participantsAction={edits.add && <button type="button" style={BTN} onClick={() => setFlow({ kind: edits.add === 'ended' ? 'endedAdd' : 'add', role: 'PARTICIPANT' })}>+ Add</button>}
+          onRow={busy ? undefined : c => void pageChange({ ...ownerBody(owner), ...c })}
           onRemove={edits.remove && !busy ? remove : undefined}
           onCurrent={edits.current && !busy ? markCurrent : undefined}
           onDates={edits.dates ? () => setFlow({ kind: 'dates' }) : undefined}
@@ -257,10 +257,15 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
 
 // What an activity is and who is in it, read only: the page's cards from type and grade down to the tags and SRP's
 // comment. The activity page passes its changes in (#259); the Admin page's linking view shows it as is (#266).
+// A study circle (#651, owner 2026-12-30): one list per section, each person with a checkbox and a bin where
+// cluster-notebook allows, and no Completed card; a class or group keeps today's rows until the owner decides (tutor Q69).
 // A finished activity (#647): its "−" for whoever is in SRP, after the one-line confirm; Current ticks with onCurrent;
 // "Edit dates" with onDates.
-export function ActivityCards({ activity, teachersAction, participantsAction, onRemove, onCurrent, onDates, onCorrect, actions }: {
+export function ActivityCards({ activity, teachersAction, participantsAction, onRow, onRemove, onCurrent, onDates, onCorrect, actions }: {
   activity: Activity;
+  // #651: a study circle's checkbox and bin send their change through this (activity-ui's rosterRows); without it the
+  // rows are read only.
+  onRow?: (change: RowChange) => void;
   teachersAction?: React.ReactNode;
   participantsAction?: React.ReactNode;
   onRemove?: (role: ActivityRole) => (individualId: string) => void;
@@ -270,35 +275,48 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
   actions?: React.ReactNode;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const kind = activityTypeFromParam(activity.activityType);
   const studying = studyingText(activity);
-  const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
-  const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
   const finished = activity.completed;
   const rosterEdits = (role: ActivityRole) => ({ canRemove: finished ? endedRemovable : removable, confirmRemove: finished ? endedConfirm(activity, role) : undefined });
+  const oneRoster = activity.activityType === 'sc';
+  const roster = (role: ActivityRole) => {
+    const words = role === 'FACILITATOR' ? 'facilitator' : 'participant';
+    const rows = rosterRows(activity, role);
+    if (!rows) {
+      return (
+        <RosterPeople roster={role === 'FACILITATOR' ? activity.facilitators : activity.participants} role={words} code={activity.activityType}
+          onRemove={onRemove?.(role)} {...rosterEdits(role)} onCurrent={onCurrent?.(role)} />
+      );
+    }
+    const { check, bin } = rows;
+    const may = (p: RosterPerson) => Boolean(onRow) && Boolean(p.individualId);
+    return (
+      <RosterPeople roster={rows.roster} role={words} code={activity.activityType}
+        check={check ? { ...check, can: p => may(p) && check.can(p) && !boxWaits(activity, p.individualId!), onChange: (id, on) => onRow?.(check.change(id, on)) } : undefined}
+        bin={bin ? { ...bin, can: p => may(p) && bin.can(p), onDelete: id => onRow?.(bin.change(id)) } : undefined} />
+    );
+  };
   return (
     <>
         <div className="card"><div className="card-body">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={MUTED}>{[kind?.singular, started, ended].filter(Boolean).join(' · ')}</div>
+            <div style={MUTED}>{activityTopLine({ startDate: activity.startDate, endDate: activity.endDate, completed: activity.completed, suspended: activity.suspended })}</div>
             {onDates && <button type="button" onClick={onDates} style={BTN}>Edit dates</button>}
           </div>
           {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}
         </div></div>
 
         <Section title={facilitatorWords(activity.activityType).Many} action={teachersAction}>
-          <RosterPeople roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} {...rosterEdits('FACILITATOR')}
-            onCurrent={onCurrent?.('FACILITATOR')} />
+          {roster('FACILITATOR')}
         </Section>
 
         <Section title={participantsHeading(activity)} action={participantsAction}>
-          <RosterPeople roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} {...rosterEdits('PARTICIPANT')}
-            onCurrent={onCurrent?.('PARTICIPANT')} />
+          {roster('PARTICIPANT')}
         </Section>
 
         {actions}
 
-        {activity.completedStudyItems.length > 0 && (
+        {!oneRoster && activity.completedStudyItems.length > 0 && (
           <CollapsibleCard title={`Completed (${activity.completedStudyItems.length})`} open={historyOpen} onToggle={() => setHistoryOpen(o => !o)}>
             {activity.completedStudyItems.map((item, i) => <CompletedItem key={i} item={item} code={activity.activityType} onCorrect={onCorrect && item.name && item.startDate ? () => onCorrect(i) : undefined} />)}
           </CollapsibleCard>

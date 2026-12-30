@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
+import type { Activity, ActivityChange, ActivityChangeKind, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  dateRange, deleteOffered, endedConfirm, groupByNucleus, pageEdits, itemLabel, participantsHeading,
+  boxWaits, dateRange, deleteOffered, endedConfirm, groupByNucleus, pageEdits, itemLabel, participantsHeading,
   splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
@@ -147,5 +147,31 @@ describe('endedConfirm', () => {
     expect(endedConfirm(ended, 'PARTICIPANT')(who('z'))).toBeUndefined();
     expect(endedConfirm(ended, 'FACILITATOR')(who('z'))).toBe('Remove from this finished activity? Their completion goes too.');
     expect(endedConfirm({ ...ended, pendingChanges: [{ ...add, status: 'SENDING' as const }] }, 'PARTICIPANT')(who('z'))).toBeDefined();
+  });
+});
+
+// #651 (coordinator's review of activity-ui #78): a box waits while a change for that person waits for SRP, so it can't
+// send a second change SRP would refuse; only an open add can still be taken back by unticking (it cancels).
+describe('boxWaits (#651)', () => {
+  const waiting = (kind: ActivityChangeKind, status: ActivityChange['status'], individualId = 'p0'): ActivityChange => ({
+    id: 'c1', activityId: 'a1', kind, summary: '', status, code: null, message: null, requestedAt: '2026-12-30T10:00:00Z',
+    people: [{ individualId, name: 'Cara Example', role: 'PARTICIPANT' as const, completed: null, continues: null, addedBefore: null }],
+    endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null,
+  });
+  test('nothing waiting: no', () => {
+    expect(boxWaits(cls, 'p0')).toBe(false);
+  });
+  test("a finished circle's waiting add (PENDING or SENDING): its Completed box waits", () => {
+    expect(boxWaits({ pendingChanges: [waiting('ENDED_ADD', 'PENDING')] }, 'p0')).toBe(true);
+    expect(boxWaits({ pendingChanges: [waiting('ENDED_ADD', 'SENDING')] }, 'p0')).toBe(true);
+  });
+  test('an open add still PENDING: no, unticking cancels it; once SENDING, yes', () => {
+    expect(boxWaits({ ...cls, pendingChanges: [waiting('ADD_PERSON', 'PENDING')] }, 'p0')).toBe(false);
+    expect(boxWaits({ ...cls, pendingChanges: [waiting('ADD_PERSON', 'SENDING')] }, 'p0')).toBe(true);
+  });
+  test('a waiting remove, correction or Current mark: yes; someone else, or a refused change: no', () => {
+    for (const kind of ['REMOVE_PERSON', 'CORRECT', 'ENDED_CURRENT'] as const) expect(boxWaits({ ...cls, pendingChanges: [waiting(kind, 'PENDING')] }, 'p0')).toBe(true);
+    expect(boxWaits({ ...cls, pendingChanges: [waiting('REMOVE_PERSON', 'PENDING', 'p9')] }, 'p0')).toBe(false);
+    expect(boxWaits({ ...cls, pendingChanges: [waiting('REMOVE_PERSON', 'FAILED')] }, 'p0')).toBe(false);
   });
 });

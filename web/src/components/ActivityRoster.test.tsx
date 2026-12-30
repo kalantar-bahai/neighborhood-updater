@@ -35,13 +35,13 @@ describe('activity roster markers (#568)', () => {
   });
 });
 
-// #572 (owner, Q279): the facilitators' card and their "−" say the type's word.
+// #572 (owner, Q279): the facilitators' card and their "−" say the type's word (a study circle has no "−" since #651).
 describe('facilitator words by type (#572)', () => {
   const withFacilitator = (activityType: Activity['activityType']): Activity => ({ ...activity([]), activityType, facilitators: roster([person('Ada')]) });
   const html = (a: Activity) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={a} onRemove={() => () => {}} /></ActivityUiRoot>);
   test('a study circle has tutors', () => {
     expect(html(withFacilitator('sc'))).toContain('>Tutors<');
-    expect(html(withFacilitator('sc'))).toContain('aria-label="Remove Ada Example (no longer tutoring)"');
+    expect(html(withFacilitator('sc'))).not.toContain('aria-label="Remove');
   });
   test("a children's class has teachers, a junior youth group animators", () => {
     expect(html(withFacilitator('cc'))).toContain('>Teachers<');
@@ -50,7 +50,8 @@ describe('facilitator words by type (#572)', () => {
   });
 });
 
-// #635 (owner 2026-12-29): someone just added has a "−" while their add waits, on every activity type, until it is sent.
+// #635 (owner 2026-12-29): someone just added has a "−" while their add waits, until it is sent (a class or group; a
+// study circle's untick cancels it, #651).
 describe('a waiting add has a "−" until it is sent (#635)', () => {
   const waiting = (activityType: Activity['activityType'], status: 'PENDING' | 'SENDING'): Activity => shownActivity({
     ...activity([]), activityType,
@@ -61,28 +62,79 @@ describe('a waiting add has a "−" until it is sent (#635)', () => {
     }],
   });
   const html = (a: Activity) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={a} onRemove={() => () => {}} /></ActivityUiRoot>);
-  test.each(['sc', 'cc', 'jyg'] as const)('%s: PENDING shows it, SENDING does not', code => {
+  test.each(['cc', 'jyg'] as const)('%s: PENDING shows it, SENDING does not', code => {
     expect(html(waiting(code, 'PENDING'))).toMatch(/aria-label="Remove Zed Newcomer[^"]*"/);
     expect(html(waiting(code, 'SENDING'))).toContain('Zed Newcomer');
     expect(html(waiting(code, 'SENDING'))).not.toMatch(/aria-label="Remove Zed Newcomer/);
   });
 });
 
-// #640 (owner, tutor desk Q31): a study circle shows its finished books, with Correct when cluster-notebook gives it.
-describe('a study circle shows its finished books (#640)', () => {
-  const book = { name: 'Book 1', shortName: 'B1', title: 'Reflections on the Life of the Spirit', startDate: '2025-09-07', endDate: '2025-12-01',
-    completed: true, completedCount: 1, facilitators: roster([person('Ada')]), participants: roster([person('Cara', { completed: true })]) };
-  const circle: Activity = { ...activity([]), activityType: 'sc', completed: true, completedStudyItems: [book] };
-  const html = (onCorrect?: (i: number) => void) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={circle} onCorrect={onCorrect} /></ActivityUiRoot>);
-  test('the Completed card', () => {
-    expect(html()).toContain('Completed (1)');
-    expect(html()).not.toContain('>Correct</button>');
+// #651 (owner 2026-12-30, activity-ui #77): a study circle's roster is one list per section, each person with a
+// checkbox and a bin where cluster-notebook allows; no "−" and no Completed card.
+describe('a study circle: one roster with a checkbox and a bin (#651)', () => {
+  const KINDS: Activity['changeKinds'] = ['ADD_PERSON', 'REMOVE_PERSON', 'CORRECT', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT'];
+  const bookItem = (over: Partial<Activity['completedStudyItems'][number]> = {}) => ({
+    name: 'Book 1', shortName: 'B1', title: 'Reflections on the Life of the Spirit', startDate: '2026-09-12', endDate: null, completed: false, completedCount: 0,
+    facilitators: roster([person('Ada')]), participants: roster([person('Cara'), person('Dev', { current: false })]), ...over,
   });
-  test('Correct is 44px to tap', async () => {
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/onClick=\{onCorrect\} style=\{\{ \.\.\.BTN, minHeight: 44 \}\}>Correct</);
-    expect(src).not.toMatch(/activityType === 'sc' \? \[\]/);
+  const open: Activity = { ...activity([person('Cara')]), activityType: 'sc', startDate: '2026-09-12', facilitators: roster([person('Ada')]),
+    currentStudyItem: bookItem(), changeKinds: KINDS };
+  const done = bookItem({ endDate: '2026-11-12', completed: true, completedCount: 1, participants: roster([person('Cara', { completed: true }), person('Dev', { completed: false })]) });
+  const finished: Activity = { ...open, completed: true, endDate: '2026-11-12', currentStudyItem: null, completedStudyItems: [done],
+    facilitators: roster([person('Ada', { canMarkCurrent: true })]), participants: roster([person('Cara'), person('Dev')]) };
+  const html = (a: Activity, onRow?: () => void) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={a} onRow={onRow} /></ActivityUiRoot>);
+
+  test('open: a Current box each, from the current book; who stopped stays, greyed; no − and no bin', () => {
+    const out = html(open, () => {});
+    expect(out).toMatch(/aria-label="Cara Example current"[^>]*checked=""/);
+    expect(out).toContain('aria-label="Dev Example current"');
+    expect(out).not.toMatch(/aria-label="Dev Example current"[^>]*checked=""/);
+    expect(out).toContain('aria-label="Ada Example current"');
+    expect(out).toMatch(/data-unticked="true"[\s\S]*Dev Example/);
+    expect(out).not.toContain('aria-label="Remove');
+    expect(out).not.toContain('aria-label="Delete');
+  });
+  test("finished: Completed from the book's marks, a bin each, no Completed card or Correct", () => {
+    const out = html(finished, () => {});
+    expect(out).toMatch(/aria-label="Cara Example completed"[^>]*checked=""/);
+    expect(out).not.toMatch(/aria-label="Dev Example completed"[^>]*checked=""/);
+    expect(out).toMatch(/aria-label="Ada Example completed"[^>]*checked=""/);
+    expect(out).toContain('aria-label="Delete Cara Example"');
+    expect(out).toContain('aria-label="Delete Ada Example"');
+    expect(out).not.toContain('Completed (1)');
+    expect(out).not.toContain('>Correct</button>');
+  });
+  test('read only (no onRow): the list and greying, no boxes or bins', () => {
+    const out = html(open);
+    expect(out).toContain('Dev Example');
+    expect(out).toContain('data-unticked="true"');
+    expect(out).not.toContain('type="checkbox"');
+    expect(out).not.toContain('aria-label="Delete');
+  });
+  test("a participant whose add still waits: the bin (it cancels), but no Completed box yet", () => {
+    const waiting: Activity = shownActivity({ ...finished, pendingChanges: [{
+      id: 'c9', activityId: 'a1', kind: 'ENDED_ADD', summary: '', status: 'PENDING', code: null, message: null, requestedAt: '2026-12-30T10:00:00Z',
+      people: [{ individualId: 'z', name: 'Zed Newcomer', role: 'PARTICIPANT', completed: null, continues: null, addedBefore: null }],
+      endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null,
+    }] });
+    const out = html(waiting, () => {});
+    expect(out).toContain('aria-label="Delete Zed Newcomer"');
+    expect(out).not.toContain('aria-label="Zed Newcomer completed"');
+  });
+  test('a class keeps its rows and Completed card until the owner decides (tutor Q69)', () => {
+    const cls: Activity = { ...finished, activityType: 'cc', participants: roster([person('Cara', { canRemove: true })]) };
+    expect(html(cls, () => {})).toContain('Completed (1)');
+    expect(html(cls, () => {})).not.toContain('aria-label="Delete');
+  });
+});
+
+// #651: the top line is activity-ui's, the start and the state.
+describe('the top line (#651)', () => {
+  const html = (a: Activity) => renderToStaticMarkup(<ActivityUiRoot><ActivityCards activity={a} /></ActivityUiRoot>);
+  test('open, finished, suspended', () => {
+    expect(html({ ...activity([]), startDate: '2026-09-12' })).toContain('Started Sep 12, 2026');
+    expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-11-12' })).toContain('Sep 12, 2026 – ✓ Completed Nov 12, 2026');
+    expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-11-12', suspended: true })).toContain('Sep 12, 2026 – Suspended Nov 12, 2026');
   });
 });
 
@@ -113,7 +165,7 @@ describe('a finished activity (#647)', () => {
     expect(html()).not.toContain('current"');
   });
   test('"Edit dates" by its dates, 44px, only when offered', () => {
-    expect(html({ onDates: () => {} })).toMatch(/ended May 30, 2026[\s\S]*<button[^>]*min-height:44px[^>]*>Edit dates<\/button>/);
+    expect(html({ onDates: () => {} })).toMatch(/Sep 7, 2025 – ✓ Completed May 30, 2026[\s\S]*<button[^>]*min-height:44px[^>]*>Edit dates<\/button>/);
     expect(html()).not.toContain('Edit dates');
   });
 });
