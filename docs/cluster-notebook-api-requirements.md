@@ -1053,6 +1053,16 @@ A short warning on a person ("call the CSO before visiting"), kept in our app on
   returns the same FAILED check and queues nothing, and `retryAfter` is set (null otherwise). The app asks once when the
   section opens, then polls only with personSrpActivities every 15 s, stops at DONE, NOT_FOUND or FAILED, and gives up after
   3 minutes. Try again shows once `retryAfter` has passed.
+- Confirmed with cluster-notebook 2026-12-30 (their #782/#783; na #651, owner tutor Q69 all A): the roster bin on an open
+  activity of any type is `deletePersonFromActivity(activityId, individualId, role): ActivityChange` (kind DELETE_PERSON):
+  someone added by mistake leaves the activity and every item they're on, and SRP loses their participation. Someone
+  kept here only goes at once (code KEPT_HERE); a PENDING add of them is cancelled and returned instead (ALREADY_SENDING
+  once sent). Offered where `changeKinds` has DELETE_PERSON (today only a cluster administrator, until SRP-258) and
+  `RosterPerson.canDelete` (open activity's roster or its current item's; false on ended activities and completed
+  items). Refusals: NOT_FOUND, FORBIDDEN, NOT_YET_AVAILABLE, BAD_ROLE, ACTIVITY_NOT_IN_SRP, ACTIVITY_COMPLETED,
+  NO_CURRENT_ITEM, CHANGE_PENDING, NOT_ON_ACTIVITY, ALREADY_ASKED, ALREADY_SENDING, BEING_DELETED. A finished class or
+  group shows each completed item as its own section (participants' Completed = CORRECT on that item); the item bin and
+  a facilitator's credit (ITEM_CREDIT) wait for their kinds. The app never switches exhaustively on a change's kind.
 - Confirmed with cluster-notebook 2026-12-30 (their #791/#792; na #657): SRP searches have a daily budget, mainly holding
   back background work. `PersonSrpActivities.waitingFor` is `SRP_DAILY_LIMIT` on a PENDING check the budget holds (a check
   a person asks for only once the day is fully spent); it goes on the next (UTC) day, null otherwise. The history says

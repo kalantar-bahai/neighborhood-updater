@@ -7,7 +7,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 import {
   addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange, getActivity,
-  getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, suspendActivity, unlinkActivity,
+  getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, deletePersonFromActivity, suspendActivity, unlinkActivity,
 } from './activities';
 import { mockFetch, jsonResponse } from './testHelpers';
 
@@ -21,7 +21,7 @@ const sent = () => {
   return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
 };
 
-const roster = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total }';
+const roster = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent canDelete } others outsideRegion total }';
 
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
@@ -83,7 +83,7 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
     await getActivity('a1');
     const { q } = lastCall();
-    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent }');
+    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent canDelete }');
     expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore current coFacilitator leaves } endDate item { name startDate } next { name startDate } startDate activityType nucleusId items { name startDate completed } }');
     expect(q).toContain('changeKinds');
     expect(q).toContain('canAddPeopleNotInSrp');
@@ -106,6 +106,11 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { removeActivityPerson: change } }));
     await removeActivityPerson('a1', 'i1', 'FACILITATOR');
     expect(lastCall().vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'FACILITATOR' });
+    vi.clearAllMocks();
+    mockFetch.mockResolvedValue(jsonResponse({ data: { deletePersonFromActivity: change } }));
+    expect(await deletePersonFromActivity('a1', 'i1', 'PARTICIPANT')).toEqual(change);
+    expect(lastCall().vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' });
+    expect(lastCall().q).toContain('deletePersonFromActivity(activityId: $activityId, individualId: $individualId, role: $role)');
   });
 
   test('complete an item, then the next one or the end', async () => {
