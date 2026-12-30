@@ -124,7 +124,8 @@ describe('the page wires the finished-activity screens (#647)', () => {
     const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
     expect(src).toContain('<EndedAddFlow');
     expect(src).toContain('<ActivityDatesFlow');
-    expect(src).toContain('confirmRemove: finished ? ENDED_REMOVE_CONFIRM : undefined');
+    expect(src).toContain("confirmRemove: finished ? endedConfirm(activity, role) : undefined");
+    expect(src).toContain('endedRemoveChange(activity, individualId, role)');
     expect(src).toMatch(/<CorrectFlow [^>]*edits=\{edits\.item \?\? undefined\}/);
   });
 });

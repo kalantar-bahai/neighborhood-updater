@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { activityListAsOf } from '@/lib/rostersRead';
 import type { Activity, ActivityRole, ActivityStudyItem, ActivityTypeCode } from '@/lib/clusterNotebook';
-import { ALREADY_SENDING, ActivityDatesFlow, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, ENDED_REMOVE_CONFIRM, EndedAddFlow, endedRemovable, removable, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
-import { dateRange, deleteOffered, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
+import { ALREADY_SENDING, ActivityDatesFlow, activityDeleteLabel, activityDeleteNotice, activityTypeFromParam, DeleteZone, deleteZoneCount, EndedAddFlow, endedRemovable, endedRemoveChange, removable, rosterRemoveChange, shownActivity, AddPersonScreen, allowedActions, CompleteFlow, CorrectFlow, facilitatorWords, ownerBody, ownerName, ownerParam, RosterPeople, SuspendFlow, type Send } from '@kalantar-bahai/activity-ui';
+import { dateRange, deleteOffered, endedConfirm, itemLabel, pageEdits, participantsHeading, studyingText } from '@/lib/activityView';
 import { changeBanner } from '@/lib/activityEdit';
 import { formatDate } from '@/lib/people';
 import { apiFetch, readJsonLenient } from '@/lib/apiClient';
@@ -148,10 +148,11 @@ export default function ActivityView({ owner, code, activityId, canWrite, onBack
   const allowed = allowedActions(activity);
   const edits = pageEdits(activity);
   // A person whose add still waits for SRP is taken off by cancelling that add (#635); anyone else by a remove. On a
-  // finished activity, by removeFromEndedActivity, after the one-line confirm (#647).
+  // finished activity, likewise (a waiting ENDED_ADD is cancelled, #649), else by removeFromEndedActivity after the
+  // one-line confirm (#647).
   const remove = (role: ActivityRole) => (individualId: string) => {
     void pageChange(edits.remove === 'ended'
-      ? { ...ownerBody(owner), action: 'endedRemove', activityId: activity.id, individualId, role }
+      ? { ...ownerBody(owner), ...endedRemoveChange(activity, individualId, role) }
       : { ...ownerBody(owner), ...rosterRemoveChange(activity, individualId, role) });
   };
   const markCurrent = (role: ActivityRole) => (individualId: string, current: boolean) => {
@@ -274,7 +275,7 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
   const started = activity.startDate ? `started ${formatDate(activity.startDate)}` : '';
   const ended = activity.completed && activity.endDate ? `ended ${formatDate(activity.endDate)}` : '';
   const finished = activity.completed;
-  const rosterEdits = { canRemove: finished ? endedRemovable : removable, confirmRemove: finished ? ENDED_REMOVE_CONFIRM : undefined };
+  const rosterEdits = (role: ActivityRole) => ({ canRemove: finished ? endedRemovable : removable, confirmRemove: finished ? endedConfirm(activity, role) : undefined });
   return (
     <>
         <div className="card"><div className="card-body">
@@ -286,12 +287,12 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
         </div></div>
 
         <Section title={facilitatorWords(activity.activityType).Many} action={teachersAction}>
-          <RosterPeople roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} {...rosterEdits}
+          <RosterPeople roster={activity.facilitators} role="facilitator" code={activity.activityType} onRemove={onRemove?.('FACILITATOR')} {...rosterEdits('FACILITATOR')}
             onCurrent={onCurrent?.('FACILITATOR')} />
         </Section>
 
         <Section title={participantsHeading(activity)} action={participantsAction}>
-          <RosterPeople roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} {...rosterEdits}
+          <RosterPeople roster={activity.participants} role="participant" code={activity.activityType} onRemove={onRemove?.('PARTICIPANT')} {...rosterEdits('PARTICIPANT')}
             onCurrent={onCurrent?.('PARTICIPANT')} />
         </Section>
 

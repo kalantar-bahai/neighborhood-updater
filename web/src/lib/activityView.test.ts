@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  dateRange, deleteOffered, groupByNucleus, pageEdits, itemLabel, participantsHeading,
+  dateRange, deleteOffered, endedConfirm, groupByNucleus, pageEdits, itemLabel, participantsHeading,
   splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
@@ -132,5 +132,20 @@ describe('pageEdits', () => {
   test('nothing given, nothing offered; Correct only for the kinds given', () => {
     expect(pageEdits({ ...cls, completed: true, changeKinds: [] })).toEqual({ add: null, remove: null, current: false, dates: false, item: null });
     expect(pageEdits({ ...cls, completed: true, changeKinds: ['ITEM_FACILITATOR'] }).item).toEqual({ correct: false, itemDates: false, itemFacilitator: true });
+  });
+});
+
+// #649 (activity-ui #75): a finished roster's "−" asks first, except for someone whose add still waits (it is cancelled).
+describe('endedConfirm', () => {
+  const add = { id: 'c1', activityId: 'a1', kind: 'ENDED_ADD' as const, summary: '', status: 'PENDING' as const, code: null, message: null, requestedAt: '2026-12-30T10:00:00Z',
+    people: [{ individualId: 'z', name: 'Zed Newcomer', role: 'PARTICIPANT' as const, completed: null, continues: null, addedBefore: null }],
+    endDate: null, item: null, next: null, startDate: null, activityType: null, nucleusId: null };
+  const ended = { ...cls, completed: true, pendingChanges: [add] };
+  const who = (individualId: string) => ({ individualId, firstName: 'A', familyName: null, coFacilitator: null, completed: null, current: true });
+  test('the one line for anyone, none for a waiting add', () => {
+    expect(endedConfirm(ended, 'PARTICIPANT')(who('p0'))).toBe('Remove from this finished activity? Their completion goes too.');
+    expect(endedConfirm(ended, 'PARTICIPANT')(who('z'))).toBeUndefined();
+    expect(endedConfirm(ended, 'FACILITATOR')(who('z'))).toBe('Remove from this finished activity? Their completion goes too.');
+    expect(endedConfirm({ ...ended, pendingChanges: [{ ...add, status: 'SENDING' as const }] }, 'PARTICIPANT')(who('z'))).toBeDefined();
   });
 });
