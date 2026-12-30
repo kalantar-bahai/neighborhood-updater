@@ -223,6 +223,16 @@ describe('a finished class or group: a section per completed item (Q69)', () => 
   test('read only without onRow: boxes disabled', () => {
     expect(html()).toMatch(/aria-label="Cara Example completed"[^>]*disabled=""/);
   });
+  test('the bin under an item (#662): where that row\'s canDelete, for children and teachers', () => {
+    const withBins: Activity = { ...ended, completedStudyItems: [{ ...ended.completedStudyItems[0],
+      facilitators: roster([person('Ada', { canDelete: true })]),
+      participants: roster([person('Cara', { completed: true, canDelete: true }), person('Rowan', { completed: false })]) }] };
+    const out = html({ onRow: () => {} }, withBins);
+    expect(out).toContain('aria-label="Delete Cara Example"');
+    expect(out).toContain('aria-label="Delete Ada Example"');
+    expect(out).not.toContain('aria-label="Delete Rowan Example"');
+    expect(html({}, withBins)).not.toContain('aria-label="Delete');
+  });
   test('"Edit dates" on the activity and on each item, 44px, only when offered', () => {
     const out = html({ onDates: () => {}, onItemDates: () => {} });
     expect(out).toMatch(/Sep 7, 2025 – ✓ Completed May 30, 2026[\s\S]*<button[^>]*min-height:44px[^>]*>Edit dates<\/button>/);

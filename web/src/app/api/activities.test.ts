@@ -134,7 +134,7 @@ describe('activities/changes POST', () => {
 
   // #647 (cluster-notebook #767): a finished activity, its dates, and a completed item.
   it('passes each finished-activity change to cluster-notebook', async () => {
-    for (const f of ['addToEndedActivity', 'removeFromEndedActivity', 'setEndedActivityCurrent', 'setActivityDates', 'setStudyItemDates', 'setItemFacilitator', 'removeItemFacilitator'] as const) {
+    for (const f of ['addToEndedActivity', 'removeFromEndedActivity', 'setEndedActivityCurrent', 'setActivityDates', 'setStudyItemDates', 'setItemFacilitator', 'removeItemFacilitator', 'removeFromStudyItem'] as const) {
       vi.mocked(cn[f]).mockResolvedValue(change as never);
     }
     const base = { nucleus: 'Maple Court', activityId: 'a1' };
@@ -151,6 +151,8 @@ describe('activities/changes POST', () => {
     expect(cn.setStudyItemDates).toHaveBeenCalledWith({ activityId: 'a1', ...item, startDate: '2025-09-01', endDate: '2026-05-30' });
     await post({ ...base, ...item, action: 'itemFacilitatorAdd', individualId: 'i2', coFacilitator: false });
     expect(cn.setItemFacilitator).toHaveBeenCalledWith({ activityId: 'a1', ...item, individualId: 'i2', coFacilitator: false });
+    await post({ ...base, ...item, action: 'removeFromItem', individualId: 'i3', role: 'PARTICIPANT' });
+    expect(cn.removeFromStudyItem).toHaveBeenCalledWith({ activityId: 'a1', ...item, individualId: 'i3', role: 'PARTICIPANT' });
     const res = await post({ ...base, ...item, action: 'itemFacilitatorRemove', individualId: 'i2' });
     expect(cn.removeItemFacilitator).toHaveBeenCalledWith({ activityId: 'a1', ...item, individualId: 'i2' });
     expect(await res.json()).toEqual({ change });

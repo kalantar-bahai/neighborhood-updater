@@ -5,7 +5,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import {
-  addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
+  addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, removeFromStudyItem, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange, getActivity,
   getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, deletePersonFromActivity, suspendActivity, unlinkActivity,
 } from './activities';
@@ -190,6 +190,10 @@ describe('guided changes (#259)', () => {
     expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2', coFacilitator: true });
     c = await call('removeItemFacilitator', () => removeItemFacilitator({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2' }));
     expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2' });
+    // The bin under a completed item (cluster-notebook #801).
+    c = await call('removeFromStudyItem', () => removeFromStudyItem({ activityId: 'a1', studyItem: 'Grade 1', itemStart: '2025-09-07', individualId: 'i3', role: 'PARTICIPANT' }));
+    expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStart: '2025-09-07', individualId: 'i3', role: 'PARTICIPANT' });
+    expect(c.q).toContain('removeFromStudyItem(activityId: $activityId, studyItem: $studyItem, individualId: $individualId, role: $role, itemStart: $itemStart)');
     expect(c.q).toContain('people { individualId name role completed continues addedBefore current coFacilitator leaves }');
     expect(c.q).toContain('items { name startDate completed }');
   });
