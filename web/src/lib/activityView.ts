@@ -1,7 +1,7 @@
 // What the activity pages show (#257, activity details step 1, read only): the list of a nucleus's children's
 // classes, junior youth groups or study circles, and one activity's page.
-import type { Activity, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
-import { allowedActions, cancellableAdd, editActions, ENDED_REMOVE_CONFIRM, formatActivityDate, personName, type DatePrecision } from '@kalantar-bahai/activity-ui';
+import type { Activity, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
+import { allowedActions, editActions, formatActivityDate, personName, type DatePrecision } from '@kalantar-bahai/activity-ui';
 
 export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');
@@ -78,10 +78,10 @@ export function deleteOffered(a: Pick<Activity, 'canDelete' | 'pendingChanges'>)
 }
 
 // What the activity page offers (#647), from cluster-notebook's changeKinds only: an open activity's roster changes
-// (allowedActions), or a finished one's (editActions, cn #767); its dates; Current where canMarkCurrent; and on each
-// completed item, the parts of Correct cluster-notebook gives (null: no Correct).
+// (allowedActions), or a finished one's (editActions, cn #767): who may be added, its dates, and on each completed
+// item, the parts of Correct cluster-notebook gives (null: none). The rows' own changes are activity-ui's rosterRows.
 export function pageEdits(a: Activity): {
-  add: 'open' | 'ended' | null; remove: 'open' | 'ended' | null; current: boolean; dates: boolean;
+  add: 'open' | 'ended' | null; dates: boolean;
   item: { correct: boolean; itemDates: boolean; itemFacilitator: boolean } | null;
 } {
   const open = allowedActions(a);
@@ -89,16 +89,8 @@ export function pageEdits(a: Activity): {
   const item = { correct: open.correct, itemDates: ended.itemDates, itemFacilitator: ended.itemFacilitator };
   return {
     add: open.add ? 'open' : ended.endedAdd ? 'ended' : null,
-    // A waiting add's "−" cancels it (#635), so the open "−" shows wherever adding does.
-    remove: open.remove || open.add ? 'open' : ended.endedRemove ? 'ended' : null,
-    current: ended.endedCurrent,
     dates: ended.dates,
     item: item.correct || item.itemDates || item.itemFacilitator ? item : null,
   };
 }
 
-// A finished roster's confirm before its "−" (coordinator 2026-12-30), per person: none for someone whose add still
-// waits (PENDING), which the "−" cancels at once (#649, activity-ui #75).
-export function endedConfirm(a: Pick<Activity, 'pendingChanges'>, role: ActivityRole): (p: Pick<RosterPerson, 'individualId'>) => string | undefined {
-  return p => (p.individualId && cancellableAdd(a, p.individualId, role) ? undefined : ENDED_REMOVE_CONFIRM);
-}

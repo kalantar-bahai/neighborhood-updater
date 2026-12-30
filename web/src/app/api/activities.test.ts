@@ -86,6 +86,10 @@ describe('activities/changes POST', () => {
     const res = await post({ nucleus: 'Maple Court', action: 'remove', activityId: 'a1', individualId: 'i1', role: 'FACILITATOR' });
     expect(cn.removeActivityPerson).toHaveBeenCalledWith('a1', 'i1', 'FACILITATOR');
     expect(await res.json()).toEqual({ change });
+    // Q69: the bin, deleting someone added by mistake (cluster-notebook #783).
+    vi.mocked(cn.deletePersonFromActivity).mockResolvedValue(change as never);
+    await post({ nucleus: 'Maple Court', action: 'deletePerson', activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT' });
+    expect(cn.deletePersonFromActivity).toHaveBeenCalledWith('a1', 'i1', 'PARTICIPANT');
     vi.mocked(cn.completeStudyItem).mockResolvedValue(change as never);
     await post({ nucleus: 'Maple Court', action: 'complete', activityId: 'a1', endDate: '2026-12-03', marks: [], addedBefore: [], next: null });
     expect(cn.completeStudyItem).toHaveBeenCalledWith('a1', { endDate: '2026-12-03', marks: [], addedBefore: [], next: null });

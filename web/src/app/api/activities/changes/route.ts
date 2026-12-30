@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange,
-  getNucleusGroup, removeActivityPerson, suspendActivity,
+  getNucleusGroup, removeActivityPerson, deletePersonFromActivity, suspendActivity,
   addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
 } from '@/lib/clusterNotebook';
 import { ACTIVITY_EDIT_REFUSALS, parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
@@ -15,7 +15,7 @@ import { requireSignedIn } from '@/lib/routeAuth';
 // NOT_YET_AVAILABLE (cluster-notebook's words).
 // #647: a finished activity's changes, an activity's dates and a completed item's are worded by activity-ui (both apps
 // alike), where they differ from the rest (PERSON_NOT_IN_SRP there: add them to SRP first).
-const EDIT_ACTIONS = new Set(['endedAdd', 'endedRemove', 'endedCurrent', 'dates', 'itemDates', 'itemFacilitatorAdd', 'itemFacilitatorRemove']);
+const EDIT_ACTIONS = new Set(['deletePerson', 'endedAdd', 'endedRemove', 'endedCurrent', 'dates', 'itemDates', 'itemFacilitatorAdd', 'itemFacilitatorRemove']);
 
 const DELETE_REFUSALS = {
   PART_OF_MERGE: 'This activity is part of a merge. Finish or stop the merge under Merge people on the Admin page first.',
@@ -70,6 +70,7 @@ function activityChange(b: Exclude<ActivityChangeBody, { action: 'create' }>) {
   switch (b.action) {
     case 'add': return addActivityPerson(b.activityId, b.individualId, b.role);
     case 'remove': return removeActivityPerson(b.activityId, b.individualId, b.role);
+    case 'deletePerson': return deletePersonFromActivity(b.activityId, b.individualId, b.role);
     case 'complete': return completeStudyItem(b.activityId, { endDate: b.endDate, marks: b.marks, addedBefore: b.addedBefore, next: b.next });
     case 'suspend': return suspendActivity(b.activityId, b.endDate);
     case 'correct': return correctCompletedItem({ activityId: b.activityId, studyItem: b.studyItem, itemStartDate: b.itemStartDate, individualId: b.individualId, completed: b.completed });

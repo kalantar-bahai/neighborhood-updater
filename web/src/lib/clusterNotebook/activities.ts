@@ -37,6 +37,9 @@ export type RosterPerson = {
   // Confirmed with cluster-notebook 2026-12-30 (#767): this caller may change `current` on a finished activity
   // (ENDED_CURRENT). canRemove stays false there: a finished activity's "−" goes by changeKinds (endedRemovable).
   canMarkCurrent?: boolean;
+  // Confirmed with cluster-notebook 2026-12-30 (#782/#783): this caller may delete them, added by mistake
+  // (deletePersonFromActivity), on an open activity's roster or its current item's, when changeKinds has DELETE_PERSON.
+  canDelete?: boolean;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -108,7 +111,9 @@ export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 
 // changeKinds. A kind added later is shown by its summary like any other.
 export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE' | 'DELETE'
   // #647 (cluster-notebook #767): a finished activity's roster and Current, an activity's dates, a completed item's.
-  | 'ENDED_ADD' | 'ENDED_REMOVE' | 'ENDED_CURRENT' | 'ACTIVITY_DATES' | 'ITEM_DATES' | 'ITEM_FACILITATOR';
+  | 'ENDED_ADD' | 'ENDED_REMOVE' | 'ENDED_CURRENT' | 'ACTIVITY_DATES' | 'ITEM_DATES' | 'ITEM_FACILITATOR'
+  // Q69 (cluster-notebook #783): the bin, someone added by mistake deleted from an open activity and all its items.
+  | 'DELETE_PERSON';
 // Confirmed with cluster-notebook 2026-12-03 (their #238/#239): what the change asks for, so the app can draw it while it
 // waits for SRP, after a reload too. Someone the caller can't see has null id and name. In COMPLETE, people are those
 // added before, those with a mark and those continuing (a continuing teacher has role null: match by id); anyone current
@@ -146,7 +151,7 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 // A grade, text or book, in SRP's order. Its `name` is what a change names it by.
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total }';
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent canDelete } others outsideRegion total }';
 export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore current coFacilitator leaves } endDate item { name startDate } next { name startDate } startDate activityType nucleusId items { name startDate completed }';
 const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate startDatePrecision endDatePrecision completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
@@ -227,6 +232,14 @@ export async function removeActivityPerson(activityId: string, individualId: str
   const query = `mutation RemoveActivityPerson($activityId: String!, $individualId: String!, $role: ActivityRole!) {
     removeActivityPerson(activityId: $activityId, individualId: $individualId, role: $role) { ${CHANGE} } }`;
   return (await request<{ removeActivityPerson: ActivityChange }>(query, { activityId, individualId, role })).removeActivityPerson;
+}
+
+// Q69 (confirmed with cluster-notebook 2026-12-30, their #782/#783): delete someone added by mistake from an open
+// activity and every item they're on; SRP loses their participation. A PENDING add of them is cancelled instead.
+export async function deletePersonFromActivity(activityId: string, individualId: string, role: ActivityRole): Promise<ActivityChange> {
+  const query = `mutation DeletePersonFromActivity($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+    deletePersonFromActivity(activityId: $activityId, individualId: $individualId, role: $role) { ${CHANGE} } }`;
+  return (await request<{ deletePersonFromActivity: ActivityChange }>(query, { activityId, individualId, role })).deletePersonFromActivity;
 }
 
 export type CompleteInput = {
