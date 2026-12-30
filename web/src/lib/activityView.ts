@@ -1,8 +1,8 @@
 // What the activity pages show (#257, activity details step 1, read only): the list of a nucleus's children's
 // classes, junior youth groups or study circles, and one activity's page.
-import type { Activity, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
+import type { Activity, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
 import { formatDate } from './people';
-import { allowedActions, editActions, personName } from '@kalantar-bahai/activity-ui';
+import { allowedActions, cancellableAdd, editActions, ENDED_REMOVE_CONFIRM, personName } from '@kalantar-bahai/activity-ui';
 
 export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');
@@ -90,4 +90,10 @@ export function pageEdits(a: Activity): {
     dates: ended.dates,
     item: item.correct || item.itemDates || item.itemFacilitator ? item : null,
   };
+}
+
+// A finished roster's confirm before its "−" (coordinator 2026-12-30), per person: none for someone whose add still
+// waits (PENDING), which the "−" cancels at once (#649, activity-ui #75).
+export function endedConfirm(a: Pick<Activity, 'pendingChanges'>, role: ActivityRole): (p: Pick<RosterPerson, 'individualId'>) => string | undefined {
+  return p => (p.individualId && cancellableAdd(a, p.individualId, role) ? undefined : ENDED_REMOVE_CONFIRM);
 }
