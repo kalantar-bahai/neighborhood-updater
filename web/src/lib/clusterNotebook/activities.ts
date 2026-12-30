@@ -4,7 +4,7 @@
 // ("<current grade/text/book>, <locality>"); a roster's total = people + others + outsideRegion, where `others` are
 // hidden, not readable or not in our records. The list comes running first, then newest start.
 
-import type { ActivityDeleteImpact } from '@kalantar-bahai/activity-ui';
+import type { ActivityDeleteImpact, DatePrecision } from '@kalantar-bahai/activity-ui';
 import { request } from './request';
 
 export type ActivityTypeCode = 'cc' | 'jyg' | 'sc';
@@ -45,6 +45,9 @@ export type ActivityStudyItem = {
   name: string | null;
   shortName: string | null;
   title: string | null;
+  // As on Activity (cluster-notebook #785, #655): null means to the day.
+  startDatePrecision?: DatePrecision | null;
+  endDatePrecision?: DatePrecision | null;
   startDate: string | null;
   endDate: string | null;
   completed: boolean;
@@ -60,6 +63,10 @@ export type Activity = {
   startDate: string | null;
   endDate: string | null;
   completed: boolean;
+  // Confirmed with cluster-notebook 2026-12-30 (their #785): how precisely SRP holds the dates, DAY, MONTH or YEAR;
+  // null means to the day (#655).
+  startDatePrecision?: DatePrecision | null;
+  endDatePrecision?: DatePrecision | null;
   // Confirmed with cluster-notebook 2026-12-30: true when SRP's comment carries #suspended (what Suspend writes); the
   // top line then says "Suspended" (#651).
   suspended?: boolean;
@@ -142,9 +149,9 @@ export type StudyItem = { name: string; shortName: string | null; title: string 
 const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total }';
 export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore current coFacilitator leaves } endDate item { name startDate } next { name startDate } startDate activityType nucleusId items { name startDate completed }';
 const CHANGE = ACTIVITY_CHANGE;
-const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
+const ITEM = `name shortName title startDate endDate startDatePrecision endDatePrecision completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
-  id activityType title startDate endDate completed suspended nucleusId placeName localityName rostersReadAt linkedHere
+  id activityType title startDate endDate startDatePrecision endDatePrecision completed suspended nucleusId placeName localityName rostersReadAt linkedHere
   commentTags comments srpParticipants facilitators ${ROSTER} participants ${ROSTER}
   currentStudyItem { ${ITEM} } completedStudyItems { ${ITEM} }
   pendingChanges { ${CHANGE} } changeKinds canAddPeopleNotInSrp canDelete deleteImpact { gatherings gatheringNotes tutorNotes }

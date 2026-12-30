@@ -34,7 +34,7 @@ type Flow = null | { kind: 'add'; role: ActivityRole } | { kind: 'endedAdd'; rol
 
 // With onCorrect, a "Correct" link opens the screen to fix who completed it (#259).
 function CompletedItem({ item, code, onCorrect }: { item: ActivityStudyItem; code: ActivityTypeCode; onCorrect?: () => void }) {
-  const dates = dateRange(item.startDate, item.endDate);
+  const dates = dateRange(item.startDate, item.endDate, item.startDatePrecision, item.endDatePrecision);
   return (
     <div style={{ padding: '8px 0', borderBottom: '1px solid #edf2f7' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -300,7 +300,8 @@ export function ActivityCards({ activity, teachersAction, participantsAction, on
     <>
         <div className="card"><div className="card-body">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={MUTED}>{activityTopLine({ startDate: activity.startDate, endDate: activity.endDate, completed: activity.completed, suspended: activity.suspended })}</div>
+            <div style={MUTED}>{activityTopLine({ startDate: activity.startDate, endDate: activity.endDate, completed: activity.completed, suspended: activity.suspended,
+              startPrecision: activity.startDatePrecision, endPrecision: activity.endDatePrecision })}</div>
             {onDates && <button type="button" onClick={onDates} style={BTN}>Edit dates</button>}
           </div>
           {studying && <div style={{ fontSize: 15, color: '#2d3748', marginTop: 8 }}>{studying}</div>}

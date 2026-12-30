@@ -31,7 +31,7 @@ describe('getActivityList', () => {
     expect(vars).toEqual({ name: 'Maple Court', includeChildren: true });
     expect(q).toContain('group(includeChildren: $includeChildren) { nuclei { id name } activityList {');
     expect(q).toContain(`facilitators ${roster}`);
-    expect(q).toContain('currentStudyItem { name shortName title startDate endDate completed completedCount');
+    expect(q).toContain('currentStudyItem { name shortName title startDate endDate startDatePrecision endDatePrecision completed completedCount');
   });
 
   test('is null for a nucleus that is not there', async () => {

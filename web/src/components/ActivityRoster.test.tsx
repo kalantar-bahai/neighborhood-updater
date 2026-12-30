@@ -140,6 +140,15 @@ describe('the top line (#651)', () => {
     expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-11-12' })).toContain('Sep 12, 2026 – ✓ Completed Nov 12, 2026');
     expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-11-12', suspended: true })).toContain('Sep 12, 2026 – Suspended Nov 12, 2026');
   });
+  test("as precisely as SRP holds the dates (#655)", () => {
+    expect(html({ ...activity([]), startDate: '2026-09-01', startDatePrecision: 'MONTH' })).toContain('Started Sep 2026');
+    expect(html({ ...activity([]), startDate: '2026-09-12', completed: true, endDate: '2026-01-01', endDatePrecision: 'YEAR' })).toContain('Sep 12, 2026 – ✓ Completed 2026');
+  });
+  test("a class's completed grade passes its precision to its dates (#655; the card starts closed)", async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./ActivityView.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('dateRange(item.startDate, item.endDate, item.startDatePrecision, item.endDatePrecision)');
+  });
 });
 
 // #637: the activity page ends with activity-ui's DeleteZone when deleteOffered, with the shared words and count.

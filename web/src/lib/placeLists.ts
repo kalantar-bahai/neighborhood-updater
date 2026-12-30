@@ -1,3 +1,4 @@
+import type { DatePrecision } from '@kalantar-bahai/activity-ui';
 import { dateRange, summaryLine, type SummaryActivity } from './activityView';
 import type { Household } from './clusterNotebook/households';
 import type { NucleusPerson } from './clusterNotebook/people';
@@ -89,10 +90,13 @@ export function familyRow(h: PlaceFamilyAnswer): PlaceFamily {
 }
 
 // placeName is the nucleus's name when there is a nucleusId, else the place SRP holds it at (already in the title).
-export type PlaceActivityAnswer = SummaryActivity & { id: string; startDate: string | null; endDate: string | null; completed: boolean; nucleusId: string | null; placeName: string };
+export type PlaceActivityAnswer = SummaryActivity & {
+  id: string; startDate: string | null; endDate: string | null; completed: boolean; nucleusId: string | null; placeName: string;
+  startDatePrecision?: DatePrecision | null; endDatePrecision?: DatePrecision | null;
+};
 export type PlaceActivity = { id: string; line: string; detail: string };
 
 export function activityRow(a: PlaceActivityAnswer): PlaceActivity {
-  const dates = a.completed ? dateRange(a.startDate, a.endDate) : '';
+  const dates = a.completed ? dateRange(a.startDate, a.endDate, a.startDatePrecision, a.endDatePrecision) : '';
   return { id: a.id, line: summaryLine(a), detail: [a.nucleusId ? a.placeName : 'No nucleus', dates].filter(Boolean).join(' · ') };
 }
