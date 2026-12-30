@@ -34,6 +34,9 @@ export type RosterPerson = {
   // editor: everyone on an open activity; a tutor of an open circle: everyone on it); false on a completed activity
   // and on the study items' rosters. The "−" shows only when it is true (activity-ui's RosterPeople).
   canRemove?: boolean;
+  // Confirmed with cluster-notebook 2026-12-30 (#767): this caller may change `current` on a finished activity
+  // (ENDED_CURRENT). canRemove stays false there: a finished activity's "−" goes by changeKinds (endedRemovable).
+  canMarkCurrent?: boolean;
 };
 
 export type Roster = { people: RosterPerson[]; others: number; outsideRegion: number; total: number };
@@ -93,14 +96,19 @@ export type Activity = {
 export type ActivityChangeStatus = 'PENDING' | 'SENDING' | 'DONE' | 'REFUSED' | 'FAILED';
 // MERGE_MOVE (cluster-notebook #331): a merge's move of one roster entry, queued by the merge worker only; never in
 // changeKinds. A kind added later is shown by its summary like any other.
-export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE' | 'DELETE';
+export type ActivityChangeKind = 'ADD_PERSON' | 'REMOVE_PERSON' | 'COMPLETE' | 'SUSPEND' | 'CREATE' | 'LINK' | 'CORRECT' | 'MERGE_MOVE' | 'DELETE'
+  // #647 (cluster-notebook #767): a finished activity's roster and Current, an activity's dates, a completed item's.
+  | 'ENDED_ADD' | 'ENDED_REMOVE' | 'ENDED_CURRENT' | 'ACTIVITY_DATES' | 'ITEM_DATES' | 'ITEM_FACILITATOR';
 // Confirmed with cluster-notebook 2026-12-03 (their #238/#239): what the change asks for, so the app can draw it while it
 // waits for SRP, after a reload too. Someone the caller can't see has null id and name. In COMPLETE, people are those
 // added before, those with a mark and those continuing (a continuing teacher has role null: match by id); anyone current
 // not listed stops when there is a next item. CORRECT's completed null means taken off the item.
+// Confirmed with cluster-notebook 2026-12-30 (#770): current is ENDED_CURRENT's new mark; leaves is true when they come
+// off (ENDED_REMOVE, an ITEM_FACILITATOR remove); coFacilitator for a facilitator added.
 export type ActivityChangePerson = {
   individualId: string | null; name: string | null; role: ActivityRole | null;
   completed: boolean | null; continues: boolean | null; addedBefore: boolean | null;
+  current?: boolean | null; coFacilitator?: boolean | null; leaves?: boolean | null;
 };
 export type ActivityChange = {
   id: string;
@@ -115,8 +123,11 @@ export type ActivityChange = {
   endDate: string | null;
   item: { name: string | null; startDate: string | null } | null;
   next: { name: string | null; startDate: string | null } | null;
-  // CREATE: when it starts, its kind and nucleus; LINK: the nucleus.
+  // CREATE: when it starts, its kind and nucleus; LINK: the nucleus. ACTIVITY_DATES: the new dates (null: unchanged);
+  // ITEM_DATES: the item's new dates, with `item` as it stands.
   startDate: string | null;
+  // ENDED_ADD and ENDED_REMOVE: the completed items they go on or come off, and their mark on each (#770).
+  items?: { name: string | null; startDate: string | null; completed: boolean | null }[] | null;
   activityType: ActivityTypeCode | null;
   nucleusId: string | null;
 };
@@ -125,8 +136,8 @@ export type ActivityRole = 'FACILITATOR' | 'PARTICIPANT';
 // A grade, text or book, in SRP's order. Its `name` is what a change names it by.
 export type StudyItem = { name: string; shortName: string | null; title: string | null; sequence: number | null };
 
-const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total }';
-export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId';
+const ROSTER = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total }';
+export const ACTIVITY_CHANGE = 'id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore current coFacilitator leaves } endDate item { name startDate } next { name startDate } startDate activityType nucleusId items { name startDate completed }';
 const CHANGE = ACTIVITY_CHANGE;
 const ITEM = `name shortName title startDate endDate completed completedCount facilitators ${ROSTER} participants ${ROSTER}`;
 const ACTIVITY = `
@@ -248,6 +259,57 @@ export async function correctCompletedItem(input: CorrectInput): Promise<Activit
   const query = `mutation CorrectCompletedItem($activityId: String!, $studyItem: String!, $itemStartDate: Date!, $individualId: String!, $completed: Boolean!) {
     correctCompletedItem(activityId: $activityId, studyItem: $studyItem, itemStartDate: $itemStartDate, individualId: $individualId, completed: $completed) { ${CHANGE} } }`;
   return (await request<{ correctCompletedItem: ActivityChange }>(query, input)).correctCompletedItem;
+}
+
+// #647 (cluster-notebook #767): changes to a finished activity, an activity's dates, and a completed item. Each waits
+// for SRP like the others. itemStart: the item's start date, telling a repeated grade apart (null when its name is
+// unique among the completed items).
+export type EndedAddInput = {
+  activityId: string; individualId: string; role: ActivityRole; coFacilitator: boolean;
+  items: { studyItem: string; itemStart: string | null; completed: boolean }[] | null; completed: boolean | null;
+};
+export async function addToEndedActivity(input: EndedAddInput): Promise<ActivityChange> {
+  const query = `mutation AddToEndedActivity($activityId: String!, $individualId: String!, $role: ActivityRole!, $coFacilitator: Boolean!, $items: [EndedItemInput!], $completed: Boolean) {
+    addToEndedActivity(activityId: $activityId, individualId: $individualId, role: $role, coFacilitator: $coFacilitator, items: $items, completed: $completed) { ${CHANGE} } }`;
+  return (await request<{ addToEndedActivity: ActivityChange }>(query, input)).addToEndedActivity;
+}
+
+export async function removeFromEndedActivity(activityId: string, individualId: string, role: ActivityRole): Promise<ActivityChange> {
+  const query = `mutation RemoveFromEndedActivity($activityId: String!, $individualId: String!, $role: ActivityRole!) {
+    removeFromEndedActivity(activityId: $activityId, individualId: $individualId, role: $role) { ${CHANGE} } }`;
+  return (await request<{ removeFromEndedActivity: ActivityChange }>(query, { activityId, individualId, role })).removeFromEndedActivity;
+}
+
+export async function setEndedActivityCurrent(activityId: string, individualId: string, role: ActivityRole, current: boolean): Promise<ActivityChange> {
+  const query = `mutation SetEndedActivityCurrent($activityId: String!, $individualId: String!, $role: ActivityRole!, $current: Boolean!) {
+    setEndedActivityCurrent(activityId: $activityId, individualId: $individualId, role: $role, current: $current) { ${CHANGE} } }`;
+  return (await request<{ setEndedActivityCurrent: ActivityChange }>(query, { activityId, individualId, role, current })).setEndedActivityCurrent;
+}
+
+// null leaves a date as it is; the end only on a finished activity.
+export async function setActivityDates(activityId: string, startDate: string | null, endDate: string | null): Promise<ActivityChange> {
+  const query = `mutation SetActivityDates($activityId: String!, $startDate: Date, $endDate: Date) {
+    setActivityDates(activityId: $activityId, startDate: $startDate, endDate: $endDate) { ${CHANGE} } }`;
+  return (await request<{ setActivityDates: ActivityChange }>(query, { activityId, startDate, endDate })).setActivityDates;
+}
+
+export type ItemRef = { activityId: string; studyItem: string; itemStart: string | null };
+export async function setStudyItemDates(input: ItemRef & { startDate: string; endDate: string }): Promise<ActivityChange> {
+  const query = `mutation SetStudyItemDates($activityId: String!, $studyItem: String!, $startDate: Date!, $endDate: Date!, $itemStart: Date) {
+    setStudyItemDates(activityId: $activityId, studyItem: $studyItem, startDate: $startDate, endDate: $endDate, itemStart: $itemStart) { ${CHANGE} } }`;
+  return (await request<{ setStudyItemDates: ActivityChange }>(query, input)).setStudyItemDates;
+}
+
+export async function setItemFacilitator(input: ItemRef & { individualId: string; coFacilitator: boolean }): Promise<ActivityChange> {
+  const query = `mutation SetItemFacilitator($activityId: String!, $studyItem: String!, $individualId: String!, $coFacilitator: Boolean!, $itemStart: Date) {
+    setItemFacilitator(activityId: $activityId, studyItem: $studyItem, individualId: $individualId, coFacilitator: $coFacilitator, itemStart: $itemStart) { ${CHANGE} } }`;
+  return (await request<{ setItemFacilitator: ActivityChange }>(query, input)).setItemFacilitator;
+}
+
+export async function removeItemFacilitator(input: ItemRef & { individualId: string }): Promise<ActivityChange> {
+  const query = `mutation RemoveItemFacilitator($activityId: String!, $studyItem: String!, $individualId: String!, $itemStart: Date) {
+    removeItemFacilitator(activityId: $activityId, studyItem: $studyItem, individualId: $individualId, itemStart: $itemStart) { ${CHANGE} } }`;
+  return (await request<{ removeItemFacilitator: ActivityChange }>(query, input)).removeItemFacilitator;
 }
 
 // Undo before sending: only while PENDING. After that, Undo is the opposite change.

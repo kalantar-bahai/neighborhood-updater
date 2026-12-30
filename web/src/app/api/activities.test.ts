@@ -128,6 +128,43 @@ describe('activities/changes POST', () => {
     expect((await (await post({ nucleus: 'Maple Court', action: 'delete', activityId: 'a1' })).json()).error).toBe('Its delete has already been asked for.');
   });
 
+  // #647 (cluster-notebook #767): a finished activity, its dates, and a completed item.
+  it('passes each finished-activity change to cluster-notebook', async () => {
+    for (const f of ['addToEndedActivity', 'removeFromEndedActivity', 'setEndedActivityCurrent', 'setActivityDates', 'setStudyItemDates', 'setItemFacilitator', 'removeItemFacilitator'] as const) {
+      vi.mocked(cn[f]).mockResolvedValue(change as never);
+    }
+    const base = { nucleus: 'Maple Court', activityId: 'a1' };
+    await post({ ...base, action: 'endedAdd', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: null, completed: true });
+    expect(cn.addToEndedActivity).toHaveBeenCalledWith({ activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: null, completed: true });
+    await post({ ...base, action: 'endedRemove', individualId: 'i1', role: 'FACILITATOR' });
+    expect(cn.removeFromEndedActivity).toHaveBeenCalledWith('a1', 'i1', 'FACILITATOR');
+    await post({ ...base, action: 'endedCurrent', individualId: 'i1', role: 'FACILITATOR', current: false });
+    expect(cn.setEndedActivityCurrent).toHaveBeenCalledWith('a1', 'i1', 'FACILITATOR', false);
+    await post({ place: 'l1', activityId: 'a1', action: 'dates', startDate: '2026-01-05', endDate: null });
+    expect(cn.setActivityDates).toHaveBeenCalledWith('a1', '2026-01-05', null);
+    const item = { studyItem: 'Grade 1', itemStart: '2025-09-07' };
+    await post({ ...base, ...item, action: 'itemDates', startDate: '2025-09-01', endDate: '2026-05-30' });
+    expect(cn.setStudyItemDates).toHaveBeenCalledWith({ activityId: 'a1', ...item, startDate: '2025-09-01', endDate: '2026-05-30' });
+    await post({ ...base, ...item, action: 'itemFacilitatorAdd', individualId: 'i2', coFacilitator: false });
+    expect(cn.setItemFacilitator).toHaveBeenCalledWith({ activityId: 'a1', ...item, individualId: 'i2', coFacilitator: false });
+    const res = await post({ ...base, ...item, action: 'itemFacilitatorRemove', individualId: 'i2' });
+    expect(cn.removeItemFacilitator).toHaveBeenCalledWith({ activityId: 'a1', ...item, individualId: 'i2' });
+    expect(await res.json()).toEqual({ change });
+  });
+
+  it("words a finished-activity refusal in activity-ui's words", async () => {
+    vi.mocked(cn.addToEndedActivity).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'PERSON_NOT_IN_SRP', 'x'));
+    const res = await post({ nucleus: 'Maple Court', activityId: 'a1', action: 'endedAdd', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: null, completed: null });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('Add them to SRP first.');
+    vi.mocked(cn.setStudyItemDates).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'ITEM_NOT_ALL_COMPLETED', 'x'));
+    const dates = await post({ nucleus: 'Maple Court', activityId: 'a1', action: 'itemDates', studyItem: 'Grade 1', itemStart: null, startDate: '2025-09-01', endDate: '2026-05-30' });
+    expect(dates.status).toBe(409);
+    expect((await dates.json()).error).toMatch(/^Its dates change only once everyone on it is marked completed/);
+    vi.mocked(cn.setActivityDates).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'START_AFTER_ITEM', 'x'));
+    expect((await post({ nucleus: 'Maple Court', activityId: 'a1', action: 'dates', startDate: '2026-01-05', endDate: null })).status).toBe(400);
+  });
+
   it('refuses a bad body before asking anyone', async () => {
     const res = await post({ nucleus: 'Maple Court', action: 'add', activityId: 'a1', individualId: 'i1', role: 'TEACHER' });
     expect(res.status).toBe(400);

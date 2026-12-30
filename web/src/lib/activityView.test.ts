@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Activity, ActivityStudyItem, Roster } from './clusterNotebook/activities';
 import {
-  dateRange, deleteOffered, groupByNucleus, itemLabel, participantsHeading,
+  dateRange, deleteOffered, groupByNucleus, pageEdits, itemLabel, participantsHeading,
   splitRunning, studyingText, summaryLine, teacherNames,
 } from './activityView';
 
@@ -113,5 +113,24 @@ describe('deleteOffered', () => {
     expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('PENDING')] })).toBe(false);
     expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('SENDING')] })).toBe(false);
     expect(deleteOffered({ ...cls, canDelete: true, pendingChanges: [del('REFUSED')] })).toBe(true);
+  });
+});
+
+// #647: what the activity page offers, from changeKinds only (allowedActions for an open one, editActions once finished).
+describe('pageEdits', () => {
+  const all = ['ADD_PERSON', 'REMOVE_PERSON', 'COMPLETE', 'SUSPEND', 'CORRECT', 'ENDED_ADD', 'ENDED_REMOVE', 'ENDED_CURRENT', 'ACTIVITY_DATES', 'ITEM_DATES', 'ITEM_FACILITATOR'] as Activity['changeKinds'];
+  test('an open activity: its roster as before, its start date, its completed items', () => {
+    expect(pageEdits({ ...cls, currentStudyItem: item(), changeKinds: all })).toEqual({
+      add: 'open', remove: 'open', current: false, dates: true, item: { correct: true, itemDates: true, itemFacilitator: true },
+    });
+  });
+  test('a finished one: the finished roster, Current and dates', () => {
+    expect(pageEdits({ ...cls, completed: true, changeKinds: all })).toEqual({
+      add: 'ended', remove: 'ended', current: true, dates: true, item: { correct: true, itemDates: true, itemFacilitator: true },
+    });
+  });
+  test('nothing given, nothing offered; Correct only for the kinds given', () => {
+    expect(pageEdits({ ...cls, completed: true, changeKinds: [] })).toEqual({ add: null, remove: null, current: false, dates: false, item: null });
+    expect(pageEdits({ ...cls, completed: true, changeKinds: ['ITEM_FACILITATOR'] }).item).toEqual({ correct: false, itemDates: false, itemFacilitator: true });
   });
 });

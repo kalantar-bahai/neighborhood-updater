@@ -5,6 +5,7 @@ vi.mock('@clerk/nextjs/server', () => ({
 }));
 
 import {
+  addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange, getActivity,
   getActivityList, getStudyItems, getUnlinkedActivities, linkActivity, removeActivityPerson, suspendActivity, unlinkActivity,
 } from './activities';
@@ -20,7 +21,7 @@ const sent = () => {
   return { q: (body.query as string).replace(/\s+/g, ' '), vars: body.variables };
 };
 
-const roster = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove } others outsideRegion total }';
+const roster = '{ people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent } others outsideRegion total }';
 
 describe('getActivityList', () => {
   test("reads the group's neighbourhoods and its activities, with includeChildren as given", async () => {
@@ -82,8 +83,8 @@ describe('guided changes (#259)', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { activity: null } }));
     await getActivity('a1');
     const { q } = lastCall();
-    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove }');
-    expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore } endDate item { name startDate } next { name startDate } startDate activityType nucleusId }');
+    expect(q).toContain('people { individualId firstName familyName coFacilitator completed current archivedAt inSrp possibleMatch canRemove canMarkCurrent }');
+    expect(q).toContain('pendingChanges { id activityId kind summary status code message requestedAt people { individualId name role completed continues addedBefore current coFacilitator leaves } endDate item { name startDate } next { name startDate } startDate activityType nucleusId items { name startDate completed } }');
     expect(q).toContain('changeKinds');
     expect(q).toContain('canAddPeopleNotInSrp');
   });
@@ -158,6 +159,36 @@ describe('guided changes (#259)', () => {
   });
 
   // #637 (cluster-notebook #763): delete an activity, and whether this caller may, with what goes with it.
+  // #647 (cluster-notebook #767, #770): a finished activity's roster and Current, an activity's dates, a completed
+  // item's dates and facilitators; and what a waiting one carries.
+  test('the finished-activity changes, as cluster-notebook takes them', async () => {
+    const call = async (name: string, run: () => Promise<unknown>) => {
+      vi.clearAllMocks();
+      mockFetch.mockResolvedValue(jsonResponse({ data: { [name]: change } }));
+      expect(await run()).toEqual(change);
+      return lastCall();
+    };
+    let c = await call('addToEndedActivity', () => addToEndedActivity({ activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: [{ studyItem: 'Grade 1', itemStart: null, completed: true }], completed: null }));
+    expect(c.vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: [{ studyItem: 'Grade 1', itemStart: null, completed: true }], completed: null });
+    expect(c.q).toContain('$coFacilitator: Boolean!, $items: [EndedItemInput!], $completed: Boolean');
+    c = await call('removeFromEndedActivity', () => removeFromEndedActivity('a1', 'i1', 'FACILITATOR'));
+    expect(c.vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'FACILITATOR' });
+    c = await call('setEndedActivityCurrent', () => setEndedActivityCurrent('a1', 'i1', 'FACILITATOR', false));
+    expect(c.vars).toEqual({ activityId: 'a1', individualId: 'i1', role: 'FACILITATOR', current: false });
+    c = await call('setActivityDates', () => setActivityDates('a1', '2026-01-05', null));
+    expect(c.vars).toEqual({ activityId: 'a1', startDate: '2026-01-05', endDate: null });
+    expect(c.q).toContain('$startDate: Date, $endDate: Date');
+    c = await call('setStudyItemDates', () => setStudyItemDates({ activityId: 'a1', studyItem: 'Grade 1', itemStart: '2025-09-07', startDate: '2025-09-01', endDate: '2026-05-30' }));
+    expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Grade 1', itemStart: '2025-09-07', startDate: '2025-09-01', endDate: '2026-05-30' });
+    expect(c.q).toContain('$startDate: Date!, $endDate: Date!, $itemStart: Date');
+    c = await call('setItemFacilitator', () => setItemFacilitator({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2', coFacilitator: true }));
+    expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2', coFacilitator: true });
+    c = await call('removeItemFacilitator', () => removeItemFacilitator({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2' }));
+    expect(c.vars).toEqual({ activityId: 'a1', studyItem: 'Book 1', itemStart: null, individualId: 'i2' });
+    expect(c.q).toContain('people { individualId name role completed continues addedBefore current coFacilitator leaves }');
+    expect(c.q).toContain('items { name startDate completed }');
+  });
+
   test('deleteActivity, and an activity reads canDelete and deleteImpact', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { deleteActivity: change } }));
     expect(await deleteActivity('a1')).toEqual(change);

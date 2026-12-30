@@ -2,8 +2,9 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   addActivityPerson, cancelActivityChange, completeStudyItem, correctCompletedItem, createActivity, deleteActivity, dismissActivityChange,
   getNucleusGroup, removeActivityPerson, suspendActivity,
+  addToEndedActivity, removeFromEndedActivity, removeItemFacilitator, setActivityDates, setEndedActivityCurrent, setItemFacilitator, setStudyItemDates,
 } from '@/lib/clusterNotebook';
-import { parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
+import { ACTIVITY_EDIT_REFUSALS, parseActivityChange, type ActivityChangeBody } from '@kalantar-bahai/activity-ui';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { requireSignedIn } from '@/lib/routeAuth';
 
@@ -12,6 +13,10 @@ import { requireSignedIn } from '@/lib/routeAuth';
 // and create, from a nucleus's page or a place's; its FORBIDDEN is a 403.
 // Confirmed with cluster-notebook 2026-12-29 (#763): a delete's own refusals, beside FORBIDDEN, CHANGE_PENDING and
 // NOT_YET_AVAILABLE (cluster-notebook's words).
+// #647: a finished activity's changes, an activity's dates and a completed item's are worded by activity-ui (both apps
+// alike), where they differ from the rest (PERSON_NOT_IN_SRP there: add them to SRP first).
+const EDIT_ACTIONS = new Set(['endedAdd', 'endedRemove', 'endedCurrent', 'dates', 'itemDates', 'itemFacilitatorAdd', 'itemFacilitatorRemove']);
+
 const DELETE_REFUSALS = {
   PART_OF_MERGE: 'This activity is part of a merge. Finish or stop the merge under Merge people on the Admin page first.',
   ALREADY_ASKED: 'Its delete has already been asked for.',
@@ -56,7 +61,7 @@ export async function POST(req: NextRequest) {
     if (!change) return NextResponse.json({ error: 'Nucleus not found' }, { status: 404 });
     return NextResponse.json({ change });
   } catch (e: unknown) {
-    return clusterNotebookErrorResponse(e);
+    return clusterNotebookErrorResponse(e, EDIT_ACTIONS.has(b.action) ? { messages: ACTIVITY_EDIT_REFUSALS } : {});
   }
 }
 
@@ -70,5 +75,12 @@ function activityChange(b: Exclude<ActivityChangeBody, { action: 'create' }>) {
     case 'correct': return correctCompletedItem({ activityId: b.activityId, studyItem: b.studyItem, itemStartDate: b.itemStartDate, individualId: b.individualId, completed: b.completed });
     case 'cancel': return cancelActivityChange(b.changeId);
     case 'dismiss': return dismissActivityChange(b.changeId);
+    case 'endedAdd': return addToEndedActivity({ activityId: b.activityId, individualId: b.individualId, role: b.role, coFacilitator: b.coFacilitator, items: b.items, completed: b.completed });
+    case 'endedRemove': return removeFromEndedActivity(b.activityId, b.individualId, b.role);
+    case 'endedCurrent': return setEndedActivityCurrent(b.activityId, b.individualId, b.role, b.current);
+    case 'dates': return setActivityDates(b.activityId, b.startDate, b.endDate);
+    case 'itemDates': return setStudyItemDates({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, startDate: b.startDate, endDate: b.endDate });
+    case 'itemFacilitatorAdd': return setItemFacilitator({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, individualId: b.individualId, coFacilitator: b.coFacilitator });
+    case 'itemFacilitatorRemove': return removeItemFacilitator({ activityId: b.activityId, studyItem: b.studyItem, itemStart: b.itemStart, individualId: b.individualId });
   }
 }

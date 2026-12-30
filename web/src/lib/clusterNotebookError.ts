@@ -163,6 +163,20 @@ const CODED_ERRORS: Record<string, { status: number; message: string | null | ((
   BEING_DELETED: { status: 409, message: "This activity is being deleted, so it can't be changed." },
   ALREADY_ASKED: { status: 409, message: null },
   ALREADY_SENDING: { status: 409, message: ALREADY_SENDING_TEXT },
+  // Confirmed with cluster-notebook 2026-12-30 (#767, for #647): refusals of a finished activity's changes, an activity's
+  // dates and a completed item's. The route words them with activity-ui's ACTIVITY_EDIT_REFUSALS.
+  ALREADY_ON_ACTIVITY: { status: 409, message: null },
+  NOT_ON_ACTIVITY: { status: 409, message: null },
+  NO_SUCH_ITEM: { status: 400, message: null },
+  NO_CHANGE: { status: 409, message: null },
+  ACTIVITY_NOT_COMPLETED: { status: 409, message: null },
+  NO_CURRENT_MARK: { status: 400, message: null },
+  SC_TUTOR_CURRENT_HELD: { status: 409, message: null },
+  START_AFTER_ITEM: { status: 400, message: null },
+  END_BEFORE_ITEM: { status: 400, message: null },
+  ITEM_OUTSIDE_ACTIVITY: { status: 400, message: null },
+  CIRCLE_BOOK_DATES: { status: 400, message: null },
+  ITEM_NOT_ALL_COMPLETED: { status: 409, message: null },
   // Confirmed with cluster-notebook 2026-12-03 (their #249): Remove access deletes the login in Clerk, so restoreAccess
   // refuses a removed person with INVITE_AGAIN. LOGIN_NOT_DELETED means access IS removed but Clerk kept the login;
   // the accounts route turns it into a warning (removeAccessReply), so this entry is only a fallback.

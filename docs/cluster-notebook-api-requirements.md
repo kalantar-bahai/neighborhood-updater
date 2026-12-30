@@ -1676,3 +1676,23 @@ The place page now mounts the nucleus page's own cards; only where the rows come
   - `clusterName` (their #635) is the cluster the place is in. The form offers only the places whose `clusterName` is the form's cluster.
   - A `moveTo` in another cluster is refused `OTHER_CLUSTER`.
 - `GET /api/person-new/places` reads it for the signed-in caller, with no further permission check: it returns only the caller's own places.
+
+## Editing a finished activity, and an activity's dates (#647), confirmed with cluster-notebook 2026-12-30 (their #764, PRs #767 and #770; activity-ui #68)
+
+- **Mutations.** Each returns an ActivityChange and waits for SRP like the others; the activity changes once SRP has it.
+  - `addToEndedActivity(activityId, individualId, role, coFacilitator, items: [EndedItemInput{studyItem, itemStart, completed}], completed)`. On a class or group, the roster and each item given (no items: every completed item). On a finished circle, a participant gets the book's Completed mark and a tutor goes on the book. Only someone SRP has.
+  - `removeFromEndedActivity`: the roster, and every completed item they are on.
+  - `setEndedActivityCurrent(…, current)`: where `RosterPerson.canMarkCurrent`.
+  - `setActivityDates(activityId, startDate, endDate)`: null leaves a date as it is; the end only on a finished activity.
+  - `setStudyItemDates`: class or group only. SRP changes an item's dates only once everyone on it is marked completed (ITEM_NOT_ALL_COMPLETED).
+  - `setItemFacilitator` and `removeItemFacilitator`: on a completed grade, text or book.
+- **itemStart** is the item's start date, as on completedStudyItems; it tells a repeated grade apart. Leave it out when the name appears once; an ambiguous name without it is NO_SUCH_ITEM.
+- **Who.** `changeKinds` gains ENDED_ADD, ENDED_REMOVE, ENDED_CURRENT, ACTIVITY_DATES, ITEM_DATES and ITEM_FACILITATOR: an Administrator, or a CSO, CIC or CIC collaborator whose area holds the activity. An open activity offers only ACTIVITY_DATES, plus the item kinds when it has a completed item. The app shows a control only for a kind in changeKinds (activity-ui's editActions).
+- **canRemove stays false on a finished roster.** Offer its "−" (and a completed item's facilitator "−") by changeKinds, for entries with an individualId that are in SRP (activity-ui's endedRemovable). The coordinator chose a one-line confirm before it, because SRP takes their completion too.
+- **Waiting changes (#770).** ActivityChange gains `items {name startDate completed}`, and ActivityChangePerson gains `current`, `coFacilitator` and `leaves`.
+  - ENDED_ADD and ENDED_REMOVE list the items (`leaves` true for a remove).
+  - ENDED_CURRENT carries the new `current`.
+  - ACTIVITY_DATES carries startDate and endDate, null where unchanged.
+  - ITEM_DATES carries the item as it stands, plus its new dates.
+  - ITEM_FACILITATOR carries the item and one person, with `leaves` true for a remove.
+- **Refusals.** The route words them with activity-ui's ACTIVITY_EDIT_REFUSALS. SC_TUTOR_CURRENT_HELD means the tutor-Current switch is off; it is on today, and canMarkCurrent is false whenever it is off.
