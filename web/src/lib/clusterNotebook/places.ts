@@ -97,7 +97,7 @@ const LISTS = {
   },
   activities: {
     args: 'side: $side, finished: $finished, activityType: $activityType, ', vars: '$finished: Boolean!, $activityType: String, ',
-    rows: `activities { id title startDate endDate completed nucleusId placeName currentStudyItem { startDate }
+    rows: `activities { id title startDate endDate startDatePrecision endDatePrecision completed nucleusId placeName currentStudyItem { startDate startDatePrecision }
       participants { total } facilitators { people { firstName familyName } } }`,
   },
 };

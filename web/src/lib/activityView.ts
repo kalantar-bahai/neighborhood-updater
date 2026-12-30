@@ -1,8 +1,7 @@
 // What the activity pages show (#257, activity details step 1, read only): the list of a nucleus's children's
 // classes, junior youth groups or study circles, and one activity's page.
 import type { Activity, ActivityRole, ActivityStudyItem, Roster, RosterPerson } from './clusterNotebook/activities';
-import { formatDate } from './people';
-import { allowedActions, cancellableAdd, editActions, ENDED_REMOVE_CONFIRM, personName } from '@kalantar-bahai/activity-ui';
+import { allowedActions, cancellableAdd, editActions, ENDED_REMOVE_CONFIRM, formatActivityDate, personName, type DatePrecision } from '@kalantar-bahai/activity-ui';
 
 export function teacherNames(r: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] }): string {
   return r.people.map(p => (p.firstName ?? '').trim() || personName(p)).filter(Boolean).join(', ');
@@ -23,13 +22,13 @@ export function itemLabel(item: ActivityStudyItem): string {
 
 // One line on the list page: title · since <current item start> · N participants · teachers' first names.
 export type SummaryActivity = Pick<Activity, 'title'> & {
-  currentStudyItem: Pick<ActivityStudyItem, 'startDate'> | null; participants: Pick<Roster, 'total'>;
+  currentStudyItem: Pick<ActivityStudyItem, 'startDate' | 'startDatePrecision'> | null; participants: Pick<Roster, 'total'>;
   facilitators: { people: Pick<RosterPerson, 'firstName' | 'familyName'>[] };
 };
 export function summaryLine(a: SummaryActivity): string {
   const n = a.participants.total;
   const parts = [a.title];
-  if (a.currentStudyItem?.startDate) parts.push(`since ${formatDate(a.currentStudyItem.startDate)}`);
+  if (a.currentStudyItem?.startDate) parts.push(`since ${shown(a.currentStudyItem.startDate, a.currentStudyItem.startDatePrecision)}`);
   parts.push(n === 1 ? '1 participant' : `${n} participants`);
   const teachers = teacherNames(a.facilitators);
   if (teachers) parts.push(teachers);
@@ -41,14 +40,20 @@ export function studyingText(a: Activity): string | null {
   const item = a.currentStudyItem;
   if (!item || !itemLabel(item)) return null;
   if (a.activityType === 'sc') return `Studying ${itemLabel(item)}`;
-  return item.startDate ? `Now studying ${itemLabel(item)} since ${formatDate(item.startDate)}` : `Now studying ${itemLabel(item)}`;
+  return item.startDate ? `Now studying ${itemLabel(item)} since ${shown(item.startDate, item.startDatePrecision)}` : `Now studying ${itemLabel(item)}`;
 }
 
-// "Sep 8, 2025 – Jun 30, 2026", or one end when only one is known.
-export function dateRange(start: string | null, end: string | null): string {
-  if (start && end) return `${formatDate(start)} – ${formatDate(end)}`;
-  if (start) return `from ${formatDate(start)}`;
-  return end ? `until ${formatDate(end)}` : '';
+// A date as precisely as SRP holds it (#655, cluster-notebook #785): "Sep 8, 2025", "Sep 2025" or "2025"; null precision
+// means to the day.
+function shown(date: string, precision: DatePrecision | null | undefined): string {
+  return formatActivityDate(date, precision ?? 'DAY');
+}
+
+// "Sep 8, 2025 – Jun 30, 2026", or one end when only one is known, each end as precisely as it is held.
+export function dateRange(start: string | null, end: string | null, startPrecision?: DatePrecision | null, endPrecision?: DatePrecision | null): string {
+  if (start && end) return `${shown(start, startPrecision)} – ${shown(end, endPrecision)}`;
+  if (start) return `from ${shown(start, startPrecision)}`;
+  return end ? `until ${shown(end, endPrecision)}` : '';
 }
 
 // Running and completed apart, each in the order given (cluster-notebook's: newest start first).

@@ -79,6 +79,8 @@ describe('the rows', () => {
     expect(activityRow(a)).toEqual({ id: 'a1', line: 'Book 1, Sampleton · 1 participant · Ana', detail: 'Maple Court' });
     expect(activityRow({ ...a, nucleusId: null, placeName: 'Sampleton' }).detail).toBe('No nucleus');
     expect(activityRow({ ...a, completed: true, endDate: '2026-06-30' }).detail).toMatch(/^Maple Court · .*2026 – .*2026$/);
+    // #655: as precisely as SRP holds them.
+    expect(activityRow({ ...a, completed: true, endDate: '2026-06-01', endDatePrecision: 'MONTH' }).detail).toBe('Maple Court · Jan 10, 2026 – Jun 2026');
   });
 });
 

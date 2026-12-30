@@ -149,3 +149,18 @@ describe('endedConfirm', () => {
     expect(endedConfirm({ ...ended, pendingChanges: [{ ...add, status: 'SENDING' as const }] }, 'PARTICIPANT')(who('z'))).toBeDefined();
   });
 });
+
+// #655 (cluster-notebook #785): a date SRP holds only to the month or year is shown so, never as the 1st.
+describe('date precision (#655)', () => {
+  test('dateRange', () => {
+    expect(dateRange('2025-09-01', '2026-06-01', 'MONTH', 'MONTH')).toBe('Sep 2025 – Jun 2026');
+    expect(dateRange('2025-01-01', null, 'YEAR')).toBe('from 2025');
+    expect(dateRange(null, '2026-06-01', null, 'MONTH')).toBe('until Jun 2026');
+    expect(dateRange('2025-09-07', '2026-06-30', null, null)).toBe('Sep 7, 2025 – Jun 30, 2026');
+  });
+  test("studyingText and summaryLine read the current item's start precision", () => {
+    const month = { ...cls, currentStudyItem: item({ startDate: '2026-09-01', startDatePrecision: 'MONTH' }) };
+    expect(studyingText(month)).toBe('Now studying Grade 2 since Sep 2026');
+    expect(summaryLine(month)).toContain('since Sep 2026');
+  });
+});
