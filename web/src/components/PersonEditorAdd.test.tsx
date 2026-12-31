@@ -87,4 +87,9 @@ describe('+ Add panel (#664)', () => {
     expect(card).toContain('if (!m) setResident(target.isResident);');
     expect(card).not.toContain('async function save(');
   });
+  test('the tick rows keep their old spacing (#668); the buttons stay 44px', () => {
+    const html = render();
+    for (const label of html.match(/<label[^>]*>/g) ?? []) expect(label).not.toContain('min-height');
+    expect(html).toMatch(/<button[^>]*min-height:44px[^>]*>Move here</);
+  });
 });
