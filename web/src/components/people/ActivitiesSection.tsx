@@ -3,7 +3,8 @@ import { personActivitiesAsOf } from '@/lib/rostersRead';
 import { FullListDialog } from './FullListDialog';
 import { HistoryStatus, historyLines, usePersonCheck } from '@kalantar-bahai/activity-ui';
 import { CheckDetail } from './CheckDetail';
-import { NO_ACTIVITIES_TEXT, activitySummary, courseGroups, participationRecord, type ChipState, type PersonRow } from '@/lib/people';
+import { NO_ACTIVITIES_TEXT, activitySummary, bookTypeCode, courseGroups, participationRecord, type ChipState, type PersonRow } from '@/lib/people';
+import { useStudyCatalog } from './useStudyCatalog';
 
 // Activities come with the list, so they show at once. One summary line; a click opens the course chips
 // (layout A), and "Full list" under them opens every activity in a dialog (owner, 2026-11-23).
@@ -31,7 +32,11 @@ export function ActivitiesSection({ individualId, name, inSrp, participation }: 
   const check = usePersonCheck(individualId, inSrp, activitiesOpen);
   const listed = historyLines(participation.map(participationRecord), check.state, new Date()).length;
   const summary = activitySummary(participation);
-  const groups = courseGroups(participation);
+  // SRP's Books and Courses records join the chips once the check has read them (#688, Q316); the catalog gives a
+  // record with no activity its short code.
+  const books = check.state.s?.status === 'DONE' ? check.state.s.books : [];
+  const catalog = useStudyCatalog(books.map(bookTypeCode));
+  const groups = courseGroups(participation, books, catalog);
   const open = groups.flatMap(g => g.chips.map(c => ({ ...c, id: `${g.type}:${c.key}` }))).find(c => c.id === courseOpen);
   return (
     <div className="pd-section">
