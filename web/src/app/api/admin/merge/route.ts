@@ -6,7 +6,7 @@ import { parsePatch } from '@/lib/personEditBody';
 import type { MergeKeeperRecords } from '@/lib/clusterNotebook';
 
 // Merging two people (Q134, /admin/merge): Administrators only (cluster-notebook's canMergePeople, not requireAdmin, which
-// also lets a CSO in). GET with no one named gives the clusters to search in; with keep and remove, the merge preview;
+// also lets a CSO in). GET with can=1 says whether the caller may (#679); with no one named gives the clusters to search in; with keep and remove, the merge preview;
 // with id, a started merge; with merges=open (or all), the list, newest first. POST starts a merge (with the keeper's chosen details and, #379, registration and Bahá'í ID); PATCH abandons,
 // retries (step 3, #334) or rechecks (step 4, #336) one. Reading only reads cluster-notebook's database, never SRP; starting
 // only queues work for the worker.
@@ -75,6 +75,11 @@ export async function GET(req: NextRequest) {
   const id = (req.nextUrl.searchParams.get('id') ?? '').trim();
   const list = req.nextUrl.searchParams.get('merges');
   try {
+    // can=1 (#679): whether they may merge, for "Merge with…"; a no is an answer (200), not a 403 in the browser.
+    if (req.nextUrl.searchParams.get('can') === '1') {
+      const signedOut = await requireSignedIn();
+      return signedOut ?? NextResponse.json({ canMerge: await canMergePeople() });
+    }
     const refused = await gate();
     if (refused) return refused;
     if (list) return NextResponse.json({ merges: await getPersonMerges(list === 'open') });

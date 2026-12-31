@@ -37,6 +37,20 @@ describe('admin merge (Q134)', () => {
     expect(cn.getMergePreview).not.toHaveBeenCalled();
   });
 
+  it('can=1 (#679): whether they may merge, as a 200 either way, and nothing else read', async () => {
+    expect(await (await merge.GET(get('admin/merge', '?can=1'))).json()).toEqual({ canMerge: true });
+    vi.mocked(cn.canMergePeople).mockResolvedValue(false);
+    const no = await merge.GET(get('admin/merge', '?can=1'));
+    expect(no.status).toBe(200);
+    expect(await no.json()).toEqual({ canMerge: false });
+    expect(cn.getAdminClusters).not.toHaveBeenCalled();
+  });
+
+  it('can=1 signed out: 401', async () => {
+    vi.mocked(auth).mockResolvedValue({ userId: null } as Awaited<ReturnType<typeof auth>>);
+    expect((await merge.GET(get('admin/merge', '?can=1'))).status).toBe(401);
+  });
+
   it('with no people named, gives the clusters to search in', async () => {
     const res = await merge.GET(get('admin/merge'));
     expect(await res.json()).toEqual({ clusters: [{ id: 'c1', name: 'North' }, { id: 'c2', name: 'South' }], archivingInSrpOn: false });
