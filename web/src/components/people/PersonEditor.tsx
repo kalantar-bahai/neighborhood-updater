@@ -78,10 +78,9 @@ export function PersonEditor({
   // Adding, the ticks stay open while the move shows; elsewhere they wait on the Move step.
   const held = saving || (!adding && Boolean(pendingMove));
   return (
-      // Each tick's row is 44px high: a tap saves (#666).
       <div style={{ padding: '8px 0 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {isHome && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, minHeight: 44, color: residentEnabled ? undefined : '#a0aec0' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: residentEnabled ? undefined : '#a0aec0' }}>
             <input type="checkbox" checked={resident} disabled={!residentEnabled || held}
               onChange={ev => (adding ? setResident(ev.target.checked) : tapResident?.(ev.target.checked))} />
             {RESIDENT.icon} {RESIDENT.label}
@@ -91,7 +90,7 @@ export function PersonEditor({
           const { label, icon } = roleLabel(role);
           const editable = canEditRole(permissions, role);
           return (
-            <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, minHeight: 44, color: editable ? undefined : '#a0aec0' }}>
+            <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: editable ? undefined : '#a0aec0' }}>
               <input
                 type="checkbox"
                 checked={ticked.includes(role)}
