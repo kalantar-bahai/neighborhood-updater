@@ -14,7 +14,7 @@ const BOX: React.CSSProperties = { position: 'relative', marginTop: 4, padding: 
 const GREY: React.CSSProperties = { fontSize: 13, color: '#4a5568' };
 const RAW: React.CSSProperties = { fontSize: 11, color: '#718096', overflowWrap: 'anywhere' };
 
-// Add to SRP for one person (owner 2026-12-14; cluster-notebook #478). step: under their row after the icon's tap: what
+// Push to SRP for one person (owner 2026-12-14; #674 named it so; cluster-notebook #478). step: under their row after the icon's tap: what
 // stands in the way (details to fill in, a possible duplicate, other reasons) or a short confirm naming everyone who
 // goes, then the request's progress. state: in their opened panel, the latest request only (nothing when there's none).
 // onChanged: the list is read again (the dot follows the request). onFinished: a request seen on its way has finished
@@ -170,7 +170,7 @@ export default function SrpSendPanel({ cluster, individualId, mode, onChanged, o
           {noFamilyName(step.people) && <div style={GREY}>No family name.</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" disabled={busy} onClick={onClose} style={SMALL_ACTION}>Cancel</button>
-            <button type="button" disabled={busy} onClick={() => void act('send')} style={{ ...SMALL_ACTION, ...BLUE, opacity: busy ? 0.5 : 1 }}>{busy ? 'Sending…' : 'Add to SRP'}</button>
+            <button type="button" disabled={busy} onClick={() => void act('send')} style={{ ...SMALL_ACTION, ...BLUE, opacity: busy ? 0.5 : 1 }}>{busy ? 'Sending…' : 'Push to SRP'}</button>
           </div>
         </>
       )}

@@ -4,7 +4,7 @@ import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
 import { ClusterNotebookCodedError, cancelSendPersonToSrp, getAdminPersonSend, sendPersonToSrp, settleSendPersonToSrp } from '@/lib/clusterNotebook';
 import { SEND_REFUSALS } from '@/lib/srpSend';
 
-// Admin → People not in SRP, "Add to SRP" (cluster-notebook #478): one person's send (who would go, what blocks it,
+// Admin → People not in SRP, "Push to SRP" (cluster-notebook #478): one person's send (who would go, what blocks it,
 // the latest request), and send, cancel or settle it. The same rights as the card; cluster-notebook checks again.
 export async function GET(req: NextRequest) {
   const cluster = req.nextUrl.searchParams.get('cluster') ?? '';

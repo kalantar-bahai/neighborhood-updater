@@ -15,8 +15,8 @@ const p = (o: Partial<AdminPersonSend>): AdminPersonSend => ({ individual: ana, 
 describe('sendStep', () => {
   test('nothing in the way: ready, everyone who goes (a family together)', () => {
     expect(sendStep(p({ srpSendPeople: [ana, ben] }))).toEqual({ kind: 'ready', people: [ana, ben], before: null });
-    expect(confirmSend([ana])).toBe('Add Ana Example to SRP?');
-    expect(confirmSend([ana, ben, cy])).toBe('Add Ana Example, Ben Example and Cy Example to SRP?');
+    expect(confirmSend([ana])).toBe('Push Ana Example to SRP?');
+    expect(confirmSend([ana, ben, cy])).toBe('Push Ana Example, Ben Example and Cy Example to SRP?');
   });
   test('details missing: whose and which, each person once; the contact for a household place', () => {
     const s = sendStep(p({ srpSendPeople: [ana, ben], srpSendBlockers: [
