@@ -10,7 +10,7 @@ import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
-import { manageAccessRoles } from '@/lib/manageAccessRoles';
+import { roleLabel } from '@kalantar-bahai/activity-ui';
 
 interface Props {
   nucleus: string;
@@ -39,7 +39,8 @@ function iconBtn(onClick: () => void, title: string, color: string, children: Re
 }
 
 export default function ManageAccessCard({ nucleus }: Props) {
-  // roleOptions: assignable roles here, minus the roles assigned elsewhere (lib/manageAccessRoles) -- both the set of
+  // roleOptions: every role the viewer may give here (#673, Q314: none left out; a role given here shows on the
+  // Overview and Identity cards too, the same write) -- both the set of
   // roles a new entry's dropdown offers, and the set of /api/workers GETs used
   // to build the flat (name, role) table below (one call per role, in parallel;
   // cluster-notebook has no single "everyone's role here" query).
@@ -82,7 +83,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
       .then(r => r.json())
       .then(async (data: { error?: string; roles?: RoleGrant[] }) => {
         if (data.error) { setLoadError(data.error); return; }
-        const options = manageAccessRoles((data.roles ?? []).map(r => r.role));
+        const options = (data.roles ?? []).map(r => r.role);
         setRoleOptions(options);
         setNewRole(options[0] ?? '');
 
@@ -241,7 +242,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
                     {iconBtn(() => removeEntry(entry), 'Remove', '#e53e3e', <IcoTrash />, saving)}
                   </td>
                   <td style={{ padding: '4px 8px' }}><PersonName name={entry.name} inSrp={entry.inSrp} /></td>
-                  <td style={{ padding: '4px 8px', color: '#718096' }}>{entry.role}</td>
+                  <td style={{ padding: '4px 8px', color: '#718096' }}>{roleLabel(entry.role).label}</td>
                 </tr>
               ))}
             </tbody>
@@ -284,7 +285,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
         <div className="field" style={{ flex: '0 1 160px', margin: 0 }}>
           <label style={{ fontSize: 12 }}>Role</label>
           <select value={newRole} onChange={e => setNewRole(e.target.value)} disabled={saving} style={{ fontSize: 13 }}>
-            {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
+            {roleOptions.map(r => <option key={r} value={r}>{roleLabel(r).label}</option>)}
           </select>
         </div>
         <button
