@@ -1714,3 +1714,30 @@ The place page now mounts the nucleus page's own cards; only where the rows come
   - ITEM_DATES carries the item as it stands, plus its new dates.
   - ITEM_FACILITATOR carries the item and one person, with `leaves` true for a remove.
 - **Refusals.** The route words them with activity-ui's ACTIVITY_EDIT_REFUSALS. SC_TUTOR_CURRENT_HELD means the tutor-Current switch is off; it is on today, and canMarkCurrent is false whenever it is off.
+
+## Roles and invitations, confirmed with cluster-notebook 2026-12-31 (their #810; na #673, owner Q314)
+
+- `accessRoles: [String!]!`: the role keys that grant access (sign-in), including ABM, RIC and Administrator. RIC
+  can't be granted yet. `grantsAccess: Boolean!` is also on RoleGrant and RoleHolding.
+- `personAccess(individualId, clusterName) → PersonAccess | null`: `hasAccount accessRemovedAt invitationState
+  (PENDING | DEFERRED | EXPIRED | NONE) invitationExpiresAt invitationId deferral { deferredAt deferredBy } canInvite
+  canDefer`. No email. Null for a caller who may not read it. Readers: an Administrator, the cluster's CSO, or anyone
+  who could grant one of the person's current roles in that cluster.
+  - canInvite stays true while DEFERRED, because inviting clears the mark.
+  - accessRemovedAt set means hasAccount is false; an invite re-points the old account.
+- `setInvitationDeferred(individualId, clusterName, deferred) → InvitationDeferral | null` (null once cleared).
+  - Any new invitation clears it.
+  - Refused with ALREADY_HAS_ACCESS or INVITATION_PENDING.
+  - Same callers as personAccess.
+- inviteIndividual: a non-admin must pass a role and entityId they could grant, for someone in that place's cluster,
+  and must be able to end every role the person already holds.
+  - replaceExisting stays Administrator/CSO only.
+  - The sender may resend or revoke their own invitations.
+- adminPeopleList: new `anyAccessRole: Boolean` (not with role or noRole) and `invitationState`.
+  - INVITED still works, but the app uses `invitationState: PENDING` instead.
+  - With `involved`, people listed only for an old invitation or a removed login are left out; they come back with
+    `invitationState: EXPIRED` or `accountState: NO_ACCOUNT`.
+  - Rows gain `listedFor: [ROLE | ACCOUNT | ACCESS_REMOVED | INVITED | OLD_INVITATION | DEFERRED]` and
+    `access: PersonAccess`.
+- The app: invite, resend and cancel (`/api/admin/invitations` POST/PATCH) are open to anyone signed in; the list
+  (GET) stays Administrators only. New routes: `/api/access` (personAccess), `/api/access/roles`, `/api/access/defer`.

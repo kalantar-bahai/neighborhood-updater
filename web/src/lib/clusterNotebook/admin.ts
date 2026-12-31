@@ -1,3 +1,4 @@
+import { PERSON_ACCESS_SELECTION, type InvitationState, type PersonAccess } from './access';
 import { request } from './request';
 import { PERSON_SUMMARY_SELECTION } from './types';
 import type { PersonSummary } from './types';
@@ -546,7 +547,9 @@ export async function resolveSrpPersonMissing(individualId: string, outcome: Srp
 // (not with role). placeId: any adminPlaces id; without a role, people living there or below or holding a role there.
 // total: all that match; next: the cursor for "See more"; hiddenByFilters: name matches the filters leave out;
 // roleKeys: the roles held in the cluster that the caller may see. Same rights as searchPeople.
-export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[] }
+// #673 (cn #810): listedFor says why the row is in the list; access is the person's account and invitation.
+export type ListedReason = 'ROLE' | 'ACCOUNT' | 'ACCESS_REMOVED' | 'INVITED' | 'OLD_INVITATION' | 'DEFERRED';
+export interface AdminListPerson { individual: PersonSummary; placePath: string[]; roles: RoleHolding[]; listedFor: ListedReason[]; access: PersonAccess | null }
 export interface AdminPeopleListPage { people: AdminListPerson[]; total: number; next: string | null; hiddenByFilters: number; roleKeys: string[] }
 // limit: a page (25) by default; more to read again as many as were loaded (1–200).
 // Admin → Roles (cluster-notebook #475, live 2026-12-14). involved: only people with a current role in the cluster, an
@@ -557,13 +560,15 @@ export const ACCOUNT_STATES = ['HAS_ACCOUNT', 'INVITED', 'NO_ACCOUNT'] as const;
 export type AccountState = typeof ACCOUNT_STATES[number];
 export type AdminPeopleListFilters = {
   search?: string; role?: string; noRole?: boolean; placeId?: string; after?: string; limit?: number; involved?: boolean; accountState?: AccountState;
+  // #673 (cn #810): anyAccessRole: holds a role that grants access (not with role or noRole); invitationState: one state.
+  anyAccessRole?: boolean; invitationState?: InvitationState;
 };
 export const ADMIN_LIST_PAGE = 25;
 export async function adminPeopleList(clusterName: string, f: AdminPeopleListFilters): Promise<AdminPeopleListPage> {
   const query = `
-    query AdminPeopleList($clusterName: String!, $search: String, $role: String, $noRole: Boolean, $placeId: String, $limit: Int, $after: String, $involved: Boolean, $accountState: AccountState) {
-      adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState) {
-        people { individual { ${PERSON_SUMMARY_SELECTION} } placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys
+    query AdminPeopleList($clusterName: String!, $search: String, $role: String, $noRole: Boolean, $placeId: String, $limit: Int, $after: String, $involved: Boolean, $accountState: AccountState, $anyAccessRole: Boolean, $invitationState: InvitationState) {
+      adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState, anyAccessRole: $anyAccessRole, invitationState: $invitationState) {
+        people { individual { ${PERSON_SUMMARY_SELECTION} } placePath roles { id role entity { id name type } start } listedFor access { ${PERSON_ACCESS_SELECTION} } } total next hiddenByFilters roleKeys
       }
     }
   `;

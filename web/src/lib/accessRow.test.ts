@@ -66,7 +66,7 @@ describe('accessLine: the short account line and the login email', () => {
 });
 
 test('accessPerson: the person for the invite form', () => {
-  const p = accessPerson({ individual: person('p'), placePath: ['Locality A'], roles: [] }, { account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null });
+  const p = accessPerson({ individual: person('p'), placePath: ['Locality A'], roles: [], listedFor: [], access: null }, { account: account('p', { disabledAt: '2026-12-05T00:00:00Z' }), invitation: null });
   expect(p).toMatchObject({ individual: { id: 'p' }, placePath: ['Locality A'], hasAccess: false, pendingInvitation: null, accessRemovedAt: '2026-12-05T00:00:00Z' });
 });
 
