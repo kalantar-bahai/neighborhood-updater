@@ -15,6 +15,8 @@ import InviteForm, { type InvitePreset } from '../admin/InviteForm';
 // failed read shows nothing: the role was given; the step is only an offer.
 
 export type StepPerson = { id: string; firstName: string };
+// "Jane" from "Jane Example" (the heading's name).
+export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 // at: the place the role was given, by id, or a nucleus by its name.
 export type StepAt = { entityId: string } | { nucleus: string };
 export type Step = { person: StepPerson; role: string; at: StepAt; key: number };
