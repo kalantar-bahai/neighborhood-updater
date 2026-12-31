@@ -66,7 +66,7 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
       <NotInSrpCard cluster={cluster} />
       <SrpMissingCard cluster={cluster} />
       <SrpLeftOutCard ref={card} list={leftOut} error={error} onRetry={() => void load()} open={open} onToggle={toggle} openAt={openAt} onToggleLocality={toggleLocality} />
-      <SrpFailedChecksCard list={failedChecks.list} error={failedChecks.loadError} onReload={failedChecks.reload} />
+      <SrpFailedChecksCard cluster={cluster} list={failedChecks.list} error={failedChecks.loadError} onReload={failedChecks.reload} />
       {isAdministrator && <PossibleDuplicatesCard list={duplicates.list} error={duplicates.loadError} onReload={() => void duplicates.reload()} />}
       <SrpUnreadableCard list={unreadable.list} error={unreadable.loadError} onReload={() => void unreadable.reload()} />
       <ActivityLinksCard cluster={cluster} />

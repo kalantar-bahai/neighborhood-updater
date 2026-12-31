@@ -35,3 +35,27 @@ export function withWaiting(list: SrpFailedCheck[] | null, waiting: Record<strin
   const kept = Object.values(waiting).map(check => ({ check, waiting: true }));
   return [...kept, ...listed].sort((a, b) => Date.parse(a.check.failedAt) - Date.parse(b.check.failedAt));
 }
+
+// Kept in the browser across a reload (owner, 2026-12-31), by cluster and person: the row and when Try again was
+// tapped. A row older than a day is dropped, in case its check's end was never seen.
+export const WAITING_STORE = 'nbh.srpFailedChecks.waiting';
+const DAY_MS = 24 * 3600_000;
+type Kept = Record<string, Record<string, { check: SrpFailedCheck; since: string }>>;
+function kept(raw: string | null): Kept {
+  try {
+    const v = raw ? JSON.parse(raw) : {};
+    return v && typeof v === 'object' ? v as Kept : {};
+  } catch { return {}; }
+}
+export function waitingFrom(raw: string | null, cluster: string, now: Date): Record<string, SrpFailedCheck> {
+  return Object.fromEntries(Object.entries(kept(raw)[cluster] ?? {})
+    .filter(([, e]) => e?.check?.person?.id && now.getTime() - Date.parse(e.since) < DAY_MS)
+    .map(([id, e]) => [id, e.check]));
+}
+export function keepWaiting(raw: string | null, cluster: string, waiting: Record<string, SrpFailedCheck>, now: Date): string {
+  const all = kept(raw);
+  const before = all[cluster] ?? {};
+  const mine = Object.fromEntries(Object.entries(waiting).map(([id, check]) => [id, { check, since: before[id]?.since ?? now.toISOString() }]));
+  if (Object.keys(mine).length) all[cluster] = mine; else delete all[cluster];
+  return JSON.stringify(all);
+}

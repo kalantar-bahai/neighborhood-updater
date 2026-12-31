@@ -1,12 +1,15 @@
 // #684 (Q310): Admin → "People we couldn't read from SRP", phone size. Run as a CSO (as-role.mjs CSO) and as an
 // Administrator. The local data has nobody whose check failed, so after one real read of the list (the route and
 // cluster-notebook's srpFailedChecks agree), the list and the person check are mocked; nothing reaches SRP.
-//   node local-test/phone/failed-checks.mjs [failed]   failed: the check fails again (the row comes back), else it reads
+//   node local-test/phone/failed-checks.mjs [failed|reload]   failed: the check fails again (the row comes back), else it
+//   reads; reload: Admin is reloaded while the check runs, and the row must still be there, waiting
 import { signedIn, settle, SIZES, card } from '../browser.mjs';
 import { APP_URL } from '../config.mjs';
 import { OUT, CLUSTER, ok, done } from './common.mjs';
 
 const again = process.argv[2] === 'failed';
+const reload = process.argv[2] === 'reload';
+let hold = reload; // the check runs until the page has been reloaded
 const { browser, page, errors } = await signedIn(SIZES.phone);
 const wait = ms => page.waitForTimeout(ms);
 try {
@@ -33,7 +36,7 @@ try {
       return route.fulfill({ json: { srpActivities: { status: 'PENDING', requestedAt: new Date().toISOString(), startedAt: null, checkedAt: null, error: null, entries: [], books: [] } } });
     }
     reads++;
-    const end = reads >= 2;
+    const end = !hold && reads >= 2;
     if (end && again) rows = [{ ...rows[0] ?? {}, person: summary(people[0]), failedAt: new Date().toISOString(), reason: "SRP didn't answer", errorKind: 'TIMEOUT', errorDetail: 'again', retryAfter: new Date(Date.now() + 10 * 60_000).toISOString() }, ...rows];
     return route.fulfill({ json: { srpActivities: { status: end ? (again ? 'FAILED' : 'DONE') : 'RUNNING', requestedAt: new Date().toISOString(), startedAt: null, checkedAt: end ? new Date().toISOString() : null, error: null, entries: [], books: [] } } });
   });
@@ -63,6 +66,14 @@ try {
   ok('asked for the check once', sent.length === 1 && sent[0].individualId === people[0].id, JSON.stringify(sent));
   ok('waiting: the row stays, though the list was read again without them', (await c.innerText()).includes(people[0].name) && (await c.innerText()).includes('Waiting…'));
   await page.screenshot({ path: `${OUT}/failed-checks-waiting.png`, fullPage: true });
+  if (reload) {
+    await page.reload(); await settle(page); await wait(2000);
+    const c2 = card(page, "People we couldn't read from SRP").first();
+    ok('after a reload: the card is still there, though the list no longer has them', (await c2.count()) === 1 && /\(2\)/.test(await c2.locator('.card-header').innerText()));
+    await c2.locator('.card-header').click(); await wait(800);
+    ok('after a reload: their row says Waiting…', (await c2.innerText()).includes(people[0].name) && (await c2.innerText()).includes('Waiting…'), (await c2.innerText()).replace(/\n+/g, ' ⏎ ').slice(0, 200));
+    hold = false;
+  }
   await wait(12_000);
   ok('only read while waiting, never asked again', sent.length === 1 && reads >= 2, `posts ${sent.length}, reads ${reads}`);
   const after = await c.innerText();
