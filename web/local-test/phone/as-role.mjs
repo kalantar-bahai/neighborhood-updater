@@ -17,7 +17,8 @@ const admin = (...args) => execFileSync(join(BACKEND_DIR, '.venv', 'bin', 'pytho
 const id = admin('find-person', ...TEST_PERSON.split(' ')).split('\n').map(l => l.trim()).find(l => l.includes(TEST_PERSON))?.split(/\s+/)[0];
 if (!id) { console.error(`${TEST_PERSON} not found. Is the local stack running?`); process.exit(1); }
 const held = admin('list-roles', '--name', TEST_PERSON);
-const atCluster = r => new RegExp(`^${r}\\s+at ${CLUSTER}`, 'm').test(held);
+// Plain string compare (no regex built from the argument): "<role>   at <cluster> (cluster)".
+const atCluster = r => held.split('\n').some(l => { const [name, ...rest] = l.trim().split(/\s+/); return name === r && rest.join(' ').startsWith(`at ${CLUSTER}`); });
 // Only the one role asked for: any other cluster role from an earlier switch is ended first.
 for (const r of ['CSO', 'ATC', 'CIC', 'ABM', 'ATC-Collaborator', 'CIC-Collaborator']) if (r !== role && atCluster(r)) console.log(admin('end-role', '--name', TEST_PERSON, '--role', r, '--at', CLUSTER));
 if (role === 'admin') {
