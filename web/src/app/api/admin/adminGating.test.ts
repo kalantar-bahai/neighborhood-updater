@@ -63,8 +63,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'hidden GET', clusterScoped: true, call: () => hidden.GET(get('admin/hidden', `?cluster=${cluster}`)) },
   { name: 'hidden POST', clusterScoped: true, call: () => hidden.POST(send('admin/hidden', 'POST', { cluster, individualId: 'i1', nucleusName: 'Alpha' })) },
   { name: 'invitations GET', clusterScoped: true, call: () => invitations.GET(get('admin/invitations', `?cluster=${cluster}`)) },
-  { name: 'invitations POST', clusterScoped: true, call: () => invitations.POST(send('admin/invitations', 'POST', { cluster, individualId: 'i1' })) },
-  { name: 'invitations PATCH', clusterScoped: true, call: () => invitations.PATCH(send('admin/invitations', 'PATCH', { cluster, id: 'v1', action: 'resend' })) },
+  // invitations POST and PATCH: open to anyone signed in since #673 (Q314; cluster-notebook decides): invitations/route.test.ts.
   { name: 'items GET', clusterScoped: true, call: () => items.GET(get('admin/items', `?cluster=${cluster}`)) },
   { name: 'items POST', clusterScoped: true, call: () => items.POST(send('admin/items', 'POST', { cluster, input: { name: 'School' } })) },
   { name: 'items PATCH', clusterScoped: true, call: () => items.PATCH(send('admin/items', 'PATCH', { cluster, id: 'd1', input: { name: 'School' } })) },

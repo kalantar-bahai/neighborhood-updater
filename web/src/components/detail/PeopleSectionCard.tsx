@@ -30,7 +30,7 @@ export default function PeopleSectionCard({ peopleOpen, setPeopleOpen, row, deta
       open={peopleOpen}
       onToggle={() => setPeopleOpen(o => !o)}
     >
-      <PeopleCard nucleus={row.nucleus} includeChildren={includeChildren} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged}
+      <PeopleCard nucleus={row.nucleus} cluster={row.cluster} includeChildren={includeChildren} onOpenNucleus={onOpenNucleus} onShowOwn={onShowOwn} isHome={detail.srp.isHome} permissions={permissions} refreshKey={peopleRefresh + participationRefresh} onRolesChanged={refreshRoleLists} onPeopleChanged={handlePeopleChanged}
         chosenFilter={chosenFilter} onChooseFilter={onChooseFilter} areaAdd={areaAdd} />
     </CollapsibleCard>
   );

@@ -375,9 +375,9 @@ describe('adminPeopleList', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
     expect(body.variables).toEqual({ clusterName: 'Testville', search: 'ana', role: 'contact', placeId: 'L1', after: 'c2', limit: 25 });
     const q = (body.query as string).replace(/\s+/g, ' ');
-    expect(q).toContain('adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState) {');
+    expect(q).toContain('adminPeopleList(clusterName: $clusterName, search: $search, role: $role, noRole: $noRole, placeId: $placeId, limit: $limit, after: $after, involved: $involved, accountState: $accountState, anyAccessRole: $anyAccessRole, invitationState: $invitationState) {');
     expect(q).toContain('people { individual {');
-    expect(q).toContain('placePath roles { id role entity { id name type } start } } total next hiddenByFilters roleKeys');
+    expect(q).toContain('} } total next hiddenByFilters roleKeys');
   });
   test('No role', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
@@ -392,6 +392,17 @@ describe('adminPeopleList', () => {
     expect(body.variables).toEqual({ clusterName: 'Testville', involved: true, accountState: 'INVITED', limit: 25 });
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('$involved: Boolean, $accountState: AccountState');
     expect((body.query as string).replace(/\s+/g, ' ')).toContain('involved: $involved, accountState: $accountState');
+  });
+  // #673 (Q314, cn #810): any role with access, the invitation state, and why each row is listed.
+  test('anyAccessRole, invitationState, and each row\'s listedFor and access', async () => {
+    mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
+    await adminPeopleList('Testville', { involved: true, anyAccessRole: true, accountState: 'NO_ACCOUNT', invitationState: 'NONE' });
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body as string);
+    expect(body.variables).toEqual({ clusterName: 'Testville', involved: true, anyAccessRole: true, accountState: 'NO_ACCOUNT', invitationState: 'NONE', limit: 25 });
+    const q = (body.query as string).replace(/\s+/g, ' ');
+    expect(q).toContain('$anyAccessRole: Boolean, $invitationState: InvitationState');
+    expect(q).toContain('anyAccessRole: $anyAccessRole, invitationState: $invitationState');
+    expect(q).toContain('placePath roles { id role entity { id name type } start } listedFor access { hasAccount accessRemovedAt invitationState invitationExpiresAt invitationId deferral { deferredAt deferredBy { id firstName familyName middleNames nickname } } canInvite canDefer } }');
   });
   test('as many as were loaded, to read again', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));

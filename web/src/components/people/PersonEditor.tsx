@@ -60,7 +60,7 @@ function moveLines({ e, m, srpAt, saving, setPendingMove }: {
 // asks the move under the ticks, with Move and Cancel (tapResident). No Save or Cancel: tap the name to close.
 export function PersonEditor({
   e, isHome, permissions, roles, residentEnabled, resident, setResident, ticked, setTicked,
-  pendingMove, setPendingMove, srpAt, saving, saveError, close, finish, adding = false, add, tapRole, tapResident, roleStatus = null,
+  pendingMove, setPendingMove, srpAt, saving, saveError, close, finish, adding = false, add, tapRole, tapResident, roleStatus = null, invite = null,
 }: {
   e: Editing; isHome: boolean; permissions: PermissionSet;
   // The roles offered for this person, and whether Resident can be changed.
@@ -73,6 +73,8 @@ export function PersonEditor({
   finish: (target: Editing, move: PendingMove | null) => void;
   adding?: boolean; add?: (target: Editing) => void;
   tapRole?: (role: string, on: boolean) => void; tapResident?: (on: boolean) => void; roleStatus?: RoleStatus | null;
+  // The invite step after a tick (#673, Q314): under the whole tick list, so nothing moves under the finger (Q3).
+  invite?: React.ReactNode;
 }) {
   const move = pendingMove?.personId === e.id ? pendingMove : null;
   // Adding, the ticks stay open while the move shows; elsewhere they wait on the Move step.
@@ -109,6 +111,7 @@ export function PersonEditor({
           );
         })}
         {saveError && <div style={{ fontSize: 12, color: '#c53030' }}>{saveError}</div>}
+        {!adding && invite}
         {adding ? (<>
           <div style={{ display: 'flex', gap: 8, marginTop: 4, justifyContent: 'flex-end' }}>
             {/* 44px high: the tap that must not miss (#664). */}

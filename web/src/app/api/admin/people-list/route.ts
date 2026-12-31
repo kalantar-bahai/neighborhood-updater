@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { requireAdmin } from '@/lib/adminAccess';
 import { clusterNotebookErrorResponse } from '@/lib/clusterNotebookError';
-import { ACCOUNT_STATES, adminPeopleList, type AccountState, type AdminPeopleListFilters } from '@/lib/clusterNotebook';
+import { ACCOUNT_STATES, INVITATION_STATES, adminPeopleList, type AccountState, type AdminPeopleListFilters, type InvitationState } from '@/lib/clusterNotebook';
 
 // Admin → Roles: a page of the cluster's people with their roles, filtered by role, place and name (owner, 2026-12-12;
 // cluster-notebook adminPeopleList). The same rights as the Admin person search.
@@ -22,6 +22,10 @@ export async function GET(req: NextRequest) {
     if (q.get('involved') === '1') f.involved = true;
     const state = q.get('accountState');
     if (state && (ACCOUNT_STATES as readonly string[]).includes(state)) f.accountState = state as AccountState;
+    // #673 (cn #810): holds any role that grants access; one invitation state.
+    if (q.get('anyAccessRole') === '1') f.anyAccessRole = true;
+    const inv = q.get('invitationState');
+    if (inv && (INVITATION_STATES as readonly string[]).includes(inv)) f.invitationState = inv as InvitationState;
     const limit = Number(q.get('limit'));
     if (Number.isInteger(limit) && limit >= 1) f.limit = Math.min(limit, 200);
     return NextResponse.json(await adminPeopleList(cluster, f));

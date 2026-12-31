@@ -145,7 +145,7 @@ export default function PlaceView({ place, show, onShow, rows, openState, addChi
           </div>
         ))}
         {everyone && assembly && place.organization === 'ASSEMBLY' && card('assembly', 'Assembly', (
-          <AssemblyCard placeId={place.id} placeName={place.name} assembly={assembly} onChanged={a => { if (a) onSaved({ assembly: a }); else window.location.assign('/'); }} onOpenPerson={setPerson} />
+          <AssemblyCard placeId={place.id} placeName={place.name} cluster={place.cluster.name} assembly={assembly} onChanged={a => { if (a) onSaved({ assembly: a }); else window.location.assign('/'); }} onOpenPerson={setPerson} />
         ))}
         {/* About the whole place, so not shown beside only part of its people. */}
         {everyone && (srp || !isCluster) && card('srp', srpCardTitle(place), (

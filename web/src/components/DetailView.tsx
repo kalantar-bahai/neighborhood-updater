@@ -717,6 +717,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
       {showAccompaniersModal && (
         <WorkerListModal
+          cluster={row.cluster}
           title="Accompanying"
           role="accompanier"
           at={row.nucleus}
@@ -728,6 +729,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
       {showProtagonistsModal && (
         <WorkerListModal
+          cluster={row.cluster}
           title="Helping Others"
           role="protagonist"
           at={row.nucleus}
@@ -740,6 +742,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
       {showAbmAssistantModal && (
         <WorkerListModal
+          cluster={row.cluster}
           title="ABm Assistant"
           role="abm-assistant"
           at={row.nucleus}
@@ -751,6 +754,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
       {showContactModal && (
         <WorkerListModal
+          cluster={row.cluster}
           title="Contact"
           role="contact"
           at={row.nucleus}
@@ -763,6 +767,7 @@ export default function DetailView({ detail, permissions, email, showBack, onBac
 
       {showPromotersModal && (
         <WorkerListModal
+          cluster={row.cluster}
           title="Promoters"
           role="promoter"
           at={row.nucleus}

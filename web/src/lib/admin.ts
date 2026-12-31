@@ -115,14 +115,15 @@ export function cancelInvitationConfirm(email: string): string {
 // The invite form's POST body. role/entityId go only with a chosen place and role ('none' means access only).
 // The expiry text is sent as a number when it is one, else as typed, so the route's validateInvite words the error.
 export function inviteRequestBody(f: {
-  cluster: string; individualId: string; email: string; value: { entityId: string; role: string } | 'none';
+  // value: a role at a place by its id, or (#673's invite step on a nucleus page, which has only the name) by nucleus name.
+  cluster: string; individualId: string; email: string; value: { entityId: string; role: string } | { nucleus: string; role: string } | 'none';
   expiresInDays: string; replaceExisting: boolean;
 }): Record<string, unknown> {
   const t = f.expiresInDays.trim();
   const n = Number(t);
   return {
     cluster: f.cluster, individualId: f.individualId, email: f.email.trim(),
-    ...(f.value === 'none' ? {} : { role: f.value.role, entityId: f.value.entityId }),
+    ...(f.value === 'none' ? {} : 'nucleus' in f.value ? { role: f.value.role, nucleus: f.value.nucleus } : { role: f.value.role, entityId: f.value.entityId }),
     expiresInDays: t !== '' && Number.isFinite(n) ? n : t,
     replaceExisting: f.replaceExisting,
   };

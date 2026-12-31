@@ -17,6 +17,7 @@ import { RoleMarks } from './people/RoleMarks';
 import { childTag } from '@/lib/parentScope';
 import { afterAddPick } from '@/lib/addPick';
 import { type Details, type Editing, type Moves, type PendingMove, type RoleStatus } from './people/shared';
+import InviteStep, { firstNameOf, useInviteStep } from './access/InviteStep';
 import { AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving, moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, sortPeople, syncNote, type PersonRow } from '@/lib/people';
 
 // People card. Everyone connected to the nucleus: role holders
@@ -52,6 +53,8 @@ interface NucleusProps {
   // as a place page does; it holds no one itself.
   areaAdd?: AreaAdd | null;
   isHome: boolean;
+  // The nucleus's cluster: where the invite step after a tick asks about the person's access (#673).
+  cluster?: string;
   permissions: PermissionSet;
   // Called with the roles that were written here (even after a partial failure), so the page can
   // re-read those name lists.
@@ -74,7 +77,8 @@ export default function PeopleCard(props: Props) {
   const nuc = 'nucleus' in props ? props : null;
   const at = 'place' in props ? props : null;
   const nucleus = nuc?.nucleus ?? '';
-  const { includeChildren = false, onShowOwn, isHome = false, permissions = NONE, onRolesChanged = NO_ROLES, areaAdd = null } = nuc ?? {};
+  const { includeChildren = false, onShowOwn, isHome = false, permissions = NONE, onRolesChanged = NO_ROLES, areaAdd = null, cluster = '' } = nuc ?? {};
+  const invite = useInviteStep();
   const [placeFilter, setPlaceFilter] = useState('all');
   const chosen = nuc ? nuc.chosenFilter : { key: '', value: placeFilter };
   const setChosen = nuc ? nuc.onChooseFilter : (c: ChosenFilter) => setPlaceFilter(c.value);
@@ -298,6 +302,8 @@ export default function PeopleCard(props: Props) {
         setEditing({ ...now, roles: on ? [...now.roles, role] : now.roles.filter(r => r !== role) });
         setRoleStatus({ role, error: null });
       }
+      // The invite step (#673): only for a role that grants access, to someone not yet invited; InviteStep decides.
+      if (on) invite.offer({ id: now.id, firstName: firstNameOf(now.name) }, role, { nucleus });
       setReloads(n => n + 1);
       onPeopleChanged();
       onRolesChanged([role]);
@@ -444,7 +450,8 @@ export default function PeopleCard(props: Props) {
       resident={resident} setResident={setResident} ticked={ticked} setTicked={setTicked}
       pendingMove={e.isNew ? addMove(e) : pendingMove} setPendingMove={e.isNew ? m => setAddKeep(m?.keep ?? true) : m => setListedMove(e, m)}
       srpAt={moves.srpAt} saving={saving} saveError={saveError} close={close} finish={e.isNew ? finish : moveListed}
-      adding={e.isNew} add={add} tapRole={(role, on) => tapRole(e, role, on)} tapResident={on => tapResident(e, on)} roleStatus={roleStatus} />
+      adding={e.isNew} add={add} tapRole={(role, on) => tapRole(e, role, on)} tapResident={on => tapResident(e, on)} roleStatus={roleStatus}
+      invite={invite.step && cluster && invite.step.person.id === e.id ? <InviteStep key={invite.step.key} cluster={cluster} step={invite.step} /> : null} />
   );
 
 
