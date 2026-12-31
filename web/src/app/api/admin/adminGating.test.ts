@@ -26,6 +26,7 @@ import * as person from './person/route';
 import * as places from './places/route';
 import * as roles from './roles/route';
 import * as srpLeftOut from './srp-left-out/route';
+import * as srpFailedChecks from './srp-failed-checks/route';
 import * as srpMissing from './srp-missing/route';
 import * as srpSend from './srp-send/route';
 
@@ -83,6 +84,7 @@ const cases: { name: string; clusterScoped: boolean; call: () => Promise<Respons
   { name: 'roles DELETE', clusterScoped: false, call: () => roles.DELETE(send('admin/roles', 'DELETE', { roleId: 'r1' })) },
   { name: 'possible-duplicates GET', clusterScoped: true, call: () => possibleDuplicates.GET(get('admin/possible-duplicates', `?cluster=${cluster}`)) },
   { name: 'srp-left-out GET', clusterScoped: true, call: () => srpLeftOut.GET(get('admin/srp-left-out', `?cluster=${cluster}`)) },
+  { name: 'srp-failed-checks GET', clusterScoped: true, call: () => srpFailedChecks.GET(get('admin/srp-failed-checks', `?cluster=${cluster}`)) },
   { name: 'srp-missing GET', clusterScoped: true, call: () => srpMissing.GET(get('admin/srp-missing', `?cluster=${cluster}`)) },
   { name: 'srp-missing POST', clusterScoped: true, call: () => srpMissing.POST(send('admin/srp-missing', 'POST', { cluster, individualId: 'i1', outcome: 'DELETED' })) },
 ];

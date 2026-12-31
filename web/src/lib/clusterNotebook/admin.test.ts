@@ -4,8 +4,9 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, getSrpSearchBudget, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, getSrpFailedChecks, getSrpSearchBudget, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
+import { PERSON_SUMMARY_SELECTION } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
 
 beforeEach(() => {
@@ -408,5 +409,17 @@ describe('adminPeopleList', () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));
     await adminPeopleList('Testville', { limit: 60 });
     expect(JSON.parse(mockFetch.mock.calls[0][1].body as string).variables).toEqual({ clusterName: 'Testville', limit: 60 });
+  });
+});
+
+// #684 (Q310), cluster-notebook #820 part 1: people whose latest SRP check failed, oldest first.
+describe('getSrpFailedChecks', () => {
+  test('asks srpFailedChecks for the cluster, with the person and every field', async () => {
+    const row = { person: { id: 'p1' }, failedAt: '2026-12-31T10:00:00Z', reason: "SRP didn't answer", errorKind: 'TIMEOUT', errorDetail: 'read timed out', retryAfter: null };
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { srpFailedChecks: [row] } }));
+    expect(await getSrpFailedChecks('North')).toEqual([row]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.variables).toEqual({ cluster: 'North' });
+    expect(body.query).toContain(`srpFailedChecks(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } failedAt reason errorKind errorDetail retryAfter }`);
   });
 });
