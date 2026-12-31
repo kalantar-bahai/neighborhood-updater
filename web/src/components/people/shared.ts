@@ -23,6 +23,8 @@ export type PendingMove = {
   // The nucleus they are leaving, its roles they hold that the caller may clear, and whether to keep them.
   oldNucleus: string | null; oldName: string; oldRoles: string[]; keep: boolean;
 };
+// A role tick's answer for someone listed (#666): saved (error null), or why not.
+export type RoleStatus = { role: string; error: string | null };
 export type Moves = { here: MoveTarget | null; out: MoveTarget | null; srpAt: string | null };
 // The open person's details. 'none' (a 404: not permitted, or not one of this nucleus's people) shows nothing.
 export type Details = { personId: string; status: 'loading' | 'none' | 'error' | 'ok'; details?: PersonDetails; error?: string };

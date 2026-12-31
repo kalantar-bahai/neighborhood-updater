@@ -13,7 +13,7 @@ const e: Editing = { id: 'p1', name: 'Nia Example', roles: [], isResident: false
 const move: PendingMove = { personId: 'p1', kind: 'in', to: { id: 'n2', name: 'Birchfield', path: 'Testville > Birchfield' }, oldNucleus: 'Oak Row', oldName: 'Oak Row', oldRoles: ['promoter'], keep: true } as PendingMove;
 const render = (over: Partial<React.ComponentProps<typeof PersonEditor>> = {}) => renderToStaticMarkup(
   <PersonEditor e={e} isHome permissions={perms} roles={['promoter']} residentEnabled resident ticked={[]} setResident={() => {}} setTicked={() => {}}
-    pendingMove={move} setPendingMove={() => {}} srpAt={null} saving={false} saveError="" close={() => {}} save={() => {}} finish={() => {}}
+    pendingMove={move} setPendingMove={() => {}} srpAt={null} saving={false} saveError="" close={() => {}} finish={() => {}}
     adding add={() => {}} {...over} />);
 
 describe('+ Add panel (#664)', () => {
@@ -46,9 +46,20 @@ describe('+ Add panel (#664)', () => {
     expect(html).toContain('>Add</button>');
     expect(html).not.toContain('Lives in:');
   });
-  test('a listed person keeps Save and the Move step', () => {
-    const html = render({ adding: false, add: undefined, pendingMove: null });
-    expect(html).toContain('>Save</button>');
+  test('a listed person (#666, Q313 A): no Save or Cancel; each tick answers beside its role', () => {
+    const listed = { ...e, isNew: false, roles: ['promoter'] };
+    const html = render({ e: listed, adding: false, add: undefined, pendingMove: null, ticked: ['promoter'], roleStatus: { role: 'promoter', error: null } });
+    expect(html).not.toContain('>Save<');
+    expect(html).not.toContain('>Cancel<');
+    expect(html).toContain('✓ saved');
+    const failed = render({ e: listed, adding: false, add: undefined, pendingMove: null, roleStatus: { role: 'promoter', error: 'Not allowed' } });
+    expect(failed).toMatch(/role="alert"[^>]*>Not allowed</);
+  });
+  test('a listed person unticking Resident: the move with Move and Cancel', () => {
+    const out = { ...move, kind: 'out' as const };
+    const html = render({ e: { ...e, isNew: false, isResident: true }, adding: false, add: undefined, pendingMove: out, resident: false });
+    expect(html).toContain('>Move</button>');
+    expect(html).toContain('>Cancel</button>');
   });
   test('the + Add panel puts its section at the top, and its move is read when picked', () => {
     const card = readFileSync(new URL('./PeopleCard.tsx', import.meta.url), 'utf8');
@@ -65,5 +76,15 @@ describe('+ Add panel (#664)', () => {
     expect(loading.indexOf('pd-section')).toBeLessThan(loading.indexOf('Loading…'));
     const plain = renderToStaticMarkup(<PersonPanel name="Nia Example" inSrp={null} details={{ status: 'loading' }} />);
     expect(plain).not.toContain('pd-summary');
+  });
+  test('a listed tick: one write for that role, after any unhide, with the replace confirm; Cancel puts Resident back', () => {
+    const card = readFileSync(new URL('./PeopleCard.tsx', import.meta.url), 'utf8');
+    const tap = card.slice(card.indexOf('async function tapRole('), card.indexOf('async function tapResident('));
+    expect(tap).toContain("if (on && !replaceOk(target, role)) return;");
+    expect(tap.indexOf('await unhideIfNeeded(target)')).toBeLessThan(tap.indexOf('await writeRole(nucleus, role, now.id, on)'));
+    expect(tap.match(/writeRole\(/g)).toHaveLength(1);
+    expect(tap).toContain('setTicked(undo);');
+    expect(card).toContain('if (!m) setResident(target.isResident);');
+    expect(card).not.toContain('async function save(');
   });
 });
