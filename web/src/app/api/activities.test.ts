@@ -162,7 +162,7 @@ describe('activities/changes POST', () => {
     vi.mocked(cn.addToEndedActivity).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'PERSON_NOT_IN_SRP', 'x'));
     const res = await post({ nucleus: 'Maple Court', activityId: 'a1', action: 'endedAdd', individualId: 'i1', role: 'PARTICIPANT', coFacilitator: false, items: null, completed: null });
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe('Add them to SRP first.');
+    expect((await res.json()).error).toBe('Push them to SRP first.');
     vi.mocked(cn.setStudyItemDates).mockRejectedValue(new cn.ClusterNotebookCodedError('x', 'ITEM_NOT_ALL_COMPLETED', 'x'));
     const dates = await post({ nucleus: 'Maple Court', activityId: 'a1', action: 'itemDates', studyItem: 'Grade 1', itemStart: null, startDate: '2025-09-01', endDate: '2026-05-30' });
     expect(dates.status).toBe(409);
