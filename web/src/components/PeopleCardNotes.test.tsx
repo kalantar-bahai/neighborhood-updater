@@ -67,7 +67,7 @@ describe('the list box while a person is open', () => {
 // Review of #450: no "Add to a nucleus…" beside a Resident tick the user can use (one way to place them, not two).
 describe('+ Add screen: one way to place them', () => {
   test('hidden where Resident can be ticked here; kept elsewhere (a Network, and every other screen)', () => {
-    expect(card).toContain('offerAdd={!(isHome && residentEnabled(e))}>');
+    expect(card).toContain('offerAdd={!(isHome && residentEnabled(e))}');
     const view = src('./PersonView.tsx');
     expect(view).toContain('const canAdd = offerAdd && !person.nucleus && Boolean(d?.canMove) && cluster !== null;');
     expect(view).toContain('offerAdd = true');
