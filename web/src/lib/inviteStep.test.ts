@@ -28,6 +28,7 @@ describe('inviteStepView', () => {
 
 test('inviteHeading names the role and the person (Q3)', () => {
   expect(inviteHeading('accompanier', 'Jane')).toBe('Accompanying: invite Jane to sign in?');
+  expect(inviteHeading('abm-assistant', 'Jane')).toBe('ABM assistant: invite Jane to sign in?');
 });
 
 test('deferredLine: an easy-to-read date (Q286)', () => {

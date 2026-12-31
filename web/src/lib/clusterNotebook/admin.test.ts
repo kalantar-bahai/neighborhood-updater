@@ -402,7 +402,7 @@ describe('adminPeopleList', () => {
     const q = (body.query as string).replace(/\s+/g, ' ');
     expect(q).toContain('$anyAccessRole: Boolean, $invitationState: InvitationState');
     expect(q).toContain('anyAccessRole: $anyAccessRole, invitationState: $invitationState');
-    expect(q).toContain('placePath roles { id role entity { id name type } start } listedFor access { hasAccount accessRemovedAt invitationState invitationExpiresAt invitationId deferral { deferredAt deferredBy } canInvite canDefer } }');
+    expect(q).toContain('placePath roles { id role entity { id name type } start } listedFor access { hasAccount accessRemovedAt invitationState invitationExpiresAt invitationId deferral { deferredAt deferredBy { id firstName familyName middleNames nickname } } canInvite canDefer } }');
   });
   test('as many as were loaded, to read again', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ data: { adminPeopleList: { people: [], total: 0, next: null, hiddenByFilters: 0, roleKeys: [] } } }));

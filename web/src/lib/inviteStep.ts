@@ -1,4 +1,5 @@
-import { formatDate, roleLabel } from '@kalantar-bahai/activity-ui';
+import { formatDate } from '@kalantar-bahai/activity-ui';
+import { anyRoleLabel } from './adminRolesList';
 import type { PersonAccess } from './clusterNotebook';
 
 // The invite step after a role is given (#673, owner Q314; cluster-notebook #810). grantsAccess: the role is in
@@ -14,7 +15,7 @@ export function inviteStepView(access: PersonAccess | null, grantsAccess: boolea
 
 // "Accompanying: invite Jane to sign in?" (Q3: the step names the role, as it may sit under a whole list).
 export function inviteHeading(role: string, firstName: string): string {
-  return `${roleLabel(role).label}: invite ${firstName} to sign in?`;
+  return `${anyRoleLabel(role)}: invite ${firstName} to sign in?`;
 }
 
 export function deferredLine(deferredAt: string): string {

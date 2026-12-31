@@ -10,7 +10,7 @@ import { apiFetch, readJsonStrict, sendJson } from '@/lib/apiClient';
 import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonButton';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
-import { roleLabel } from '@kalantar-bahai/activity-ui';
+import { anyRoleLabel } from '@/lib/adminRolesList';
 import InviteStep, { firstNameOf, useInviteStep } from './access/InviteStep';
 
 interface Props {
@@ -251,7 +251,7 @@ export default function ManageAccessCard({ nucleus, cluster = '' }: Props) {
                     {iconBtn(() => removeEntry(entry), 'Remove', '#e53e3e', <IcoTrash />, saving)}
                   </td>
                   <td style={{ padding: '4px 8px' }}><PersonName name={entry.name} inSrp={entry.inSrp} /></td>
-                  <td style={{ padding: '4px 8px', color: '#718096' }}>{roleLabel(entry.role).label}</td>
+                  <td style={{ padding: '4px 8px', color: '#718096' }}>{anyRoleLabel(entry.role)}</td>
                 </tr>
               ))}
             </tbody>
@@ -294,7 +294,7 @@ export default function ManageAccessCard({ nucleus, cluster = '' }: Props) {
         <div className="field" style={{ flex: '0 1 160px', margin: 0 }}>
           <label style={{ fontSize: 12 }}>Role</label>
           <select value={newRole} onChange={e => setNewRole(e.target.value)} disabled={saving} style={{ fontSize: 13 }}>
-            {roleOptions.map(r => <option key={r} value={r}>{roleLabel(r).label}</option>)}
+            {roleOptions.map(r => <option key={r} value={r}>{anyRoleLabel(r)}</option>)}
           </select>
         </div>
         <button

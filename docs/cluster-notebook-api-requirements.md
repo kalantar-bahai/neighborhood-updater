@@ -1720,7 +1720,7 @@ The place page now mounts the nucleus page's own cards; only where the rows come
 - `accessRoles: [String!]!`: the role keys that grant access (sign-in), including ABM, RIC and Administrator. RIC
   can't be granted yet. `grantsAccess: Boolean!` is also on RoleGrant and RoleHolding.
 - `personAccess(individualId, clusterName) → PersonAccess | null`: `hasAccount accessRemovedAt invitationState
-  (PENDING | DEFERRED | EXPIRED | NONE) invitationExpiresAt invitationId deferral { deferredAt deferredBy } canInvite
+  (PENDING | DEFERRED | EXPIRED | NONE) invitationExpiresAt invitationId deferral { deferredAt deferredBy { PersonSummary } } canInvite
   canDefer`. No email. Null for a caller who may not read it. Readers: an Administrator, the cluster's CSO, or anyone
   who could grant one of the person's current roles in that cluster.
   - canInvite stays true while DEFERRED, because inviting clears the mark.

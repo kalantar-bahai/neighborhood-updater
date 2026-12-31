@@ -13,8 +13,8 @@ describe('ManageAccessCard', () => {
 
   test('roles read as their labels, in the list and the picker', () => {
     const t = src('./ManageAccessCard.tsx');
-    expect(t).toContain('{roleLabel(r).label}</option>');
-    expect(t).toContain('{roleLabel(entry.role).label}</td>');
+    expect(t).toContain('{anyRoleLabel(r)}</option>');
+    expect(t).toContain('{anyRoleLabel(entry.role)}</td>');
   });
 });
 
