@@ -1751,6 +1751,10 @@ in a cluster they serve; anyone else gets an empty list. Try again is the existi
 Once a new check is queued the person leaves the list, so the app keeps its own "waiting" row until
 `personSrpActivities.status` ends: DONE or NOT_FOUND, they're gone; FAILED, they're listed again.
 
-Part 2 (after srp-client 0.40.0): `srpDataWarnings(cluster: String): [SrpDataWarning!]!`, open warnings, same audience,
-fields `person`, `code`, `section`, `listName`, `message`, `firstSeen`, `lastSeen`.
+Part 2, confirmed with cluster-notebook 2026-12-31 (live at 3330436, their #824): `srpDataWarnings(cluster: String):
+[SrpDataWarning!]!`, values srp-client accepted but found odd, oldest first, same audience. Fields `person`, `code`,
+`where` (a list, SRP's label for a grade or book, or a field's name; null for the record as a whole), `message`
+(srp-client's plain words, never a personal value), `firstSeen`, `lastSeen`. Codes so far: book_dated_not_completed,
+book_linked_complete_not_completed, book_linked_complete_no_date, date_display_unreadable,
+activity_history_no_start_date, birthdate_display_mismatch. A later check that no longer reports one takes it off.
 

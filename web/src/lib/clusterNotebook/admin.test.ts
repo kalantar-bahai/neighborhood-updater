@@ -4,7 +4,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ getToken: vi.fn(async () => 'test-token') })),
 }));
 
-import { adminPeopleList, getSrpFailedChecks, getSrpSearchBudget, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
+import { adminPeopleList, getSrpFailedChecks, getSrpDataWarnings, getSrpSearchBudget, endRole, getAccounts, getAdminClusters, getAdminPlaces, getAssignableRolesAt, getChangeLog, getHiddenPeople, getIndividualRoles, getInvitations, getMe, getItemTagsToFix, getLastReads, getSrpReadRequests, getSrpReadGroups, getSrpClusterReadPlan, requestSrpClusterRead, requestSrpCount, requestSrpLocalities, requestSrpRead, getSrpReadLocalities, resumeSrpRead, abandonSrpRead, getSrpPeopleMissing, resolveSrpPersonMissing, getPeopleNotInSrp, deletePerson, grantRole, inviteIndividual, removeAccess, resendInvitation, revokeInvitation, searchPeople } from './admin';
 import { getPersonDetails } from './people';
 import { PERSON_SUMMARY_SELECTION } from './types';
 import { mockFetch, jsonResponse } from './testHelpers';
@@ -421,5 +421,12 @@ describe('getSrpFailedChecks', () => {
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.variables).toEqual({ cluster: 'North' });
     expect(body.query).toContain(`srpFailedChecks(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } failedAt reason errorKind errorDetail retryAfter }`);
+  });
+  test('getSrpDataWarnings asks for the cluster\'s SRP data to check (#684 list 2)', async () => {
+    mockFetch.mockResolvedValueOnce(jsonResponse({ data: { srpDataWarnings: [] } }));
+    expect(await getSrpDataWarnings('North')).toEqual([]);
+    const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+    expect(body.query).toContain(`srpDataWarnings(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } code where message firstSeen lastSeen }`);
+    expect(body.variables).toEqual({ cluster: 'North' });
   });
 });

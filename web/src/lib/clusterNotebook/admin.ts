@@ -593,6 +593,18 @@ export async function getSrpFailedChecks(cluster: string): Promise<SrpFailedChec
   return (await request<{ srpFailedChecks: SrpFailedCheck[] }>(query, { cluster })).srpFailedChecks;
 }
 
+// SRP data to check (#684 list 2, Q310; confirmed with cluster-notebook 2026-12-31, #820 part 2): values srp-client
+// accepted but found odd on someone's record, oldest first, same audience as srpFailedChecks. message is srp-client's
+// plain words (never a personal value); where is the part of the record (a list, a grade's or book's label, a field),
+// null for the whole record. A later check that no longer reports it takes it off.
+export interface SrpDataWarning { person: PersonSummary; code: string; where: string | null; message: string; firstSeen: string; lastSeen: string }
+export async function getSrpDataWarnings(cluster: string): Promise<SrpDataWarning[]> {
+  const query = `query SrpDataWarnings($cluster: String) {
+    srpDataWarnings(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } code where message firstSeen lastSeen }
+  }`;
+  return (await request<{ srpDataWarnings: SrpDataWarning[] }>(query, { cluster })).srpDataWarnings;
+}
+
 export interface SrpUnreadableRecord { section: SrpRecordSection; listName: string | null; reason: string; studyItem: string | null }
 export interface SrpUnreadablePerson { person: PersonSummary; checkedAt: string | null; records: SrpUnreadableRecord[] }
 export async function getSrpUnreadableRecords(cluster: string): Promise<SrpUnreadablePerson[]> {
