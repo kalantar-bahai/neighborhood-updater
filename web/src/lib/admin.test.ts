@@ -130,6 +130,12 @@ describe('removeAccessConfirm', () => {
   });
 });
 
+test('inviteRequestBody: a role at a nucleus named by its name (#673)', () => {
+  const b = inviteRequestBody({ cluster: 'C', individualId: 'i1', email: ' a@example.org ', value: { role: 'accompanier', nucleus: 'Maple Court' }, expiresInDays: '30', replaceExisting: false });
+  expect(b).toMatchObject({ role: 'accompanier', nucleus: 'Maple Court' });
+  expect(b).not.toHaveProperty('entityId');
+});
+
 describe('validateInvite', () => {
   const ok = { cluster: 'Metro', individualId: 'i1', email: 'ana@example.org' };
   test('defaults: 30 days, no role, no replace', () => {

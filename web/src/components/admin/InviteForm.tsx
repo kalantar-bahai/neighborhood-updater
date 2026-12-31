@@ -5,6 +5,10 @@ import type { AdminPerson, RoleHolding } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { currentRolesLine, inviteRequestBody, prefillEmail } from '@/lib/admin';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
+
+// The step's role: at a place by its id, or at a nucleus by its name (a nucleus page has only the name; the route finds
+// the id).
+export type InvitePreset = PlaceRole | { nucleus: string; role: string };
 import { BLUE, INPUT, TALL_BTN as BTN } from './styles';
 
 const PRIMARY: React.CSSProperties = { ...BTN, ...BLUE };
@@ -21,11 +25,11 @@ type Outcome = { text: string; offerReplace: boolean } | null;
 // and no roles line, and the email comes from the person's details (any role-giver may read them; /api/admin/person
 // is Administrators only). aside: shown beside Invite (the step's Defer).
 export default function InviteForm({ cluster, person, preset, aside, onSending, onSent }: {
-  cluster: string; person: Pick<AdminPerson, 'individual'>; preset?: PlaceRole; aside?: React.ReactNode;
+  cluster: string; person: Pick<AdminPerson, 'individual'>; preset?: InvitePreset; aside?: React.ReactNode;
   onSending?: (sending: boolean) => void; onSent: (email: string) => void;
 }) {
   const [email, setEmail] = useState('');
-  const [value, setValue] = useState<PlaceRole | 'none' | null>(preset ?? 'none');
+  const [value, setValue] = useState<InvitePreset | 'none' | null>(preset ?? 'none');
   const [days, setDays] = useState('30');
   const [roles, setRoles] = useState<RoleHolding[] | null>(null);
   const [sending, setSending] = useState(false);

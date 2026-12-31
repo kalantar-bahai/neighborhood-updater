@@ -5,7 +5,7 @@ import { btn } from '@kalantar-bahai/activity-ui';
 import type { PersonAccess } from '@/lib/clusterNotebook';
 import { adminRead, adminWrite } from '@/lib/apiClient';
 import { deferredLine, inviteHeading, inviteStepView } from '@/lib/inviteStep';
-import InviteForm from '../admin/InviteForm';
+import InviteForm, { type InvitePreset } from '../admin/InviteForm';
 
 // The invite step after a role is given (#673, owner Q314; cluster-notebook #810), the same in every place that gives
 // a role: the People card's ticks (under the whole tick list, Q3), Manage access, the Accompanying/Contact/ABM-Assistant
@@ -15,14 +15,16 @@ import InviteForm from '../admin/InviteForm';
 // failed read shows nothing: the role was given; the step is only an offer.
 
 export type StepPerson = { id: string; firstName: string };
-export type Step = { person: StepPerson; role: string; entityId: string; key: number };
+// at: the place the role was given, by id, or a nucleus by its name.
+export type StepAt = { entityId: string } | { nucleus: string };
+export type Step = { person: StepPerson; role: string; at: StepAt; key: number };
 
 // Which places' code offers the step: one call after its own save succeeds. A later give replaces the step (two quick
 // ticks: one step, for the last role).
 export function useInviteStep() {
   const [step, setStep] = useState<Step | null>(null);
-  const offer = useCallback((person: StepPerson, role: string, entityId: string) => {
-    setStep(s => ({ person, role, entityId, key: (s?.key ?? 0) + 1 }));
+  const offer = useCallback((person: StepPerson, role: string, at: StepAt) => {
+    setStep(s => ({ person, role, at, key: (s?.key ?? 0) + 1 }));
   }, []);
   const close = useCallback(() => setStep(null), []);
   return { step, offer, close };
@@ -41,14 +43,14 @@ function readAccessRoles(): Promise<string[]> {
 const BOX: React.CSSProperties = { border: '1px solid #bee3f8', background: '#ebf8ff', borderRadius: 6, padding: 8, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 8 };
 const LINK: React.CSSProperties = { background: 'none', border: 'none', padding: 0, color: '#3182ce', textDecoration: 'underline', cursor: 'pointer', fontSize: 12 };
 
-export function InviteBox({ cluster, person, role, entityId, canDefer, deferring, error, onDefer, onSent }: {
-  cluster: string; person: StepPerson; role: string; entityId: string; canDefer: boolean; deferring: boolean; error: string;
+export function InviteBox({ cluster, person, role, at, canDefer, deferring, error, onDefer, onSent }: {
+  cluster: string; person: StepPerson; role: string; at: StepAt; canDefer: boolean; deferring: boolean; error: string;
   onDefer: () => void; onSent: (email: string) => void;
 }) {
   return (
     <div style={BOX}>
       <div style={{ fontWeight: 600 }}>{inviteHeading(role, person.firstName)}</div>
-      <InviteForm cluster={cluster} person={{ individual: { id: person.id } } as never} preset={{ role, entityId }} onSent={onSent}
+      <InviteForm cluster={cluster} person={{ individual: { id: person.id } } as never} preset={{ role, ...at } as InvitePreset} onSent={onSent}
         aside={canDefer && (
           <button type="button" disabled={deferring} onClick={onDefer}
             style={{ ...btn('white', '#4a5568', '#cbd5e0'), minHeight: 44, opacity: deferring ? 0.5 : 1 }}>Defer</button>
@@ -67,7 +69,7 @@ export function DeferredLine({ deferredAt, onInvite }: { deferredAt: string; onI
 }
 
 export default function InviteStep({ cluster, step, onClose }: { cluster: string; step: Step; onClose?: () => void }) {
-  const { person, role, entityId } = step;
+  const { person, role, at } = step;
   const [loaded, setLoaded] = useState(false);
   const [access, setAccess] = useState<PersonAccess | null>(null);
   const [grants, setGrants] = useState(false);
@@ -104,7 +106,7 @@ export default function InviteStep({ cluster, step, onClose }: { cluster: string
   if (view === null) return null;
   if (view === 'deferred' && !open && access?.deferral) return <DeferredLine deferredAt={access.deferral.deferredAt} onInvite={() => setOpen(true)} />;
   return (
-    <InviteBox cluster={cluster} person={person} role={role} entityId={entityId}
+    <InviteBox cluster={cluster} person={person} role={role} at={at}
       canDefer={!!access?.canDefer && access.invitationState !== 'DEFERRED'} deferring={deferring} error={error}
       onDefer={() => void defer()} onSent={email => { setSentTo(email); onClose?.(); }} />
   );

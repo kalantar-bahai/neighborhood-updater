@@ -28,6 +28,13 @@ describe('/api/admin/invitations', () => {
     expect((await PATCH(send('admin/invitations', 'PATCH', { cluster, id: 'V1', action: 'resend' }))).status).toBe(200);
     expect(cn.getAdminClusters).not.toHaveBeenCalled();
   });
+  it('a role at a nucleus named by its name: the route finds its id (the nucleus page has only the name)', async () => {
+    vi.mocked(cn.getNucleusId).mockResolvedValue('N7');
+    vi.mocked(cn.inviteIndividual).mockResolvedValue({ id: 'V1' } as never);
+    await POST(send('admin/invitations', 'POST', { cluster, individualId: 'I1', email: 'ana@example.org', role: 'accompanier', nucleus: 'Maple Court', expiresInDays: 30 }));
+    expect(cn.getNucleusId).toHaveBeenCalledWith('Maple Court');
+    expect(cn.inviteIndividual).toHaveBeenCalledWith(expect.objectContaining({ role: 'accompanier', entityId: 'N7' }));
+  });
   it("cn's refusal is a 403", async () => {
     vi.mocked(cn.inviteIndividual).mockRejectedValue(new ClusterNotebookForbiddenError('denied'));
     const res = await POST(send('admin/invitations', 'POST', { cluster, individualId: 'I1', email: 'ana@example.org', role: 'accompanier', entityId: 'N1' }));

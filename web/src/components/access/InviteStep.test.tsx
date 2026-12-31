@@ -28,7 +28,7 @@ describe('InviteForm with a preset role', () => {
 
 describe('InviteBox and DeferredLine', () => {
   test("the move question's blue box, headed with the role; Defer is 44px", () => {
-    const h = renderToStaticMarkup(<InviteBox cluster="XX-100" person={{ id: 'I1', firstName: 'Jane' }} role="accompanier" entityId="N1"
+    const h = renderToStaticMarkup(<InviteBox cluster="XX-100" person={{ id: 'I1', firstName: 'Jane' }} role="accompanier" at={{ nucleus: 'Maple Court' }}
       canDefer deferring={false} error="" onDefer={() => {}} onSent={() => {}} />);
     expect(h).toContain('background:#ebf8ff');
     expect(h).toContain('border:1px solid #bee3f8');
@@ -36,7 +36,7 @@ describe('InviteBox and DeferredLine', () => {
     expect(h).toMatch(/min-height:44px[^>]*>Defer<\/button>/);
   });
   test('no Defer when cluster-notebook says the caller may not', () => {
-    const h = renderToStaticMarkup(<InviteBox cluster="XX-100" person={{ id: 'I1', firstName: 'Jane' }} role="accompanier" entityId="N1"
+    const h = renderToStaticMarkup(<InviteBox cluster="XX-100" person={{ id: 'I1', firstName: 'Jane' }} role="accompanier" at={{ nucleus: 'Maple Court' }}
       canDefer={false} deferring={false} error="" onDefer={() => {}} onSent={() => {}} />);
     expect(h).not.toContain('>Defer</button>');
   });
