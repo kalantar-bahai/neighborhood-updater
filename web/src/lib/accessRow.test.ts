@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { AccountInfo, Invitation, PersonSummary } from './clusterNotebook';
-import { accessIcons, accessIndex, accessLine, accessOffer, accessPerson, accessView } from './accessRow';
+import { accessIcons, accessIndex, accessLine, accessOffer, accessPerson, accessView, withDeferral } from './accessRow';
 import type { RoleHolding } from './clusterNotebook';
 
 const person = (id: string): PersonSummary => ({ id, firstName: 'Ada', familyName: 'Example', middleNames: null, nickname: null, inSrp: true, place: null, placeSync: null } as PersonSummary);
@@ -110,4 +110,13 @@ describe('accessOffer: the role an invitation offers, not held yet', () => {
     expect(accessOffer(offering(), [at('accompanier', 'N1', 'Nucleus B')])).toBeNull();
     expect(accessOffer(offering(), [at('accompanier', 'N2', 'Elm Row'), at('contact', 'N1', 'Nucleus B')])).toBe('offered: Accompanying · Nucleus B');
   });
+});
+
+// #673 (Q314): a deferred invitation shows on the account line under ▶.
+test('withDeferral adds "invitation deferred <date>" for a deferred person only', () => {
+  const line = { text: 'no account', email: null, by: null };
+  const deferred = { invitationState: 'DEFERRED', deferral: { deferredAt: '2026-12-31T10:00:00Z', deferredBy: null } } as never;
+  expect(withDeferral(line, deferred)).toEqual({ text: 'no account · invitation deferred Dec 31, 2026', email: null, by: null });
+  expect(withDeferral(line, { invitationState: 'NONE', deferral: null } as never)).toBe(line);
+  expect(withDeferral(line, null)).toBe(line);
 });

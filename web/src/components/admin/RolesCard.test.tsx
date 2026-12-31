@@ -75,10 +75,10 @@ describe('Roles', () => {
     expect(h).toContain('placeholder="Search names or email…"');
   });
 
-  test('Clear filters clears the account filter too; only chosen filters count as filters', () => {
+  test('Clear filters clears the account and invitation (#673) filters too; only chosen filters count as filters', () => {
     const list = src('./RolesList.tsx');
-    expect(list).toContain("setRoleNow('all'); setPlaceNow('all'); setAccountNow('all');");
-    expect(list).toContain("const filtered = role !== 'all' || place !== 'all' || account !== 'all';");
+    expect(list).toContain("setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); setInvitationNow('all');");
+    expect(list).toContain("const filtered = role !== 'all' || place !== 'all' || account !== 'all' || invitation !== 'all';");
   });
 
   test('every action that can change who matches reads the list again', () => {

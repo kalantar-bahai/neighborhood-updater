@@ -14,7 +14,8 @@ export function anyRoleLabel(role: string): string {
 
 // Role: All, each role held in the cluster (roleKeys, as cluster-notebook sorts them), No role.
 export function roleFilterOptions(roleKeys: string[]): { key: string; label: string }[] {
-  return [{ key: 'all', label: 'All roles' }, ...roleKeys.map(k => ({ key: k, label: anyRoleLabel(k) })), { key: 'none', label: 'No role' }];
+  // access (#673, Q314): holds any role that grants access (cluster-notebook's anyAccessRole).
+  return [{ key: 'all', label: 'All roles' }, { key: 'access', label: 'Any role with access' }, ...roleKeys.map(k => ({ key: k, label: anyRoleLabel(k) })), { key: 'none', label: 'No role' }];
 }
 
 // Place: All, then each locality with its neighborhoods (nuclei, nested ones further in) under it, in the tree's order.
@@ -60,18 +61,25 @@ export function relist(changed: boolean, loaded: number): { reread: boolean; lim
 
 // Account (cluster-notebook #475): All, then each state, the same meanings as the row icons.
 export function accountFilterOptions(): { key: string; label: string }[] {
-  return [{ key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'INVITED', label: 'Invited' }, { key: 'NO_ACCOUNT', label: 'No account' }];
+  // #673: invitations have their own filter (Invited became Invitation → Pending).
+  return [{ key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'NO_ACCOUNT', label: 'No account' }];
+}
+
+// Invitation (#673, Q314; cluster-notebook #810's invitationState). "All invitations": the selects have no visible label.
+export function invitationFilterOptions(): { key: string; label: string }[] {
+  return [{ key: 'all', label: 'All invitations' }, { key: 'PENDING', label: 'Pending' }, { key: 'EXPIRED', label: 'Expired' }, { key: 'DEFERRED', label: 'Deferred' }, { key: 'NONE', label: 'None' }];
 }
 
 // The list's request: name or email, role, place, account state; with no search only people with a role, an account
 // or an invitation (involved). A search reaches everyone.
-export function listParams(f: { cluster: string; query: string; role: string; place: string; account: string }, after?: string | null): URLSearchParams {
+export function listParams(f: { cluster: string; query: string; role: string; place: string; account: string; invitation: string }, after?: string | null): URLSearchParams {
   const q = new URLSearchParams({ cluster: f.cluster });
   if (f.query) q.set('search', f.query);
-  if (f.role === 'none') q.set('noRole', '1'); else if (f.role !== 'all') q.set('role', f.role);
+  if (f.role === 'none') q.set('noRole', '1'); else if (f.role === 'access') q.set('anyAccessRole', '1'); else if (f.role !== 'all') q.set('role', f.role);
   if (f.place !== 'all') q.set('placeId', f.place);
   if (!f.query) q.set('involved', '1');
   if (f.account !== 'all') q.set('accountState', f.account);
+  if (f.invitation !== 'all') q.set('invitationState', f.invitation);
   if (after) q.set('after', after);
   return q;
 }

@@ -1,3 +1,5 @@
+import type { PersonAccess } from './clusterNotebook';
+import { deferredLine } from './inviteStep';
 import type { AccountInfo, AdminListPerson, AdminPerson, Invitation, RoleHolding } from './clusterNotebook';
 import { canResendOrCancel } from './admin';
 import { anyRoleLabel } from './adminRolesList';
@@ -54,6 +56,12 @@ export function accessLine(s: AccessState | undefined): { text: string; email: s
   if (i) parts.push(i.status === 'PENDING' ? `invited · expires ${day(i.expiresAt)}` : `invitation expired ${day(i.expiresAt)}`);
   if (!parts.length) return { text: 'no account', email: null, by: null };
   return { text: parts.join(' · '), email: i?.email ?? null, by: i?.invitedBy ? `invited by ${individualDisplayName(i.invitedBy)}` : null };
+}
+
+// A deferred invitation (#673, Q314; cluster-notebook #810's row access): "· invitation deferred <date>" on the line.
+export function withDeferral<L extends { text: string }>(line: L, access: PersonAccess | null | undefined): L {
+  if (access?.invitationState !== 'DEFERRED' || !access.deferral) return line;
+  return { ...line, text: `${line.text} · ${deferredLine(access.deferral.deferredAt)}` };
 }
 
 // The role a pending or expired invitation offers, not held yet ("offered: Accompanying · Nucleus B", in the app's role

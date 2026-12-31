@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { AccountInfo, AdminListPerson, Invitation } from '@/lib/clusterNotebook';
-import { accessIndex, accessOffer, accessPerson, accessView } from '@/lib/accessRow';
+import { accessIndex, accessOffer, accessPerson, accessView, withDeferral } from '@/lib/accessRow';
 import { PersonName } from '../PersonName';
 import CollapsibleCard from '../CollapsibleCard';
 import RolesList from './RolesList';
@@ -82,7 +82,7 @@ export default function RolesCard({ cluster, me }: { cluster: string; me: { id: 
           }} />} />
         {/* #670: the roles line always shows, so a closed row says why the person is listed; ▶ adds the account line. */}
         <div style={{ paddingLeft: 32, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          {isOpen && view.line && <AccountLine line={view.line} full={showEmail.has(id)} onFlip={() => flip(id)} />}
+          {isOpen && view.line && <AccountLine line={withDeferral(view.line, p.access)} full={showEmail.has(id)} onFlip={() => flip(id)} />}
           {ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}
           {offer && <OfferLine text={offer} />}
         </div>

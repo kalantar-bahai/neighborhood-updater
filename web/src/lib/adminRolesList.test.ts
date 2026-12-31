@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'vitest';
 import type { AdminPlace, RoleHolding } from './clusterNotebook';
-import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from './adminRolesList';
+import { accountFilterOptions, invitationFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from './adminRolesList';
 
 // Admin → Roles list (owner, 2026-12-12).
 describe('roleFilterOptions', () => {
-  test('All, each role held (by its label), No role', () => {
+  test('All, Any role with access (#673), each role held (by its label), No role', () => {
     expect(roleFilterOptions(['ATC-Collaborator', 'accompanier', 'contact'])).toEqual([
       { key: 'all', label: 'All roles' },
+      { key: 'access', label: 'Any role with access' },
       { key: 'ATC-Collaborator', label: 'ATC collaborator' },
       { key: 'accompanier', label: 'Accompanying' },
       { key: 'contact', label: 'Contact' },
@@ -72,19 +73,32 @@ describe('relist', () => {
 
 // Admin → Roles (owner 2026-12-14; cluster-notebook #475).
 describe('accountFilterOptions', () => {
-  test('All, Has account, Invited, No account', () => {
+  test('All, Has account, No account (#673: invitations have their own filter)', () => {
     expect(accountFilterOptions()).toEqual([
-      { key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'INVITED', label: 'Invited' }, { key: 'NO_ACCOUNT', label: 'No account' },
+      { key: 'all', label: 'All accounts' }, { key: 'HAS_ACCOUNT', label: 'Has account' }, { key: 'NO_ACCOUNT', label: 'No account' },
+    ]);
+  });
+});
+
+describe('invitationFilterOptions (#673, Q314)', () => {
+  test('All, Pending, Expired, Deferred, None', () => {
+    expect(invitationFilterOptions()).toEqual([
+      { key: 'all', label: 'All invitations' }, { key: 'PENDING', label: 'Pending' }, { key: 'EXPIRED', label: 'Expired' },
+      { key: 'DEFERRED', label: 'Deferred' }, { key: 'NONE', label: 'None' },
     ]);
   });
 });
 
 describe('listParams', () => {
-  const base = { cluster: 'Testville', query: '', role: 'all', place: 'all', account: 'all' };
+  const base = { cluster: 'Testville', query: '', role: 'all', place: 'all', account: 'all', invitation: 'all' };
   test('with no search, only people with a role, an account or an invitation', () => {
     expect(listParams(base).toString()).toBe('cluster=Testville&involved=1');
     // "No account" with no search still lists only those with a role or a past invitation (as No account yet did).
     expect(listParams({ ...base, account: 'NO_ACCOUNT' }).toString()).toBe('cluster=Testville&involved=1&accountState=NO_ACCOUNT');
+  });
+  test('Any role with access and one invitation state (#673): who could be invited', () => {
+    expect(listParams({ ...base, role: 'access', account: 'NO_ACCOUNT', invitation: 'NONE' }).toString())
+      .toBe('cluster=Testville&anyAccessRole=1&involved=1&accountState=NO_ACCOUNT&invitationState=NONE');
   });
   test('a search reaches everyone (and their emails); the filters and the page go with it', () => {
     expect(listParams({ ...base, query: 'ada@' }).toString()).toBe('cluster=Testville&search=ada%40');

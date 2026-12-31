@@ -3,12 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AdminListPerson, AdminPeopleListPage, AdminPlace, PersonSummary } from '@/lib/clusterNotebook';
 import { adminRead, apiFetch } from '@/lib/apiClient';
-import { accountFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
+import { accountFilterOptions, invitationFilterOptions, listParams, placeFilterOptions, placesUnder, relist, roleFilterOptions, rolesLine } from '@/lib/adminRolesList';
 import { MoreWithoutFilters, PeopleListBar, PeopleListCount, PeopleListScroll } from '../people/PeopleList';
 import { AddPersonButton } from '../people/AddPersonButton';
 
 // Admin → Roles: the cluster's people as a list, like a nucleus's People card and built from the same parts
-// (owner, 2026-12-12): Role, Place and Account filters with the search on top, each person drawn by the card (row) with
+// (owner, 2026-12-12): Role, Place, Account and Invitation (#673, Q314) filters with the search on top, each person drawn by the card (row) with
 // their roles line, the total at the bottom, "See more" for the next page. With no search, only people with a role, an
 // account or an invitation (listParams); a search reaches everyone, and matches emails too.
 // A name nobody matches: "Add “name”…" (Q195), unless the filters hide someone with that name; then say so first.
@@ -27,11 +27,13 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
   const [role, setRoleNow] = useState('all');
   const [place, setPlaceNow] = useState('all');
   const [account, setAccountNow] = useState('all');
+  const [invitation, setInvitationNow] = useState('all');
   const [search, setSearchNow] = useState('');
   const guarded = <T,>(set: (v: T) => void) => (v: T) => { if (leave()) set(v); };
   const setRole = guarded(setRoleNow);
   const setPlace = guarded(setPlaceNow);
   const setAccount = guarded(setAccountNow);
+  const setInvitation = guarded(setInvitationNow);
   const setSearch = guarded(setSearchNow);
   const [query, setQuery] = useState('');
   const [list, setList] = useState<{ key: string; page: AdminPeopleListPage } | null>(null);
@@ -60,7 +62,7 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
     return () => { live = false; };
   }, [cluster, active]);
 
-  const params = (after?: string | null) => listParams({ cluster, query, role, place, account }, after);
+  const params = (after?: string | null) => listParams({ cluster, query, role, place, account, invitation }, after);
   const key = params().toString();
   // How many are loaded, and the version last read, so a re-read after a change asks for as many (relist).
   const loaded = useRef(0);
@@ -130,9 +132,9 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [key]);
   // The reason they match comes first in each row (review of #416).
-  const first = { role: role !== 'all' && role !== 'none' ? role : undefined, places: place !== 'all' ? placesUnder(places, place) : undefined };
+  const first = { role: role !== 'all' && role !== 'none' && role !== 'access' ? role : undefined, places: place !== 'all' ? placesUnder(places, place) : undefined };
   // Only what the user chose: the involved default is not a filter, so it never alone makes "more match without the filters".
-  const filtered = role !== 'all' || place !== 'all' || account !== 'all';
+  const filtered = role !== 'all' || place !== 'all' || account !== 'all' || invitation !== 'all';
   const inPlace = !!open && !open.top && !!page?.people.some(p => p.individual.id === open.id);
   const hiddenByFilters = filtered && query ? page?.hiddenByFilters ?? 0 : 0;
   return (
@@ -142,6 +144,7 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
           { label: 'Filter by role', value: role, options: roleFilterOptions(roleKeys), onChange: setRole },
           { label: 'Filter by place', value: place, options: placeFilterOptions(places), onChange: setPlace },
           { label: 'Filter by account', value: account, options: accountFilterOptions(), onChange: setAccount },
+          { label: 'Filter by invitation', value: invitation, options: invitationFilterOptions(), onChange: setInvitation },
         ]} />
       {error && <div role="alert" style={{ fontSize: 13, color: '#c53030', marginBottom: 6 }}>{error}</div>}
       {open && !inPlace && <div style={{ marginBottom: 8 }}>{open.panel}</div>}
@@ -164,7 +167,7 @@ export default function RolesList({ cluster, active, version, onAdded, row, open
       {page && <PeopleListCount>{page.total === 1 ? '1 person' : `${page.total} people`}</PeopleListCount>}
       {/* Someone with this name hidden by the filters: say so, and clear them, before offering to add anyone. */}
       {hiddenByFilters > 0 ? (
-        <MoreWithoutFilters count={hiddenByFilters} onClear={() => { if (leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); } }} />
+        <MoreWithoutFilters count={hiddenByFilters} onClear={() => { if (leave()) { setRoleNow('all'); setPlaceNow('all'); setAccountNow('all'); setInvitationNow('all'); } }} />
       ) : page && query && (
         <AddPersonButton name={query} cluster={cluster}
           onPicked={p => onAdded({ individual: { id: p.id, firstName: p.name, familyName: null, middleNames: null, nickname: null, inSrp: p.inSrp, place: null, placeSync: null } as PersonSummary })} />
