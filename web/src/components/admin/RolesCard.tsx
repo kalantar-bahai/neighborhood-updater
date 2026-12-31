@@ -16,8 +16,8 @@ import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 // Admin → Roles (owner, 2026-12-14; Q207 replaced the Invite, No account yet, Accounts and old Roles cards with it):
 // invitations, accounts and roles in one list.
-// Each row: a twisty, the name, and four icons, always the same four, disabled where they don't apply. Open, the
-// row shows the account line and the roles line; a tap on the name opens the person in place (as on a nucleus's
+// Each row: a twisty, the name, and four icons, always the same four, disabled where they don't apply; under them the
+// roles line (#670); open, the account line above it. A tap on the name opens the person in place (as on a nucleus's
 // People card), and a tap on their name there closes them. The rows, filters and paging are the Roles card's list;
 // each row's account and invitation come from the cluster's accounts and invitations, matched by id.
 export default function RolesCard({ cluster, me }: { cluster: string; me: { id: string } | null }) {
@@ -68,7 +68,7 @@ export default function RolesCard({ cluster, me }: { cluster: string; me: { id: 
     return (
       <div>
         <PersonIconRow onOpen={() => openPerson(p.individual, false)} name={<PersonName name={name} inSrp={p.individual.inSrp} />}
-          lead={<button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} aria-label={`${name}: account and roles`}
+          lead={<button type="button" onClick={() => toggle(id)} aria-expanded={isOpen} aria-label={`${name}: account`}
             style={{ ...ICON_BTN, width: 28, fontSize: 11, color: '#718096' }}>{isOpen ? '▼' : '▶'}</button>}
           icons={<AccessIcons name={name} enabled={{
             invite: view.icons.invite && inviteFor?.id !== id,
@@ -80,13 +80,12 @@ export default function RolesCard({ cluster, me }: { cluster: string; me: { id: 
             cancel: () => { if (inv) void invitationActions.act(inv, 'cancel', id); },
             revoke: () => removeAccess.ask(id),
           }} />} />
-        {isOpen && (
-          <div style={{ paddingLeft: 32, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            {view.line && <AccountLine line={view.line} full={showEmail.has(id)} onFlip={() => flip(id)} />}
-            {ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}
-            {offer && <OfferLine text={offer} />}
-          </div>
-        )}
+        {/* #670: the roles line always shows, so a closed row says why the person is listed; ▶ adds the account line. */}
+        <div style={{ paddingLeft: 32, display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          {isOpen && view.line && <AccountLine line={view.line} full={showEmail.has(id)} onFlip={() => flip(id)} />}
+          {ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}
+          {offer && <OfferLine text={offer} />}
+        </div>
         {isOpen && inviteFor?.id === id && (
           <div style={{ padding: '8px 0 4px 32px' }}>
             <InviteForm key={inviteFor.seq} cluster={cluster} person={accessPerson(p, s)}

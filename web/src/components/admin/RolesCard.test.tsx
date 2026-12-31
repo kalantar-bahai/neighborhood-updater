@@ -113,4 +113,12 @@ describe('Roles', () => {
     expect(t.indexOf('{ctx.roles ||')).toBeLessThan(t.indexOf('{offer && <OfferLine'));
     expect(t).toContain("{ctx.roles || (!offer && <div style={{ fontSize: 12, color: '#a0aec0' }}>No roles</div>)}");
   });
+
+  // #670: each row's roles line shows without opening it; ▶ opens only the account line (and the invite form).
+  test('the roles line shows on a closed row; ▶ opens the account line', () => {
+    const t = src('./RolesCard.tsx');
+    expect(t).not.toMatch(/\{isOpen && \(\s*<div style=\{\{ paddingLeft: 32/);
+    expect(t).toContain('{isOpen && view.line && <AccountLine');
+    expect(t).toContain('aria-label={`${name}: account`}');
+  });
 });
