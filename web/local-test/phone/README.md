@@ -56,6 +56,7 @@ list is scrolled to its end (#680). `icon-line.mjs` and `invite-step.mjs` report
 | `precision.mjs` | Activity dates as precisely as SRP holds them (#655) |
 | `daily-limit.mjs` | A check held by SRP's daily limit says so; Admin shows today's SRP searches (#657) |
 | `failed-checks.mjs [failed]` | Admin → "People we couldn't read from SRP": rows, Details, Try again → Waiting… → read (or back, failed) (#684) |
+| `book-chips.mjs` | A person's chips with SRP Books and Courses records: record-only texts by short code, completed white, not completed grey and struck, BC green 🎓 once (#688) |
 
 ## Adding one
 

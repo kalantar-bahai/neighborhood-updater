@@ -2,6 +2,7 @@ import { describe, test, expect } from 'vitest';
 import { namedToShow, editableRoles, moveTargets, editorRoleList, refusalText, srpAtNote, syncNote, moveResultError, pickMoveResult, isMoving, sortPeople, placePath, canEditRole, peopleFilters, placeFilters, filterPeople, defaultPeopleFilter, moreWithoutFilters, hiddenByFilters, detailsView, formatDate, initials, activitySummary, courseGroups, groupCountsNote, AGE_FILTERS, peopleCountLabel, hideNote, hideRolesLine, applyHide, nextRoleIds, toPersonRow, limitResults, toFoundIndividual, SEARCH_LIMIT, type PersonRow, participationRecord } from './people';
 import type { MoveResult, Participation, AgeCategory, DevotionalHostRole, MoveContext, PermissionSet, PersonDetails, PlaceSummary } from './clusterNotebook';
 import { activityDatesText, activityLines, roleLabel } from '@kalantar-bahai/activity-ui';
+import type { SrpBookRecord } from '@kalantar-bahai/activity-ui';
 
 const perms = (over: Partial<PermissionSet> = {}): PermissionSet => ({
   canRead: true, canWrite: true, canChangeIdentity: false, canDelete: false, canAssignRoles: true,
@@ -771,5 +772,60 @@ describe('own joined and left dates', () => {
   });
   test('the line it makes', () => {
     expect(activityDatesText(rec({ joinedOn: '2026-09-05', joinedHow: 'SRP_READ', leftOn: '2026-11-03', leftHow: 'APP' }))).toBe('about Sep 5, 2026 → Nov 3, 2026 · left');
+  });
+});
+
+// #688 (owner's Q316): SRP's Books and Courses records join the chips, matched on (type, studyItem) with activities
+// (cluster-notebook 2026-12-31: books.studyItem is the same name participation.studyItem has; the short code comes
+// from the catalog).
+describe('courseGroups with Books and Courses records', () => {
+  const book = (over: Partial<SrpBookRecord>): SrpBookRecord => ({ activityType: 'junior_youth_group', studyItem: 'Wellspring of Joy', title: null, role: 'participant', completed: true, completedDate: '2020-02-01', completedDatePrecision: 'MONTH', linked: false, ...over });
+  const catalog = { jyg: [{ name: 'Wellspring of Joy', shortName: 'WJ', title: null, sequence: 3 }, { name: 'Habits of an Orderly Mind', shortName: 'HO', title: null, sequence: 4 }] };
+  const jy = (over: Partial<Participation>) => act({ activityType: 'jyg', studyItem: 'Breezes of Confirmation', studyItemShortName: 'BC', current: false, ...over });
+  const chips = (g: ReturnType<typeof courseGroups>) => g.flatMap(x => x.chips.map(c => [x.type, c.label, c.state, c.facilitated]));
+  test('record only: a completed text is a plain chip, with SRP\'s short code and the date in its lines', () => {
+    const g = courseGroups([], [book({})], catalog);
+    expect(chips(g)).toEqual([['jyg', 'WJ', 'done', false]]);
+    expect(g[0].label).toBe('Junior youth groups');
+    expect(g[0].chips[0].title).toBe('Wellspring of Joy');
+    expect(g[0].chips[0].lines).toEqual(['SRP record · completed Feb 2020']);
+  });
+  test('activity only: as before', () => {
+    expect(chips(courseGroups([jy({ personCompleted: null })], [], catalog))).toEqual([['jyg', 'BC', 'ended', false]]);
+  });
+  test('activity and record both: one chip, the strongest mark', () => {
+    const g = courseGroups([jy({ personCompleted: null })], [book({ studyItem: 'Breezes of Confirmation', linked: true })], catalog);
+    expect(chips(g)).toEqual([['jyg', 'BC', 'done', false]]);
+    expect(g[0].chips[0].lines).toHaveLength(2);
+    // Taking part now still wins over a completed record.
+    expect(chips(courseGroups([jy({ current: true })], [book({ studyItem: 'Breezes of Confirmation' })], catalog))).toEqual([['jyg', 'BC', 'current', false]]);
+  });
+  test("facilitated: SRP's facilitator record gives 🎓 and counts as done", () => {
+    const g = courseGroups([], [book({ role: 'facilitator', completed: false, completedDate: null })], catalog);
+    expect(chips(g)).toEqual([['jyg', 'WJ', 'done', true]]);
+    expect(g[0].chips[0].lines).toEqual(['SRP record · facilitator']);
+    // Facilitating an activity of it now is still green.
+    expect(chips(courseGroups([jy({ role: 'FACILITATOR', current: true })], [book({ studyItem: 'Breezes of Confirmation', role: 'facilitator' })], catalog)))
+      .toEqual([['jyg', 'BC', 'facilitating', true]]);
+  });
+  test('not completed in SRP: grey, struck through; an activity that ended without saying stays not completed', () => {
+    const rec = book({ studyItem: 'Habits of an Orderly Mind', completed: false, completedDate: null });
+    expect(chips(courseGroups([], [rec], catalog))).toEqual([['jyg', 'HO', 'notCompleted', false]]);
+    expect(courseGroups([], [rec], catalog)[0].chips[0].lines).toEqual(['SRP record · not completed']);
+    expect(chips(courseGroups([jy({ studyItem: 'Habits of an Orderly Mind', studyItemShortName: 'HO', personCompleted: null })], [rec], catalog)))
+      .toEqual([['jyg', 'HO', 'notCompleted', false]]);
+  });
+  test('the tick and the date are separate: completed with no date, or a date with no tick', () => {
+    expect(courseGroups([], [book({ completedDate: null })], catalog)[0].chips[0].lines).toEqual(['SRP record · completed']);
+    const dated = courseGroups([], [book({ completed: false })], catalog)[0].chips[0];
+    expect([dated.state, dated.lines]).toEqual(['notCompleted', ['SRP record · not completed (dated Feb 2020)']]);
+  });
+  test('each type in its row, study circle books without the B; a name the catalog lacks is shown as it is', () => {
+    const g = courseGroups([], [
+      book({ activityType: 'study_circle', studyItem: 'Book 1' }), book({ activityType: 'children_class', studyItem: 'Grade 1' }),
+      book({ studyItem: 'Some New Text' }),
+    ], { sc: [{ name: 'Book 1', shortName: 'B1', title: 'Reflections on the Life of the Spirit', sequence: 1 }], cc: [{ name: 'Grade 1', shortName: 'G1', title: null, sequence: 1 }] });
+    expect(chips(g)).toEqual([['sc', '1', 'done', false], ['cc', 'G1', 'done', false], ['jyg', 'Some New Text', 'done', false]]);
+    expect(g[0].chips[0].title).toBe('Reflections on the Life of the Spirit');
   });
 });

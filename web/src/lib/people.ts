@@ -1,6 +1,6 @@
 // People card (phase 1): pure decisions, tested in people.test.ts.
 // Also age, devotional host, personal details and activities.
-import { activityDatesText, withOwnDates, type ActivityRecord } from '@kalantar-bahai/activity-ui';
+import { activityDatesText, formatActivityDate, withOwnDates, type ActivityRecord, type SrpBookRecord, type StudyItem } from '@kalantar-bahai/activity-ui';
 import type { PersonSummary, AgeCategory, PersonHide, DevotionalHostRole, MoveContext, Participation, MoveResult, NucleusPerson, Household, PermissionSet, PersonDetails, PlaceSummary, PlaceSync, PersonName } from './clusterNotebook';
 import { INFORMAL_WORKER_TYPES } from './config';
 import { type AddressParts, individualDisplayName, ROLES, AGE_LABELS, HELD_TEXT, roleLabel } from '@kalantar-bahai/activity-ui';
@@ -414,41 +414,65 @@ type CourseChip = { key: string; label: string; title: string | null; state: Chi
 type CourseGroup = { type: string; label: string; chips: CourseChip[] };
 const GROUP_ORDER = ['sc', 'cc', 'jyg'];
 const GROUP_LABELS: Record<string, string> = { sc: 'Study circles', cc: "Children's classes", jyg: 'Junior youth groups' };
-export function courseGroups(participation: Participation[]): CourseGroup[] {
-  const groups = new Map<string, Map<string, Participation[]>>();
-  for (const p of participation) {
-    const key = p.studyItem ?? `activity:${p.activityId}`;
-    const g = groups.get(p.activityType) ?? new Map<string, Participation[]>();
-    g.set(key, [...(g.get(key) ?? []), p]);
-    groups.set(p.activityType, g);
-  }
+// SRP's Books and Courses records (#688, owner's Q316) join them: one chip per item, matched with activities on
+// (type, studyItem), as cluster-notebook confirmed 2026-12-31 (books.studyItem is the name activity reads give
+// participation.studyItem; SRP's short code is in neither, so it comes from the catalog). A record only has something
+// recorded (srp-client drops empty ones): completed → done, a facilitator record → 🎓 and done, neither → not
+// completed. The tick and the date are separate in SRP, so each is said as it is.
+const BOOK_TYPES: Record<string, string> = { study_circle: 'sc', children_class: 'cc', junior_youth_group: 'jyg' };
+// Our short code for a record's kind (books use srp-client's words).
+export const bookTypeCode = (b: SrpBookRecord) => BOOK_TYPES[b.activityType] ?? b.activityType;
+export type StudyCatalog = Partial<Record<string, StudyItem[]>>;
+export function courseGroups(participation: Participation[], books: SrpBookRecord[] = [], catalog: StudyCatalog = {}): CourseGroup[] {
+  const groups = new Map<string, Map<string, { entries: Participation[]; books: SrpBookRecord[] }>>();
+  const slot = (type: string, key: string) => {
+    const g = groups.get(type) ?? new Map<string, { entries: Participation[]; books: SrpBookRecord[] }>();
+    groups.set(type, g);
+    const it = g.get(key) ?? { entries: [], books: [] };
+    g.set(key, it);
+    return it;
+  };
+  for (const p of participation) slot(p.activityType, p.studyItem ?? `activity:${p.activityId}`).entries.push(p);
+  for (const b of books) slot(bookTypeCode(b), b.studyItem).books.push(b);
   const typeRank = (t: string) => (GROUP_ORDER.includes(t) ? GROUP_ORDER.indexOf(t) : GROUP_ORDER.length);
   return [...groups.entries()]
     .sort(([a], [b]) => typeRank(a) - typeRank(b) || a.localeCompare(b))
     .map(([type, items]) => ({
       type,
       label: GROUP_LABELS[type] ?? ACTIVITY_TYPES[type] ?? type,
-      chips: [...items.entries()].map(([key, entries]) => courseChip(key, entries))
+      chips: [...items.entries()].map(([key, it]) => courseChip(type, key, it.entries, it.books, catalog[type]?.find(c => c.name === key)))
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
     }));
 }
-function courseChip(key: string, entries: Participation[]): CourseChip {
+function bookChipLine(b: SrpBookRecord): string {
+  const dated = b.completedDate ? formatActivityDate(b.completedDate, b.completedDatePrecision ?? 'DAY') : null;
+  const said = b.role === 'facilitator' ? 'facilitator'
+    : b.completed ? (dated ? `completed ${dated}` : 'completed')
+    : dated ? `not completed (dated ${dated})` : 'not completed';
+  return `SRP record · ${said}`;
+}
+function courseChip(type: string, key: string, entries: Participation[], books: SrpBookRecord[], item: StudyItem | undefined): CourseChip {
   const studied = entries.filter(p => p.role === 'PARTICIPANT');
-  const facilitated = entries.some(p => p.role === 'FACILITATOR');
+  const took = books.filter(b => b.role !== 'facilitator');
+  const facilitated = entries.some(p => p.role === 'FACILITATOR') || books.some(b => b.role === 'facilitator');
   const state: ChipState = entries.some(p => p.role === 'FACILITATOR' && p.current) ? 'facilitating'
     : studied.some(p => p.current) ? 'current'
-    : facilitated || studied.some(p => p.personCompleted === true) ? 'done'
-    : studied.every(p => p.personCompleted === false) ? 'notCompleted' : 'ended';
+    : facilitated || studied.some(p => p.personCompleted === true) || took.some(b => b.completed) ? 'done'
+    // SRP's own record, unticked, settles it when nothing says they completed it; an activity alone needs every say.
+    : took.length > 0 || (studied.length > 0 && studied.every(p => p.personCompleted === false)) ? 'notCompleted' : 'ended';
   const first = entries[0];
-  const short = entries.find(p => p.studyItemShortName)?.studyItemShortName;
-  const label = short ? (first.activityType === 'sc' ? short.replace(/^B(?=\d)/, '') : short)
-    : first.studyItem ?? first.heldAt ?? ACTIVITY_TYPES[first.activityType] ?? first.activityType;
-  const lines = entries.map(p => {
-    return [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, activityDatesText(participationRecord(p))]
-      .filter(Boolean).join(' · ');
-  });
+  const short = entries.find(p => p.studyItemShortName)?.studyItemShortName ?? item?.shortName;
+  const label = short ? (type === 'sc' ? short.replace(/^B(?=\d)/, '') : short)
+    : first ? first.studyItem ?? first.heldAt ?? ACTIVITY_TYPES[first.activityType] ?? first.activityType : key;
+  const lines = [
+    ...entries.map(p => [p.role === 'FACILITATOR' ? 'Facilitated' : 'Took part', p.heldAt, activityDatesText(participationRecord(p))]
+      .filter(Boolean).join(' · ')),
+    ...books.map(bookChipLine),
+  ];
+  const named = first ? first.studyItem : key;
   return {
-    key, label, title: first.studyItem ? (entries.find(p => p.studyItemTitle)?.studyItemTitle ?? first.studyItem) : null,
+    key, label,
+    title: named ? (entries.find(p => p.studyItemTitle)?.studyItemTitle ?? books.find(b => b.title)?.title ?? item?.title ?? named) : null,
     state, facilitated, lines,
   };
 }
