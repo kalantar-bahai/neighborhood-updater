@@ -208,9 +208,11 @@ export default function PeopleCard(props: Props) {
     if (editing?.made) setReloads(n => n + 1);
     setEditing(null);
   }
-  // Closing the open person by its name: a note typed and not saved asks first (Q194).
+  // Closing the open person by its name: a note typed and not saved asks first (Q194). Not while a tick saves; the
+  // header stays clickable then, as dropping the click also drops its sticky padding and moves the ticks (#680).
   const notesDirty = useRef(false);
   function askClose() {
+    if (saving) return;
     if (notesDirty.current && !window.confirm('Discard your changes?')) return;
     notesDirty.current = false;
     close();
@@ -469,7 +471,7 @@ export default function PeopleCard(props: Props) {
       <PersonView person={person} details={detailsLoad(d)} editDisabled={saving}
         onOpenDetails={readOnly => d?.details && setDetailsFor({ id: e.id, nucleus: null, inSrp: d.details.individual.inSrp, householdSize: e.household?.size ?? 0, readOnly })}
         onOpenNucleus={onOpenNucleus} here={nuc ? nucleus : null} onChanged={(what, p) => (what === 'sent' ? onPeopleChanged() : personChanged(e.id, p))}
-        onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}
+        onHeaderClick={askClose} onNotesDirty={dirty => { notesDirty.current = dirty; }}
         // Where they can be ticked Resident here, that is the way to place them; one way, not two (coordinator, #450).
         offerAdd={!(isHome && residentEnabled(e))}
         // First, under the header (#664, Q312 A): nothing above it loads late, so a quick tap lands on the button.
@@ -491,7 +493,7 @@ export default function PeopleCard(props: Props) {
       details={detailsLoad(details?.personId === e.id ? details : null)} editDisabled={saving}
       onOpenDetails={readOnly => setDetailsFor({ id: r.id, nucleus: nucleusOf(r.id), inSrp: r.inSrp, householdSize: r.household?.size ?? 0, readOnly })}
       onOpenNucleus={onOpenNucleus} here={nuc ? nucleus : null} onChanged={(what, person) => (what === 'sent' ? onPeopleChanged() : personChanged(r.id, person))}
-      nameExtra={<ChildTag page={placeName ?? nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={!saving ? askClose : undefined} onNotesDirty={d => { notesDirty.current = d; }}>
+      nameExtra={<ChildTag page={placeName ?? nucleus} row={r} />} action={<RoleMarks row={r} isHome={isHome} />} onHeaderClick={askClose} onNotesDirty={d => { notesDirty.current = d; }}>
       {fromChild(e.id) ? (
         <div className="pd-section" style={{ alignItems: 'flex-start' }}>
           <div className="pd-section-label">Lives in {nucleusOf(e.id)}</div>

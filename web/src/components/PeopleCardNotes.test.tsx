@@ -21,13 +21,20 @@ describe('People card: someone picked through + Add opens in the same view', () 
     expect(newPanel).not.toMatch(/d\?\.status === 'ok' && \(\s*<div className="pd-section"/);
   });
   test('closing by the name asks about an unsaved note, and a person just made is read again on close (#448)', () => {
-    expect(newPanel).toContain('onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}');
+    expect(newPanel).toContain('onHeaderClick={askClose} onNotesDirty={dirty => { notesDirty.current = dirty; }}');
     expect(card).toContain('if (editing?.made) setReloads(n => n + 1);');
   });
 });
 
 // B: while someone is open in the list, the box grows and their header goes to its top; shared with Admin → Roles.
 describe('the list box while a person is open', () => {
+  test("while a tick saves, the open person's header keeps its shape, so nothing moves under the finger (#680, Q312)", () => {
+    // Dropping onHeaderClick took off pd-header-sticky (its padding and margin): 24px less, and at the end of the list
+    // the box pulled its scroll back by that much. The name just doesn't close them while saving.
+    expect(card).not.toContain('onHeaderClick={!saving ? askClose : undefined}');
+    expect(card.match(/onHeaderClick=\{askClose\}/g)).toHaveLength(2);
+    expect(card).toMatch(/function askClose\(\) \{\n\s+if \(saving\) return;/);
+  });
   test('360px closed; up to 85% of the screen while someone is open (a max, so a short panel leaves no gap)', () => {
     expect(renderToStaticMarkup(<PeopleListScroll><div>x</div></PeopleListScroll>)).toContain('max-height:360px');
     const open = renderToStaticMarkup(<PeopleListScroll openKey="p1"><div data-list-open="">x</div></PeopleListScroll>);
