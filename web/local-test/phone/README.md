@@ -55,6 +55,7 @@ list is scrolled to its end (#680). `icon-line.mjs` and `invite-step.mjs` report
 | `open-items.mjs` | An open class's earlier grades as sections (#660) |
 | `precision.mjs` | Activity dates as precisely as SRP holds them (#655) |
 | `daily-limit.mjs` | A check held by SRP's daily limit says so; Admin shows today's SRP searches (#657) |
+| `failed-checks.mjs [failed]` | Admin → "People we couldn't read from SRP": rows, Details, Try again → Waiting… → read (or back, failed) (#684) |
 
 ## Adding one
 

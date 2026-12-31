@@ -582,6 +582,17 @@ export async function adminPeopleList(clusterName: string, f: AdminPeopleListFil
 // book, null when it couldn't be read. reason: SRP key names and codes only. A person's next full check takes them off.
 import type { SrpRecordSection } from '../srpSections';
 export type { SrpRecordSection };
+// People whose latest SRP person check ended FAILED (#684, Q310; confirmed with cluster-notebook 2026-12-31, #820 part 1),
+// oldest first: Administrators see everyone, a CSO the people in a cluster they serve, anyone else none. reason is in
+// plain words; errorKind and errorDetail are for Administrators and CSOs. A new check takes the person off at once.
+export interface SrpFailedCheck { person: PersonSummary; failedAt: string; reason: string; errorKind: string | null; errorDetail: string | null; retryAfter: string | null }
+export async function getSrpFailedChecks(cluster: string): Promise<SrpFailedCheck[]> {
+  const query = `query SrpFailedChecks($cluster: String) {
+    srpFailedChecks(cluster: $cluster) { person { ${PERSON_SUMMARY_SELECTION} } failedAt reason errorKind errorDetail retryAfter }
+  }`;
+  return (await request<{ srpFailedChecks: SrpFailedCheck[] }>(query, { cluster })).srpFailedChecks;
+}
+
 export interface SrpUnreadableRecord { section: SrpRecordSection; listName: string | null; reason: string; studyItem: string | null }
 export interface SrpUnreadablePerson { person: PersonSummary; checkedAt: string | null; records: SrpUnreadableRecord[] }
 export async function getSrpUnreadableRecords(cluster: string): Promise<SrpUnreadablePerson[]> {
