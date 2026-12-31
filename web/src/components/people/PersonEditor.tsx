@@ -3,7 +3,7 @@ import { householdMove } from '@/lib/households';
 import { revealOnOpen } from '@/lib/reveal';
 import { RESIDENT, canEditRole, srpAtNote } from '@/lib/people';
 import { HouseholdMoveNote } from '../HouseholdMoveNote';
-import { type Editing, type PendingMove } from './shared';
+import { type Editing, type PendingMove, type RoleStatus } from './shared';
 import { roleLabel, KeepRoles, btn } from '@kalantar-bahai/activity-ui';
 
 // A plain function, not a component: its <div> takes the place of the editor's button row, and React
@@ -23,8 +23,8 @@ function confirmMove({ e, m, srpAt, saving, setPendingMove, finish }: {
           onKeep={keep => setPendingMove({ ...m, keep })} />
         {hm && <HouseholdMoveNote move={hm} name={e.name} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-          <button type="button" disabled={saving} onClick={() => finish(e, m)} style={btn('#3182ce', 'white')}>{saving ? 'Moving…' : hm ? `Move all ${hm.total} people` : 'Move'}</button>
-          <button type="button" disabled={saving} onClick={() => setPendingMove(null)} style={btn('white', '#4a5568', '#cbd5e0')}>Cancel</button>
+          <button type="button" disabled={saving} onClick={() => finish(e, m)} style={{ ...btn('#3182ce', 'white'), minHeight: 44 }}>{saving ? 'Moving…' : hm ? `Move all ${hm.total} people` : 'Move'}</button>
+          <button type="button" disabled={saving} onClick={() => setPendingMove(null)} style={{ ...btn('white', '#4a5568', '#cbd5e0'), minHeight: 44 }}>Cancel</button>
         </div>
       </div>
   );
@@ -54,11 +54,13 @@ function moveLines({ e, m, srpAt, saving, setPendingMove }: {
   );
 }
 
-// The open person's Resident and role ticks, with Save and Cancel (or the move to confirm).
+// The open person's Resident and role ticks.
 // adding (the + Add panel, #664): the move shows with the ticks, and one button (add) does it all.
+// Otherwise (someone listed, #666, owner Q313 A): each role tick saves when tapped (tapRole), its answer beside it; Resident
+// asks the move under the ticks, with Move and Cancel (tapResident). No Save or Cancel: tap the name to close.
 export function PersonEditor({
   e, isHome, permissions, roles, residentEnabled, resident, setResident, ticked, setTicked,
-  pendingMove, setPendingMove, srpAt, saving, saveError, close, save, finish, adding = false, add,
+  pendingMove, setPendingMove, srpAt, saving, saveError, close, finish, adding = false, add, tapRole, tapResident, roleStatus = null,
 }: {
   e: Editing; isHome: boolean; permissions: PermissionSet;
   // The roles offered for this person, and whether Resident can be changed.
@@ -68,19 +70,20 @@ export function PersonEditor({
   pendingMove: PendingMove | null; setPendingMove: (move: PendingMove | null) => void;
   srpAt: string | null; saving: boolean; saveError: string;
   close: () => void;
-  save: (target: Editing) => void;
   finish: (target: Editing, move: PendingMove | null) => void;
   adding?: boolean; add?: (target: Editing) => void;
+  tapRole?: (role: string, on: boolean) => void; tapResident?: (on: boolean) => void; roleStatus?: RoleStatus | null;
 }) {
   const move = pendingMove?.personId === e.id ? pendingMove : null;
   // Adding, the ticks stay open while the move shows; elsewhere they wait on the Move step.
   const held = saving || (!adding && Boolean(pendingMove));
   return (
+      // Each tick's row is 44px high: a tap saves (#666).
       <div style={{ padding: '8px 0 4px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {isHome && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: residentEnabled ? undefined : '#a0aec0' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, minHeight: 44, color: residentEnabled ? undefined : '#a0aec0' }}>
             <input type="checkbox" checked={resident} disabled={!residentEnabled || held}
-              onChange={ev => setResident(ev.target.checked)} />
+              onChange={ev => (adding ? setResident(ev.target.checked) : tapResident?.(ev.target.checked))} />
             {RESIDENT.icon} {RESIDENT.label}
           </label>
         )}
@@ -88,14 +91,21 @@ export function PersonEditor({
           const { label, icon } = roleLabel(role);
           const editable = canEditRole(permissions, role);
           return (
-            <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: editable ? undefined : '#a0aec0' }}>
+            <label key={role} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, minHeight: 44, color: editable ? undefined : '#a0aec0' }}>
               <input
                 type="checkbox"
                 checked={ticked.includes(role)}
                 disabled={!editable || held}
-                onChange={ev => setTicked(t => ev.target.checked ? [...t, role] : t.filter(r => r !== role))}
+                onChange={ev => {
+                  const on = ev.target.checked;
+                  if (adding) setTicked(t => on ? [...t, role] : t.filter(r => r !== role));
+                  else tapRole?.(role, on);
+                }}
               />
               {icon} {label}
+              {!adding && roleStatus?.role === role && (roleStatus.error === null
+                ? <span role="status" style={{ fontSize: 12, color: '#2f855a' }}>✓ saved</span>
+                : <span role="alert" style={{ fontSize: 12, color: '#c53030' }}>{roleStatus.error}</span>)}
             </label>
           );
         })}
@@ -110,12 +120,7 @@ export function PersonEditor({
           </div>
           {/* Under the button: their roles where they live now arrive a moment after the pick, and must not push it down. */}
           {move && moveLines({ e, m: move, srpAt, saving, setPendingMove })}
-        </>) : move ? confirmMove({ e, m: move, srpAt, saving, setPendingMove, finish }) : (
-          <div style={{ display: 'flex', gap: 8, marginTop: 4, justifyContent: 'flex-end' }}>
-            <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Cancel</button>
-            <button type="button" disabled={saving} onClick={() => save(e)} style={{ ...btn('#3182ce', 'white'), fontWeight: 600 }}>{saving ? 'Saving…' : 'Save'}</button>
-          </div>
-        )}
+        </>) : move && confirmMove({ e, m: move, srpAt, saving, setPendingMove, finish })}
       </div>
   );
 }

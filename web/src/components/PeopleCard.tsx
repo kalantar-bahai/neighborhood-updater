@@ -16,7 +16,7 @@ import { PersonEditor } from './people/PersonEditor';
 import { RoleMarks } from './people/RoleMarks';
 import { childTag } from '@/lib/parentScope';
 import { afterAddPick } from '@/lib/addPick';
-import { type Details, type Editing, type Moves, type PendingMove } from './people/shared';
+import { type Details, type Editing, type Moves, type PendingMove, type RoleStatus } from './people/shared';
 import { AGE_FILTERS, applyHide, editorRoleList, canEditRole, defaultPeopleFilter, filterPeople, hiddenByFilters, isMoving, moreWithoutFilters, peopleCountLabel, peopleFilters, placeFilters, placePath, sortPeople, syncNote, type PersonRow } from '@/lib/people';
 
 // People card. Everyone connected to the nucleus: role holders
@@ -104,6 +104,8 @@ export default function PeopleCard(props: Props) {
   // + Add (#664): the roles they hold where they live now, read when they are picked, and whether they keep them.
   const [oldRoles, setOldRoles] = useState<{ id: string; roles: string[] } | null>(null);
   const [addKeep, setAddKeep] = useState(true);
+  // Someone listed (#666): the last role tick's answer, shown beside it (error null: saved).
+  const [roleStatus, setRoleStatus] = useState<RoleStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [cardError, setCardError] = useState('');
@@ -170,6 +172,7 @@ export default function PeopleCard(props: Props) {
     setTicked(pre ? [...e.roles, ...pre.roles.filter(r => !e.roles.includes(r))] : e.roles);
     setResident(pre ? pre.resident : e.isResident);
     setPendingMove(null);
+    setRoleStatus(null);
     setSaveError('');
     setCardError('');
     setDetailsFor(null);
@@ -236,13 +239,13 @@ export default function PeopleCard(props: Props) {
   function changedRoles(target: Editing): string[] {
     return editorRoles(target).filter(role => canEditRole(permissions, role) && target.roles.includes(role) !== ticked.includes(role));
   }
+  function replaceOk(target: Editing, role: string): boolean {
+    if (!SINGLE_ROLES.includes(role)) return true;
+    const current = (rows ?? []).find(r => r.id !== target.id && r.roles.includes(role));
+    return !current || window.confirm(`This replaces ${current.name} as ${roleLabel(role).label.toLowerCase()}.`);
+  }
   function okToReplace(target: Editing, changed: string[]): boolean {
-    for (const role of changed) {
-      if (!SINGLE_ROLES.includes(role) || !ticked.includes(role)) continue;
-      const current = (rows ?? []).find(r => r.id !== target.id && r.roles.includes(role));
-      if (current && !window.confirm(`This replaces ${current.name} as ${roleLabel(role).label.toLowerCase()}.`)) return false;
-    }
-    return true;
+    return changed.every(role => !ticked.includes(role) || replaceOk(target, role));
   }
 
   // + Add's move, while Resident is ticked (only someone not living here is picked through it).
@@ -262,56 +265,98 @@ export default function PeopleCard(props: Props) {
     await finish(target, move);
   }
 
-  async function save(target: Editing) {
-    const changed = changedRoles(target);
-    const moveWanted = resident !== target.isResident;
-    if (!moveWanted && changed.length === 0 && !target.unhideFirst) { close(); return; }
+  // Someone hidden here, picked through + Add, is unhidden before anything is written for them (if that fails, nothing
+  // is). Throws on failure; answers with the person as they are now.
+  async function unhideIfNeeded(target: Editing): Promise<Editing> {
+    if (!target.unhideFirst) return target;
+    await postHide(nucleus, target.id, false);
+    // Show them as unhidden at once (and under All, so their open row stays in view), then re-read.
+    setRows(rs => rs && rs.map(r => r.id === target.id ? { ...r, hidden: false, hide: null } : r));
+    if (filter === 'hidden') setFilter('all');
+    setReloads(n => n + 1);
+    onPeopleChanged();
+    if (target.roles.length > 0) onRolesChanged(target.roles);
+    const next = { ...target, unhideFirst: false };
+    if (editingId.current === target.id) setEditing(next);
+    return next;
+  }
 
-    if (!okToReplace(target, changed)) return;
-
-    if (target.unhideFirst) {
-      // Picked while hidden through "+ Add": unhide first; if that fails, write nothing.
-      setSaving(true);
-      setSaveError('');
-      try {
-        await postHide(nucleus, target.id, false);
-      } catch (e: unknown) {
-        if (editingId.current === target.id) setSaveError(e instanceof Error ? e.message : String(e));
-        return;
-      } finally {
-        setSaving(false);
+  // Someone listed (#666, owner Q313 A): a role tick saves when tapped, one write for that role. The tick is held while
+  // it goes; if it fails, it goes back and the error shows beside it.
+  async function tapRole(target: Editing, role: string, on: boolean) {
+    if (saving) return;
+    if (on && !replaceOk(target, role)) return;
+    const undo = (t: string[]) => (on ? t.filter(r => r !== role) : [...t, role]);
+    setTicked(t => (on ? [...t, role] : t.filter(r => r !== role)));
+    setRoleStatus(null);
+    setSaveError('');
+    setSaving(true);
+    try {
+      const now = await unhideIfNeeded(target);
+      await writeRole(nucleus, role, now.id, on);
+      if (editingId.current === now.id) {
+        setEditing({ ...now, roles: on ? [...now.roles, role] : now.roles.filter(r => r !== role) });
+        setRoleStatus({ role, error: null });
       }
-      // Show them as unhidden at once (and under All, so their open row stays in view), then re-read.
-      setRows(rs => rs && rs.map(r => r.id === target.id ? { ...r, hidden: false, hide: null } : r));
-      if (filter === 'hidden') setFilter('all');
       setReloads(n => n + 1);
       onPeopleChanged();
-      if (target.roles.length > 0) onRolesChanged(target.roles);
-      if (editingId.current !== target.id) return;
-      target = { ...target, unhideFirst: false };
-      setEditing(target);
+      onRolesChanged([role]);
+    } catch (e: unknown) {
+      if (editingId.current === target.id) {
+        setTicked(undo);
+        setRoleStatus({ role, error: e instanceof Error ? e.message : String(e) });
+      }
+    } finally {
+      setSaving(false);
     }
+  }
 
-    if (moveWanted) {
-      // Ask first: where they go, and whether they keep their roles where they are leaving.
-      setSaveError('');
-      if (target.isResident && moves.out) {
-        setPendingMove({
-          personId: target.id, kind: 'out', to: moves.out, oldNucleus: nucleus, oldName: moves.here?.name ?? nucleus,
-          oldRoles: ticked.filter(r => canEditRole(permissions, r)), keep: true,
-        });
-      } else if (!target.isResident && moves.here) {
-        const old = oldNucleusOf(target);
-        setSaving(true);
+  // Someone listed: Resident ticked or unticked asks the move under the ticks (Move and Cancel); nothing is sent until Move.
+  async function tapResident(target: Editing, on: boolean) {
+    if (saving) return;
+    setResident(on);
+    setSaveError('');
+    setRoleStatus(null);
+    if (on === target.isResident) { setPendingMove(null); return; }
+    if (target.isResident && moves.out) {
+      setPendingMove({
+        personId: target.id, kind: 'out', to: moves.out, oldNucleus: nucleus, oldName: moves.here?.name ?? nucleus,
+        oldRoles: ticked.filter(r => canEditRole(permissions, r)), keep: true,
+      });
+    } else if (!target.isResident && moves.here) {
+      const old = oldNucleusOf(target);
+      setSaving(true);
+      try {
         const oldRoles = old ? await rolesAt(old, target.id) : [];
-        setSaving(false);
         // Drop the answer if the person switched to someone else while we were asking.
         if (editingId.current !== target.id) return;
         setPendingMove({ personId: target.id, kind: 'in', to: moves.here, oldNucleus: old, oldName: old ?? '', oldRoles, keep: true });
+      } catch (e: unknown) {
+        if (editingId.current !== target.id) return;
+        setResident(target.isResident);
+        setSaveError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setSaving(false);
       }
+    }
+  }
+
+  // The move's Cancel puts Resident back; Move unhides first if needed, then moves (finish: the same calls as before).
+  function setListedMove(target: Editing, m: PendingMove | null) {
+    setPendingMove(m);
+    if (!m) setResident(target.isResident);
+  }
+  async function moveListed(target: Editing, m: PendingMove | null) {
+    let now: Editing;
+    setSaving(true);
+    try {
+      now = await unhideIfNeeded(target);
+    } catch (e: unknown) {
+      if (editingId.current === target.id) setSaveError(e instanceof Error ? e.message : String(e));
+      setSaving(false);
       return;
     }
-    await finish(target, null);
+    await finish(now, m);
   }
 
   // Move (if confirmed), then role changes. A move refused at once stops everything.
@@ -397,9 +442,9 @@ export default function PeopleCard(props: Props) {
   const editor = (e: Editing) => (
     <PersonEditor e={e} isHome={isHome} permissions={permissions} roles={editorRoles(e)} residentEnabled={residentEnabled(e)}
       resident={resident} setResident={setResident} ticked={ticked} setTicked={setTicked}
-      pendingMove={e.isNew ? addMove(e) : pendingMove} setPendingMove={e.isNew ? m => setAddKeep(m?.keep ?? true) : setPendingMove}
-      srpAt={moves.srpAt} saving={saving} saveError={saveError} close={close} save={save} finish={finish}
-      adding={e.isNew} add={add} />
+      pendingMove={e.isNew ? addMove(e) : pendingMove} setPendingMove={e.isNew ? m => setAddKeep(m?.keep ?? true) : m => setListedMove(e, m)}
+      srpAt={moves.srpAt} saving={saving} saveError={saveError} close={close} finish={e.isNew ? finish : moveListed}
+      adding={e.isNew} add={add} tapRole={(role, on) => tapRole(e, role, on)} tapResident={on => tapResident(e, on)} roleStatus={roleStatus} />
   );
 
 
