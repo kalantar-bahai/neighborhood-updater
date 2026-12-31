@@ -1741,3 +1741,16 @@ The place page now mounts the nucleus page's own cards; only where the rows come
     `access: PersonAccess`.
 - The app: invite, resend and cancel (`/api/admin/invitations` POST/PATCH) are open to anyone signed in; the list
   (GET) stays Administrators only. New routes: `/api/access` (personAccess), `/api/access/roles`, `/api/access/defer`.
+
+## People whose SRP check failed (#684, Q310; cluster-notebook #820)
+
+Confirmed with cluster-notebook 2026-12-31 (part 1, live at 5bacaaa): `srpFailedChecks(cluster: String): [SrpFailedCheck!]!`
+lists people whose latest SRP person check ended FAILED, oldest first. Fields: `person { PersonSummary }`, `failedAt`,
+`reason` (plain words), `errorKind`, `errorDetail`, `retryAfter`. Administrators see everyone; a CSO sees the people
+in a cluster they serve; anyone else gets an empty list. Try again is the existing `checkSrpActivities(individualId)`.
+Once a new check is queued the person leaves the list, so the app keeps its own "waiting" row until
+`personSrpActivities.status` ends: DONE or NOT_FOUND, they're gone; FAILED, they're listed again.
+
+Part 2 (after srp-client 0.40.0): `srpDataWarnings(cluster: String): [SrpDataWarning!]!`, open warnings, same audience,
+fields `person`, `code`, `section`, `listName`, `message`, `firstSeen`, `lastSeen`.
+
