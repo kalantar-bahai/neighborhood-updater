@@ -23,9 +23,10 @@ export type DetailsState = { status: 'loading' } | { status: 'error'; error: str
 // screen leaves the dot out; null only while it isn't known yet (a popup still loading). nameExtra is the screen's own.
 // neighborhood: their home nucleus, under Address (Q191); none when they have no nucleus.
 // dot: a screen's own status dot in place of the green or red one (Admin → People not in SRP: yellow while on its way).
-export function PersonPanel({ name, inSrp, archived = false, neighborhood = null, nameExtra, details, action, onHeaderClick, children, dot }: {
+// top: a section straight under the header, above anything that loads late (+ Add's ticks and button, #664).
+export function PersonPanel({ name, inSrp, archived = false, neighborhood = null, nameExtra, details, action, onHeaderClick, children, dot, top }: {
   name: string; inSrp: boolean | null; archived?: boolean; neighborhood?: string | null; nameExtra?: React.ReactNode; details: DetailsState; action?: React.ReactNode; dot?: React.ReactNode;
-  onHeaderClick?: () => void; children?: React.ReactNode;
+  onHeaderClick?: () => void; children?: React.ReactNode; top?: React.ReactNode;
 }) {
   const summary = details?.status === 'ready' ? details.view.summary : null;
   return (
@@ -34,10 +35,12 @@ export function PersonPanel({ name, inSrp, archived = false, neighborhood = null
         <div className="pd-avatar" aria-hidden="true">{initials(name)}</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, minWidth: 0 }}>
           <div className="pd-name">{dot ? <>{name}{dot}</> : inSrp === null ? name : <PersonName name={name} inSrp={inSrp} archived={archived} />}{nameExtra}</div>
-          {summary && <div className="pd-summary">{summary}</div>}
+          {/* With a top section, the summary's line is kept from the start, so the header doesn't grow when it arrives. */}
+          {(summary || top) && <div className="pd-summary">{summary ?? '\u00a0'}</div>}
         </div>
         {action}
       </div>
+      {top}
       {details?.status === 'loading' && <div className="pd-muted">Loading…</div>}
       {details?.status === 'error' && <div style={{ fontSize: 13, color: '#c53030' }}>{details.error}</div>}
       {(details?.status === 'ready' || neighborhood) && <PersonDetailsBlock view={details?.status === 'ready' ? details.view : null} neighborhood={neighborhood} />}

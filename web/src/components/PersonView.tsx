@@ -47,7 +47,7 @@ export const personFromDetails = (d: PersonDetails): PersonBasics => ({
 /** The person's details as a screen has them: not asked or not allowed (null), loading, failed, or here. */
 export type PersonDetailsLoad = null | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; details: PersonDetails };
 
-export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty, offerAdd = true, dot }: {
+export function PersonView({ person, details, onOpenDetails, onChanged, editDisabled = false, onOpenNucleus, here = null, action, nameExtra, onHeaderClick, children, onNotesDirty, offerAdd = true, dot, top }: {
   person: PersonBasics; details: PersonDetailsLoad;
   // Required: Inspect (readOnly) and Edit open the screen's editor (the card keeps its outside the list, #173).
   onOpenDetails: (readOnly: boolean) => void; editDisabled?: boolean;
@@ -66,6 +66,8 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   offerAdd?: boolean;
   // The screen's own status dot for the header (PersonPanel).
   dot?: React.ReactNode;
+  // A section straight under the header (PersonPanel's top).
+  top?: React.ReactNode;
 }) {
   const router = useRouter();
   const canMerge = useCanMerge();
@@ -106,7 +108,7 @@ export function PersonView({ person, details, onOpenDetails, onChanged, editDisa
   const closeDialog = () => setDialog(null);
   return (
     <PersonPanel name={person.name} inSrp={person.inSrp} archived={person.archived} neighborhood={person.nucleus} nameExtra={nameExtra}
-      details={state} action={action} onHeaderClick={onHeaderClick} dot={dot}>
+      details={state} action={action} onHeaderClick={onHeaderClick} dot={dot} top={top}>
       {leaving && (leaving.status === 'WAITING'
         ? <div style={{ fontSize: 13, color: '#4a5568' }}>⏳ {leavingText(leaving, person.name, false)}</div>
         : <div>

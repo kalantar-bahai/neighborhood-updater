@@ -101,6 +101,9 @@ export default function PeopleCard(props: Props) {
   const [ticked, setTicked] = useState<string[]>([]);
   const [resident, setResident] = useState(false);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
+  // + Add (#664): the roles they hold where they live now, read when they are picked, and whether they keep them.
+  const [oldRoles, setOldRoles] = useState<{ id: string; roles: string[] } | null>(null);
+  const [addKeep, setAddKeep] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [cardError, setCardError] = useState('');
@@ -175,6 +178,14 @@ export default function PeopleCard(props: Props) {
     // as from Home (no nucleus), and they open in the same view as anyone (the owner missed their notes, 2026-12-14).
     setDetails({ personId: e.id, status: 'loading' });
     loadDetails(e.id, e.isNew ? null : nucleusOf(e.id));
+    // Picked through + Add: their roles where they live now, read at once, so the move shows with the ticks (#664).
+    // If the read fails they keep their roles there, the default anyway: nothing is cleared.
+    setOldRoles(null);
+    setAddKeep(true);
+    const old = e.isNew && residentEnabled(e) ? oldNucleusOf(e) : null;
+    if (old) {
+      rolesAt(old, e.id).catch(() => []).then(roles => { if (editingId.current === e.id) setOldRoles({ id: e.id, roles }); });
+    }
   }
 
   async function loadDetails(personId: string, at: string | null) {
@@ -218,17 +229,45 @@ export default function PeopleCard(props: Props) {
     return canMove && Boolean(e.isResident ? moves.out : moves.here);
   }
 
-  async function save(target: Editing) {
-    const changed = editorRoles(target).filter(role =>
-      canEditRole(permissions, role) && target.roles.includes(role) !== ticked.includes(role));
-    const moveWanted = resident !== target.isResident;
-    if (!moveWanted && changed.length === 0 && !target.unhideFirst) { close(); return; }
+  // The nucleus they'd move from, for someone moving in.
+  const oldNucleusOf = (target: Editing): string | null => (target.homeNucleus && target.homeNucleus !== nucleus ? target.homeNucleus : null);
 
+  // The roles the ticks change, and the user's OK where one replaces someone (false: they said no).
+  function changedRoles(target: Editing): string[] {
+    return editorRoles(target).filter(role => canEditRole(permissions, role) && target.roles.includes(role) !== ticked.includes(role));
+  }
+  function okToReplace(target: Editing, changed: string[]): boolean {
     for (const role of changed) {
       if (!SINGLE_ROLES.includes(role) || !ticked.includes(role)) continue;
       const current = (rows ?? []).find(r => r.id !== target.id && r.roles.includes(role));
-      if (current && !window.confirm(`This replaces ${current.name} as ${roleLabel(role).label.toLowerCase()}.`)) return;
+      if (current && !window.confirm(`This replaces ${current.name} as ${roleLabel(role).label.toLowerCase()}.`)) return false;
     }
+    return true;
+  }
+
+  // + Add's move, while Resident is ticked (only someone not living here is picked through it).
+  function addMove(target: Editing): PendingMove | null {
+    if (!target.isNew || resident === target.isResident || target.isResident || !moves.here) return null;
+    const old = oldNucleusOf(target);
+    return { personId: target.id, kind: 'in', to: moves.here, oldNucleus: old, oldName: old ?? '',
+      oldRoles: oldRoles?.id === target.id ? oldRoles.roles : [], keep: addKeep };
+  }
+
+  // + Add's one button (#664): the same calls, in the same order, as Save and then Move.
+  async function add(target: Editing) {
+    const move = addMove(target);
+    const changed = changedRoles(target);
+    if (!move && changed.length === 0) { close(); return; }
+    if (!okToReplace(target, changed)) return;
+    await finish(target, move);
+  }
+
+  async function save(target: Editing) {
+    const changed = changedRoles(target);
+    const moveWanted = resident !== target.isResident;
+    if (!moveWanted && changed.length === 0 && !target.unhideFirst) { close(); return; }
+
+    if (!okToReplace(target, changed)) return;
 
     if (target.unhideFirst) {
       // Picked while hidden through "+ Add": unhide first; if that fails, write nothing.
@@ -262,7 +301,7 @@ export default function PeopleCard(props: Props) {
           oldRoles: ticked.filter(r => canEditRole(permissions, r)), keep: true,
         });
       } else if (!target.isResident && moves.here) {
-        const old = target.homeNucleus && target.homeNucleus !== nucleus ? target.homeNucleus : null;
+        const old = oldNucleusOf(target);
         setSaving(true);
         const oldRoles = old ? await rolesAt(old, target.id) : [];
         setSaving(false);
@@ -358,8 +397,9 @@ export default function PeopleCard(props: Props) {
   const editor = (e: Editing) => (
     <PersonEditor e={e} isHome={isHome} permissions={permissions} roles={editorRoles(e)} residentEnabled={residentEnabled(e)}
       resident={resident} setResident={setResident} ticked={ticked} setTicked={setTicked}
-      pendingMove={pendingMove} setPendingMove={setPendingMove} srpAt={moves.srpAt}
-      saving={saving} saveError={saveError} close={close} save={save} finish={finish} />
+      pendingMove={e.isNew ? addMove(e) : pendingMove} setPendingMove={e.isNew ? m => setAddKeep(m?.keep ?? true) : setPendingMove}
+      srpAt={moves.srpAt} saving={saving} saveError={saveError} close={close} save={save} finish={finish}
+      adding={e.isNew} add={add} />
   );
 
 
@@ -369,7 +409,7 @@ export default function PeopleCard(props: Props) {
   // The open person: the shared PersonView (#373: the same as the popup and the admin Roles card). Its header replaces the
   // row's name, stays at the top of the list while the panel scrolls, and closes the panel on click.
   // Someone picked through + Add, not listed here yet: the same view as an opened row (Inspect, Edit, Activities, Notes),
-  // with the Resident and role ticks as its section. Without details (they can't be read), the ticks still show.
+  // with the Resident and role ticks as its first section. Without details (they can't be read), the ticks still show.
   const newPanel = (e: Editing) => {
     const d = details?.personId === e.id ? details : null;
     const person = d?.status === 'ok' && d.details ? personFromDetails(d.details) : personBeforeDetails(e.id, e.name, null, e.homeNucleus);
@@ -379,8 +419,9 @@ export default function PeopleCard(props: Props) {
         onOpenNucleus={onOpenNucleus} here={nuc ? nucleus : null} onChanged={(what, p) => (what === 'sent' ? onPeopleChanged() : personChanged(e.id, p))}
         onHeaderClick={!saving ? askClose : undefined} onNotesDirty={dirty => { notesDirty.current = dirty; }}
         // Where they can be ticked Resident here, that is the way to place them; one way, not two (coordinator, #450).
-        offerAdd={!(isHome && residentEnabled(e))}>
-        {nuc ? (
+        offerAdd={!(isHome && residentEnabled(e))}
+        // First, under the header (#664, Q312 A): nothing above it loads late, so a quick tap lands on the button.
+        top={nuc ? (
           <div className="pd-section">
             <div className="pd-section-label">In this nucleus</div>
             {editor(e)}
@@ -389,8 +430,7 @@ export default function PeopleCard(props: Props) {
           <div className="pd-section" style={{ alignItems: 'flex-start' }}>
             <button type="button" disabled={saving} onClick={close} style={btn('white', '#4a5568', '#cbd5e0')}>Close</button>
           </div>
-        )}
-      </PersonView>
+        )} />
     );
   };
 
