@@ -17,3 +17,18 @@ describe('ManageAccessCard', () => {
     expect(t).toContain('{roleLabel(entry.role).label}</td>');
   });
 });
+
+// #673 (Q314): after Add, the invite step under the card (the role given, at this nucleus by name).
+describe('ManageAccessCard: the invite step after Add', () => {
+  test('offered only after the save, for the role and person just added', () => {
+    const t = src('./ManageAccessCard.tsx');
+    const run = t.slice(t.indexOf('async function runSave'), t.indexOf('function addPerson'));
+    expect(run.indexOf("await sendJson('/api/workers'")).toBeLessThan(run.indexOf('return true;'));
+    expect(t).toContain('if (await runSave(newRole, [...idsForRole(newRole), worker.id])) invite.offer({ id: worker.id, firstName: firstNameOf(worker.name) }, newRole, { nucleus });');
+    expect(t).toContain('invite.offer({ id: p.id, firstName: firstNameOf(p.name) }, newRole, { nucleus });');
+    expect(t).toContain('{invite.step && cluster && <InviteStep key={invite.step.key} cluster={cluster} step={invite.step} />}');
+  });
+  test('the section passes the cluster', () => {
+    expect(src('./detail/ManageAccessSectionCard.tsx')).toContain('<ManageAccessCard nucleus={row.nucleus} cluster={row.cluster} />');
+  });
+});

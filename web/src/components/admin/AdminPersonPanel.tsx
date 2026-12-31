@@ -7,6 +7,7 @@ import { endRoleConfirm, holdingLabel } from '@/lib/admin';
 import PlaceRolePicker, { type PlaceRole } from './PlaceRolePicker';
 import { PersonView, personBeforeDetails, personFromDetails, type PersonDetailsLoad } from '../PersonView';
 import { BLUE, BTN } from './styles';
+import InviteStep, { firstNameOf, useInviteStep } from '../access/InviteStep';
 import { individualDisplayName, PersonDetailsEditor } from '@kalantar-bahai/activity-ui';
 
 type Loaded = { details: PersonDetails | null; roles: RoleHolding[] };
@@ -87,16 +88,20 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, onClo
 
   const openForm = () => { setError(''); setForm({ ...NEW_FORM }); };
 
+  // The invite step after a role is added (#673, Q314): InviteStep shows it only for a role that grants access.
+  const invite = useInviteStep();
   const saveRole = async () => {
     if (!form?.value || form.saving) return;
+    const picked = form.value;
     setError('');
     setForm(f => f && { ...f, saving: true });
     const { error } = await adminWrite('/api/admin/roles', 'POST',
-      { individualId: id, role: form.value.role, entityId: form.value.entityId }, "Couldn't add the role");
+      { individualId: id, role: picked.role, entityId: picked.entityId }, "Couldn't add the role");
     if (!live.current) return;
     if (error) { setError(error); setForm(f => f && { ...f, saving: false }); return; }
     setForm(null);
     mark({ changed: true });
+    invite.offer({ id, firstName: firstNameOf(name) }, picked.role, { entityId: picked.entityId });
     await read();
   };
 
@@ -147,6 +152,7 @@ export default function AdminPersonPanel({ cluster, person, isNew = false, onClo
               </div>
             )}
             {form && formView(form)}
+            {invite.step && <InviteStep key={invite.step.key} cluster={cluster} step={invite.step} />}
           </div>
         )}
         {error && <div style={{ color: '#c53030', fontSize: 13 }}>{error}</div>}

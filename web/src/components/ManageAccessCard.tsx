@@ -11,9 +11,12 @@ import { AddPersonDialog, useAddCluster, type Picked } from './people/AddPersonB
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
 import { roleLabel } from '@kalantar-bahai/activity-ui';
+import InviteStep, { firstNameOf, useInviteStep } from './access/InviteStep';
 
 interface Props {
   nucleus: string;
+  // The nucleus's cluster, for the invite step after Add (#673).
+  cluster?: string;
 }
 
 
@@ -38,7 +41,9 @@ function iconBtn(onClick: () => void, title: string, color: string, children: Re
   );
 }
 
-export default function ManageAccessCard({ nucleus }: Props) {
+export default function ManageAccessCard({ nucleus, cluster = '' }: Props) {
+  // The invite step after Add (#673, Q314): only for a role that grants access, to someone not yet invited.
+  const invite = useInviteStep();
   // roleOptions: every role the viewer may give here (#673, Q314: none left out; a role given here shows on the
   // Overview and Identity cards too, the same write) -- both the set of
   // roles a new entry's dropdown offers, and the set of /api/workers GETs used
@@ -162,7 +167,9 @@ export default function ManageAccessCard({ nucleus }: Props) {
     setInput('');
     setSuggestions([]);
     setDropdownPos(null);
-    void runSave(newRole, [...idsForRole(newRole), worker.id]);
+    void (async () => {
+      if (await runSave(newRole, [...idsForRole(newRole), worker.id])) invite.offer({ id: worker.id, firstName: firstNameOf(worker.name) }, newRole, { nucleus });
+    })();
   }
 
   // Someone not found (Q195): the one Add person form, with what was typed and this nucleus; then given the role. If
@@ -179,7 +186,9 @@ export default function ManageAccessCard({ nucleus }: Props) {
       setInput(p.name);
       setSuggestions([{ id: p.id, name: p.name, inSrp: p.inSrp } as Worker]);
       setHighlighted(0);
+      return;
     }
+    invite.offer({ id: p.id, firstName: firstNameOf(p.name) }, newRole, { nucleus });
   }
 
 
@@ -306,6 +315,7 @@ export default function ManageAccessCard({ nucleus }: Props) {
         <AddPersonDialog scope={addCluster} name={adding} nucleus={nucleus} onClose={() => setAdding(null)} onPicked={p => void addPicked(p)} />
       )}
       {actionError && <div style={{ fontSize: 13, color: '#e53e3e', marginTop: 6 }}>{actionError}</div>}
+      {invite.step && cluster && <InviteStep key={invite.step.key} cluster={cluster} step={invite.step} />}
     </div>
   );
 }

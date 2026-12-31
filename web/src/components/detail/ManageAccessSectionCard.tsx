@@ -14,7 +14,7 @@ export default function ManageAccessSectionCard({ accessOpen, setAccessOpen, row
       open={accessOpen}
       onToggle={() => setAccessOpen(o => !o)}
     >
-      <ManageAccessCard nucleus={row.nucleus} />
+      <ManageAccessCard nucleus={row.nucleus} cluster={row.cluster} />
     </CollapsibleCard>
   );
 }

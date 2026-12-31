@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { readJson, sendJson } from '@/lib/apiClient';
+import InviteStep, { firstNameOf, useInviteStep } from '../access/InviteStep';
 import { assemblyDot, OFFICES, officeHolder, officesFrom, officesText, ownTitles, type Assembly, type HeldOffice, type Office } from '@/lib/assembly';
 import type { PlacePerson } from '@/lib/placeLists';
 import { ICON, PencilIcon } from '../PersonMenu';
@@ -16,16 +17,22 @@ const PANEL: React.CSSProperties = { background: 'white', borderRadius: 10, widt
 
 // The Assembly of a locality (#496). Every change answers with the Assembly as it now is, which the page then holds;
 // null when the user took themselves off and can't see it any more.
-export default function AssemblyCard({ placeId, placeName, assembly, onChanged, onOpenPerson }: {
-  placeId: string; placeName: string; assembly: Assembly; onChanged: (a: Assembly | null) => void; onOpenPerson: (p: OpenPerson) => void;
+export default function AssemblyCard({ placeId, placeName, cluster, assembly, onChanged, onOpenPerson }: {
+  placeId: string; placeName: string; cluster: string; assembly: Assembly; onChanged: (a: Assembly | null) => void; onOpenPerson: (p: OpenPerson) => void;
 }) {
   // The member being changed or added; adding: first finding the person.
   const [editing, setEditing] = useState<Who | null>(null);
   const [finding, setFinding] = useState(false);
 
+  // The invite step after someone joins (#673, Q314): a member holds LSA at the locality; InviteStep decides.
+  const invite = useInviteStep();
+
   async function send(body: object): Promise<void> {
+    const joining = 'individualId' in body && (body as { action?: string }).action === 'member' && !assembly.members.some(m => m.id === (body as { individualId: string }).individualId);
+    const who = editing;
     const { assembly: next } = await readJson(await sendJson('/api/place/assembly', 'POST', { id: placeId, ...body }), "Couldn't save that change.") as { assembly: Assembly | null };
     onChanged(next);
+    if (joining && who) invite.offer({ id: who.id, firstName: firstNameOf(who.name) }, 'LSA', { entityId: placeId });
   }
 
   return (
@@ -47,6 +54,7 @@ export default function AssemblyCard({ placeId, placeName, assembly, onChanged, 
         })}
       </div>
       {assembly.canEdit && <button type="button" style={{ ...btn('white', '#2b6cb0', '#bee3f8'), ...BIG, marginTop: 10 }} onClick={() => setFinding(true)}>+ Add a member</button>}
+      {invite.step && <InviteStep key={invite.step.key} cluster={cluster} step={invite.step} />}
       {finding && <FindMember placeId={placeId} members={assembly.members.map(m => m.id)} onClose={() => setFinding(false)} onPick={p => { setFinding(false); setEditing(p); }} />}
       {editing && <MemberDialog key={editing.id} person={editing} placeName={placeName} assembly={assembly} send={send} onClose={() => setEditing(null)} />}
     </>

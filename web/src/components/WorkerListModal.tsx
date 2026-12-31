@@ -11,6 +11,7 @@ import type { OwnerShown } from '@/lib/participation';
 import { useDebouncedSearch } from './useDebouncedSearch';
 import PersonChoice, { type ChoiceFields } from './PersonChoice';
 import { Modal } from '@kalantar-bahai/activity-ui';
+import InviteStep, { firstNameOf, useInviteStep } from './access/InviteStep';
 
 interface Props {
   title: string;
@@ -28,6 +29,8 @@ interface Props {
   single?: boolean;
   onChange: (workers: Worker[]) => void;
   onClose: () => void;
+  // The cluster, for the invite step after an add (#673); a place's own when left out.
+  cluster?: string;
 }
 
 const IcoImport = () => (
@@ -54,9 +57,13 @@ function iconBtn(onClick: () => void, title: string, color: string, children: Re
 // updateNucleusWorkers takes the full ordered list each call (2026-09-13, confirmed
 // with the user: the old batch-everything design was a spreadsheet-write limitation,
 // not a real UX requirement).
-export default function WorkerListModal({ title, role, at, where, save, workers, importWorkers, single, onChange, onClose }: Props) {
+export default function WorkerListModal({ title, role, at, where, save, workers, importWorkers, single, onChange, onClose, cluster }: Props) {
   const owner: OwnerShown = typeof at === 'string' ? { nucleus: at } : at;
   const nucleus = 'nucleus' in owner ? owner.nucleus : null;
+  // The invite step after an add (#673, Q314): InviteStep shows it only for a role that grants access.
+  const invite = useInviteStep();
+  const stepCluster = cluster ?? ('cluster' in owner ? owner.cluster : '');
+  const offerInvite = (w: { id: string; name: string }) => invite.offer({ id: w.id, firstName: firstNameOf(w.name) }, role, nucleus !== null ? { nucleus } : { entityId: (owner as { place: string }).place });
   const ordered = !single && !save;
   const [list, setList] = useState<Worker[]>(workers);
   const [input, setInput] = useState('');
@@ -129,7 +136,9 @@ export default function WorkerListModal({ title, role, at, where, save, workers,
     if (!gate.tryAcquire()) return;
     setInput('');
     setSuggestions([]);
-    void saveWorkers(single ? [worker.id] : [...list.map(w => w.id), worker.id]);
+    void (async () => {
+      if (await saveWorkers(single ? [worker.id] : [...list.map(w => w.id), worker.id])) offerInvite(worker);
+    })();
   }
 
   // Someone not found (Q195): the one Add person form, with what was typed and this nucleus; then into the list. If
@@ -146,7 +155,9 @@ export default function WorkerListModal({ title, role, at, where, save, workers,
       setInput(p.name);
       setSuggestions([worker]);
       setHighlighted(0);
+      return;
     }
+    offerInvite(worker);
   }
 
   function handleInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -285,6 +296,7 @@ export default function WorkerListModal({ title, role, at, where, save, workers,
       )}
       {saving && <div style={{ color: '#718096', fontSize: 12, marginBottom: 8 }}>Saving...</div>}
       {error && <div style={{ color: '#e53e3e', fontSize: 13, marginBottom: 8 }}>{error}</div>}
+      {invite.step && stepCluster && <InviteStep key={invite.step.key} cluster={stepCluster} step={invite.step} />}
     </Modal>
   );
 }
