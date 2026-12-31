@@ -17,11 +17,15 @@ type Outcome = { text: string; offerReplace: boolean } | null;
 // (Admin → Roles). The caller keys it by person, so a new person starts afresh. `roles` is
 // what the person already holds (an invitation never removes them). onSending reports a send in flight; onSent the
 // email it went to. The login email is shown and sent only here; it is never written anywhere else.
-export default function InviteForm({ cluster, person, onSending, onSent }: {
-  cluster: string; person: AdminPerson; onSending?: (sending: boolean) => void; onSent: (email: string) => void;
+// preset (#673, Q314): the invite step after a role is given; the role and place are the one just given, so no picker
+// and no roles line, and the email comes from the person's details (any role-giver may read them; /api/admin/person
+// is Administrators only). aside: shown beside Invite (the step's Defer).
+export default function InviteForm({ cluster, person, preset, aside, onSending, onSent }: {
+  cluster: string; person: Pick<AdminPerson, 'individual'>; preset?: PlaceRole; aside?: React.ReactNode;
+  onSending?: (sending: boolean) => void; onSent: (email: string) => void;
 }) {
   const [email, setEmail] = useState('');
-  const [value, setValue] = useState<PlaceRole | 'none' | null>('none');
+  const [value, setValue] = useState<PlaceRole | 'none' | null>(preset ?? 'none');
   const [days, setDays] = useState('30');
   const [roles, setRoles] = useState<RoleHolding[] | null>(null);
   const [sending, setSending] = useState(false);
@@ -29,16 +33,19 @@ export default function InviteForm({ cluster, person, onSending, onSent }: {
   // Whether the admin has typed in Email; the prefill then never overwrites their text.
   const emailTyped = useRef(false);
 
+  const fromDetails = !!preset;
   useEffect(() => {
     let live = true;
     // On a failure: no prefill and no roles line; the field stays empty and editable.
-    void adminRead(`/api/admin/person?id=${encodeURIComponent(person.individual.id)}`, "Couldn't load this person").then(({ data, error }) => {
+    const id = encodeURIComponent(person.individual.id);
+    const url = fromDetails ? `/api/person-details?individualId=${id}` : `/api/admin/person?id=${id}`;
+    void adminRead(url, "Couldn't load this person").then(({ data, error }) => {
       if (!live || error) return;
-      setRoles(data.roles ?? []);
+      if (!fromDetails) setRoles(data.roles ?? []);
       if (!emailTyped.current) setEmail(prefillEmail(data.details));
     });
     return () => { live = false; };
-  }, [person.individual.id]);
+  }, [person.individual.id, fromDetails]);
 
   // Any edit withdraws a stale "Replace their login?" offer, so a replace always re-sends what the admin last saw.
   const edited = () => setOutcome(null);
@@ -63,17 +70,18 @@ export default function InviteForm({ cluster, person, onSending, onSent }: {
         <input type="email" value={email} autoComplete="off"
           onChange={e => { emailTyped.current = true; setEmail(e.target.value); edited(); }} style={INPUT} />
       </label>
-      <PlaceRolePicker cluster={cluster} optional onChange={v => { setValue(v); edited(); }} />
+      {!preset && <PlaceRolePicker cluster={cluster} optional onChange={v => { setValue(v); edited(); }} />}
       <label style={LABEL}>
         Expires in (days)
         <input type="number" inputMode="numeric" min={1} max={90} value={days}
           onChange={e => { setDays(e.target.value); edited(); }} style={{ ...INPUT, width: 120 }} />
       </label>
-      <div>
+      <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" disabled={value === null || sending} onClick={() => invite(false)}
           style={{ ...PRIMARY, opacity: value === null || sending ? 0.5 : 1 }}>
           {sending ? 'Sending…' : 'Invite'}
         </button>
+        {aside}
       </div>
       {outcome && (
         <div style={{ color: '#c53030', fontSize: 13, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
