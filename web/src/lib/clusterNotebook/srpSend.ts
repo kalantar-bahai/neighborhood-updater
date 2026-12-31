@@ -2,7 +2,7 @@ import { request } from './request';
 import { PERSON_SUMMARY_SELECTION } from './types';
 import type { PersonSummary } from './types';
 
-// Admin → People not in SRP, "Add to SRP" (owner 2026-12-14; cluster-notebook #478). One request sends a person and
+// Admin → People not in SRP, "Push to SRP" (owner 2026-12-14; cluster-notebook #478). One request sends a person and
 // everyone in their household not yet in SRP. The blockers and who would go are read for one person (adminPerson), on
 // the tap: they cost several queries each, so never on the list.
 export type SrpSendBlockerCode = 'MISSING_FIRST_NAME' | 'MISSING_FAMILY_NAME' | 'MISSING_SEX' | 'MISSING_BIRTHDATE' | 'MISSING_LOCALITY'

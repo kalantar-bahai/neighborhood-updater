@@ -19,13 +19,13 @@ import { individualDisplayName } from '@kalantar-bahai/activity-ui';
 
 const ARCHIVE = <svg {...ICON_SVG}><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9" /><path d="M10 13h4" /></svg>;
 const DELETE = <svg {...ICON_SVG}><path d="M4 7h16" /><path d="M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></svg>;
-// Add to SRP (cluster-notebook #478): an arrow into the cloud.
+// Push to SRP (cluster-notebook #478; named so since #674): an arrow into the cloud.
 const TO_SRP = <svg {...ICON_SVG}><path d="M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18" /><path d="M12 12v7" /><path d="m9 15 3-3 3 3" /></svg>;
 const SORTS = [{ key: 'name', label: 'By name' }, { key: 'newest', label: 'Newest first' }];
 
 // People placed in one cluster who have no SRP link (Admin → People not in SRP). Owner 2026-12-14: a compact list like
 // the others, with search and icons, and everyone in it (a cap of 20 hid the people being looked for). Each row: the
-// name with its SRP status dot, where they are, and Add to SRP, Archive and Delete at the right. A tap on the name opens them in
+// name with its SRP status dot, where they are, and Push to SRP, Archive and Delete at the right. A tap on the name opens them in
 // place (as on Roles), with when they were added, their tags, and why they can't be deleted. A review list, not a
 // daily task: closed at first, read on opening. Keyed by cluster in AdminClient.
 export default function NotInSrpCard({ cluster }: { cluster: string }) {
@@ -41,7 +41,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
   // The row whose Archive confirm is open (owner's Q172).
   const [archiving, setArchiving] = useState<string | null>(null);
   const [archivedNote, setArchivedNote] = useState('');
-  // The row whose Add to SRP step is open (owner 2026-12-14): what stands in the way, or the confirm, then progress.
+  // The row whose Push to SRP step is open (owner 2026-12-14): what stands in the way, or the confirm, then progress.
   const [sending, setSending] = useState<string | null>(null);
   // Once someone is added they leave the list, so a line above it says so, with what SRP shows differently (the owner
   // checks the first against SRP). looking: a name in that line, opened.
@@ -115,7 +115,7 @@ export default function NotInSrpCard({ cluster }: { cluster: string }) {
           after={p.placePath.at(-1)}
           icons={<>
             {/* Always tappable: when they can't be sent yet, the tap says why. */}
-            <IconButton icon={TO_SRP} label={`Add ${name} to SRP`} tip="Add to SRP" enabled={!deleting && sending !== id}
+            <IconButton icon={TO_SRP} label={`Push ${name} to SRP`} tip="Push to SRP" enabled={!deleting && sending !== id}
               onClick={() => { setConfirming(null); setArchiving(null); setSending(id); }} />
             <IconButton icon={ARCHIVE} label={`Archive ${name}`} tip="Archive" enabled={!deleting && archiving !== id}
               onClick={() => { setConfirming(null); setSending(null); setArchivedNote(''); setArchiving(id); }} />

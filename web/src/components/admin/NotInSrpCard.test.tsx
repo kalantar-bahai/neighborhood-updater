@@ -45,13 +45,13 @@ describe('the shared row and icon', () => {
   });
 });
 
-// Part 2 (owner 2026-12-14; cluster-notebook #478): Add to SRP.
-describe('People not in SRP: Add to SRP', () => {
+// Part 2 (owner 2026-12-14; cluster-notebook #478): Push to SRP (named so since #674, owner 2026-12-31).
+describe('People not in SRP: Push to SRP', () => {
   test('a third icon, first in the row, tappable even when they can\'t be sent yet (the tap says why)', () => {
-    const at = ['label={`Add ${name} to SRP`}', 'label={`Archive ${name}`}', 'label={`Delete ${name}`}'].map(t => card.indexOf(t));
+    const at = ['label={`Push ${name} to SRP`}', 'label={`Archive ${name}`}', 'label={`Delete ${name}`}'].map(t => card.indexOf(t));
     expect(at.every(i => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(card).toContain('tip="Add to SRP" enabled={!deleting && sending !== id}');
+    expect(card).toContain('tip="Push to SRP" enabled={!deleting && sending !== id}');
   });
   test('the tap opens the step under the row; the opened person shows the request', () => {
     expect(card).toContain('{sending === id && <SrpSendPanel cluster={cluster} individualId={id} mode="step"');
@@ -122,3 +122,10 @@ describe('People not in SRP: Add to SRP', () => {
   });
 });
 
+
+// #674 (owner 2026-12-31): "Push to SRP", never "Add to SRP", on the card; "Sending…" stays.
+test('the confirm button reads Push to SRP', () => {
+  const panel = readFileSync(new URL('./SrpSendPanel.tsx', import.meta.url), 'utf8');
+  expect(panel).toContain("{busy ? 'Sending…' : 'Push to SRP'}");
+  expect(panel + card).not.toContain("'Add to SRP'");
+});

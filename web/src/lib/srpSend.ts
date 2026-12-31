@@ -1,7 +1,7 @@
 import type { AdminPersonSend, PersonSummary, SrpPersonSend, SrpSendPerson, SrpSendPersonStatus } from './clusterNotebook';
 import { type SrpNeed, individualDisplayName } from '@kalantar-bahai/activity-ui';
 
-// Admin → People not in SRP, "Add to SRP" (owner 2026-12-14; cluster-notebook #478): what the tap shows next, from
+// Admin → People not in SRP, "Push to SRP" (owner 2026-12-14, named so in #674; cluster-notebook #478): what the tap shows next, from
 // one person's read (adminPerson): a request still open, a possible duplicate (stop), details to fill in (whose and
 // which), other reasons, or ready to send everyone who goes together.
 export type SendStep =
@@ -48,7 +48,7 @@ const names = (people: PersonSummary[]) => {
   const n = people.map(individualDisplayName);
   return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
 };
-export const confirmSend = (people: PersonSummary[]) => `Add ${names(people)} to SRP?`;
+export const confirmSend = (people: PersonSummary[]) => `Push ${names(people)} to SRP?`;
 // Anyone going without a family name (allowed, owner 2026-12-14): the confirm says so, so it's a choice, not a slip.
 export const noFamilyName = (people: PersonSummary[]) => people.some(p => !p.familyName?.trim());
 
