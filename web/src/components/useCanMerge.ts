@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/apiClient';
 
-// Whether the user may merge people (Administrators: canMergePeople), for "Merge with…" (Q191). /api/admin/merge answers
-// 200 or 403; only such a real answer is kept for the page. A failed request is asked again next time (coordinator).
+// Whether the user may merge people (Administrators: canMergePeople), for "Merge with…" (Q191). /api/admin/merge?can=1
+// answers 200 { canMerge } either way (#679: a CSO's no is not a 403); only such a real answer is kept for the page. A
+// failed request is asked again next time (coordinator).
 let known: boolean | null = null;
 let asking: Promise<boolean> | null = null;
 export function askCanMerge(): Promise<boolean> {
   if (known !== null) return Promise.resolve(known);
-  asking ??= apiFetch('/api/admin/merge').then(
-    r => {
-      if (r.status === 200 || r.status === 403) known = r.status === 200;
-      return r.status === 200;
+  asking ??= apiFetch('/api/admin/merge?can=1').then(
+    async r => {
+      const body = r.status === 200 ? await r.json().catch(() => null) as { canMerge?: unknown } | null : null;
+      if (typeof body?.canMerge !== 'boolean') return false;
+      known = body.canMerge;
+      return known;
     },
     () => false,
   ).finally(() => { asking = null; });
