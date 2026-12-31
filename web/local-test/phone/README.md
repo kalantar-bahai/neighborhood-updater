@@ -55,7 +55,8 @@ list is scrolled to its end (#680). `icon-line.mjs` and `invite-step.mjs` report
 | `open-items.mjs` | An open class's earlier grades as sections (#660) |
 | `precision.mjs` | Activity dates as precisely as SRP holds them (#655) |
 | `daily-limit.mjs` | A check held by SRP's daily limit says so; Admin shows today's SRP searches (#657) |
-| `failed-checks.mjs [failed]` | Admin → "People we couldn't read from SRP": rows, Details, Try again → Waiting… → read (or back, failed) (#684) |
+| `failed-checks.mjs [failed\|reload]` | Admin → "People we couldn't read from SRP": rows, Details, Try again → Waiting… (kept across a reload) → read (or back, failed) (#684) |
+| `srp-data.mjs` | Admin → "SRP data to check", after list 1: one row a person, a line each "where: what's odd · date" (#684 list 2) |
 | `book-chips.mjs` | A person's chips with SRP Books and Courses records: record-only texts by short code, completed white, not completed grey and struck, BC green 🎓 once (#688) |
 
 ## Adding one

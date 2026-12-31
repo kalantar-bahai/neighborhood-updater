@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PossibleDuplicate, SrpFailedCheck, SrpLeftOut, SrpUnreadablePerson } from '@/lib/clusterNotebook';
+import type { PossibleDuplicate, SrpDataWarning, SrpFailedCheck, SrpLeftOut, SrpUnreadablePerson } from '@/lib/clusterNotebook';
 import { adminRead } from '@/lib/apiClient';
 import RolesCard from './RolesCard';
 import HiddenCard from './HiddenCard';
@@ -10,6 +10,7 @@ import SrpLeftOutCard from './SrpLeftOutCard';
 import PossibleDuplicatesCard from './PossibleDuplicatesCard';
 import SrpUnreadableCard from './SrpUnreadableCard';
 import SrpFailedChecksCard from './SrpFailedChecksCard';
+import SrpDataWarningsCard from './SrpDataWarningsCard';
 import { useClusterList } from './useClusterList';
 import SrpMissingCard from './SrpMissingCard';
 import SrpReadsCard from './SrpReadsCard';
@@ -45,6 +46,8 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
   const unreadable = useClusterList<SrpUnreadablePerson>(`/api/admin/srp-unreadable?cluster=${encodeURIComponent(cluster)}`, 'people', "Couldn't load this list");
   // Same audience (#684, Q310): whose latest SRP check failed; read at the start, as the card is there only when someone has.
   const failedChecks = useClusterList<SrpFailedCheck>(`/api/admin/srp-failed-checks?cluster=${encodeURIComponent(cluster)}`, 'people', "Couldn't load this list");
+  // And odd values found on their SRP records (#684 list 2), to be checked in SRP.
+  const dataWarnings = useClusterList<SrpDataWarning>(`/api/admin/srp-data-warnings?cluster=${encodeURIComponent(cluster)}`, 'warnings', "Couldn't load this list");
 
   const toggle = () => {
     setOpen(!open);
@@ -66,7 +69,8 @@ export default function ClusterCards({ cluster, me, isAdministrator }: { cluster
       <NotInSrpCard cluster={cluster} />
       <SrpMissingCard cluster={cluster} />
       <SrpLeftOutCard ref={card} list={leftOut} error={error} onRetry={() => void load()} open={open} onToggle={toggle} openAt={openAt} onToggleLocality={toggleLocality} />
-      <SrpFailedChecksCard list={failedChecks.list} error={failedChecks.loadError} onReload={failedChecks.reload} />
+      <SrpFailedChecksCard cluster={cluster} list={failedChecks.list} error={failedChecks.loadError} onReload={failedChecks.reload} />
+      <SrpDataWarningsCard list={dataWarnings.list} error={dataWarnings.loadError} onReload={dataWarnings.reload} />
       {isAdministrator && <PossibleDuplicatesCard list={duplicates.list} error={duplicates.loadError} onReload={() => void duplicates.reload()} />}
       <SrpUnreadableCard list={unreadable.list} error={unreadable.loadError} onReload={() => void unreadable.reload()} />
       <ActivityLinksCard cluster={cluster} />
